@@ -1,8 +1,8 @@
 {
-  "version": "3.9.28",
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.28.zip",
-  "sha256": "4ccc337e1c99186efe297b830124934f8e921470f68b8960b5bf78efec8089a2",
-  "size": 3052124,
-  "notes": "Nhãn THỬ NGHIỆM của Nuôi tiếp con mới luôn hiện đủ",
-  "sig": "4hfxUrtVcxkiLPQIhSrLE09SG79hcFWL5Qb7NLK0XsiQFMWAujtr3VP54Av2crZ1UvPlboiNEEtMPet5d_3IQg"
+  "version": "3.9.29",
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.29.zip",
+  "sha256": "17af15a5a2646901c1fef3a882a93923d3eba11a79cdfe7944436f8236aba6bd",
+  "size": 3052560,
+  "notes": "Thêm popup khi chữa gãy xương và khi hồi đầy thể lực",
+  "sig": "Qn25iJ3JBFyoKJ5EnHLCF8dNjiOeE_AkVwPGc6Z83FB5mPUVhrRD401BLhyhkqPJ6-ZIn90_fX-Fm77iMcynzw"
 }
