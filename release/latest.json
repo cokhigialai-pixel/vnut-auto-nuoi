@@ -1,8 +1,8 @@
 {
-  "version": "3.9.48",
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.48.zip",
-  "sha256": "d5c53100c97488305e7ebec6ae1ea72b81f791f694f62112bc24801d3496a391",
-  "size": 3135554,
-  "notes": "Nút thu nhỏ và đóng cao bằng ô tài khoản",
-  "sig": "ZXr4XpeOtfTMoRONlGd4B5zgH3M-sKLIrLUHE3CrPYF1Hj6Rk1150P9_BdYA-GyDaNZosMl5JNyWkEJSddkDdQ"
+  "version": "3.9.49",
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.49.zip",
+  "sha256": "0c6b45e5aa5f42db07f3a4d9a142390d25d67ed60e1bcbb8af87145e3185e940",
+  "size": 3135706,
+  "notes": "Sửa hoạt ảnh khủng long đầu bảng; ô tài khoản và nút – ✕ cùng chiều cao",
+  "sig": "m1kZdQ9U6iQy7kYWRQiz7MPi5OB1lWrOf9ioMOCewG9fH3COsTLe50VSMK0Vk6fSTip4OmFYkvHd1yYn2Q3MTg"
 }
