@@ -1,0 +1,130 @@
+// VNUT Trạm 24/7 — chạy trên Cloudflare Workers.
+// App người chơi gửi yêu cầu kèm MÃ KÍCH HOẠT của chính họ; trạm kiểm chữ ký mã (khoá công khai của app),
+// rồi dùng API chính thức của Synstack (khoá API lưu ở secret SQM_KEY) để làm thay cho đúng Steam ID trong mã.
+//   GET  /v1/ping                                   → { ok, v }
+//   POST /v1/feed { code, hunger, thirst }           → làm đầy Đói / Khát của khủng long đang chơi
+//   POST /v1/mut  { code, dino_id, species, growth, plan[] } → điền đột biến vào ô trống của con trong Kho
+// Không lưu gì ngoài bộ nhớ tạm (chống gửi dồn).
+
+const V = 1;
+const SITE = 'https://vietnamultra.com/api/v1';
+const PUB = { kty: 'EC', crv: 'P-256', x: 'EMeaypMRlsKBLG9mMoG3qf8ueuov_cKhg89lvzb4Ygw', y: 'EaAhhh7Szuh61luEW7rySV7epE-NoZeLsjv9l-aRZ9M' };
+const ECDSA = { name: 'ECDSA', hash: 'SHA-256' };
+const last = new Map(); // "kind:sid" → thời điểm (chống gửi dồn)
+
+let pubP = null;
+const pub = () => pubP || (pubP = crypto.subtle.importKey('jwk', PUB, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']));
+const unb64u = (t) => { t = t.replace(/-/g, '+').replace(/_/g, '/'); while (t.length % 4) t += '='; const x = atob(t); const b = new Uint8Array(x.length); for (let i = 0; i < x.length; i++) b[i] = x.charCodeAt(i); return b; };
+
+async function verifyCode(text) {
+  const m = String(text || '').match(/VNUT1\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)/);
+  if (!m) return null;
+  try {
+    const body = unb64u(m[1]), sig = unb64u(m[2]);
+    if (!(await crypto.subtle.verify(ECDSA, await pub(), sig, body))) return null;
+    const pl = JSON.parse(new TextDecoder().decode(body));
+    if (!/^7656119\d{10}$/.test(String(pl.s))) return null;
+    const e = Number(pl.e);
+    if (!isFinite(e) || (e !== 0 && e * 1000 < Date.now())) return null; // hết hạn
+    return pl;
+  } catch (e) { return null; }
+}
+
+async function api(env, method, path, body) {
+  const r = await fetch(SITE + path, {
+    method,
+    headers: { Authorization: 'Bearer ' + env.SQM_KEY, 'Content-Type': 'application/json', Accept: 'application/json', 'Idempotency-Key': crypto.randomUUID() },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  let data = null;
+  try { data = await r.json(); } catch (e) {}
+  return { status: r.status, data };
+}
+const errMsg = (x) => (x && x.data && (x.data.error && (x.data.error.message || x.data.error.code) || x.data.message)) || ('HTTP ' + x.status);
+
+function cors(origin) {
+  return { 'Access-Control-Allow-Origin': origin || '*', 'Access-Control-Allow-Methods': 'GET,POST,OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400', Vary: 'Origin' };
+}
+function out(obj, status, origin) {
+  return new Response(JSON.stringify(obj), { status: status || 200, headers: { 'Content-Type': 'application/json; charset=utf-8', ...cors(origin) } });
+}
+function throttle(key, ms) {
+  const now = Date.now(), t = last.get(key) || 0;
+  if (now - t < ms) return Math.ceil((ms - (now - t)) / 1000);
+  last.set(key, now);
+  if (last.size > 5000) last.clear();
+  return 0;
+}
+const nameOf = (m) => String(m && typeof m === 'object' ? (m.name || m.label || '') : (m || '')).trim();
+const ownOf = (muts) => (Array.isArray(muts) ? muts : (muts && Array.isArray(muts.own) ? muts.own : [])).map(nameOf);
+
+async function feed(env, pl, b) {
+  const sid = String(pl.s), wantH = !!b.hunger, wantT = !!b.thirst;
+  if (!wantH && !wantT) return [{ ok: false, message: 'Không có gì để làm.' }, 400];
+  const wait = throttle('feed:' + sid, 45e3);
+  if (wait) return [{ ok: false, code: 'too_soon', retry_in: wait, message: 'Vừa làm đầy xong, thử lại sau ' + wait + ' giây.' }, 429];
+  const body = { steam_id: sid, reason: 'VNUT Auto Nuôi · tự ' + [wantH ? 'cho ăn' : '', wantT ? 'cho uống' : ''].filter(Boolean).join(', ') };
+  if (wantH) body.hunger = 100;
+  if (wantT) body.thirst = 100;
+  const r = await api(env, 'POST', '/actions/dino.vitals', body);
+  if (r.status >= 300) { last.delete('feed:' + sid); return [{ ok: false, message: errMsg(r) }, 502]; }
+  return [{ ok: true, state: r.data && r.data.state, action: r.data && r.data.id }, 200];
+}
+
+async function mut(env, pl, b) {
+  const sid = String(pl.s);
+  const plan = (Array.isArray(b.plan) ? b.plan : []).map(nameOf).filter(Boolean).slice(0, 4);
+  if (!plan.length) return [{ ok: false, message: 'Chưa chọn đột biến.' }, 400];
+  const wait = throttle('mut:' + sid, 15e3);
+  if (wait) return [{ ok: false, code: 'too_soon', retry_in: wait, message: 'Thử lại sau ' + wait + ' giây.' }, 429];
+  // Tìm con trong Kho: đúng mã → hoặc cùng loài + % trưởng thành gần nhất
+  let rows = [], cursor = null;
+  for (let i = 0; i < 4; i++) {
+    const g = await api(env, 'GET', '/garage/' + sid + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''));
+    if (g.status >= 300) return [{ ok: false, message: 'Không đọc được Kho: ' + errMsg(g) }, 502];
+    rows = rows.concat((g.data && g.data.data) || []);
+    cursor = g.data && g.data.next_cursor;
+    if (!cursor) break;
+  }
+  const sp = String(b.species || '').toLowerCase().replace(/^bp_|_c$/g, ''), gr = Number(b.growth);
+  let row = rows.find((x) => x && b.dino_id && String(x.dino_id) === String(b.dino_id));
+  if (!row) {
+    const near = rows.filter((x) => x && String(x.species || '').toLowerCase().replace(/^bp_|_c$/g, '') === sp && (!isFinite(gr) || Math.abs(Number(x.growth_percent) - gr) <= 1.5));
+    near.sort((a, c) => ownOf(a.mutations).filter(Boolean).length - ownOf(c.mutations).filter(Boolean).length);
+    row = near[0];
+  }
+  if (!row) return [{ ok: false, code: 'not_found', message: 'Không thấy con ' + (b.species || '') + ' trong Kho.' }, 404];
+  const own = ownOf(row.mutations).slice(0, 4);
+  while (own.length < 4) own.push('');
+  const low = own.map((x) => x.toLowerCase()), added = [];
+  for (const n of plan) {
+    if (low.includes(n.toLowerCase())) continue;
+    const i = own.indexOf('');
+    if (i < 0) break;
+    own[i] = n; low[i] = n.toLowerCase(); added.push(n);
+  }
+  if (!added.length) return [{ ok: true, added: [], dino_id: row.dino_id, message: 'Không còn ô trống hoặc đã có đủ.' }, 200];
+  const r = await api(env, 'POST', '/actions/garage.edit', { dino_id: String(row.dino_id), changes: { mutations: own.map((x) => x || null) }, reason: 'VNUT Auto Nuôi · tự cộng đột biến' });
+  if (r.status >= 300) { last.delete('mut:' + sid); return [{ ok: false, message: errMsg(r) }, 502]; }
+  return [{ ok: true, added, dino_id: row.dino_id, state: r.data && r.data.state }, 200];
+}
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url), origin = req.headers.get('Origin') || '*';
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(origin) });
+    if (url.pathname === '/v1/ping') return out({ ok: true, v: V, ready: !!env.SQM_KEY }, 200, origin);
+    if (req.method !== 'POST' || !/^\/v1\/(feed|mut)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
+    if (!env.SQM_KEY) return out({ ok: false, code: 'no_key', message: 'Trạm chưa được cài khoá API.' }, 503, origin);
+    let b = {};
+    try { b = await req.json(); } catch (e) { return out({ ok: false, message: 'Sai dữ liệu.' }, 400, origin); }
+    const pl = await verifyCode(b.code);
+    if (!pl) return out({ ok: false, code: 'bad_code', message: 'Mã kích hoạt không hợp lệ hoặc đã hết hạn.' }, 403, origin);
+    try {
+      const [res, st] = url.pathname === '/v1/feed' ? await feed(env, pl, b) : await mut(env, pl, b);
+      return out(res, st, origin);
+    } catch (e) {
+      return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin);
+    }
+  },
+};
