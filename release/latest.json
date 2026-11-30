@@ -1,8 +1,8 @@
 {
-  "version": "3.9.43",
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.43.zip",
-  "sha256": "b1b2e4269f53f809da6a17e612efde544611c24fdcd262654977cf6d3e482a85",
-  "size": 3132591,
-  "notes": "App bắt buộc chạy bằng quyền Administrator (tự hỏi UAC khi mở)",
-  "sig": "fRBI4pp9QZOeRqXSUbgReS26E-INRX0pK__J4uruReCbUbKCrtXx2S42cyid30Q75avoIdpNQnawsX6nxst-6Q"
+  "version": "3.9.44",
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.44.zip",
+  "sha256": "1491ec7492e093b5142c7eb3a1cb93e4a18bf1635bcdb90d7b999f565f82c003",
+  "size": 3135450,
+  "notes": "Khủng long 3D đang chạy ở đầu bảng và trong thông báo; thông báo gọn hơn, bỏ chữ trạng thái",
+  "sig": "StMDwqmdH08P2-r9SOqOMWWXN47FdNtMOMwxdU3kr1V0bEm2H4SRwzF3TbXdXb2jipZX4efcOtq45yP1poltlA"
 }
