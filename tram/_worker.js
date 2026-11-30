@@ -10,7 +10,9 @@
 //   POST /v1/care { code, what: stamina|heal }       → hồi thể lực / chữa lành (gãy xương)
 //   POST /v1/mutlive { code, own[4] }               → điền đột biến vào ô trống của con đang chơi (null = giữ)
 //   POST /v1/mut  { code, dino_id, species, growth, plan[] } → điền đột biến vào ô trống của con trong Kho
-// Không lưu gì ngoài bộ nhớ tạm (chống gửi dồn).
+//   POST /v1/admin { t, n, cmd, a, sig }            → lệnh của CHỦ SERVER (ký bằng khoá chủ): status, pause, ban, revoke
+// Bảo mật: chỉ nhận yêu cầu từ trang vietnamultra.com · mã kích hoạt ký bằng khoá chủ, kiểm hạn · có thể thu hồi mã / cấm Steam ID /
+// tạm dừng trạm · giới hạn lệnh trả phí mỗi ngày · giới hạn tần suất theo IP · nhật ký lệnh trả phí (cần KV để lưu lâu dài).
 
 const V = 1;
 const SITE = 'https://vietnamultra.com/api/v1';
@@ -48,8 +50,96 @@ async function api(env, method, path, body) {
 }
 const errMsg = (x) => (x && x.data && (x.data.error && (x.data.error.message || x.data.error.code) || x.data.message)) || ('HTTP ' + x.status);
 
+/* ================= LỚP BẢO MẬT ================= */
+const ALLOW_ORIGINS = ['https://vietnamultra.com', 'https://www.vietnamultra.com'];
+const PAID_DAY_MAX = 40;        // mỗi Steam ID tối đa 40 lệnh trả phí / ngày (chống bị phá ví khi lộ mã)
+const IP_PER_MIN = 90;          // mỗi IP tối đa 90 yêu cầu / phút
+const ipHits = new Map();
+function ipLimited(ip) {
+  const m = Math.floor(Date.now() / 60e3), k = ip + ':' + m, n = (ipHits.get(k) || 0) + 1;
+  ipHits.set(k, n);
+  if (ipHits.size > 20000) ipHits.clear();
+  return n > IP_PER_MIN;
+}
+const listOf = (v) => String(v || '').split(/[\s,;]+/).filter(Boolean);
+let secCache = null, secAt = 0;
+// Trạng thái bảo mật: { paused, ban: [sid], rev: ['sid:i'] } — lưu ở KV (nếu có) + biến môi trường BANNED / REVOKED / PAUSED
+async function getSec(env) {
+  if (secCache && Date.now() - secAt < 30e3) return secCache;
+  let k = {};
+  if (env.KV) { try { k = (await env.KV.get('sec', 'json')) || {}; } catch (e) {} }
+  secCache = { paused: !!k.paused || env.PAUSED === '1', ban: [...new Set([...(k.ban || []), ...listOf(env.BANNED)])], rev: [...new Set([...(k.rev || []), ...listOf(env.REVOKED)])], kv: !!env.KV, kban: k.ban || [], krev: k.rev || [], kpaused: !!k.paused };
+  secAt = Date.now();
+  return secCache;
+}
+async function putSec(env, k) {
+  await env.KV.put('sec', JSON.stringify({ paused: !!k.paused, ban: k.ban || [], rev: k.rev || [] }));
+  secCache = null;
+}
+const dayKey = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10); // ngày theo giờ Việt Nam
+async function paidCount(env, sid) {
+  if (!env.KV) { const k = 'pd:' + sid + ':' + dayKey(); return last.get(k) || 0; }
+  return Number(await env.KV.get('d:' + sid + ':' + dayKey())) || 0;
+}
+async function paidAdd(env, sid, entry) {
+  const k = 'pd:' + sid + ':' + dayKey(); last.set(k, (last.get(k) || 0) + 1);
+  if (!env.KV) return;
+  try {
+    const dk = 'd:' + sid + ':' + dayKey(), n = (Number(await env.KV.get(dk)) || 0) + 1;
+    await env.KV.put(dk, String(n), { expirationTtl: 2 * 86400 });
+    const log = (await env.KV.get('log', 'json')) || [];
+    log.unshift(Object.assign({ t: Math.floor(Date.now() / 1000), s: sid }, entry));
+    await env.KV.put('log', JSON.stringify(log.slice(0, 150)));
+  } catch (e) {}
+}
+// Thời gian chờ bền (qua mọi máy chủ Cloudflare) cho lệnh trả phí
+async function kvWait(env, key, ms) {
+  if (!env.KV) return 0;
+  const v = Number(await env.KV.get('cd:' + key)) || 0, left = v + ms - Date.now();
+  return left > 0 ? Math.ceil(left / 1000) : 0;
+}
+async function kvMark(env, key, ms) { if (env.KV) { try { await env.KV.put('cd:' + key, String(Date.now()), { expirationTtl: Math.max(60, Math.ceil(ms / 1000)) }); } catch (e) {} } }
+// Lệnh của chủ server: chữ ký bằng KHOÁ CHỦ trên "VNUTADM1|t|n|cmd|json(a)", hạn 5 phút, mỗi n chỉ dùng 1 lần
+const usedN = new Map();
+async function verifyAdmin(env, b) {
+  const t = Number(b.t), n = String(b.n || '');
+  if (!isFinite(t) || Math.abs(Date.now() / 1000 - t) > 300 || !/^[A-Za-z0-9_-]{8,64}$/.test(n)) return 'Lệnh quá hạn hoặc sai định dạng.';
+  if (usedN.has(n)) return 'Lệnh đã được dùng.';
+  if (env.KV && (await env.KV.get('n:' + n))) return 'Lệnh đã được dùng.';
+  const msg = new TextEncoder().encode('VNUTADM1|' + t + '|' + n + '|' + String(b.cmd || '') + '|' + JSON.stringify(b.a || {}));
+  let ok = false;
+  try { ok = await crypto.subtle.verify(ECDSA, await pub(), unb64u(String(b.sig || '')), msg); } catch (e) {}
+  if (!ok) return 'Chữ ký không hợp lệ (không phải khoá chủ).';
+  usedN.set(n, 1); if (usedN.size > 5000) usedN.clear();
+  if (env.KV) { try { await env.KV.put('n:' + n, '1', { expirationTtl: 900 }); } catch (e) {} }
+  return '';
+}
+async function admin(env, b) {
+  const bad = await verifyAdmin(env, b);
+  if (bad) return [{ ok: false, code: 'bad_sig', message: bad }, 403];
+  const cmd = String(b.cmd || ''), a = b.a || {}, S = await getSec(env);
+  const status = async () => ({ ok: true, kv: !!env.KV, paused: S.paused, ban: S.ban, rev: S.rev, envBan: listOf(env.BANNED), day_max: PAID_DAY_MAX,
+    log: env.KV ? ((await env.KV.get('log', 'json')) || []).slice(0, 60) : [] });
+  if (cmd === 'status') return [await status(), 200];
+  if (!env.KV) return [{ ok: false, code: 'no_kv', message: 'Trạm chưa có bộ nhớ KV — chưa lưu được thay đổi.' }, 409];
+  const k = { paused: S.kpaused, ban: S.kban.slice(), rev: S.krev.slice() };
+  const sid = String(a.sid || '');
+  if (cmd === 'pause') k.paused = !!a.on;
+  else if (cmd === 'ban') {
+    if (!/^7656119\d{10}$/.test(sid)) return [{ ok: false, message: 'Steam ID sai.' }, 400];
+    k.ban = k.ban.filter((x) => x !== sid); if (a.on) k.ban.push(sid);
+  } else if (cmd === 'revoke') {
+    if (!/^7656119\d{10}$/.test(sid) || !isFinite(Number(a.i))) return [{ ok: false, message: 'Thiếu Steam ID / mã.' }, 400];
+    const key = sid + ':' + Number(a.i); k.rev = k.rev.filter((x) => x !== key); if (a.on !== false) k.rev.push(key);
+  } else return [{ ok: false, message: 'Lệnh không có.' }, 400];
+  await putSec(env, k);
+  secCache = null;
+  return [Object.assign(await (async () => { const S2 = await getSec(env); return { ok: true, kv: true, paused: S2.paused, ban: S2.ban, rev: S2.rev }; })()), 200];
+}
+/* =============================================== */
+
 function cors(origin) {
-  return { 'Access-Control-Allow-Origin': origin || '*', 'Access-Control-Allow-Methods': 'GET,POST,OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400', Vary: 'Origin' };
+  return { 'Access-Control-Allow-Origin': ALLOW_ORIGINS.includes(origin) ? origin : ALLOW_ORIGINS[0], 'Access-Control-Allow-Methods': 'GET,POST,OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400', Vary: 'Origin' };
 }
 function out(obj, status, origin) {
   return new Response(JSON.stringify(obj), { status: status || 200, headers: { 'Content-Type': 'application/json; charset=utf-8', ...cors(origin) } });
@@ -93,8 +183,11 @@ async function actionResult(env, id) { // chờ game xử lý lệnh (tối đa 
 }
 // Lệnh trả phí: trừ GROW_FEE điểm → gửi lệnh → chờ game → game từ chối thì hoàn
 async function paid(env, sid, key, what, action, body, gap, fee) {
-  fee = fee || GROW_FEE;
-  const wait = throttle(key + ':' + sid, gap || 30e3);
+  fee = fee || GROW_FEE; gap = gap || 30e3;
+  const kw = await kvWait(env, key + ':' + sid, gap);
+  if (kw) return [{ ok: false, code: 'too_soon', retry_in: kw, message: 'Thử lại sau ' + kw + ' giây.' }, 429];
+  if ((await paidCount(env, sid)) >= PAID_DAY_MAX) return [{ ok: false, code: 'day_limit', message: 'Hôm nay bạn đã dùng đủ ' + PAID_DAY_MAX + ' lệnh trả phí — mai thử lại.' }, 429];
+  const wait = throttle(key + ':' + sid, gap);
   if (wait) return [{ ok: false, code: 'too_soon', retry_in: wait, message: 'Thử lại sau ' + wait + ' giây.' }, 429];
   const take = await api(env, 'POST', '/actions/economy.points_take', { steam_id: sid, amount: fee, reason: 'VNUT Auto Nuôi · ' + what });
   if (take.status >= 300) { last.delete(key + ':' + sid); return [{ ok: false, code: 'pay_failed', message: 'Không trừ được ' + fee + ' Ultra: ' + errMsg(take) }, 402]; }
@@ -103,6 +196,8 @@ async function paid(env, sid, key, what, action, body, gap, fee) {
   if (r.status >= 300) { await refund('lệnh bị từ chối'); last.delete(key + ':' + sid); return [{ ok: false, refunded: true, message: errMsg(r) + ' (đã hoàn ' + fee + ' Ultra)' }, 502]; }
   const res = await actionResult(env, r.data && r.data.id);
   if (res.startsWith('fail')) { await refund('game từ chối'); last.delete(key + ':' + sid); return [{ ok: false, refunded: true, message: res.slice(5) + ' (đã hoàn ' + fee + ' Ultra)' }, 502]; }
+  await kvMark(env, key + ':' + sid, gap);
+  await paidAdd(env, sid, { k: key, w: what, f: fee, r: res });
   return [{ ok: true, fee: fee, state: res, action: r.data && r.data.id }, 200];
 }
 async function grow(env, pl, b) {
@@ -221,15 +316,28 @@ async function mut(env, pl, b) {
 
 export default {
   async fetch(req, env) {
-    const url = new URL(req.url), origin = req.headers.get('Origin') || '*';
-    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(origin) });
+    const url = new URL(req.url), origin = req.headers.get('Origin') || '';
+    if (req.method === 'OPTIONS') return new Response(null, { status: ALLOW_ORIGINS.includes(origin) ? 204 : 403, headers: cors(origin) });
     if (url.pathname === '/v1/ping') return out({ ok: true, v: V, ready: !!env.SQM_KEY }, 200, origin);
-    if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage|care|grow|sex|tp|zones)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
-    if (!env.SQM_KEY) return out({ ok: false, code: 'no_key', message: 'Trạm chưa được cài khoá API.' }, 503, origin);
+    if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage|care|grow|sex|tp|zones|admin)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
+    // 1) Chỉ nhận yêu cầu gửi từ trang vietnamultra.com (app chạy trên trang này)
+    if (!ALLOW_ORIGINS.includes(origin)) return out({ ok: false, code: 'bad_origin', message: 'Nguồn gửi không được phép.' }, 403, origin);
+    // 2) Giới hạn tần suất theo IP
+    if (ipLimited(req.headers.get('CF-Connecting-IP') || 'x')) return out({ ok: false, code: 'rate', message: 'Gửi quá nhanh — thử lại sau 1 phút.' }, 429, origin);
+    if (Number(req.headers.get('Content-Length') || 0) > 8192) return out({ ok: false, message: 'Dữ liệu quá lớn.' }, 413, origin);
     let b = {};
     try { b = await req.json(); } catch (e) { return out({ ok: false, message: 'Sai dữ liệu.' }, 400, origin); }
+    if (!b || typeof b !== 'object' || Array.isArray(b)) return out({ ok: false, message: 'Sai dữ liệu.' }, 400, origin);
+    // 3) Lệnh của chủ server (ký bằng khoá chủ)
+    if (url.pathname === '/v1/admin') { try { const [r, st] = await admin(env, b); return out(r, st, origin); } catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); } }
+    if (!env.SQM_KEY) return out({ ok: false, code: 'no_key', message: 'Trạm chưa được cài khoá API.' }, 503, origin);
+    // 4) Mã kích hoạt: chữ ký khoá chủ + còn hạn + chưa bị thu hồi / cấm
     const pl = await verifyCode(b.code);
     if (!pl) return out({ ok: false, code: 'bad_code', message: 'Mã kích hoạt không hợp lệ hoặc đã hết hạn.' }, 403, origin);
+    const S = await getSec(env);
+    if (S.ban.includes(String(pl.s))) return out({ ok: false, code: 'banned', message: 'Steam ID này đã bị chủ server khoá khỏi trạm.' }, 403, origin);
+    if (S.rev.includes(String(pl.s) + ':' + Number(pl.i))) return out({ ok: false, code: 'bad_code', message: 'Mã kích hoạt này đã bị thu hồi.' }, 403, origin);
+    if (S.paused) return out({ ok: false, code: 'paused', message: 'Trạm đang tạm dừng (chủ server bảo trì).' }, 503, origin);
     try {
       const [res, st] = url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/tp' ? await teleport(env, pl, b) : url.pathname === '/v1/zones' ? [{ ok: true, fee: TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
       return out(res, st, origin);
