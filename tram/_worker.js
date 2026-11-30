@@ -121,6 +121,13 @@ async function admin(env, b) {
   const status = async () => ({ ok: true, kv: !!env.KV, paused: S.paused, ban: S.ban, rev: S.rev, envBan: listOf(env.BANNED), day_max: PAID_DAY_MAX,
     log: env.KV ? ((await env.KV.get('log', 'json')) || []).slice(0, 60) : [] });
   if (cmd === 'status') return [await status(), 200];
+  if (cmd === 'ptest') { // thử trừ 1 rồi cộng lại 1 (chủ server cho phép) — trả nguyên văn phản hồi Synstack
+    const sid = String(a.sid || '');
+    if (!/^7656119\d{10}$/.test(sid)) return [{ ok: false, message: 'Steam ID sai.' }, 400];
+    const tk = await api(env, 'POST', '/actions/economy.points_take', { steam_id: sid, amount: 1, currency: 'points', reason: 'VNUT Trạm · thử trừ 1 (sẽ cộng lại)' });
+    const gv = tk.status < 300 ? await api(env, 'POST', '/actions/economy.points_give', { steam_id: sid, amount: 1, currency: 'points', reason: 'VNUT Trạm · cộng lại 1 sau khi thử' }) : null;
+    return [{ ok: true, take: tk, give: gv }, 200];
+  }
   if (cmd === 'diag') { // chẩn đoán (chỉ đọc): ví + loại tiền của 1 Steam ID theo API Synstack
     const sid = String(a.sid || '');
     if (!/^7656119\d{10}$/.test(sid)) return [{ ok: false, message: 'Steam ID sai.' }, 400];
