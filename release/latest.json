@@ -1,8 +1,8 @@
 {
-  "version": "3.9.34",
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.34.zip",
-  "sha256": "83c4f1ac0b8fc808d8f2afdc0d00ce6e99cfcf26dfd1dd30636ff11ef0d720aa",
-  "size": 3126145,
-  "notes": "Bảo mật Trạm 24/7: tạm dừng trạm, khoá Steam ID, thu hồi mã, nhật ký lệnh trả phí (tab Cấp quyền)",
-  "sig": "yap2M7CzJbT1FnEPPrYwbTASTGEWfDy6E5tRl0Rtffss1dOT5s41rSKrunwKWW07c65O2F5ETV-4vGCFT2DROQ"
+  "version": "3.9.35",
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.35.zip",
+  "sha256": "098b0127b68d6b6e8a3e547a33c481890e910b6e4f4a787b4da735947b03f28b",
+  "size": 3126448,
+  "notes": "% Trưởng thành, Giới tính, Dịch chuyển tạm MIỄN PHÍ, chủ server tự đặt số lượt mỗi người mỗi ngày",
+  "sig": "9asccSjOjx3tLI3Fb-J-RzzRGvedh6yCEvaVG-pOCoiwUS2daB14j9-_2Au4ei0y5rniheLwJaj07VYGe6RCog"
 }
