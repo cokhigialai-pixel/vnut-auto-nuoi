@@ -1,8 +1,8 @@
 {
-  "version": "3.9.23",
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.23.zip",
-  "sha256": "0288101135d119305a821284018249b57916363faf0a37516528c5329bf6c350",
-  "size": 3045229,
-  "notes": "Trạm 24/7: tự cho ăn/uống và cộng đột biến không cần chủ server mở app, không cần con trong Kho",
-  "sig": "aa7fE98EzBocOAAVQlkxJ0igt7l4lT0wn48kwVvV-YobIDUZchtezzntxQ13HXHpA6meJyutaLzHXyT3hPnqaQ"
+  "version": "3.9.24",
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.24.zip",
+  "sha256": "5a1ac4771622990509dc053b4e78a4ab74e2f191213615fe3f9a774c1f925197",
+  "size": 3048231,
+  "notes": "Toàn bộ thông báo trong app hiển thị bằng tiếng Việt (dịch phản hồi tiếng Anh của web/game)",
+  "sig": "gRT7DHvUV_QteQ9-2VAMxrZRs2JFfxWefmEpjWCm9H6X2_9MeETneT9mvNeD3uJfhTyevYp4O_Wosc3pdfx_MQ"
 }
