@@ -1,8 +1,8 @@
 {
-  "version": "3.9.27",
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.27.zip",
-  "sha256": "e249204699eaaccda93229bf03ff143828b2b0aa55c295ce8dd689f2d7e18e6e",
-  "size": 3052051,
-  "notes": "Mục Tự động chia 3 cột theo nhóm (Kho & đột biến · Ăn uống · Sức khoẻ), các ô bằng nhau và dễ đọc hơn",
-  "sig": "z4fwcKzg2E7lkwChWHDnk9KiUDdoVyJuGMQyrbJ5Z_iYf6ZezSdmJo_PV_1IX7F9Ot49D-hTt9-bSzEhGXfGYA"
+  "version": "3.9.28",
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.28.zip",
+  "sha256": "4ccc337e1c99186efe297b830124934f8e921470f68b8960b5bf78efec8089a2",
+  "size": 3052124,
+  "notes": "Nhãn THỬ NGHIỆM của Nuôi tiếp con mới luôn hiện đủ",
+  "sig": "4hfxUrtVcxkiLPQIhSrLE09SG79hcFWL5Qb7NLK0XsiQFMWAujtr3VP54Av2crZ1UvPlboiNEEtMPet5d_3IQg"
 }
