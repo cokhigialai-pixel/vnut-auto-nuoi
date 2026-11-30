@@ -1,8 +1,8 @@
 {
-  "version": "3.9.16",
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.16.zip",
-  "sha256": "7f50e1f57305e1c1f393c489ac482966aa3f26ff6717f33edc1c69c380806fab",
-  "size": 3041960,
-  "notes": "Cho ăn no / Làm đầy cơn khát thành công tắc để người chơi tự bật: bật thì app nhờ Trạm ăn uống của chủ server làm đầy miễn phí khi xuống dưới mức đã đặt. Bỏ ô giới hạn điểm: app tự trả tối đa bằng số điểm đang có.",
-  "sig": "w50MMMHzhLo1j0-MvRz7PyUvLk16VoQIxmx3erMqDZcmigE6D2s0GIa7xcIWq-ZO7A2wZJAeUVIkFfq6c8SrxA"
+  "version": "3.9.17",
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.17.zip",
+  "sha256": "63ece9df3dc03e0d4bd445ece7d1c181de4e2c73cca581aac7eb927598f1f24b",
+  "size": 3042702,
+  "notes": "Làm đầy dinh dưỡng: báo rõ lý do web chưa cho làm (đang hồi chiêu bao lâu, chưa liên kết Discord, thiếu điểm, hết lượt hôm nay...) và chờ đúng thời gian rồi mới thử lại.",
+  "sig": "sxKNMzah9Tb6Xn39gtwxdxpOAjkOTZD-H3JSfrflIaWB6qrnXJACoqcb-x1z-wG1mCM4TZDCVP7GfZxA-ophrg"
 }
