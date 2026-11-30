@@ -1,8 +1,8 @@
 {
-  "version": "3.9.20",
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.20.zip",
-  "sha256": "6a9e3ed7c312fa2d682233bb57edc5871048453f053b0ad846c416a5e233e9a3",
-  "size": 3044822,
-  "notes": "Dòng tác giả ở chân app chuyển sang bên trái; số phiên bản vẫn ở góc phải.",
-  "sig": "36PM-MbqRggEbxI49SSzaZs9uqegmABfr8-L0vavduHe56AFjltuMBNr6HJs8g7-S93oZIlqyBrqzI0vMqbUwA"
+  "version": "3.9.21",
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.21.zip",
+  "sha256": "d30e2b67f8877283f0e8e78481c93aceb32eb08f790ee78eceac7301d5d51e95",
+  "size": 3044816,
+  "notes": "Khoá app khi dính combat giảm từ 30 phút xuống 15 phút (người đang bị khoá cũng chỉ còn tối đa 15 phút).",
+  "sig": "tzYoyfcRK7WwN4gPIThXEh5FbsA7x1RIcb6Cy0Ed0T2Ya0bHZ_hPvJO5lfglaSdPWHMzjv5QrbbazsZM0bVnaA"
 }
