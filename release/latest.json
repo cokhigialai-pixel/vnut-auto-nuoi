@@ -1,8 +1,8 @@
 {
-  "version": "3.9.32",
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.32.zip",
-  "sha256": "17fa50e4c046be230e411064b1da765cd799e04edbce1f3e0437bc11b8a62f4a",
-  "size": 3056800,
-  "notes": "Thêm Sửa % trưởng thành, Đổi giới tính, Dịch chuyển (15 Ultra/lần); bỏ 3 nút Hồi máu/Ăn uống/Dinh dưỡng ở Công cụ",
-  "sig": "Ek1ERPmcGH2g9mZKACBW_bw1UtsOodf4er_8n7Alg3umM_32UuU2qOkrr175X09QppJlpOY5iX31NZ_d86Uveg"
+  "version": "3.9.33",
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.33.zip",
+  "sha256": "f1149ef7de25ca599d9291103f9c0959a0e585589e7e9feb498693be7d3fd967",
+  "size": 3124266,
+  "notes": "Dịch chuyển: chọn khu vực trên bản đồ (chấm đỏ), phí 30 Ultra/lần",
+  "sig": "PgSIgLFgPQOS0iPm5cgBrzi-E_YhV_BiOU3xgtOqg-vXlBTKSQPeySvWnwMxVDfBZN9GtWHI1q6sQI5tazzBPw"
 }
