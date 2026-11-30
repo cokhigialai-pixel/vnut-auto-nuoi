@@ -1,8 +1,8 @@
 {
-  "version": "3.9.26",
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.26.zip",
-  "sha256": "025bacfa1403b0c4a3af1ac77866ae2bca94ba005f4bf9b824afee9c449c60bc",
-  "size": 3051902,
-  "notes": "Thu gọn phần chỉ số sinh tồn & dinh dưỡng để thấy hết các mục bên dưới",
-  "sig": "eF8J4ZAi4V9kvHQPCvykxwpxTelbZ2esJfhJhEEqKHOKTWJZZftJZio2MNnMrOUJ7MSZN_SpPnoCDDbtWopPmg"
+  "version": "3.9.27",
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.27.zip",
+  "sha256": "e249204699eaaccda93229bf03ff143828b2b0aa55c295ce8dd689f2d7e18e6e",
+  "size": 3052051,
+  "notes": "Mục Tự động chia 3 cột theo nhóm (Kho & đột biến · Ăn uống · Sức khoẻ), các ô bằng nhau và dễ đọc hơn",
+  "sig": "z4fwcKzg2E7lkwChWHDnk9KiUDdoVyJuGMQyrbJ5Z_iYf6ZezSdmJo_PV_1IX7F9Ot49D-hTt9-bSzEhGXfGYA"
 }
