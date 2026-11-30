@@ -121,6 +121,12 @@ async function admin(env, b) {
   const status = async () => ({ ok: true, kv: !!env.KV, paused: S.paused, ban: S.ban, rev: S.rev, envBan: listOf(env.BANNED), day_max: PAID_DAY_MAX,
     log: env.KV ? ((await env.KV.get('log', 'json')) || []).slice(0, 60) : [] });
   if (cmd === 'status') return [await status(), 200];
+  if (cmd === 'diag') { // chẩn đoán (chỉ đọc): ví + loại tiền của 1 Steam ID theo API Synstack
+    const sid = String(a.sid || '');
+    if (!/^7656119\d{10}$/.test(sid)) return [{ ok: false, message: 'Steam ID sai.' }, 400];
+    const w = await api(env, 'GET', '/economy/wallets/' + sid), c = await api(env, 'GET', '/economy/currencies');
+    return [{ ok: true, wallet: { status: w.status, data: w.data }, currencies: { status: c.status, data: c.data } }, 200];
+  }
   if (!env.KV) return [{ ok: false, code: 'no_kv', message: 'Trạm chưa có bộ nhớ KV — chưa lưu được thay đổi.' }, 409];
   const k = { paused: S.kpaused, ban: S.kban.slice(), rev: S.krev.slice() };
   const sid = String(a.sid || '');
