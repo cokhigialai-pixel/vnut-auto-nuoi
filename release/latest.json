@@ -1,8 +1,8 @@
 {
-  "version": "3.9.40",
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.40.zip",
-  "sha256": "9ee08e6a448992c99859e79ac0e339c35b6be5ba3f6dc686176c97926cec1d9f",
-  "size": 3131681,
-  "notes": "Lấy dữ liệu khủng long nhanh hơn (canh đúng lúc web có dữ liệu mới); chủ server không bị giới hạn lượt / thời gian chờ",
-  "sig": "rpuSwp76o8FlJBCW5L_7JahTkF-ziym4Xt0A6lUQ0-pL-cTdk-eKCMAJNkIi65eD-DxmX4_-n-C3MA0qsbE3xA"
+  "version": "3.9.41",
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.41.zip",
+  "sha256": "c28e9f667a018f42720b98df8e2dc5eaa4afa6deddae9b76cdcfee10a11d4682",
+  "size": 3131808,
+  "notes": "Ngủ khi Kho đầy: kiểm tra số ô Kho trước khi cất, Kho đầy thì giữ H ngay",
+  "sig": "ZNN7NJYxC11PV_BzNAtff4NPp-eN36sQ0Qq1UO4KVPucJRH69vNEYTqG0dD8TKL2XYyb9pczVHEqW6A4AsBZEA"
 }
