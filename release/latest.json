@@ -1,8 +1,8 @@
 {
-  "version": "3.9.37",
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.37.zip",
-  "sha256": "331ade8812af60e07eabd23f03bcb70acec15afc7542cb34927607080c0e8dc4",
-  "size": 3127574,
-  "notes": "Chủ server dùng được các tính năng chạy qua Trạm (tự ký mã cho tài khoản chủ)",
-  "sig": "m1YV0NjcjEzEpXdgKk3apXjWEQMCiS2qbDiOcYDNN1QLKp7HEZtbTpuYAS8cGZI6QmcWWYhsPJOQwjQywhl84A"
+  "version": "3.9.38",
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.38.zip",
+  "sha256": "674935202fdc1f148c92cdbf414cde998444d5bf22399ab94752a776e22b3fbb",
+  "size": 3127460,
+  "notes": "Công cụ gọn còn 4 nút (Tạm dừng tăng trưởng, % Trưởng thành, Đổi giới tính, Dịch chuyển); chữ cuối app màu trắng",
+  "sig": "7GvlIKto3EfgcXj1gevq2GH4ra012BfZvfrayUrTvMR2yjMq67pQZ96wmrWtidkfJAv1q7tSDEjgnDb1CQZhWA"
 }
