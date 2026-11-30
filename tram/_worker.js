@@ -6,7 +6,7 @@
 //   POST /v1/grow { code, growth }                  → sửa % trưởng thành, thu 15 Ultra (game từ chối → hoàn)
 //   POST /v1/sex { code, sex: male|female }         → đổi giới tính, thu 15 Ultra (game từ chối → hoàn)
 //   POST /v1/zones { code }                         → danh sách khu vực được dịch chuyển
-//   POST /v1/tp { code, zone }                      → dịch chuyển tới khu vực, thu 15 Ultra, chờ 5 phút/lần
+//   POST /v1/tp { code, zone }                      → dịch chuyển tới khu vực, thu 30 Ultra, chờ 5 phút/lần
 //   POST /v1/care { code, what: stamina|heal }       → hồi thể lực / chữa lành (gãy xương)
 //   POST /v1/mutlive { code, own[4] }               → điền đột biến vào ô trống của con đang chơi (null = giữ)
 //   POST /v1/mut  { code, dino_id, species, growth, plan[] } → điền đột biến vào ô trống của con trong Kho
@@ -92,17 +92,18 @@ async function actionResult(env, id) { // chờ game xử lý lệnh (tối đa 
   return 'pending';
 }
 // Lệnh trả phí: trừ GROW_FEE điểm → gửi lệnh → chờ game → game từ chối thì hoàn
-async function paid(env, sid, key, what, action, body, gap) {
+async function paid(env, sid, key, what, action, body, gap, fee) {
+  fee = fee || GROW_FEE;
   const wait = throttle(key + ':' + sid, gap || 30e3);
   if (wait) return [{ ok: false, code: 'too_soon', retry_in: wait, message: 'Thử lại sau ' + wait + ' giây.' }, 429];
-  const take = await api(env, 'POST', '/actions/economy.points_take', { steam_id: sid, amount: GROW_FEE, reason: 'VNUT Auto Nuôi · ' + what });
-  if (take.status >= 300) { last.delete(key + ':' + sid); return [{ ok: false, code: 'pay_failed', message: 'Không trừ được ' + GROW_FEE + ' Ultra: ' + errMsg(take) }, 402]; }
-  const refund = (why) => api(env, 'POST', '/actions/economy.points_give', { steam_id: sid, amount: GROW_FEE, reason: 'VNUT Auto Nuôi · hoàn phí ' + what + ' (' + why + ')' });
-  const r = await api(env, 'POST', '/actions/' + action, Object.assign({ steam_id: sid, reason: 'VNUT Auto Nuôi · ' + what + ' (phí ' + GROW_FEE + ' Ultra)' }, body));
-  if (r.status >= 300) { await refund('lệnh bị từ chối'); last.delete(key + ':' + sid); return [{ ok: false, refunded: true, message: errMsg(r) + ' (đã hoàn ' + GROW_FEE + ' Ultra)' }, 502]; }
+  const take = await api(env, 'POST', '/actions/economy.points_take', { steam_id: sid, amount: fee, reason: 'VNUT Auto Nuôi · ' + what });
+  if (take.status >= 300) { last.delete(key + ':' + sid); return [{ ok: false, code: 'pay_failed', message: 'Không trừ được ' + fee + ' Ultra: ' + errMsg(take) }, 402]; }
+  const refund = (why) => api(env, 'POST', '/actions/economy.points_give', { steam_id: sid, amount: fee, reason: 'VNUT Auto Nuôi · hoàn phí ' + what + ' (' + why + ')' });
+  const r = await api(env, 'POST', '/actions/' + action, Object.assign({ steam_id: sid, reason: 'VNUT Auto Nuôi · ' + what + ' (phí ' + fee + ' Ultra)' }, body));
+  if (r.status >= 300) { await refund('lệnh bị từ chối'); last.delete(key + ':' + sid); return [{ ok: false, refunded: true, message: errMsg(r) + ' (đã hoàn ' + fee + ' Ultra)' }, 502]; }
   const res = await actionResult(env, r.data && r.data.id);
-  if (res.startsWith('fail')) { await refund('game từ chối'); last.delete(key + ':' + sid); return [{ ok: false, refunded: true, message: res.slice(5) + ' (đã hoàn ' + GROW_FEE + ' Ultra)' }, 502]; }
-  return [{ ok: true, fee: GROW_FEE, state: res, action: r.data && r.data.id }, 200];
+  if (res.startsWith('fail')) { await refund('game từ chối'); last.delete(key + ':' + sid); return [{ ok: false, refunded: true, message: res.slice(5) + ' (đã hoàn ' + fee + ' Ultra)' }, 502]; }
+  return [{ ok: true, fee: fee, state: res, action: r.data && r.data.id }, 200];
 }
 async function grow(env, pl, b) {
   const g = Math.round(Number(b.growth));
@@ -125,11 +126,12 @@ function zones(env) {
   });
 }
 const TP_GAP = 300e3; // 5 phút giữa 2 lần dịch chuyển
+const TP_FEE = 30;  // phí mỗi lần dịch chuyển (Ultra)
 async function teleport(env, pl, b) {
   const z = zones(env).find((x) => x.name === String(b.zone || ''));
   if (!z) return [{ ok: false, message: 'Khu vực này không được phép dịch chuyển.' }, 400];
   if (!z.pos) return [{ ok: false, code: 'no_pos', message: 'Khu vực ' + z.name + ' chưa có toạ độ (chủ server chưa cài).' }, 409];
-  const [o, st] = await paid(env, String(pl.s), 'tp', 'dịch chuyển → ' + z.name, 'players.teleport', { x: z.pos[0], y: z.pos[1], z: z.pos[2] + 250 }, TP_GAP);
+  const [o, st] = await paid(env, String(pl.s), 'tp', 'dịch chuyển → ' + z.name, 'players.teleport', { x: z.pos[0], y: z.pos[1], z: z.pos[2] + 250 }, TP_GAP, TP_FEE);
   if (o.ok) o.zone = z.name;
   return [o, st];
 }
@@ -229,7 +231,7 @@ export default {
     const pl = await verifyCode(b.code);
     if (!pl) return out({ ok: false, code: 'bad_code', message: 'Mã kích hoạt không hợp lệ hoặc đã hết hạn.' }, 403, origin);
     try {
-      const [res, st] = url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/tp' ? await teleport(env, pl, b) : url.pathname === '/v1/zones' ? [{ ok: true, fee: GROW_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
+      const [res, st] = url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/tp' ? await teleport(env, pl, b) : url.pathname === '/v1/zones' ? [{ ok: true, fee: TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
       return out(res, st, origin);
     } catch (e) {
       return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin);
