@@ -1,8 +1,8 @@
 {
-  "version": "3.9.29",
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.29.zip",
-  "sha256": "17af15a5a2646901c1fef3a882a93923d3eba11a79cdfe7944436f8236aba6bd",
-  "size": 3052560,
-  "notes": "Thêm popup khi chữa gãy xương và khi hồi đầy thể lực",
-  "sig": "Qn25iJ3JBFyoKJ5EnHLCF8dNjiOeE_AkVwPGc6Z83FB5mPUVhrRD401BLhyhkqPJ6-ZIn90_fX-Fm77iMcynzw"
+  "version": "3.9.30",
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.30.zip",
+  "sha256": "91a02dd76be28937b7e7bc4857634ffc7703b6bc5ab3cc5d84e8a063f0bf067f",
+  "size": 3053308,
+  "notes": "Sửa Ngủ khi Kho đầy: đưa game lên trước chắc chắn hơn rồi mới giữ H, báo kết quả vào nhật ký",
+  "sig": "EmSy08wfcdq2xz624mf3bL-GLnbMSjrJE1eH1vqTsb16wL-PMWe5ote1CjbeyZMMO6Lj3Ue6N2zHULK8v889Mw"
 }
