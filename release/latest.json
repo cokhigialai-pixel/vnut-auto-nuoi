@@ -1,8 +1,8 @@
 {
-  "version": "3.9.36",
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.36.zip",
-  "sha256": "bd56a98605c87f63cff554bdde0a87cc38ca99250b3fff14ef61481b852448c2",
-  "size": 3128784,
-  "notes": "Tab Mã kích hoạt riêng; nhật ký lệnh trạm chuyển sang tab Nhật ký (chỉ chủ server thấy)",
-  "sig": "tlnJQ6RMQ2uWkLPzNQSq8Nqgy18A7y2nQtJb-Rq1PH7gla0FooiDfZxbgUzklCasMpxTMFCsnjQfuEdSnqCCRA"
+  "version": "3.9.37",
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.37.zip",
+  "sha256": "331ade8812af60e07eabd23f03bcb70acec15afc7542cb34927607080c0e8dc4",
+  "size": 3127574,
+  "notes": "Chủ server dùng được các tính năng chạy qua Trạm (tự ký mã cho tài khoản chủ)",
+  "sig": "m1YV0NjcjEzEpXdgKk3apXjWEQMCiS2qbDiOcYDNN1QLKp7HEZtbTpuYAS8cGZI6QmcWWYhsPJOQwjQywhl84A"
 }
