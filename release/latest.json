@@ -1,8 +1,8 @@
 {
-  "version": "3.9.44",
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.44.zip",
-  "sha256": "1491ec7492e093b5142c7eb3a1cb93e4a18bf1635bcdb90d7b999f565f82c003",
-  "size": 3135450,
-  "notes": "Khủng long 3D đang chạy ở đầu bảng và trong thông báo; thông báo gọn hơn, bỏ chữ trạng thái",
-  "sig": "StMDwqmdH08P2-r9SOqOMWWXN47FdNtMOMwxdU3kr1V0bEm2H4SRwzF3TbXdXb2jipZX4efcOtq45yP1poltlA"
+  "version": "3.9.45",
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.45.zip",
+  "sha256": "f5a14ef3cec78eebe8253188d1b2761ee07eeef6c41ea3f787d304cf5600b84e",
+  "size": 3135472,
+  "notes": "Đầu bảng: khủng long chạy to hơn, % đứng cạnh tên loài",
+  "sig": "jIodRxGxIm-DPj2K-ji_u-aTr3socLXqPn5GcD1w9K6XcwN8btUzXwEE2UKTfwkdo5GNFHrzn5w3MfXPA2ty7g"
 }
