@@ -1,8 +1,8 @@
 {
-  "version": "3.9.24",
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.24.zip",
-  "sha256": "5a1ac4771622990509dc053b4e78a4ab74e2f191213615fe3f9a774c1f925197",
-  "size": 3048231,
-  "notes": "Toàn bộ thông báo trong app hiển thị bằng tiếng Việt (dịch phản hồi tiếng Anh của web/game)",
-  "sig": "gRT7DHvUV_QteQ9-2VAMxrZRs2JFfxWefmEpjWCm9H6X2_9MeETneT9mvNeD3uJfhTyevYp4O_Wosc3pdfx_MQ"
+  "version": "3.9.25",
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.25.zip",
+  "sha256": "dd60de3ee74fc1c5f351b37a8225ecc6b9a5445e16f05fe7aa436bfd6f15bf0f",
+  "size": 3051962,
+  "notes": "Sửa khoá combat nhầm; thêm Hồi thể lực, Chữa gãy xương, Ngủ khi Kho đầy (giữ H)",
+  "sig": "4O6Z_fenJKZq898q09EOYoZ40L3qHSNKUBp77lokw-8Npa82XTqahNFuzcYK3r-x2zj47tS6NW-oV-04AxSZqg"
 }
