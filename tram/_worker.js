@@ -69,12 +69,12 @@ async function getSec(env) {
   let k = {};
   if (env.KV) { try { k = (await env.KV.get('sec', 'json')) || {}; } catch (e) {} }
   const lim = Object.assign({ grow: 2, sex: 2, tp: 5 }, k.lim || {});
-  secCache = { free: k.free !== false, lim, paused: !!k.paused || env.PAUSED === '1', ban: [...new Set([...(k.ban || []), ...listOf(env.BANNED)])], rev: [...new Set([...(k.rev || []), ...listOf(env.REVOKED)])], kv: !!env.KV, kban: k.ban || [], krev: k.rev || [], kpaused: !!k.paused };
+  secCache = { owners: k.owners || [], free: k.free !== false, lim, paused: !!k.paused || env.PAUSED === '1', ban: [...new Set([...(k.ban || []), ...listOf(env.BANNED)])], rev: [...new Set([...(k.rev || []), ...listOf(env.REVOKED)])], kv: !!env.KV, kban: k.ban || [], krev: k.rev || [], kpaused: !!k.paused };
   secAt = Date.now();
   return secCache;
 }
 async function putSec(env, k) {
-  await env.KV.put('sec', JSON.stringify({ paused: !!k.paused, ban: k.ban || [], rev: k.rev || [], free: k.free !== false, lim: k.lim || {} }));
+  await env.KV.put('sec', JSON.stringify({ paused: !!k.paused, ban: k.ban || [], rev: k.rev || [], free: k.free !== false, lim: k.lim || {}, owners: k.owners || [] }));
   secCache = null;
 }
 const dayKey = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10); // ngày theo giờ Việt Nam
@@ -129,7 +129,7 @@ async function admin(env, b) {
   const bad = await verifyAdmin(env, b);
   if (bad) return [{ ok: false, code: 'bad_sig', message: bad }, 403];
   const cmd = String(b.cmd || ''), a = b.a || {}, S = await getSec(env);
-  const status = async () => ({ ok: true, kv: !!env.KV, paused: S.paused, free: S.free, lim: S.lim, ban: S.ban, rev: S.rev, envBan: listOf(env.BANNED), day_max: PAID_DAY_MAX,
+  const status = async () => ({ ok: true, kv: !!env.KV, paused: S.paused, free: S.free, lim: S.lim, owners: S.owners, ban: S.ban, rev: S.rev, envBan: listOf(env.BANNED), day_max: PAID_DAY_MAX,
     log: env.KV ? ((await env.KV.get('log', 'json')) || []).slice(0, 60) : [] });
   if (cmd === 'status') return [await status(), 200];
   if (cmd === 'ptest') { // thử trừ 1 rồi cộng lại 1 (chủ server cho phép) — trả nguyên văn phản hồi Synstack
@@ -146,9 +146,13 @@ async function admin(env, b) {
     return [{ ok: true, wallet: { status: w.status, data: w.data }, currencies: { status: c.status, data: c.data } }, 200];
   }
   if (!env.KV) return [{ ok: false, code: 'no_kv', message: 'Trạm chưa có bộ nhớ KV — chưa lưu được thay đổi.' }, 409];
-  const k = { paused: S.kpaused, ban: S.kban.slice(), rev: S.krev.slice(), free: S.free, lim: Object.assign({}, S.lim) };
+  const k = { paused: S.kpaused, ban: S.kban.slice(), rev: S.krev.slice(), free: S.free, lim: Object.assign({}, S.lim), owners: S.owners.slice() };
   const sid = String(a.sid || '');
   if (cmd === 'pause') k.paused = !!a.on;
+  else if (cmd === 'owner') { // Steam ID của chủ server: không bị giới hạn thời gian chờ / số lượt (để thử tính năng)
+    if (!/^7656119\d{10}$/.test(sid)) return [{ ok: false, message: 'Steam ID sai.' }, 400];
+    k.owners = k.owners.filter((x) => x !== sid); if (a.on !== false) k.owners.push(sid);
+  }
   else if (cmd === 'config') { // chế độ miễn phí + số lượt mỗi người / ngày cho từng tính năng
     if (a.free != null) k.free = !!a.free;
     for (const f of ['grow', 'sex', 'tp']) { const n = Math.floor(Number(a.lim && a.lim[f])); if (isFinite(n) && n >= 0 && n <= 1000) k.lim[f] = n; }
@@ -213,6 +217,14 @@ async function actionResult(env, id) { // chờ game xử lý lệnh (tối đa 
 async function paid(env, sid, key, what, action, body, gap, fee) {
   fee = fee || GROW_FEE; gap = gap || 30e3;
   const S = await getSec(env);
+  if (S.owners.includes(sid)) { // CHỦ SERVER: không chờ, không giới hạn lượt, không thu phí
+    const r1 = await api(env, 'POST', '/actions/' + action, Object.assign({ steam_id: sid, reason: 'VNUT Auto Nuôi · ' + what + ' (chủ server)' }, body));
+    if (r1.status >= 300) return [{ ok: false, message: errMsg(r1) }, 502];
+    const res1 = await actionResult(env, r1.data && r1.data.id);
+    if (res1.startsWith('fail')) return [{ ok: false, message: res1.slice(5) }, 502];
+    await paidAdd(env, sid, { k: key, w: what + ' (chủ)', f: 0, r: res1 });
+    return [{ ok: true, fee: 0, free: true, owner: true, state: res1, action: r1.data && r1.data.id }, 200];
+  }
   if (S.free) { // MIỄN PHÍ (Synstack chưa cho trừ điểm qua API) — giới hạn số lượt / người / ngày do chủ server đặt
     const kw0 = await kvWait(env, key + ':' + sid, gap);
     if (kw0) return [{ ok: false, code: 'too_soon', retry_in: kw0, message: 'Thử lại sau ' + kw0 + ' giây.' }, 429];
@@ -246,8 +258,8 @@ async function paid(env, sid, key, what, action, body, gap, fee) {
 }
 // Phí / lượt còn lại của các tính năng trả phí (cho app hiển thị)
 async function info(env, pl) {
-  const S = await getSec(env), sid = String(pl.s), fees = { grow: GROW_FEE, sex: GROW_FEE, tp: TP_FEE }, out = { ok: true, free: S.free, f: {} };
-  for (const k of ['grow', 'sex', 'tp']) out.f[k] = S.free ? { fee: 0, max: Number(S.lim[k]) || 0, left: Math.max(0, (Number(S.lim[k]) || 0) - (await usedToday(env, k, sid))) } : { fee: fees[k] };
+  const S = await getSec(env), sid = String(pl.s), fees = { grow: GROW_FEE, sex: GROW_FEE, tp: TP_FEE }, out = { ok: true, free: S.free, owner: S.owners.includes(sid), f: {} };
+  for (const k of ['grow', 'sex', 'tp']) out.f[k] = out.owner ? { fee: 0, owner: true, max: 0, left: 9999 } : S.free ? { fee: 0, max: Number(S.lim[k]) || 0, left: Math.max(0, (Number(S.lim[k]) || 0) - (await usedToday(env, k, sid))) } : { fee: fees[k] };
   return [out, 200];
 }
 async function grow(env, pl, b) {
