@@ -139,6 +139,13 @@ async function admin(env, b) {
     const gv = tk.status < 300 ? await api(env, 'POST', '/actions/economy.points_give', { steam_id: sid, amount: 1, currency: 'points', reason: 'VNUT Trạm · cộng lại 1 sau khi thử' }) : null;
     return [{ ok: true, take: tk, give: gv }, 200];
   }
+  if (cmd === 'pos') { // chẩn đoán (chỉ đọc): vị trí theo Synstack của 1 Steam ID
+    const sid = String(a.sid || '');
+    if (!/^7656119\d{10}$/.test(sid)) return [{ ok: false, message: 'Steam ID sai.' }, 400];
+    const p1 = await api(env, 'GET', '/dino/' + sid + '/position'), p2 = await api(env, 'GET', '/map/positions');
+    const mine = p2.data && (p2.data.data || p2.data.positions || p2.data);
+    return [{ ok: true, pos: p1, map: { status: p2.status, sample: Array.isArray(mine) ? mine.filter((x) => String(x.steam_id || x.sid || '') === sid).concat(mine.slice(0, 2)) : p2.data } }, 200];
+  }
   if (cmd === 'diag') { // chẩn đoán (chỉ đọc): ví + loại tiền của 1 Steam ID theo API Synstack
     const sid = String(a.sid || '');
     if (!/^7656119\d{10}$/.test(sid)) return [{ ok: false, message: 'Steam ID sai.' }, 400];
