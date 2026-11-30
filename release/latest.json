@@ -1,8 +1,8 @@
 {
-  "version": "3.9.17",
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.17.zip",
-  "sha256": "63ece9df3dc03e0d4bd445ece7d1c181de4e2c73cca581aac7eb927598f1f24b",
-  "size": 3042702,
-  "notes": "Làm đầy dinh dưỡng: báo rõ lý do web chưa cho làm (đang hồi chiêu bao lâu, chưa liên kết Discord, thiếu điểm, hết lượt hôm nay...) và chờ đúng thời gian rồi mới thử lại.",
-  "sig": "sxKNMzah9Tb6Xn39gtwxdxpOAjkOTZD-H3JSfrflIaWB6qrnXJACoqcb-x1z-wG1mCM4TZDCVP7GfZxA-ophrg"
+  "version": "3.9.18",
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.18.zip",
+  "sha256": "b766ddc54b817807e237f6d6b9dd8246f6c952ebbddf528d513c20e8e6148a8d",
+  "size": 3044754,
+  "notes": "Sắp xếp lại tab Cấp quyền gọn gàng: Trạm hỗ trợ dạng công tắc, khung tạo mã gọn, danh sách mã đã cấp với nút biểu tượng.",
+  "sig": "JcH8twnJv3eUGcxDxRsZsSn-Wsq6pLRYSuc06sL-j_a5O9nw7G7LPfII97SEbXeWRwz3D-4I7tocf259Gh0oyw"
 }
