@@ -68,12 +68,13 @@ async function getSec(env) {
   if (secCache && Date.now() - secAt < 30e3) return secCache;
   let k = {};
   if (env.KV) { try { k = (await env.KV.get('sec', 'json')) || {}; } catch (e) {} }
-  secCache = { paused: !!k.paused || env.PAUSED === '1', ban: [...new Set([...(k.ban || []), ...listOf(env.BANNED)])], rev: [...new Set([...(k.rev || []), ...listOf(env.REVOKED)])], kv: !!env.KV, kban: k.ban || [], krev: k.rev || [], kpaused: !!k.paused };
+  const lim = Object.assign({ grow: 2, sex: 2, tp: 5 }, k.lim || {});
+  secCache = { free: k.free !== false, lim, paused: !!k.paused || env.PAUSED === '1', ban: [...new Set([...(k.ban || []), ...listOf(env.BANNED)])], rev: [...new Set([...(k.rev || []), ...listOf(env.REVOKED)])], kv: !!env.KV, kban: k.ban || [], krev: k.rev || [], kpaused: !!k.paused };
   secAt = Date.now();
   return secCache;
 }
 async function putSec(env, k) {
-  await env.KV.put('sec', JSON.stringify({ paused: !!k.paused, ban: k.ban || [], rev: k.rev || [] }));
+  await env.KV.put('sec', JSON.stringify({ paused: !!k.paused, ban: k.ban || [], rev: k.rev || [], free: k.free !== false, lim: k.lim || {} }));
   secCache = null;
 }
 const dayKey = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10); // ngày theo giờ Việt Nam
@@ -91,6 +92,16 @@ async function paidAdd(env, sid, entry) {
     log.unshift(Object.assign({ t: Math.floor(Date.now() / 1000), s: sid }, entry));
     await env.KV.put('log', JSON.stringify(log.slice(0, 150)));
   } catch (e) {}
+}
+// Lượt dùng miễn phí mỗi người / ngày cho từng tính năng
+async function usedToday(env, key, sid) {
+  const k = 'u:' + key + ':' + sid + ':' + dayKey();
+  if (!env.KV) return last.get(k) || 0;
+  return Number(await env.KV.get(k)) || 0;
+}
+async function useAdd(env, key, sid) {
+  const k = 'u:' + key + ':' + sid + ':' + dayKey(); last.set(k, (last.get(k) || 0) + 1);
+  if (env.KV) { try { await env.KV.put(k, String((Number(await env.KV.get(k)) || 0) + 1), { expirationTtl: 2 * 86400 }); } catch (e) {} }
 }
 // Thời gian chờ bền (qua mọi máy chủ Cloudflare) cho lệnh trả phí
 async function kvWait(env, key, ms) {
@@ -118,7 +129,7 @@ async function admin(env, b) {
   const bad = await verifyAdmin(env, b);
   if (bad) return [{ ok: false, code: 'bad_sig', message: bad }, 403];
   const cmd = String(b.cmd || ''), a = b.a || {}, S = await getSec(env);
-  const status = async () => ({ ok: true, kv: !!env.KV, paused: S.paused, ban: S.ban, rev: S.rev, envBan: listOf(env.BANNED), day_max: PAID_DAY_MAX,
+  const status = async () => ({ ok: true, kv: !!env.KV, paused: S.paused, free: S.free, lim: S.lim, ban: S.ban, rev: S.rev, envBan: listOf(env.BANNED), day_max: PAID_DAY_MAX,
     log: env.KV ? ((await env.KV.get('log', 'json')) || []).slice(0, 60) : [] });
   if (cmd === 'status') return [await status(), 200];
   if (cmd === 'ptest') { // thử trừ 1 rồi cộng lại 1 (chủ server cho phép) — trả nguyên văn phản hồi Synstack
@@ -135,9 +146,13 @@ async function admin(env, b) {
     return [{ ok: true, wallet: { status: w.status, data: w.data }, currencies: { status: c.status, data: c.data } }, 200];
   }
   if (!env.KV) return [{ ok: false, code: 'no_kv', message: 'Trạm chưa có bộ nhớ KV — chưa lưu được thay đổi.' }, 409];
-  const k = { paused: S.kpaused, ban: S.kban.slice(), rev: S.krev.slice() };
+  const k = { paused: S.kpaused, ban: S.kban.slice(), rev: S.krev.slice(), free: S.free, lim: Object.assign({}, S.lim) };
   const sid = String(a.sid || '');
   if (cmd === 'pause') k.paused = !!a.on;
+  else if (cmd === 'config') { // chế độ miễn phí + số lượt mỗi người / ngày cho từng tính năng
+    if (a.free != null) k.free = !!a.free;
+    for (const f of ['grow', 'sex', 'tp']) { const n = Math.floor(Number(a.lim && a.lim[f])); if (isFinite(n) && n >= 0 && n <= 1000) k.lim[f] = n; }
+  }
   else if (cmd === 'ban') {
     if (!/^7656119\d{10}$/.test(sid)) return [{ ok: false, message: 'Steam ID sai.' }, 400];
     k.ban = k.ban.filter((x) => x !== sid); if (a.on) k.ban.push(sid);
@@ -147,7 +162,7 @@ async function admin(env, b) {
   } else return [{ ok: false, message: 'Lệnh không có.' }, 400];
   await putSec(env, k);
   secCache = null;
-  return [Object.assign(await (async () => { const S2 = await getSec(env); return { ok: true, kv: true, paused: S2.paused, ban: S2.ban, rev: S2.rev }; })()), 200];
+  return [Object.assign(await (async () => { const S2 = await getSec(env); return { ok: true, kv: true, paused: S2.paused, ban: S2.ban, rev: S2.rev, free: S2.free, lim: S2.lim }; })()), 200];
 }
 /* =============================================== */
 
@@ -197,6 +212,22 @@ async function actionResult(env, id) { // chờ game xử lý lệnh (tối đa 
 // Lệnh trả phí: trừ GROW_FEE điểm → gửi lệnh → chờ game → game từ chối thì hoàn
 async function paid(env, sid, key, what, action, body, gap, fee) {
   fee = fee || GROW_FEE; gap = gap || 30e3;
+  const S = await getSec(env);
+  if (S.free) { // MIỄN PHÍ (Synstack chưa cho trừ điểm qua API) — giới hạn số lượt / người / ngày do chủ server đặt
+    const kw0 = await kvWait(env, key + ':' + sid, gap);
+    if (kw0) return [{ ok: false, code: 'too_soon', retry_in: kw0, message: 'Thử lại sau ' + kw0 + ' giây.' }, 429];
+    const max = Number(S.lim[key]) || 0, used = await usedToday(env, key, sid);
+    if (used >= max) return [{ ok: false, code: 'day_limit', message: max ? 'Hôm nay bạn đã dùng hết ' + max + ' lượt — mai thử lại.' : 'Chủ server đang tắt tính năng này.' }, 429];
+    const w0 = throttle(key + ':' + sid, gap);
+    if (w0) return [{ ok: false, code: 'too_soon', retry_in: w0, message: 'Thử lại sau ' + w0 + ' giây.' }, 429];
+    const r0 = await api(env, 'POST', '/actions/' + action, Object.assign({ steam_id: sid, reason: 'VNUT Auto Nuôi · ' + what + ' (miễn phí)' }, body));
+    if (r0.status >= 300) { last.delete(key + ':' + sid); return [{ ok: false, message: errMsg(r0) }, 502]; }
+    const res0 = await actionResult(env, r0.data && r0.data.id);
+    if (res0.startsWith('fail')) { last.delete(key + ':' + sid); return [{ ok: false, message: res0.slice(5) }, 502]; }
+    await useAdd(env, key, sid); await kvMark(env, key + ':' + sid, gap);
+    await paidAdd(env, sid, { k: key, w: what, f: 0, r: res0 });
+    return [{ ok: true, fee: 0, free: true, left: Math.max(0, max - used - 1), state: res0, action: r0.data && r0.data.id }, 200];
+  }
   const kw = await kvWait(env, key + ':' + sid, gap);
   if (kw) return [{ ok: false, code: 'too_soon', retry_in: kw, message: 'Thử lại sau ' + kw + ' giây.' }, 429];
   if ((await paidCount(env, sid)) >= PAID_DAY_MAX) return [{ ok: false, code: 'day_limit', message: 'Hôm nay bạn đã dùng đủ ' + PAID_DAY_MAX + ' lệnh trả phí — mai thử lại.' }, 429];
@@ -212,6 +243,12 @@ async function paid(env, sid, key, what, action, body, gap, fee) {
   await kvMark(env, key + ':' + sid, gap);
   await paidAdd(env, sid, { k: key, w: what, f: fee, r: res });
   return [{ ok: true, fee: fee, state: res, action: r.data && r.data.id }, 200];
+}
+// Phí / lượt còn lại của các tính năng trả phí (cho app hiển thị)
+async function info(env, pl) {
+  const S = await getSec(env), sid = String(pl.s), fees = { grow: GROW_FEE, sex: GROW_FEE, tp: TP_FEE }, out = { ok: true, free: S.free, f: {} };
+  for (const k of ['grow', 'sex', 'tp']) out.f[k] = S.free ? { fee: 0, max: Number(S.lim[k]) || 0, left: Math.max(0, (Number(S.lim[k]) || 0) - (await usedToday(env, k, sid))) } : { fee: fees[k] };
+  return [out, 200];
 }
 async function grow(env, pl, b) {
   const g = Math.round(Number(b.growth));
@@ -332,7 +369,7 @@ export default {
     const url = new URL(req.url), origin = req.headers.get('Origin') || '';
     if (req.method === 'OPTIONS') return new Response(null, { status: ALLOW_ORIGINS.includes(origin) ? 204 : 403, headers: cors(origin) });
     if (url.pathname === '/v1/ping') return out({ ok: true, v: V, ready: !!env.SQM_KEY }, 200, origin);
-    if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage|care|grow|sex|tp|zones|admin)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
+    if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage|care|grow|sex|tp|zones|info|admin)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
     // 1) Chỉ nhận yêu cầu gửi từ trang vietnamultra.com (app chạy trên trang này)
     if (!ALLOW_ORIGINS.includes(origin)) return out({ ok: false, code: 'bad_origin', message: 'Nguồn gửi không được phép.' }, 403, origin);
     // 2) Giới hạn tần suất theo IP
@@ -352,7 +389,7 @@ export default {
     if (S.rev.includes(String(pl.s) + ':' + Number(pl.i))) return out({ ok: false, code: 'bad_code', message: 'Mã kích hoạt này đã bị thu hồi.' }, 403, origin);
     if (S.paused) return out({ ok: false, code: 'paused', message: 'Trạm đang tạm dừng (chủ server bảo trì).' }, 503, origin);
     try {
-      const [res, st] = url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/tp' ? await teleport(env, pl, b) : url.pathname === '/v1/zones' ? [{ ok: true, fee: TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
+      const [res, st] = url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/tp' ? await teleport(env, pl, b) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
       return out(res, st, origin);
     } catch (e) {
       return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin);
