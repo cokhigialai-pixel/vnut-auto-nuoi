@@ -1,8 +1,8 @@
 {
-  "version": "3.9.14",
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.14.zip",
-  "sha256": "09ad2377235a0a19f6c99ef6e1736295690096e07b4db9053a2770e0cce0484b",
-  "size": 3041058,
-  "notes": "Lưu nhiều tài khoản và chuyển tài khoản ngay trong app. Đổi chữ 'Đang lấy dữ liệu khủng long'. Mở thêm app thứ 2 trên cùng máy. Cập nhật tự động lấy từ kho GitHub (dự phòng nhiều đường tải).",
-  "sig": "-MoSqWzaHcdyt9U039HesDtUBvokn5Bpx3DKehgouoKRGNz9bOigj3D3uav1TWMPGSjggu4MihAjRjb_2bT_TA"
+  "version": "3.9.15",
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.15.zip",
+  "sha256": "ea5cb5649c3d2d0b47a61f6bc0bce5c0aaedf21be42defeaf5e3653a05349bd2",
+  "size": 3041794,
+  "notes": "Khoá chủ chỉ áp dụng cho tài khoản Steam của chủ server: đăng nhập tài khoản khác trên cùng máy sẽ dùng như người chơi thường (không còn tab Cấp quyền, không được miễn khoá combat, cần mã kích hoạt).",
+  "sig": "1hrZEOjyVBiHKUjTyL1wt0Ev-wf6Hqy2wVCG26qVM6r-VEL2HaIeUVJP4BQsn-UBsFcqlSjjpGwd0xNlk9ubLQ"
 }
