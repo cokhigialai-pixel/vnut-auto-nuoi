@@ -3,6 +3,7 @@
 // rồi dùng API chính thức của Synstack (khoá API lưu ở secret SQM_KEY) để làm thay cho đúng Steam ID trong mã.
 //   GET  /v1/ping                                   → { ok, v }
 //   POST /v1/feed { code, hunger, thirst }           → làm đầy Đói / Khát của khủng long đang chơi
+//   POST /v1/care { code, what: stamina|heal }       → hồi thể lực / chữa lành (gãy xương)
 //   POST /v1/mutlive { code, own[4] }               → điền đột biến vào ô trống của con đang chơi (null = giữ)
 //   POST /v1/mut  { code, dino_id, species, growth, plan[] } → điền đột biến vào ô trống của con trong Kho
 // Không lưu gì ngoài bộ nhớ tạm (chống gửi dồn).
@@ -69,6 +70,19 @@ async function feed(env, pl, b) {
   if (wantT) body.thirst = 100;
   const r = await api(env, 'POST', '/actions/dino.vitals', body);
   if (r.status >= 300) { last.delete('feed:' + sid); return [{ ok: false, message: errMsg(r) }, 502]; }
+  return [{ ok: true, state: r.data && r.data.state, action: r.data && r.data.id }, 200];
+}
+
+// Hồi thể lực / chữa lành (gãy xương) cho con đang chơi
+async function care(env, pl, b) {
+  const sid = String(pl.s), what = String(b.what || '');
+  if (what !== 'stamina' && what !== 'heal') return [{ ok: false, message: 'Không có.' }, 400];
+  const wait = throttle(what + ':' + sid, what === 'heal' ? 60e3 : 30e3);
+  if (wait) return [{ ok: false, code: 'too_soon', retry_in: wait, message: 'Thử lại sau ' + wait + ' giây.' }, 429];
+  const r = what === 'heal'
+    ? await api(env, 'POST', '/actions/dino.heal', { steam_id: sid, reason: 'VNUT Auto Nuôi · chữa lành' })
+    : await api(env, 'POST', '/actions/dino.vitals', { steam_id: sid, stamina: 100, reason: 'VNUT Auto Nuôi · hồi thể lực' });
+  if (r.status >= 300) { last.delete(what + ':' + sid); return [{ ok: false, message: errMsg(r) }, 502]; }
   return [{ ok: true, state: r.data && r.data.state, action: r.data && r.data.id }, 200];
 }
 
@@ -139,14 +153,14 @@ export default {
     const url = new URL(req.url), origin = req.headers.get('Origin') || '*';
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(origin) });
     if (url.pathname === '/v1/ping') return out({ ok: true, v: V, ready: !!env.SQM_KEY }, 200, origin);
-    if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
+    if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage|care)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
     if (!env.SQM_KEY) return out({ ok: false, code: 'no_key', message: 'Trạm chưa được cài khoá API.' }, 503, origin);
     let b = {};
     try { b = await req.json(); } catch (e) { return out({ ok: false, message: 'Sai dữ liệu.' }, 400, origin); }
     const pl = await verifyCode(b.code);
     if (!pl) return out({ ok: false, code: 'bad_code', message: 'Mã kích hoạt không hợp lệ hoặc đã hết hạn.' }, 403, origin);
     try {
-      const [res, st] = url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : await mut(env, pl, b);
+      const [res, st] = url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : await mut(env, pl, b);
       return out(res, st, origin);
     } catch (e) {
       return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin);
