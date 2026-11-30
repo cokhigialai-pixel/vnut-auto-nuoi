@@ -1,8 +1,8 @@
 {
-  "version": "3.9.25",
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.25.zip",
-  "sha256": "dd60de3ee74fc1c5f351b37a8225ecc6b9a5445e16f05fe7aa436bfd6f15bf0f",
-  "size": 3051962,
-  "notes": "Sửa khoá combat nhầm; thêm Hồi thể lực, Chữa gãy xương, Ngủ khi Kho đầy (giữ H)",
-  "sig": "4O6Z_fenJKZq898q09EOYoZ40L3qHSNKUBp77lokw-8Npa82XTqahNFuzcYK3r-x2zj47tS6NW-oV-04AxSZqg"
+  "version": "3.9.26",
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.26.zip",
+  "sha256": "025bacfa1403b0c4a3af1ac77866ae2bca94ba005f4bf9b824afee9c449c60bc",
+  "size": 3051902,
+  "notes": "Thu gọn phần chỉ số sinh tồn & dinh dưỡng để thấy hết các mục bên dưới",
+  "sig": "eF8J4ZAi4V9kvHQPCvykxwpxTelbZ2esJfhJhEEqKHOKTWJZZftJZio2MNnMrOUJ7MSZN_SpPnoCDDbtWopPmg"
 }
