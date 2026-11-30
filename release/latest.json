@@ -1,8 +1,8 @@
 {
-  "version": "3.9.19",
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.19.zip",
-  "sha256": "10e070ec9d3b8377da3c39097c2b6098c3717b3e5a77a34c42b4caf3fa4ed524",
-  "size": 3044861,
-  "notes": "Chân app gọn hơn: bỏ dòng cảnh báo màu đỏ, dòng tác giả màu vàng nằm bên phải cạnh số phiên bản.",
-  "sig": "mfd020k18QcL9B_VyfVyP64ekz5HZMn9wZjPwDg-yaMaMYH2GTj0VpY0kSpdT5TiRmdGoLxWPapUnaoRuXDy-g"
+  "version": "3.9.20",
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.20.zip",
+  "sha256": "6a9e3ed7c312fa2d682233bb57edc5871048453f053b0ad846c416a5e233e9a3",
+  "size": 3044822,
+  "notes": "Dòng tác giả ở chân app chuyển sang bên trái; số phiên bản vẫn ở góc phải.",
+  "sig": "36PM-MbqRggEbxI49SSzaZs9uqegmABfr8-L0vavduHe56AFjltuMBNr6HJs8g7-S93oZIlqyBrqzI0vMqbUwA"
 }
