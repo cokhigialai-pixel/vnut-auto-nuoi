@@ -1,8 +1,8 @@
 {
-  "version": "3.9.33",
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.33.zip",
-  "sha256": "f1149ef7de25ca599d9291103f9c0959a0e585589e7e9feb498693be7d3fd967",
-  "size": 3124266,
-  "notes": "Dịch chuyển: chọn khu vực trên bản đồ (chấm đỏ), phí 30 Ultra/lần",
-  "sig": "PgSIgLFgPQOS0iPm5cgBrzi-E_YhV_BiOU3xgtOqg-vXlBTKSQPeySvWnwMxVDfBZN9GtWHI1q6sQI5tazzBPw"
+  "version": "3.9.34",
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.34.zip",
+  "sha256": "83c4f1ac0b8fc808d8f2afdc0d00ce6e99cfcf26dfd1dd30636ff11ef0d720aa",
+  "size": 3126145,
+  "notes": "Bảo mật Trạm 24/7: tạm dừng trạm, khoá Steam ID, thu hồi mã, nhật ký lệnh trả phí (tab Cấp quyền)",
+  "sig": "yap2M7CzJbT1FnEPPrYwbTASTGEWfDy6E5tRl0Rtffss1dOT5s41rSKrunwKWW07c65O2F5ETV-4vGCFT2DROQ"
 }
