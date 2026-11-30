@@ -112,10 +112,9 @@ async function grow(env, pl, b) {
   return [o, st];
 }
 // Dịch chuyển: chỉ tới các khu vực chủ server cho phép (toạ độ nằm ở trạm, người chơi chỉ gửi TÊN khu vực)
-const ZONE_NAMES = ['Highlands J Sector', 'Jungle I Sector', 'Northern Jungle', 'Northwest Ridge', 'South Plains', 'Southern Beach',
-  'Swamps', 'Swamps Center', 'Swamps East', 'West Access', 'West Rail Access'];
-// Toạ độ [x, y, z] lấy bằng "Copy Location" trong bản đồ game. Có thể ghi đè bằng biến ZONES_JSON trong Cloudflare.
-const ZONE_POS = {};
+const ZONE_NAMES = ["South Plains", "West Rail Access", "Highlands", "Cầu Delta", "Đầm Lầy Phía Nam", "Hồ Con Vịt", "Eastern Jungle", "North Plains", "Water Access", "Forks Plains"];
+// Toạ độ [x, y, z] chủ server lấy trong game (Copy Location). Có thể ghi đè bằng biến ZONES_JSON trong Cloudflare.
+const ZONE_POS = {"South Plains": [379177.324, -215374.905, 20750.213], "West Rail Access": [32366.831, -297641.258, 25990.359], "Highlands": [-146829.265, -83712.315, 42236.607], "Cầu Delta": [-47101.978, 189734.036, 22561.624], "Đầm Lầy Phía Nam": [360969.636, 128855.225, 20516.137], "Hồ Con Vịt": [-169021.43, 235310.452, 23260.009], "Eastern Jungle": [-149152.901, 436389.618, 26569.717], "North Plains": [-344696.828, 331319.993, 42132.02], "Water Access": [-244820.859, 82191.713, 28394.303], "Forks Plains": [-93469.717, 226590.845, 20536.29]};
 function zones(env) {
   let extra = {};
   try { if (env.ZONES_JSON) extra = JSON.parse(env.ZONES_JSON) || {}; } catch (e) {}
