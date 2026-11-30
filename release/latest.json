@@ -1,8 +1,8 @@
 {
-  "version": "3.9.18",
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.18.zip",
-  "sha256": "b766ddc54b817807e237f6d6b9dd8246f6c952ebbddf528d513c20e8e6148a8d",
-  "size": 3044754,
-  "notes": "Sắp xếp lại tab Cấp quyền gọn gàng: Trạm hỗ trợ dạng công tắc, khung tạo mã gọn, danh sách mã đã cấp với nút biểu tượng.",
-  "sig": "JcH8twnJv3eUGcxDxRsZsSn-Wsq6pLRYSuc06sL-j_a5O9nw7G7LPfII97SEbXeWRwz3D-4I7tocf259Gh0oyw"
+  "version": "3.9.19",
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.19.zip",
+  "sha256": "10e070ec9d3b8377da3c39097c2b6098c3717b3e5a77a34c42b4caf3fa4ed524",
+  "size": 3044861,
+  "notes": "Chân app gọn hơn: bỏ dòng cảnh báo màu đỏ, dòng tác giả màu vàng nằm bên phải cạnh số phiên bản.",
+  "sig": "mfd020k18QcL9B_VyfVyP64ekz5HZMn9wZjPwDg-yaMaMYH2GTj0VpY0kSpdT5TiRmdGoLxWPapUnaoRuXDy-g"
 }
