@@ -1,8 +1,8 @@
 {
-  "version": "3.9.46",
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.46.zip",
-  "sha256": "c802e2898f6557ac4c433a6f41bb84e5287076c1f274b2ebd0c23a956574d1ef",
-  "size": 3135569,
-  "notes": "Thông báo chỉ còn chữ; khủng long đầu bảng chạy về phía tên loài",
-  "sig": "ogWXimbUj4e-_27rIM9ao2v87iFD2GWzZVvP98sLqGOx-euDADaInABN_UisDSYqYefPVQ6tzbX2kPg6YmO_8A"
+  "version": "3.9.47",
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.47.zip",
+  "sha256": "5a7ba5232d0c765abb2bb899fa18a62611d6131f03025b21042bd0adaa39791c",
+  "size": 3135649,
+  "notes": "Sửa lỗi không hiện hoạt ảnh khủng long trong app",
+  "sig": "DNI52mZ0-bc2G9qgEUKvfMzyKUnsJz_Ioxi5zotoocfsYO-B3BmvUqB8OKBJleyslWFz0Ul9rXle9x4uyBoY3w"
 }
