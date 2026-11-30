@@ -1,8 +1,8 @@
 {
-  "version": "3.9.38",
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.38.zip",
-  "sha256": "674935202fdc1f148c92cdbf414cde998444d5bf22399ab94752a776e22b3fbb",
-  "size": 3127460,
-  "notes": "Công cụ gọn còn 4 nút (Tạm dừng tăng trưởng, % Trưởng thành, Đổi giới tính, Dịch chuyển); chữ cuối app màu trắng",
-  "sig": "7GvlIKto3EfgcXj1gevq2GH4ra012BfZvfrayUrTvMR2yjMq67pQZ96wmrWtidkfJAv1q7tSDEjgnDb1CQZhWA"
+  "version": "3.9.39",
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.39.zip",
+  "sha256": "8928b283861bf28bded3740fedfb69842aaa177304477160c1df4f48aa084639",
+  "size": 3132252,
+  "notes": "Nhấn F4 ẩn app → hiện biểu tượng ở khay hệ thống, bấm vào để mở lại",
+  "sig": "RvA0KezGcmzYS4LE7l93Y_i369zd7HV1RXyXfnN2uktH_kD_n63yG03hz8U8utVvq00GOoKRfw7h70SCiiAyTQ"
 }
