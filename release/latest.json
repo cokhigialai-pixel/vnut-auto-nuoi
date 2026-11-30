@@ -1,8 +1,8 @@
 {
-  "version": "3.9.39",
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.39.zip",
-  "sha256": "8928b283861bf28bded3740fedfb69842aaa177304477160c1df4f48aa084639",
-  "size": 3132252,
-  "notes": "Nhấn F4 ẩn app → hiện biểu tượng ở khay hệ thống, bấm vào để mở lại",
-  "sig": "RvA0KezGcmzYS4LE7l93Y_i369zd7HV1RXyXfnN2uktH_kD_n63yG03hz8U8utVvq00GOoKRfw7h70SCiiAyTQ"
+  "version": "3.9.40",
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.40.zip",
+  "sha256": "9ee08e6a448992c99859e79ac0e339c35b6be5ba3f6dc686176c97926cec1d9f",
+  "size": 3131681,
+  "notes": "Lấy dữ liệu khủng long nhanh hơn (canh đúng lúc web có dữ liệu mới); chủ server không bị giới hạn lượt / thời gian chờ",
+  "sig": "rpuSwp76o8FlJBCW5L_7JahTkF-ziym4Xt0A6lUQ0-pL-cTdk-eKCMAJNkIi65eD-DxmX4_-n-C3MA0qsbE3xA"
 }
