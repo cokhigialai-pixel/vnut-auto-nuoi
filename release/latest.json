@@ -1,8 +1,8 @@
 {
-  "version": "3.9.42",
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.42.zip",
-  "sha256": "f9f2977d86510ae56871b35ab9c2a479daa9e8f9d9a16d07205f0e602b3f6eff",
-  "size": 3133211,
-  "notes": "Thông báo mới: thẻ vuông bo tròn, bung từ trên xuống giữa, 3 giây sau trôi xuống và ẩn",
-  "sig": "RqIu40ttkp0FwFvXT73_KB6cE2JaeiBmbzGpvEmCmDUE3HU8zn1ELlOoD73BwxooC4IFddbEEHrvWqMcalxhGw"
+  "version": "3.9.43",
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.43.zip",
+  "sha256": "b1b2e4269f53f809da6a17e612efde544611c24fdcd262654977cf6d3e482a85",
+  "size": 3132591,
+  "notes": "App bắt buộc chạy bằng quyền Administrator (tự hỏi UAC khi mở)",
+  "sig": "fRBI4pp9QZOeRqXSUbgReS26E-INRX0pK__J4uruReCbUbKCrtXx2S42cyid30Q75avoIdpNQnawsX6nxst-6Q"
 }
