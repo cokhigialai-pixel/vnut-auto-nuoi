@@ -278,7 +278,7 @@ async function grow(env, pl, b) {
 }
 // Dịch chuyển: chỉ tới các khu vực chủ server cho phép (toạ độ nằm ở trạm, người chơi chỉ gửi TÊN khu vực)
 const ZONE_NAMES = ["South Plains", "West Rail Access", "Highlands", "Cầu Delta", "Đầm Lầy Phía Nam", "Hồ Con Vịt", "Eastern Jungle", "North Plains", "Water Access", "Forks Plains"];
-// Toạ độ [x, y, z] chủ server lấy trong game (Copy Location). Có thể ghi đè bằng biến ZONES_JSON trong Cloudflare.
+// Toạ độ [a, b, z] chủ server lấy trong game (Copy Location). LƯU Ý: Synstack dùng x = b, y = a (đảo so với Copy Location). Có thể ghi đè bằng biến ZONES_JSON trong Cloudflare.
 const ZONE_POS = {"South Plains": [319216.169, -196441.391, 22671.884], "West Rail Access": [34083.454, -299430.794, 25749.48], "Highlands": [-144815.517, -74878.125, 41754.842], "Cầu Delta": [-45428.358, 190605.111, 22482.821], "Đầm Lầy Phía Nam": [335697.972, 162029.838, 20518.862], "Hồ Con Vịt": [-169120.045, 234289.483, 23057.563], "Eastern Jungle": [-170525.837, 439455.916, 28000.81], "North Plains": [-344277.554, 312938.691, 41516.138], "Water Access": [-241519.771, 82522.525, 28444.066], "Forks Plains": [-102225.33, 230097.971, 21071.982]};
 function zones(env) {
   let extra = {};
@@ -295,7 +295,7 @@ async function teleport(env, pl, b) {
   const z = zones(env).find((x) => x.name === String(b.zone || ''));
   if (!z) return [{ ok: false, message: 'Khu vực này không được phép dịch chuyển.' }, 400];
   if (!z.pos) return [{ ok: false, code: 'no_pos', message: 'Khu vực ' + z.name + ' chưa có toạ độ (chủ server chưa cài).' }, 409];
-  const [o, st] = await paid(env, String(pl.s), 'tp', 'dịch chuyển → ' + z.name, 'players.teleport', { x: z.pos[0], y: z.pos[1], z: z.pos[2] + 250 }, TP_GAP, TP_FEE);
+  const [o, st] = await paid(env, String(pl.s), 'tp', 'dịch chuyển → ' + z.name, 'players.teleport', { x: z.pos[1], y: z.pos[0], z: z.pos[2] + 250 }, TP_GAP, TP_FEE);
   if (o.ok) o.zone = z.name;
   return [o, st];
 }
