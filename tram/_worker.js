@@ -3,6 +3,7 @@
 // rồi dùng API chính thức của Synstack (khoá API lưu ở secret SQM_KEY) để làm thay cho đúng Steam ID trong mã.
 //   GET  /v1/ping                                   → { ok, v }
 //   POST /v1/feed { code, hunger, thirst }           → làm đầy Đói / Khát của khủng long đang chơi
+//   POST /v1/grow { code, growth }                  → sửa % trưởng thành, thu 15 Ultra (game từ chối → hoàn)
 //   POST /v1/care { code, what: stamina|heal }       → hồi thể lực / chữa lành (gãy xương)
 //   POST /v1/mutlive { code, own[4] }               → điền đột biến vào ô trống của con đang chơi (null = giữ)
 //   POST /v1/mut  { code, dino_id, species, growth, plan[] } → điền đột biến vào ô trống của con trong Kho
@@ -71,6 +72,35 @@ async function feed(env, pl, b) {
   const r = await api(env, 'POST', '/actions/dino.vitals', body);
   if (r.status >= 300) { last.delete('feed:' + sid); return [{ ok: false, message: errMsg(r) }, 502]; }
   return [{ ok: true, state: r.data && r.data.state, action: r.data && r.data.id }, 200];
+}
+
+// Sửa % trưởng thành, thu phí GROW_FEE điểm (Ultra) của chính người chơi. Game từ chối → tự hoàn điểm.
+const GROW_FEE = 15;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function actionResult(env, id) { // chờ game xử lý lệnh (tối đa ~12 giây)
+  if (!id) return 'unknown';
+  for (let i = 0; i < 6; i++) {
+    await sleep(2000);
+    const r = await api(env, 'GET', '/actions/' + encodeURIComponent(id));
+    const d = r.data && (r.data.data || r.data), st = String(d && (d.state || d.status) || '').toLowerCase();
+    if (/^(done|succeeded|success|completed|complete|ok|applied|delivered)$/.test(st)) return 'ok';
+    if (/^(failed|failure|error|rejected|refused|expired|cancel+ed|timeout|timed_out)$/.test(st)) return 'fail:' + (d.error && (d.error.message || d.error.code) || d.message || d.reason || st);
+  }
+  return 'pending';
+}
+async function grow(env, pl, b) {
+  const sid = String(pl.s), g = Math.round(Number(b.growth) * 10) / 10;
+  if (!isFinite(g) || g < 5 || g > 100) return [{ ok: false, message: '% trưởng thành phải từ 5 đến 100.' }, 400];
+  const wait = throttle('grow:' + sid, 30e3);
+  if (wait) return [{ ok: false, code: 'too_soon', retry_in: wait, message: 'Thử lại sau ' + wait + ' giây.' }, 429];
+  const take = await api(env, 'POST', '/actions/economy.points_take', { steam_id: sid, amount: GROW_FEE, reason: 'VNUT Auto Nuôi · sửa % trưởng thành → ' + g + '%' });
+  if (take.status >= 300) { last.delete('grow:' + sid); return [{ ok: false, code: 'pay_failed', message: 'Không trừ được ' + GROW_FEE + ' Ultra: ' + errMsg(take) }, 402]; }
+  const refund = (why) => api(env, 'POST', '/actions/economy.points_give', { steam_id: sid, amount: GROW_FEE, reason: 'VNUT Auto Nuôi · hoàn phí sửa % trưởng thành (' + why + ')' });
+  const r = await api(env, 'POST', '/actions/dino.growth', { steam_id: sid, growth: g, reason: 'VNUT Auto Nuôi · sửa % trưởng thành (phí ' + GROW_FEE + ' Ultra)' });
+  if (r.status >= 300) { await refund('lệnh bị từ chối'); last.delete('grow:' + sid); return [{ ok: false, refunded: true, message: errMsg(r) + ' (đã hoàn ' + GROW_FEE + ' Ultra)' }, 502]; }
+  const res = await actionResult(env, r.data && r.data.id);
+  if (res.startsWith('fail')) { await refund('game từ chối'); last.delete('grow:' + sid); return [{ ok: false, refunded: true, message: res.slice(5) + ' (đã hoàn ' + GROW_FEE + ' Ultra)' }, 502]; }
+  return [{ ok: true, growth: g, fee: GROW_FEE, state: res, action: r.data && r.data.id }, 200];
 }
 
 // Hồi thể lực / chữa lành (gãy xương) cho con đang chơi
@@ -153,14 +183,14 @@ export default {
     const url = new URL(req.url), origin = req.headers.get('Origin') || '*';
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(origin) });
     if (url.pathname === '/v1/ping') return out({ ok: true, v: V, ready: !!env.SQM_KEY }, 200, origin);
-    if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage|care)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
+    if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage|care|grow)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
     if (!env.SQM_KEY) return out({ ok: false, code: 'no_key', message: 'Trạm chưa được cài khoá API.' }, 503, origin);
     let b = {};
     try { b = await req.json(); } catch (e) { return out({ ok: false, message: 'Sai dữ liệu.' }, 400, origin); }
     const pl = await verifyCode(b.code);
     if (!pl) return out({ ok: false, code: 'bad_code', message: 'Mã kích hoạt không hợp lệ hoặc đã hết hạn.' }, 403, origin);
     try {
-      const [res, st] = url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : await mut(env, pl, b);
+      const [res, st] = url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : await mut(env, pl, b);
       return out(res, st, origin);
     } catch (e) {
       return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin);
