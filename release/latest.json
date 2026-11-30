@@ -1,8 +1,8 @@
 {
-  "version": "3.9.35",
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.35.zip",
-  "sha256": "098b0127b68d6b6e8a3e547a33c481890e910b6e4f4a787b4da735947b03f28b",
-  "size": 3126448,
-  "notes": "% Trưởng thành, Giới tính, Dịch chuyển tạm MIỄN PHÍ, chủ server tự đặt số lượt mỗi người mỗi ngày",
-  "sig": "9asccSjOjx3tLI3Fb-J-RzzRGvedh6yCEvaVG-pOCoiwUS2daB14j9-_2Au4ei0y5rniheLwJaj07VYGe6RCog"
+  "version": "3.9.36",
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.36.zip",
+  "sha256": "bd56a98605c87f63cff554bdde0a87cc38ca99250b3fff14ef61481b852448c2",
+  "size": 3128784,
+  "notes": "Tab Mã kích hoạt riêng; nhật ký lệnh trạm chuyển sang tab Nhật ký (chỉ chủ server thấy)",
+  "sig": "tlnJQ6RMQ2uWkLPzNQSq8Nqgy18A7y2nQtJb-Rq1PH7gla0FooiDfZxbgUzklCasMpxTMFCsnjQfuEdSnqCCRA"
 }
