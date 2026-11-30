@@ -1,8 +1,8 @@
 {
-  "version": "3.9.30",
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.30.zip",
-  "sha256": "91a02dd76be28937b7e7bc4857634ffc7703b6bc5ab3cc5d84e8a063f0bf067f",
-  "size": 3053308,
-  "notes": "Sửa Ngủ khi Kho đầy: đưa game lên trước chắc chắn hơn rồi mới giữ H, báo kết quả vào nhật ký",
-  "sig": "EmSy08wfcdq2xz624mf3bL-GLnbMSjrJE1eH1vqTsb16wL-PMWe5ote1CjbeyZMMO6Lj3Ue6N2zHULK8v889Mw"
+  "version": "3.9.31",
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.31.zip",
+  "sha256": "426c8ff5b2e3ae167f8eddb72990465a6f0dc4bd334d8f61081fa2cd2b405899",
+  "size": 3056140,
+  "notes": "Ngủ khi Kho đầy: thêm nút THỬ, báo lỗi rõ ràng khi Windows chặn bấm phím",
+  "sig": "kO-4Nc1d67wmaoLQJWQccgIzaMVuBVqK7v1UxS0oyJsRksHwV2qMXS0RiFNLj-O4ou-skdqw78l1FhPpzIVLww"
 }
