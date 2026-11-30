@@ -5,6 +5,8 @@
 //   POST /v1/feed { code, hunger, thirst }           → làm đầy Đói / Khát của khủng long đang chơi
 //   POST /v1/grow { code, growth }                  → sửa % trưởng thành, thu 15 Ultra (game từ chối → hoàn)
 //   POST /v1/sex { code, sex: male|female }         → đổi giới tính, thu 15 Ultra (game từ chối → hoàn)
+//   POST /v1/zones { code }                         → danh sách khu vực được dịch chuyển
+//   POST /v1/tp { code, zone }                      → dịch chuyển tới khu vực, thu 15 Ultra, chờ 5 phút/lần
 //   POST /v1/care { code, what: stamina|heal }       → hồi thể lực / chữa lành (gãy xương)
 //   POST /v1/mutlive { code, own[4] }               → điền đột biến vào ô trống của con đang chơi (null = giữ)
 //   POST /v1/mut  { code, dino_id, species, growth, plan[] } → điền đột biến vào ô trống của con trong Kho
@@ -90,8 +92,8 @@ async function actionResult(env, id) { // chờ game xử lý lệnh (tối đa 
   return 'pending';
 }
 // Lệnh trả phí: trừ GROW_FEE điểm → gửi lệnh → chờ game → game từ chối thì hoàn
-async function paid(env, sid, key, what, action, body) {
-  const wait = throttle(key + ':' + sid, 30e3);
+async function paid(env, sid, key, what, action, body, gap) {
+  const wait = throttle(key + ':' + sid, gap || 30e3);
   if (wait) return [{ ok: false, code: 'too_soon', retry_in: wait, message: 'Thử lại sau ' + wait + ' giây.' }, 429];
   const take = await api(env, 'POST', '/actions/economy.points_take', { steam_id: sid, amount: GROW_FEE, reason: 'VNUT Auto Nuôi · ' + what });
   if (take.status >= 300) { last.delete(key + ':' + sid); return [{ ok: false, code: 'pay_failed', message: 'Không trừ được ' + GROW_FEE + ' Ultra: ' + errMsg(take) }, 402]; }
@@ -103,12 +105,36 @@ async function paid(env, sid, key, what, action, body) {
   return [{ ok: true, fee: GROW_FEE, state: res, action: r.data && r.data.id }, 200];
 }
 async function grow(env, pl, b) {
-  const g = Math.round(Number(b.growth) * 10) / 10;
+  const g = Math.round(Number(b.growth));
   if (!isFinite(g) || g < 5 || g > 100) return [{ ok: false, message: '% trưởng thành phải từ 5 đến 100.' }, 400];
   const [o, st] = await paid(env, String(pl.s), 'grow', 'sửa % trưởng thành → ' + g + '%', 'dino.growth', { growth: g });
   if (o.ok) o.growth = g;
   return [o, st];
 }
+// Dịch chuyển: chỉ tới các khu vực chủ server cho phép (toạ độ nằm ở trạm, người chơi chỉ gửi TÊN khu vực)
+const ZONE_NAMES = ['Highlands J Sector', 'Jungle I Sector', 'Northern Jungle', 'Northwest Ridge', 'South Plains', 'Southern Beach',
+  'Swamps', 'Swamps Center', 'Swamps East', 'West Access', 'West Rail Access'];
+// Toạ độ [x, y, z] lấy bằng "Copy Location" trong bản đồ game. Có thể ghi đè bằng biến ZONES_JSON trong Cloudflare.
+const ZONE_POS = {};
+function zones(env) {
+  let extra = {};
+  try { if (env.ZONES_JSON) extra = JSON.parse(env.ZONES_JSON) || {}; } catch (e) {}
+  return ZONE_NAMES.map((n) => {
+    const p = extra[n] || ZONE_POS[n];
+    const ok = Array.isArray(p) && p.length === 3 && p.every((v) => typeof v === 'number' && isFinite(v));
+    return { name: n, pos: ok ? p : null };
+  });
+}
+const TP_GAP = 300e3; // 5 phút giữa 2 lần dịch chuyển
+async function teleport(env, pl, b) {
+  const z = zones(env).find((x) => x.name === String(b.zone || ''));
+  if (!z) return [{ ok: false, message: 'Khu vực này không được phép dịch chuyển.' }, 400];
+  if (!z.pos) return [{ ok: false, code: 'no_pos', message: 'Khu vực ' + z.name + ' chưa có toạ độ (chủ server chưa cài).' }, 409];
+  const [o, st] = await paid(env, String(pl.s), 'tp', 'dịch chuyển → ' + z.name, 'players.teleport', { x: z.pos[0], y: z.pos[1], z: z.pos[2] + 250 }, TP_GAP);
+  if (o.ok) o.zone = z.name;
+  return [o, st];
+}
+
 async function sex(env, pl, b) {
   const x = String(b.sex || '').toLowerCase();
   if (x !== 'male' && x !== 'female') return [{ ok: false, message: 'Giới tính không hợp lệ.' }, 400];
@@ -197,14 +223,14 @@ export default {
     const url = new URL(req.url), origin = req.headers.get('Origin') || '*';
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(origin) });
     if (url.pathname === '/v1/ping') return out({ ok: true, v: V, ready: !!env.SQM_KEY }, 200, origin);
-    if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage|care|grow|sex)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
+    if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage|care|grow|sex|tp|zones)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
     if (!env.SQM_KEY) return out({ ok: false, code: 'no_key', message: 'Trạm chưa được cài khoá API.' }, 503, origin);
     let b = {};
     try { b = await req.json(); } catch (e) { return out({ ok: false, message: 'Sai dữ liệu.' }, 400, origin); }
     const pl = await verifyCode(b.code);
     if (!pl) return out({ ok: false, code: 'bad_code', message: 'Mã kích hoạt không hợp lệ hoặc đã hết hạn.' }, 403, origin);
     try {
-      const [res, st] = url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : await mut(env, pl, b);
+      const [res, st] = url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/tp' ? await teleport(env, pl, b) : url.pathname === '/v1/zones' ? [{ ok: true, fee: GROW_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos })) }, 200] : await mut(env, pl, b);
       return out(res, st, origin);
     } catch (e) {
       return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin);
