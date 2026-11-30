@@ -1,8 +1,8 @@
 {
-  "version": "3.9.31",
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.31.zip",
-  "sha256": "426c8ff5b2e3ae167f8eddb72990465a6f0dc4bd334d8f61081fa2cd2b405899",
-  "size": 3056140,
-  "notes": "Ngủ khi Kho đầy: thêm nút THỬ, báo lỗi rõ ràng khi Windows chặn bấm phím",
-  "sig": "kO-4Nc1d67wmaoLQJWQccgIzaMVuBVqK7v1UxS0oyJsRksHwV2qMXS0RiFNLj-O4ou-skdqw78l1FhPpzIVLww"
+  "version": "3.9.32",
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.32.zip",
+  "sha256": "17fa50e4c046be230e411064b1da765cd799e04edbce1f3e0437bc11b8a62f4a",
+  "size": 3056800,
+  "notes": "Thêm Sửa % trưởng thành, Đổi giới tính, Dịch chuyển (15 Ultra/lần); bỏ 3 nút Hồi máu/Ăn uống/Dinh dưỡng ở Công cụ",
+  "sig": "Ek1ERPmcGH2g9mZKACBW_bw1UtsOodf4er_8n7Alg3umM_32UuU2qOkrr175X09QppJlpOY5iX31NZ_d86Uveg"
 }
