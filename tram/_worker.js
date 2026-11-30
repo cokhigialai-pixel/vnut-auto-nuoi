@@ -71,6 +71,15 @@ async function feed(env, pl, b) {
   return [{ ok: true, state: r.data && r.data.state, action: r.data && r.data.id }, 200];
 }
 
+async function garage(env, pl) {
+  const wait = throttle('gar:' + pl.s, 10e3);
+  if (wait) return [{ ok: false, code: 'too_soon', retry_in: wait }, 429];
+  const g = await api(env, 'GET', '/garage/' + String(pl.s));
+  if (g.status >= 300) return [{ ok: false, message: errMsg(g) }, 502];
+  const rows = ((g.data && g.data.data) || []).map((x) => ({ dino_id: x.dino_id, species: x.species, growth_percent: x.growth_percent, mutations: ownOf(x.mutations) }));
+  return [{ ok: true, rows }, 200];
+}
+
 async function mut(env, pl, b) {
   const sid = String(pl.s);
   const plan = (Array.isArray(b.plan) ? b.plan : []).map(nameOf).filter(Boolean).slice(0, 4);
@@ -86,10 +95,11 @@ async function mut(env, pl, b) {
     cursor = g.data && g.data.next_cursor;
     if (!cursor) break;
   }
-  const sp = String(b.species || '').toLowerCase().replace(/^bp_|_c$/g, ''), gr = Number(b.growth);
+  const pct = (v) => { v = Number(v); return !isFinite(v) ? NaN : v <= 1.0001 ? v * 100 : v; };
+  const sp = String(b.species || '').toLowerCase().replace(/^bp_|_c$/g, ''), gr = pct(b.growth);
   let row = rows.find((x) => x && b.dino_id && String(x.dino_id) === String(b.dino_id));
   if (!row) {
-    const near = rows.filter((x) => x && String(x.species || '').toLowerCase().replace(/^bp_|_c$/g, '') === sp && (!isFinite(gr) || Math.abs(Number(x.growth_percent) - gr) <= 1.5));
+    const near = rows.filter((x) => x && String(x.species || '').toLowerCase().replace(/^bp_|_c$/g, '') === sp && (!isFinite(gr) || Math.abs(pct(x.growth_percent) - gr) <= 1.5));
     near.sort((a, c) => ownOf(a.mutations).filter(Boolean).length - ownOf(c.mutations).filter(Boolean).length);
     row = near[0];
   }
@@ -114,14 +124,14 @@ export default {
     const url = new URL(req.url), origin = req.headers.get('Origin') || '*';
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(origin) });
     if (url.pathname === '/v1/ping') return out({ ok: true, v: V, ready: !!env.SQM_KEY }, 200, origin);
-    if (req.method !== 'POST' || !/^\/v1\/(feed|mut)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
+    if (req.method !== 'POST' || !/^\/v1\/(feed|mut|garage)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
     if (!env.SQM_KEY) return out({ ok: false, code: 'no_key', message: 'Trạm chưa được cài khoá API.' }, 503, origin);
     let b = {};
     try { b = await req.json(); } catch (e) { return out({ ok: false, message: 'Sai dữ liệu.' }, 400, origin); }
     const pl = await verifyCode(b.code);
     if (!pl) return out({ ok: false, code: 'bad_code', message: 'Mã kích hoạt không hợp lệ hoặc đã hết hạn.' }, 403, origin);
     try {
-      const [res, st] = url.pathname === '/v1/feed' ? await feed(env, pl, b) : await mut(env, pl, b);
+      const [res, st] = url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : await mut(env, pl, b);
       return out(res, st, origin);
     } catch (e) {
       return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin);
