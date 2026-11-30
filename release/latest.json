@@ -1,8 +1,8 @@
 {
-  "version": "3.9.47",
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.47.zip",
-  "sha256": "5a7ba5232d0c765abb2bb899fa18a62611d6131f03025b21042bd0adaa39791c",
-  "size": 3135649,
-  "notes": "Sửa lỗi không hiện hoạt ảnh khủng long trong app",
-  "sig": "DNI52mZ0-bc2G9qgEUKvfMzyKUnsJz_Ioxi5zotoocfsYO-B3BmvUqB8OKBJleyslWFz0Ul9rXle9x4uyBoY3w"
+  "version": "3.9.48",
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.48.zip",
+  "sha256": "d5c53100c97488305e7ebec6ae1ea72b81f791f694f62112bc24801d3496a391",
+  "size": 3135554,
+  "notes": "Nút thu nhỏ và đóng cao bằng ô tài khoản",
+  "sig": "ZXr4XpeOtfTMoRONlGd4B5zgH3M-sKLIrLUHE3CrPYF1Hj6Rk1150P9_BdYA-GyDaNZosMl5JNyWkEJSddkDdQ"
 }
