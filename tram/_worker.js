@@ -130,7 +130,7 @@ async function admin(env, b) {
   if (bad) return [{ ok: false, code: 'bad_sig', message: bad }, 403];
   const cmd = String(b.cmd || ''), a = b.a || {}, S = await getSec(env);
   const status = async () => ({ ok: true, kv: !!env.KV, paused: S.paused, free: S.free, lim: S.lim, owners: S.owners, ban: S.ban, rev: S.rev, envBan: listOf(env.BANNED), day_max: PAID_DAY_MAX,
-    log: env.KV ? ((await env.KV.get('log', 'json')) || []).slice(0, 60) : [] });
+    log: env.KV ? ((await env.KV.get('log', 'json')) || []).slice(0, 60) : [], elog: env.KV ? ((await env.KV.get('elog', 'json')) || []).slice(0, 60) : [] });
   if (cmd === 'status') return [await status(), 200];
   if (cmd === 'ptest') { // thử trừ 1 rồi cộng lại 1 (chủ server cho phép) — trả nguyên văn phản hồi Synstack
     const sid = String(a.sid || '');
@@ -145,6 +145,11 @@ async function admin(env, b) {
     const p1 = await api(env, 'GET', '/dino/' + sid + '/position'), p2 = await api(env, 'GET', '/map/positions');
     const mine = p2.data && (p2.data.data || p2.data.positions || p2.data);
     return [{ ok: true, pos: p1, map: { status: p2.status, sample: Array.isArray(mine) ? mine.filter((x) => String(x.steam_id || x.sid || '') === sid).concat(mine.slice(0, 2)) : p2.data } }, 200];
+  }
+  if (cmd === 'act') { // chẩn đoán (chỉ đọc): kết quả cuối cùng của 1 lệnh đã gửi game
+    const id = String(a.id || '');
+    if (!/^[A-Za-z0-9_-]{4,80}$/.test(id)) return [{ ok: false, message: 'Mã lệnh sai.' }, 400];
+    return [{ ok: true, act: await api(env, 'GET', '/actions/' + encodeURIComponent(id)) }, 200];
   }
   if (cmd === 'diag') { // chẩn đoán (chỉ đọc): ví + loại tiền của 1 Steam ID theo API Synstack
     const sid = String(a.sid || '');
@@ -209,9 +214,9 @@ async function feed(env, pl, b) {
 // Sửa % trưởng thành, thu phí GROW_FEE điểm (Ultra) của chính người chơi. Game từ chối → tự hoàn điểm.
 const GROW_FEE = 15;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function actionResult(env, id) { // chờ game xử lý lệnh (tối đa ~12 giây)
+async function actionResult(env, id) { // chờ game xử lý lệnh (tối đa ~20 giây)
   if (!id) return 'unknown';
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 10; i++) {
     await sleep(2000);
     const r = await api(env, 'GET', '/actions/' + encodeURIComponent(id));
     const d = r.data && (r.data.data || r.data), st = String(d && (d.state || d.status) || '').toLowerCase();
@@ -220,8 +225,22 @@ async function actionResult(env, id) { // chờ game xử lý lệnh (tối đa 
   }
   return 'pending';
 }
-// Lệnh trả phí: trừ GROW_FEE điểm → gửi lệnh → chờ game → game từ chối thì hoàn
+// Nhật ký lỗi (chủ server xem trong trạng thái trạm): ai, tính năng gì, lỗi gì
+async function errLog(env, sid, key, what, o) {
+  if (!env.KV) return;
+  try {
+    const log = (await env.KV.get('elog', 'json')) || [];
+    log.unshift({ t: Math.floor(Date.now() / 1000), s: sid, k: key, w: what, c: o.code || '', m: String(o.message || '').slice(0, 200) });
+    await env.KV.put('elog', JSON.stringify(log.slice(0, 120)));
+  } catch (e) {}
+}
 async function paid(env, sid, key, what, action, body, gap, fee) {
+  const out = await paid0(env, sid, key, what, action, body, gap, fee);
+  if (!out[0].ok) await errLog(env, sid, key, what, out[0]);
+  return out;
+}
+// Lệnh trả phí: trừ GROW_FEE điểm → gửi lệnh → chờ game → game từ chối thì hoàn
+async function paid0(env, sid, key, what, action, body, gap, fee) {
   fee = fee || GROW_FEE; gap = gap || 30e3;
   const S = await getSec(env);
   if (S.owners.includes(sid)) { // CHỦ SERVER: không chờ, không giới hạn lượt, không thu phí
@@ -229,7 +248,7 @@ async function paid(env, sid, key, what, action, body, gap, fee) {
     if (r1.status >= 300) return [{ ok: false, message: errMsg(r1) }, 502];
     const res1 = await actionResult(env, r1.data && r1.data.id);
     if (res1.startsWith('fail')) return [{ ok: false, message: res1.slice(5) }, 502];
-    await paidAdd(env, sid, { k: key, w: what + ' (chủ)', f: 0, r: res1 });
+    await paidAdd(env, sid, { k: key, w: what + ' (chủ)', f: 0, r: res1, a: r1.data && r1.data.id });
     return [{ ok: true, fee: 0, free: true, owner: true, state: res1, action: r1.data && r1.data.id }, 200];
   }
   if (S.free) { // MIỄN PHÍ (Synstack chưa cho trừ điểm qua API) — giới hạn số lượt / người / ngày do chủ server đặt
@@ -244,7 +263,7 @@ async function paid(env, sid, key, what, action, body, gap, fee) {
     const res0 = await actionResult(env, r0.data && r0.data.id);
     if (res0.startsWith('fail')) { last.delete(key + ':' + sid); return [{ ok: false, message: res0.slice(5) }, 502]; }
     await useAdd(env, key, sid); await kvMark(env, key + ':' + sid, gap);
-    await paidAdd(env, sid, { k: key, w: what, f: 0, r: res0 });
+    await paidAdd(env, sid, { k: key, w: what, f: 0, r: res0, a: r0.data && r0.data.id });
     return [{ ok: true, fee: 0, free: true, left: Math.max(0, max - used - 1), state: res0, action: r0.data && r0.data.id }, 200];
   }
   const kw = await kvWait(env, key + ':' + sid, gap);
@@ -260,7 +279,7 @@ async function paid(env, sid, key, what, action, body, gap, fee) {
   const res = await actionResult(env, r.data && r.data.id);
   if (res.startsWith('fail')) { await refund('game từ chối'); last.delete(key + ':' + sid); return [{ ok: false, refunded: true, message: res.slice(5) + ' (đã hoàn ' + fee + ' Ultra)' }, 502]; }
   await kvMark(env, key + ':' + sid, gap);
-  await paidAdd(env, sid, { k: key, w: what, f: fee, r: res });
+  await paidAdd(env, sid, { k: key, w: what, f: fee, r: res, a: r.data && r.data.id });
   return [{ ok: true, fee: fee, state: res, action: r.data && r.data.id }, 200];
 }
 // Phí / lượt còn lại của các tính năng trả phí (cho app hiển thị)
