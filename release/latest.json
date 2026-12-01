@@ -1,8 +1,8 @@
 {
-  "version": "3.9.66",
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.66.zip",
-  "sha256": "7833888d4dabcfbacb5d549e9f009b43c1f4ad7a292e3d67f679ba0e17a4c9f8",
-  "size": 3388128,
-  "notes": "Bảng Tự cộng đột biến: viền nháy đỏ 3 lần + giọng nói nhắc khi mở",
-  "sig": "z9n5Fj8UA8BioWBLjs1ximaiyN4v1lAYBjMj9TtdwR_Pb5c4c7XcDNiAJ4xPVkf4ts4vwVi9dlwzw8uk9b26cg"
+  "version": "3.9.67",
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.67.zip",
+  "sha256": "9cd6c40e227dcf14505bea999bea01e7a9aa6eb4b25553b7269083f36c2b308d",
+  "size": 3387957,
+  "notes": "Bảng Tự cộng đột biến: nháy đỏ rõ hơn, giọng nói sau 1 giây, bỏ đoạn giải thích",
+  "sig": "EJDGGyIKlEVErWcrI_ZZR2sNipa0jeEMKmu8StBJE24a0OObSh9UiACDdX0_22epE5jwEQ3S5rkHMhvpk0er1Q"
 }
