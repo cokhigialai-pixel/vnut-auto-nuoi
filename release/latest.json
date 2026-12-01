@@ -1,8 +1,8 @@
 {
-  "version": "3.9.55",
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.55.zip",
-  "sha256": "d82993c5e05b7812d71d43cfdabb6f3a8418aa9cba043dc11f9288ffc5eeb5b0",
-  "size": 3239854,
-  "notes": "Khung trạng thái: chữ bên trái, khủng long bên phải chạy về phía chữ; mép khung mịn, khủng long nét hơn",
-  "sig": "h72fdWHEAEh2QhPT8UW-9c4P4XtKuupI981QjQkRQyqCYac5M6LhwNKoExQR2HWLQvtxKwmt6T1MRVhphr5jMw"
+  "version": "3.9.56",
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.56.zip",
+  "sha256": "47144b5c1035089207a1a1822865ab149880d30073c8874c9d33050fa0475457",
+  "size": 3241412,
+  "notes": "Tự ngủ: bấm H nằm rồi giữ H; dịch chuyển báo đúng khi game chưa xác nhận; bỏ viền màu thông báo; nhắc quyền Administrator",
+  "sig": "rO9RxBJOrKXr0Pv8mRZVsEpvYGIjkvRSsPA0HYQufJD0Dey5W2tpI5pwjD10l7z7So7trL7xZ9Ce96ImpWgS0g"
 }
