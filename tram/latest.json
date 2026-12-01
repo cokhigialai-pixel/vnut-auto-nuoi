@@ -1,8 +1,8 @@
 {
-  "version": "3.9.69",
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.69.zip",
-  "sha256": "46c7365351228f3906e2b2bfc7fa91d04f3ac531b6c5b18575d287bded25ed72",
-  "size": 3387011,
-  "notes": "Kiểm tra cập nhật qua Trạm Cloudflare trước GitHub (tránh bị GitHub giới hạn lượt)",
-  "sig": "cDGCEYkeB56liiMPQEBwXelMbXPXsjhZOo-V3C1XLi3rd-0nDKXgFZ68KJtkIRr6z117jKAkkmd90lzkFHVY5g"
+  "version": "3.9.70",
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.70.zip",
+  "sha256": "59f0ae53f7d6ac59cdc44a0cf0d9c3d89aa79ff4d316ad978bbfce46497b8249",
+  "size": 3388397,
+  "notes": "Sửa khoá combat nhầm sau khi làm đầy dinh dưỡng; đồng hồ đặt lại khi đổi con; ô đồng hồ mới; khủng long cân giữa",
+  "sig": "km-zoioE6GsLZBoPafAJ0iwraeLpL-47oz8BCL6GI-Dfc9Mx_pFLIP208XeDunH-WxWZ8-43y9MPqdqBV-53VQ"
 }
