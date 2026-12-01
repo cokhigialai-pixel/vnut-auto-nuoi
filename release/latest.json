@@ -1,8 +1,8 @@
 {
-  "version": "3.9.58",
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.58.zip",
-  "sha256": "01176ceeda81c0da1b239e0196e04e9bb8f005082162030b078813dd2bff2482",
-  "size": 3243428,
-  "notes": "Ghi nhật ký hoạt động của tool vào log.txt để chẩn đoán tự ngủ",
-  "sig": "DLL-fbAJ-V9UfvFUJ54YM3BU3PDtxLi9cAp9S3iK8rurEDUDjZ-X9M3bWa4ocKHy4f0ssxD8R5VaoirWwmkoyg"
+  "version": "3.9.59",
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.59.zip",
+  "sha256": "4320f136f4c607e58ad8d4d8b9d2afca5a17249b0890d253096e76352d03ed72",
+  "size": 3243446,
+  "notes": "Bỏ viền sáng quanh khung; thông báo tiêu Ultra màu đỏ",
+  "sig": "CkAllStaOO9_xro65kPeofiK5DM2ib0QW6QYqO6aOIjN8JuEC71gBwwOxI9PgEUs6-yW-ICgcWip4Gcx_PSx8g"
 }
