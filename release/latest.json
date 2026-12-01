@@ -1,8 +1,8 @@
 {
-  "version": "3.9.53",
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.53.zip",
-  "sha256": "6a0683054eefb1daccee4ad99e9e4fd58ef22a2d2d60a244487e0613997201e2",
-  "size": 3168786,
-  "notes": "Mọi thông báo hiện ở khung dưới đáy màn hình, không còn popup trong app; chỉ kiểm tra cập nhật lúc mở app",
-  "sig": "slrTf1Kxjj4rjMpOKDsQlmUi8P4dk8zwSYZphgxqmAkCD74IfmmjFgytuPum1NIp8hfYqUy9Z47BUgSHluBjAQ"
+  "version": "3.9.54",
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.54.zip",
+  "sha256": "df91b37d358b3dc738f9dd6bcdf0c5cafbf7fb342ecd7c2b4b04d0f3cd5e5781",
+  "size": 3234868,
+  "notes": "Khủng long chạy trong khung trạng thái; bố cục khung mới; hiệu ứng thông báo bật lên/trượt xuống; tự ngủ khi cất kho lỗi; sửa giữ H",
+  "sig": "Gr364IsS3PjSoThRHcxurL_mJc9wlKx01W8xBLWCPvZrq11MAoX_TL67GxkE0GqDDFg9ljK6xd1xexM7qxkUcw"
 }
