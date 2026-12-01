@@ -1,8 +1,8 @@
 {
-  "version": "3.9.62",
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.62.zip",
-  "sha256": "16c72bb178b75f1813ca9218cdd4e0ae747637499cbc9102f054a1fe4d713bdb",
-  "size": 3283905,
-  "notes": "Giọng nói khi bị khoá combat",
-  "sig": "C7KBuM5lII10QhZ8C4HE7DBunTV0uDs91eMmZ-Ac9dM1m3Px5AJ9OIsaX9s7JmFKkRCHHYzJ1z3LrlKhvUJ9vw"
+  "version": "3.9.63",
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.63.zip",
+  "sha256": "7ee8162259ade423a83c6535ab5f2c14e54f7850605494ee6174bf077a35c17b",
+  "size": 3313571,
+  "notes": "Giọng nói khi cất kho không thành công và chuyển sang cho ngủ",
+  "sig": "VOpAytPJrEFgCwFv8oM50Acx2AcuvewE0CXQ7pZm0Q1YroVGOQEQVNZpYXonvxqnfcpBnRAzhgH_jrEWGxivUw"
 }
