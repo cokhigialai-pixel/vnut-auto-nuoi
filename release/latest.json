@@ -1,8 +1,8 @@
 {
-  "version": "3.9.63",
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.63.zip",
-  "sha256": "7ee8162259ade423a83c6535ab5f2c14e54f7850605494ee6174bf077a35c17b",
-  "size": 3313571,
-  "notes": "Giọng nói khi cất kho không thành công và chuyển sang cho ngủ",
-  "sig": "VOpAytPJrEFgCwFv8oM50Acx2AcuvewE0CXQ7pZm0Q1YroVGOQEQVNZpYXonvxqnfcpBnRAzhgH_jrEWGxivUw"
+  "version": "3.9.64",
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.64.zip",
+  "sha256": "598a6ca22048fdb4f096908d67617737d386ea6560d29289dc7777a8c8aafcce",
+  "size": 3341822,
+  "notes": "Giọng nói chào khi mở app",
+  "sig": "k1WZCxemgE_4acDkqKQO0V51mjS0rUJCv9Vv1s3cLpVPEXHT9CBjgHCO23QpcayxuS5w7KPeRHGyRsz2ZiIw6w"
 }
