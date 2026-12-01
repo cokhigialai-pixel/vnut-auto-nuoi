@@ -1,8 +1,8 @@
 {
-  "version": "3.9.54",
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.54.zip",
-  "sha256": "df91b37d358b3dc738f9dd6bcdf0c5cafbf7fb342ecd7c2b4b04d0f3cd5e5781",
-  "size": 3234868,
-  "notes": "Khủng long chạy trong khung trạng thái; bố cục khung mới; hiệu ứng thông báo bật lên/trượt xuống; tự ngủ khi cất kho lỗi; sửa giữ H",
-  "sig": "Gr364IsS3PjSoThRHcxurL_mJc9wlKx01W8xBLWCPvZrq11MAoX_TL67GxkE0GqDDFg9ljK6xd1xexM7qxkUcw"
+  "version": "3.9.55",
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.55.zip",
+  "sha256": "d82993c5e05b7812d71d43cfdabb6f3a8418aa9cba043dc11f9288ffc5eeb5b0",
+  "size": 3239854,
+  "notes": "Khung trạng thái: chữ bên trái, khủng long bên phải chạy về phía chữ; mép khung mịn, khủng long nét hơn",
+  "sig": "h72fdWHEAEh2QhPT8UW-9c4P4XtKuupI981QjQkRQyqCYac5M6LhwNKoExQR2HWLQvtxKwmt6T1MRVhphr5jMw"
 }
