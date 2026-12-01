@@ -1,8 +1,8 @@
 {
-  "version": "3.9.61",
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.61.zip",
-  "sha256": "f873fe77767a989af06eb37854cde45046f41a6c5fabbc48df64709c26a5b7fd",
-  "size": 3255695,
-  "notes": "Icon mới; màn hình chờ hiện ngay khi mở app; khoá combat hiện trên màn hình game; ô F4 mới",
-  "sig": "GFYxx2bPXTN16yQ-tlFMPIy37IiV4xZQYKnA6N4N4-HguNrf5fIvZFxAi1tcwNpq_Usob1WYXZ8qwY56Z6uPRA"
+  "version": "3.9.62",
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.62.zip",
+  "sha256": "16c72bb178b75f1813ca9218cdd4e0ae747637499cbc9102f054a1fe4d713bdb",
+  "size": 3283905,
+  "notes": "Giọng nói khi bị khoá combat",
+  "sig": "C7KBuM5lII10QhZ8C4HE7DBunTV0uDs91eMmZ-Ac9dM1m3Px5AJ9OIsaX9s7JmFKkRCHHYzJ1z3LrlKhvUJ9vw"
 }
