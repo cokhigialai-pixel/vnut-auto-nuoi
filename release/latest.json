@@ -1,8 +1,8 @@
 {
-  "version": "3.9.68",
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.68.zip",
-  "sha256": "c77ad553991366b2dde86f48231ef2c74eb2fada914ea9bec5fea6ff7da1e65f",
-  "size": 3388199,
-  "notes": "Bảng Tự cộng đột biến nháy đỏ cả bảng (chạy được cả khi trang bật giảm chuyển động)",
-  "sig": "x78Xmj9yivg54cqf6SI84z6Bum-QxNiqyvqcnrkCyiS4PnMCFynxFPD_zFkjjB5EoRd6KosEQeTQZlwgDIJVCg"
+  "version": "3.9.69",
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.69.zip",
+  "sha256": "46c7365351228f3906e2b2bfc7fa91d04f3ac531b6c5b18575d287bded25ed72",
+  "size": 3387011,
+  "notes": "Kiểm tra cập nhật qua Trạm Cloudflare trước GitHub (tránh bị GitHub giới hạn lượt)",
+  "sig": "cDGCEYkeB56liiMPQEBwXelMbXPXsjhZOo-V3C1XLi3rd-0nDKXgFZ68KJtkIRr6z117jKAkkmd90lzkFHVY5g"
 }

@@ -407,6 +407,11 @@ export default {
     const url = new URL(req.url), origin = req.headers.get('Origin') || '';
     if (req.method === 'OPTIONS') return new Response(null, { status: ALLOW_ORIGINS.includes(origin) ? 204 : 403, headers: cors(origin) });
     if (url.pathname === '/v1/ping') return out({ ok: true, v: V, ready: !!env.SQM_KEY }, 200, origin);
+    // Thông tin bản cập nhật app (tệp tĩnh đẩy cùng mỗi lần phát hành, đã ký bằng khoá chủ) — app đọc ở đây trước GitHub (GitHub hay giới hạn lượt)
+    if (req.method === 'GET' && url.pathname === '/latest.json' && env.ASSETS) {
+      const r = await env.ASSETS.fetch(new Request(new URL('/latest.json', url.origin)));
+      return new Response(r.body, { status: r.status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+    }
     if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage|care|grow|sex|tp|zones|info|admin)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
     // 1) Chỉ nhận yêu cầu gửi từ trang vietnamultra.com (app chạy trên trang này)
     if (!ALLOW_ORIGINS.includes(origin)) return out({ ok: false, code: 'bad_origin', message: 'Nguồn gửi không được phép.' }, 403, origin);
