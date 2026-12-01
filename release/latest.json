@@ -1,8 +1,8 @@
 {
-  "version": "3.9.57",
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.57.zip",
-  "sha256": "9f30d70d7a8a9244c1393bdfb21c0a802b325de7131c9ba4b5874481588aa3a4",
-  "size": 3241444,
-  "notes": "Đổi tên mục cài đặt Tự cất kho khi kho đầy, bỏ dòng mô tả",
-  "sig": "OFiCLRIlQfOiiwYZLZgv8AdsykmiuDKP0NnMDN-mCdc77WZuh7vilp-o59UyP5BJMpP7NJi5KRzTQSBYtljVqQ"
+  "version": "3.9.58",
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.58.zip",
+  "sha256": "01176ceeda81c0da1b239e0196e04e9bb8f005082162030b078813dd2bff2482",
+  "size": 3243428,
+  "notes": "Ghi nhật ký hoạt động của tool vào log.txt để chẩn đoán tự ngủ",
+  "sig": "DLL-fbAJ-V9UfvFUJ54YM3BU3PDtxLi9cAp9S3iK8rurEDUDjZ-X9M3bWa4ocKHy4f0ssxD8R5VaoirWwmkoyg"
 }
