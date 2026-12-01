@@ -1,8 +1,8 @@
 {
-  "version": "3.9.49",
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.49.zip",
-  "sha256": "0c6b45e5aa5f42db07f3a4d9a142390d25d67ed60e1bcbb8af87145e3185e940",
-  "size": 3135706,
-  "notes": "Sửa hoạt ảnh khủng long đầu bảng; ô tài khoản và nút – ✕ cùng chiều cao",
-  "sig": "m1kZdQ9U6iQy7kYWRQiz7MPi5OB1lWrOf9ioMOCewG9fH3COsTLe50VSMK0Vk6fSTip4OmFYkvHd1yYn2Q3MTg"
+  "version": "3.9.50",
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.50.zip",
+  "sha256": "1b174a7396070fc9d9cc1209a1eccf5fce00455c6c90842eabab0628b30ac58a",
+  "size": 3135815,
+  "notes": "Đổi thông báo khi chưa có dữ liệu khủng long",
+  "sig": "jJaB6H_U1GROHxQ878UcN2IjGh3SRSpAwAQLi2mSVoUKJkV63RRctSrwZkbwvtsC7CWXc5gJnGaNrrswuX6ZiA"
 }
