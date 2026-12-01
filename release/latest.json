@@ -1,8 +1,8 @@
 {
-  "version": "3.9.59",
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.59.zip",
-  "sha256": "4320f136f4c607e58ad8d4d8b9d2afca5a17249b0890d253096e76352d03ed72",
-  "size": 3243446,
-  "notes": "Bỏ viền sáng quanh khung; thông báo tiêu Ultra màu đỏ",
-  "sig": "CkAllStaOO9_xro65kPeofiK5DM2ib0QW6QYqO6aOIjN8JuEC71gBwwOxI9PgEUs6-yW-ICgcWip4Gcx_PSx8g"
+  "version": "3.9.60",
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.60.zip",
+  "sha256": "4cdf318ec978cae4a7e961a9f7935c8759fbd3f0947fd254c31f8a7b845d1f9b",
+  "size": 3242214,
+  "notes": "Mở app nhanh hơn: bỏ chờ cố định, kiểm tra cập nhật song song, gắn tool sớm hơn",
+  "sig": "Qp-Aio-w0mh-QWaooEfxBXAcbbulp76jTptBMRiCd9H9FbFcoG9_1eCc-wazbiayt2NdS9F1f_dHCB_TUskT4Q"
 }
