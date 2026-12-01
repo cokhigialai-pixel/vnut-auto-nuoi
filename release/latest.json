@@ -1,8 +1,8 @@
 {
-  "version": "3.9.60",
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.60.zip",
-  "sha256": "4cdf318ec978cae4a7e961a9f7935c8759fbd3f0947fd254c31f8a7b845d1f9b",
-  "size": 3242214,
-  "notes": "Mở app nhanh hơn: bỏ chờ cố định, kiểm tra cập nhật song song, gắn tool sớm hơn",
-  "sig": "Qp-Aio-w0mh-QWaooEfxBXAcbbulp76jTptBMRiCd9H9FbFcoG9_1eCc-wazbiayt2NdS9F1f_dHCB_TUskT4Q"
+  "version": "3.9.61",
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.61.zip",
+  "sha256": "f873fe77767a989af06eb37854cde45046f41a6c5fabbc48df64709c26a5b7fd",
+  "size": 3255695,
+  "notes": "Icon mới; màn hình chờ hiện ngay khi mở app; khoá combat hiện trên màn hình game; ô F4 mới",
+  "sig": "GFYxx2bPXTN16yQ-tlFMPIy37IiV4xZQYKnA6N4N4-HguNrf5fIvZFxAi1tcwNpq_Usob1WYXZ8qwY56Z6uPRA"
 }
