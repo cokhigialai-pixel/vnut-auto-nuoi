@@ -1,8 +1,8 @@
 {
-  "version": "3.9.64",
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.64.zip",
-  "sha256": "598a6ca22048fdb4f096908d67617737d386ea6560d29289dc7777a8c8aafcce",
-  "size": 3341822,
-  "notes": "Giọng nói chào khi mở app",
-  "sig": "k1WZCxemgE_4acDkqKQO0V51mjS0rUJCv9Vv1s3cLpVPEXHT9CBjgHCO23QpcayxuS5w7KPeRHGyRsz2ZiIw6w"
+  "version": "3.9.65",
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.65.zip",
+  "sha256": "276d53f0700df262245faf8f2d869aeff005768c50caaa24a9e01f9b18594e05",
+  "size": 3341242,
+  "notes": "Giọng nói chờ lấy dữ liệu chỉ đọc khi app đang chờ dữ liệu khủng long",
+  "sig": "kMzbnKQIdmt7KVKNtihsIPUWdQUoXDXQRtqmTTPthO2LUCu7LpL0dx8yFgOt0o8uYpKIDAAXocS_n9Yr5OTVxA"
 }
