@@ -1,8 +1,8 @@
 {
-  "version": "3.9.70",
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.70.zip",
-  "sha256": "59f0ae53f7d6ac59cdc44a0cf0d9c3d89aa79ff4d316ad978bbfce46497b8249",
-  "size": 3388397,
-  "notes": "Sửa khoá combat nhầm sau khi làm đầy dinh dưỡng; đồng hồ đặt lại khi đổi con; ô đồng hồ mới; khủng long cân giữa",
-  "sig": "km-zoioE6GsLZBoPafAJ0iwraeLpL-47oz8BCL6GI-Dfc9Mx_pFLIP208XeDunH-WxWZ8-43y9MPqdqBV-53VQ"
+  "version": "3.9.71",
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.71.zip",
+  "sha256": "216274f493dc6686f0ca1290741d31de4f7cffd0621c11634b4b12250fae0596",
+  "size": 3388400,
+  "notes": "Đổi tên mục Tự ngủ khi đầy kho",
+  "sig": "h1rTgrEed6HIAmIjjX_V3Hdyng46ohY7sOPU6QrCRiXs6o-3-LKlRD9exl-zdM-uEYHWH-8WpqtCaMyavzQ2Gw"
 }
