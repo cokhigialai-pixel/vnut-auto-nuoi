@@ -1,8 +1,8 @@
 {
-  "version": "3.9.52",
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.52.zip",
-  "sha256": "a701da108fcada822cbf646caa131c59bc5780725a3f205770a7295db64b96b2",
-  "size": 3169333,
-  "notes": "Thông báo trong game thay chỗ khung trạng thái; khung trạng thái giao diện mới, nền đặc",
-  "sig": "ui3Snx7XyB1L4Fh6NsEw3g2G6RWwx3sug_F0xWyQnJcbUdrUEuf6jIRUc-dQ-weUubFMZEwb4twJk3num6bK0A"
+  "version": "3.9.53",
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-3.9.53.zip",
+  "sha256": "6a0683054eefb1daccee4ad99e9e4fd58ef22a2d2d60a244487e0613997201e2",
+  "size": 3168786,
+  "notes": "Mọi thông báo hiện ở khung dưới đáy màn hình, không còn popup trong app; chỉ kiểm tra cập nhật lúc mở app",
+  "sig": "slrTf1Kxjj4rjMpOKDsQlmUi8P4dk8zwSYZphgxqmAkCD74IfmmjFgytuPum1NIp8hfYqUy9Z47BUgSHluBjAQ"
 }
