@@ -1,3 +1,4 @@
+import { connect } from 'cloudflare:sockets';
 // VNUT Trạm 24/7 — chạy trên Cloudflare Workers.
 // App người chơi gửi yêu cầu kèm MÃ KÍCH HOẠT của chính họ; trạm kiểm chữ ký mã (khoá công khai của app),
 // rồi dùng API chính thức của Synstack (khoá API lưu ở secret SQM_KEY) để làm thay cho đúng Steam ID trong mã.
@@ -602,7 +603,8 @@ async function meInfo(env, pl) {
   const sid = String(pl.s);
   // RCON (Synstack /rcon/players/{sid}): dữ liệu sống của con đang chơi, trả lời ngay (không chờ web 10–15 giây)
   let live = null, rerr = '';
-  try {
+  if (env.RCON_PASS) { try { live = await rconLive(env, sid); } catch (e) { rerr = 'rcon:' + String(e && e.message || e).slice(0, 60); } }
+  if (!live && !env.RCON_PASS) try {
     const r = await api(env, 'GET', '/rcon/players/' + sid), f = r.data && (r.data.fields || (r.data.data && r.data.data.fields));
     if (r.status < 300 && f && f.Class) {
       const n = (v) => { const x = Number(v); return isFinite(x) ? Math.round((x <= 1.0001 ? x * 100 : x) * 10) / 10 : null; };
@@ -625,6 +627,54 @@ async function srvInfo(env) {
   return [{ ok: true, now: Math.floor(Date.now() / 1000), res, joins: kfMem.joins.slice(0, 40), jraw: kfMem.jraw, online: Object.keys(kfMem.chars).length, restart: env.SQM_KEY ? await restartInfo(env) : null, err: kfMem.err || undefined }, 200];
 }
 
+// ---------- RCON trực tiếp tới máy chủ game (không qua Synstack) ----------
+// Giao thức Evrima: đăng nhập 0x01 + mật khẩu + 0x00 · lệnh 0x02 + mã lệnh + tham số + 0x00
+// Trạm CHỈ gửi lệnh đọc: getplayerdata (0x77) và playerlist (0x40). Mật khẩu ở secret RCON_PASS.
+const RCON_HOST = '51.79.187.72', RCON_PORT = 2456;
+const rcCache = new Map(); // sid → { at, v }
+async function rconQuery(env, op, arg) {
+  if (!env.RCON_PASS) throw new Error('no_pass');
+  const sock = connect({ hostname: RCON_HOST, port: RCON_PORT });
+  const w = sock.writable.getWriter(), r = sock.readable.getReader(), te = new TextEncoder(), td = new TextDecoder();
+  const pkt = (head, body) => { const b = te.encode(body || ''); const o = new Uint8Array(head.length + b.length + 1); o.set(head, 0); o.set(b, head.length); return o; };
+  const readFor = async (ms, idle) => { // đọc tới khi im lặng `idle` ms hoặc hết `ms`
+    let out = '', end = Date.now() + ms;
+    while (Date.now() < end) {
+      const left = Math.min(end - Date.now(), out ? idle : ms);
+      const res = await Promise.race([r.read(), new Promise((z) => setTimeout(() => z({ timeout: true }), left))]);
+      if (res.timeout) { if (out) break; else continue; }
+      if (res.done) break;
+      out += td.decode(res.value, { stream: true });
+    }
+    return out;
+  };
+  try {
+    await w.write(pkt([0x01], env.RCON_PASS));
+    const auth = await readFor(3000, 250);
+    if (/denied|incorrect|invalid|fail/i.test(auth)) throw new Error('bad_pass');
+    await w.write(pkt([0x02, op], arg || ''));
+    return await readFor(3500, 400);
+  } finally { try { await w.close(); } catch (e) {} try { sock.close(); } catch (e) {} }
+}
+// "Class: BP_Tyrannosaurus_C, Growth: 0.75, Health: 1, ..." → { Class, Growth, ... }
+function rcFields(txt) {
+  const f = {}; const re = /([A-Za-z][A-Za-z ]{1,24}):\s*([^,\n\r]*)/g; let m;
+  while ((m = re.exec(txt))) f[m[1].trim().replace(/\s+/g, '')] = m[2].trim();
+  return f;
+}
+async function rconLive(env, sid) {
+  const c = rcCache.get(sid); if (c && Date.now() - c.at < 4000) return c.v;
+  const txt = await rconQuery(env, 0x77, sid);
+  // nhiều người → tách theo PlayerID / tên; lấy đoạn chứa đúng SteamID
+  const parts = txt.split(/(?=PlayerDataName:|Name:\s)/), seg = parts.find((x) => x.indexOf(sid) >= 0) || (parts.length === 1 ? parts[0] : '');
+  const f = rcFields(seg);
+  const cls = f.Class || f.Dino || f.Species || '';
+  const n = (v) => { const x = parseFloat(v); return isFinite(x) ? Math.round((x <= 1.0001 ? x * 100 : x) * 10) / 10 : null; };
+  const v = cls ? { species: kfClean(cls), growth: n(f.Growth), health: n(f.Health), stamina: n(f.Stamina), hunger: n(f.Hunger), thirst: n(f.Thirst), src: 'rcon' } : null;
+  rcCache.set(sid, { at: Date.now(), v }); if (rcCache.size > 500) rcCache.clear();
+  return v;
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url), origin = req.headers.get('Origin') || '';
@@ -637,6 +687,7 @@ export default {
     }
     // chẩn đoán (không trả dữ liệu người chơi): khoá Synstack của Trạm có đọc được RCON không
     if (req.method === 'GET' && url.pathname === '/v1/rconok') {
+      if (env.RCON_PASS) { try { const t = await rconQuery(env, 0x40, ''); return out({ ok: true, direct: true, bytes: t.length, n: (t.match(/7656119\d{10}/g) || []).length }, 200, origin); } catch (e) { return out({ ok: false, direct: true, message: String(e && e.message || e).slice(0, 120) }, 200, origin); } }
       try { const r = await api(env, 'GET', '/rcon/players'), d = r.data || {}, L = d.players || d.data || d; return out({ ok: r.status < 300, status: r.status, n: Array.isArray(L) ? L.length : null, err: r.status >= 300 ? errMsg(r) : undefined }, 200, origin); } catch (e) { return out({ ok: false, message: String(e && e.message || e) }, 200, origin); }
     }
     // Bảng tin hạ gục trực tiếp (thông tin công khai như bảng hạ gục trên web) — GET, không cần mã
