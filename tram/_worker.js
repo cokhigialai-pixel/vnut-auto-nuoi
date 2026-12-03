@@ -129,7 +129,7 @@ async function verifyAdmin(env, b) {
   try { ok = await crypto.subtle.verify(ECDSA, await pub(), unb64u(String(b.sig || '')), msg); } catch (e) {}
   if (!ok) return 'Chữ ký không hợp lệ (không phải khoá chủ).';
   usedN.set(n, 1); if (usedN.size > 5000) usedN.clear();
-  if (env.KV && String(b.cmd || '') !== 'srv') { try { await env.KV.put('n:' + n, '1', { expirationTtl: 900 }); } catch (e) {} } // srv: chỉ đọc, gọi thường xuyên → không ghi KV
+  if (env.KV && String(b.cmd || '') !== 'srv' && !(String(b.cmd || '') === 'rcon' && /^(playerlist|playerdata|details|queue|playables)$/.test(String((b.a || {}).op || '')))) { try { await env.KV.put('n:' + n, '1', { expirationTtl: 900 }); } catch (e) {} } // srv: chỉ đọc, gọi thường xuyên → không ghi KV
   return '';
 }
 async function admin(env, b) {
@@ -138,6 +138,19 @@ async function admin(env, b) {
   const cmd = String(b.cmd || ''), a = b.a || {}, S = await getSec(env);
   const status = async () => ({ ok: true, kv: !!env.KV, paused: S.paused, free: S.free, lim: S.lim, owners: S.owners, ban: S.ban, rev: S.rev, envBan: listOf(env.BANNED), day_max: PAID_DAY_MAX,
     log: env.KV ? ((await env.KV.get('log', 'json')) || []).slice(0, 60) : [], elog: env.KV ? ((await env.KV.get('elog', 'json')) || []).slice(0, 60) : [] });
+  if (cmd === 'rcon') { // lệnh RCON của chủ server (đã kiểm chữ ký khoá chủ ở trên)
+    const R = { announce: 0x10, dm: 0x11, ban: 0x20, kick: 0x30, wl_toggle: 0x81, wl_add: 0x82, wl_remove: 0x83, playerlist: 0x40, playerdata: 0x77, details: 0x12,
+      save: 0x50, pause: 0x60, ai_toggle: 0x90, ai_density: 0x92, wipecorpses: 0x13, growth_toggle: 0x21, growth_set: 0x22, globalchat: 0x84, humans: 0x86, queue: 0x93, playables: 0x14 };
+    const op = String(a.op || ''), code = R[op];
+    if (code === undefined) return [{ ok: false, message: 'Lệnh không hỗ trợ.' }, 400];
+    const arg = String(a.arg == null ? '' : a.arg).replace(/[\x00-\x1f]/g, ' ').slice(0, 400);
+    if (/^(dm|kick|wl_add|wl_remove)$/.test(op) && !/^7656119\d{10}/.test(arg)) return [{ ok: false, message: 'Thiếu Steam ID.' }, 400];
+    if (op === 'ban' && arg.split(',').length < 4) return [{ ok: false, message: 'Ban cần: Tên,SteamID,Lý do,Số phút.' }, 400];
+    if (/^(announce|dm)$/.test(op) && !arg.trim()) return [{ ok: false, message: 'Chưa có nội dung.' }, 400];
+    if (/^(ai_density|growth_set)$/.test(op) && !isFinite(parseFloat(arg))) return [{ ok: false, message: 'Giá trị phải là số.' }, 400];
+    try { const t = await rconQuery(env, code, arg); return [{ ok: true, op, text: t.slice(0, 12000) }, 200]; }
+    catch (e) { return [{ ok: false, message: 'RCON: ' + String(e && e.message || e).slice(0, 120) }, 502]; }
+  }
   if (cmd === 'srv') return env.PTERO_KEY ? await srvInfo(env) : [{ ok: false, code: 'no_key', message: 'Trạm chưa có khoá panel.' }, 503];
   if (cmd === 'status') return [await status(), 200];
   if (cmd === 'ptest') { // thử trừ 1 rồi cộng lại 1 (chủ server cho phép) — trả nguyên văn phản hồi Synstack
