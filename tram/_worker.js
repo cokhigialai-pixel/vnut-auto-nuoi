@@ -635,6 +635,10 @@ export default {
       const r = await env.ASSETS.fetch(new Request(new URL('/latest.json', url.origin)));
       return new Response(r.body, { status: r.status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
     }
+    // chẩn đoán (không trả dữ liệu người chơi): khoá Synstack của Trạm có đọc được RCON không
+    if (req.method === 'GET' && url.pathname === '/v1/rconok') {
+      try { const r = await api(env, 'GET', '/rcon/players'), d = r.data || {}, L = d.players || d.data || d; return out({ ok: r.status < 300, status: r.status, n: Array.isArray(L) ? L.length : null, err: r.status >= 300 ? errMsg(r) : undefined }, 200, origin); } catch (e) { return out({ ok: false, message: String(e && e.message || e) }, 200, origin); }
+    }
     // Bảng tin hạ gục trực tiếp (thông tin công khai như bảng hạ gục trên web) — GET, không cần mã
     if (req.method === 'GET' && (url.pathname === '/v1/kills' || url.pathname === '/v1/kfraw')) {
       try { const [r, st] = await killsConsole(env, url.pathname === '/v1/kfraw'); return out(r, st, origin); } catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
