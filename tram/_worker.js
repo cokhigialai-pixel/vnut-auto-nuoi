@@ -129,7 +129,7 @@ async function verifyAdmin(env, b) {
   try { ok = await crypto.subtle.verify(ECDSA, await pub(), unb64u(String(b.sig || '')), msg); } catch (e) {}
   if (!ok) return 'Chữ ký không hợp lệ (không phải khoá chủ).';
   usedN.set(n, 1); if (usedN.size > 5000) usedN.clear();
-  if (env.KV && String(b.cmd || '') !== 'srv' && !(String(b.cmd || '') === 'rcon' && /^(playerlist|playerdata|details|queue|playables)$/.test(String((b.a || {}).op || '')))) { try { await env.KV.put('n:' + n, '1', { expirationTtl: 900 }); } catch (e) {} } // srv: chỉ đọc, gọi thường xuyên → không ghi KV
+  if (env.KV && String(b.cmd || '') !== 'srv' && !(String(b.cmd || '') === 'rcon' && /^(playerlist|playerdata|details|queue|playables)$/.test(String((b.a || {}).op || ''))) && !(String(b.cmd || '') === 'panel' && /^(console|backups|ls|read|schedules|backup_dl)$/.test(String((b.a || {}).op || '')))) { try { await env.KV.put('n:' + n, '1', { expirationTtl: 900 }); } catch (e) {} } // srv: chỉ đọc, gọi thường xuyên → không ghi KV
   return '';
 }
 async function admin(env, b) {
@@ -140,16 +140,74 @@ async function admin(env, b) {
     log: env.KV ? ((await env.KV.get('log', 'json')) || []).slice(0, 60) : [], elog: env.KV ? ((await env.KV.get('elog', 'json')) || []).slice(0, 60) : [] });
   if (cmd === 'rcon') { // lệnh RCON của chủ server (đã kiểm chữ ký khoá chủ ở trên)
     const R = { announce: 0x10, dm: 0x11, ban: 0x20, kick: 0x30, wl_toggle: 0x81, wl_add: 0x82, wl_remove: 0x83, playerlist: 0x40, playerdata: 0x77, details: 0x12,
-      save: 0x50, pause: 0x60, ai_toggle: 0x90, ai_density: 0x92, wipecorpses: 0x13, growth_toggle: 0x21, growth_set: 0x22, globalchat: 0x84, humans: 0x86, queue: 0x93, playables: 0x14 };
+      save: 0x50, pause: 0x60, ai_toggle: 0x90, ai_density: 0x92, wipecorpses: 0x13, growth_toggle: 0x21, growth_set: 0x22, globalchat: 0x84, humans: 0x86, queue: 0x93, playables: 0x14,
+      ai_classes: 0x91, ai_learn: 0x94, migrations: 0x19, set_playables: 0x15, netcheck: 0x23, custom: 0x70 };
     const op = String(a.op || ''), code = R[op];
     if (code === undefined) return [{ ok: false, message: 'Lệnh không hỗ trợ.' }, 400];
     const arg = String(a.arg == null ? '' : a.arg).replace(/[\x00-\x1f]/g, ' ').slice(0, 400);
     if (/^(dm|kick|wl_add|wl_remove)$/.test(op) && !/^7656119\d{10}/.test(arg)) return [{ ok: false, message: 'Thiếu Steam ID.' }, 400];
     if (op === 'ban' && arg.split(',').length < 4) return [{ ok: false, message: 'Ban cần: Tên,SteamID,Lý do,Số phút.' }, 400];
-    if (/^(announce|dm)$/.test(op) && !arg.trim()) return [{ ok: false, message: 'Chưa có nội dung.' }, 400];
+    if (/^(announce|dm|set_playables|custom)$/.test(op) && !arg.trim()) return [{ ok: false, message: 'Chưa có nội dung.' }, 400];
     if (/^(ai_density|growth_set)$/.test(op) && !isFinite(parseFloat(arg))) return [{ ok: false, message: 'Giá trị phải là số.' }, 400];
     try { const t = await rconQuery(env, code, arg); return [{ ok: true, op, text: t.slice(0, 12000) }, 200]; }
     catch (e) { return [{ ok: false, message: 'RCON: ' + String(e && e.message || e).slice(0, 120) }, 502]; }
+  }
+  if (cmd === 'panel') { // điều khiển máy chủ qua panel (khoá PTERO_KEY toàn quyền) — chỉ chủ server (đã kiểm chữ ký)
+    if (!env.PTERO_KEY) return [{ ok: false, message: 'Trạm chưa có khoá panel.' }, 503];
+    const op = String(a.op || ''), base = PANEL + '/api/client/servers/' + PSRV;
+    const H = (ct) => ({ Authorization: 'Bearer ' + env.PTERO_KEY, Accept: 'application/json', ...(ct ? { 'Content-Type': ct } : {}) });
+    const J = async (r) => { try { return await r.json(); } catch (e) { return {}; } };
+    const fp = (v) => { const x = String(v || '').replace(/\\/g, '/'); return /(^|\/)\.\.(\/|$)/.test(x) || x.length > 300 ? '' : (x.startsWith('/') ? x : '/' + x); };
+    const err = async (r) => { const d = await J(r); const e = d.errors && d.errors[0]; return [{ ok: false, message: 'Panel ' + r.status + (e ? ': ' + (e.detail || e.code) : '') }, 502]; };
+    try {
+      if (op === 'power') {
+        const sig = String(a.sig || ''); if (!/^(start|stop|restart|kill)$/.test(sig)) return [{ ok: false, message: 'Lệnh nguồn sai.' }, 400];
+        const r = await fetch(base + '/power', { method: 'POST', headers: H('application/json'), body: JSON.stringify({ signal: sig }) });
+        return r.ok ? [{ ok: true, op, sig }, 200] : await err(r);
+      }
+      if (op === 'console') {
+        await kfFresh(env);
+        return [{ ok: true, op, lines: (kfMem.tail || []).slice(-300), at: kfMem.at, err: kfMem.err || undefined }, 200];
+      }
+      if (op === 'backups') {
+        const r = await fetch(base + '/backups?per_page=50', { headers: H() }); if (!r.ok) return await err(r);
+        const d = await J(r), m = (d.meta && d.meta.backup_count) != null ? d.meta.backup_count : null;
+        return [{ ok: true, op, limit: m, list: (d.data || []).map((x) => { const t = x.attributes || {}; return { uuid: t.uuid, name: t.name, bytes: t.bytes, ok: t.is_successful, done: t.completed_at, at: t.created_at, locked: t.is_locked }; }) }, 200];
+      }
+      if (op === 'backup_new') {
+        const r = await fetch(base + '/backups', { method: 'POST', headers: H('application/json'), body: JSON.stringify({ name: String(a.name || ('VNUT ' + new Date().toISOString().slice(0, 16).replace('T', ' '))).slice(0, 100) }) });
+        return r.ok ? [{ ok: true, op }, 200] : await err(r);
+      }
+      if (op === 'backup_dl') {
+        const u = String(a.uuid || ''); if (!/^[0-9a-f-]{36}$/i.test(u)) return [{ ok: false, message: 'Mã sao lưu sai.' }, 400];
+        const r = await fetch(base + '/backups/' + u + '/download', { headers: H() }); if (!r.ok) return await err(r);
+        const d = await J(r); return [{ ok: true, op, url: d.attributes && d.attributes.url }, 200];
+      }
+      if (op === 'ls') {
+        const dir = fp(a.path || '/'); if (!dir) return [{ ok: false, message: 'Đường dẫn sai.' }, 400];
+        const r = await fetch(base + '/files/list?directory=' + encodeURIComponent(dir), { headers: H() }); if (!r.ok) return await err(r);
+        const d = await J(r);
+        return [{ ok: true, op, path: dir, list: (d.data || []).map((x) => { const t = x.attributes || {}; return { name: t.name, file: !!t.is_file, size: t.size, at: t.modified_at }; }) }, 200];
+      }
+      if (op === 'read') {
+        const f = fp(a.path); if (!f) return [{ ok: false, message: 'Đường dẫn sai.' }, 400];
+        const r = await fetch(base + '/files/contents?file=' + encodeURIComponent(f), { headers: H() }); if (!r.ok) return await err(r);
+        const t = await r.text(); if (t.length > 400000) return [{ ok: false, message: 'Tệp quá lớn để mở trong app (' + Math.round(t.length / 1024) + ' KB).' }, 413];
+        return [{ ok: true, op, path: f, text: t }, 200];
+      }
+      if (op === 'write') {
+        const f = fp(a.path); if (!f || !/\.(ini|txt|json|cfg|conf|log)$/i.test(f)) return [{ ok: false, message: 'Chỉ sửa được tệp .ini / .txt / .json / .cfg.' }, 400];
+        const t = String(a.text == null ? '' : a.text); if (t.length > 400000) return [{ ok: false, message: 'Nội dung quá lớn.' }, 413];
+        const r = await fetch(base + '/files/write?file=' + encodeURIComponent(f), { method: 'POST', headers: H('text/plain'), body: t });
+        return r.ok ? [{ ok: true, op, path: f, bytes: t.length }, 200] : await err(r);
+      }
+      if (op === 'schedules') {
+        const r = await fetch(base + '/schedules', { headers: H() }); if (!r.ok) return await err(r);
+        const d = await J(r);
+        return [{ ok: true, op, list: (d.data || []).map((x) => { const t = x.attributes || {}, c = t.cron || {}; return { name: t.name, on: t.is_active, next: t.next_run_at, last: t.last_run_at, cron: [c.minute, c.hour, c.day_of_month, c.month, c.day_of_week].join(' '), tasks: ((t.relationships && t.relationships.tasks && t.relationships.tasks.data) || []).map((k) => { const q = k.attributes || {}; return q.action + (q.payload ? ': ' + String(q.payload).slice(0, 80) : ''); }) }; }) }, 200];
+      }
+      return [{ ok: false, message: 'Lệnh panel không hỗ trợ.' }, 400];
+    } catch (e) { return [{ ok: false, message: 'Panel: ' + String(e && e.message || e).slice(0, 120) }, 502]; }
   }
   if (cmd === 'srv') return env.PTERO_KEY ? await srvInfo(env) : [{ ok: false, code: 'no_key', message: 'Trạm chưa có khoá panel.' }, 503];
   if (cmd === 'status') return [await status(), 200];
@@ -582,7 +640,7 @@ async function kfRefresh(env) {
   kfMem.joins.sort((a, b) => b.at - a.at); kfMem.joins = kfMem.joins.slice(0, 60);
   const ck = Object.keys(kfMem.chars); if (ck.length > 400) for (const k of ck.sort((a, b) => kfMem.chars[a].at - kfMem.chars[b].at).slice(0, ck.length - 300)) delete kfMem.chars[k];
   const rawSet = new Set(kfMem.raw); for (const l of raw) if (!rawSet.has(l)) kfMem.raw.push(l);
-  kfMem.raw = kfMem.raw.slice(-30); kfMem.at = Date.now(); kfMem.err = ''; kfMem.lines = lines.length;
+  kfMem.raw = kfMem.raw.slice(-30); kfMem.tail = lines.slice(-300); kfMem.at = Date.now(); kfMem.err = ''; kfMem.lines = lines.length;
 }
 async function kfFresh(env) {
   if (!env.PTERO_KEY) return false;
