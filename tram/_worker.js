@@ -637,11 +637,13 @@ async function rconQuery(env, op, arg) {
   const sock = connect({ hostname: RCON_HOST, port: RCON_PORT });
   const w = sock.writable.getWriter(), r = sock.readable.getReader(), te = new TextEncoder(), td = new TextDecoder();
   const pkt = (head, body) => { const b = te.encode(body || ''); const o = new Uint8Array(head.length + b.length + 1); o.set(head, 0); o.set(b, head.length); return o; };
+  let pend = null;
   const readFor = async (ms, idle) => { // đọc tới khi im lặng `idle` ms hoặc hết `ms`
     let out = '', end = Date.now() + ms;
     while (Date.now() < end) {
       const left = Math.min(end - Date.now(), out ? idle : ms);
-      const res = await Promise.race([r.read(), new Promise((z) => setTimeout(() => z({ timeout: true }), left))]);
+      if (!pend) pend = r.read().then((x) => { pend = null; return x; }, (e) => { pend = null; return { done: true, err: e }; }); // chỉ 1 lần đọc treo tại một thời điểm
+      const res = await Promise.race([pend, new Promise((z) => setTimeout(() => z({ timeout: true }), left))]);
       if (res.timeout) { if (out) break; else continue; }
       if (res.done) break;
       out += td.decode(res.value, { stream: true });
