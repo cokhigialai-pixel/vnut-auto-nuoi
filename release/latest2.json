@@ -1,8 +1,8 @@
 {
-  "notes": "Popup cập nhật theo màu game · Nút DỪNG TỰ ĐỘNG luôn nằm gọn trong khung · Màn chờ dữ liệu có khủng long chạy · Nhận dữ liệu khủng long nhanh hơn khi mới vào game",
-  "sha256": "24bf916d56a427cd5960df06b4eb00b9251851f7bfa2650705e8345781931085",
-  "sig": "_1rAMR2oKga_hnXzmc7_BXs4F9SMQX2_Ilmhm3yqtJuWoJy6NFlln0l7N6nsYFa57o0HB1DFTYfAYVzyHT_CAQ",
-  "size": 3617755,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.111.zip",
-  "version": "7.9.111"
+  "notes": "Bảng hạ gục đọc thẳng từ máy chủ, ghi rõ nguyên nhân chết · Báo ngay khi khủng long của bạn chết · Màn chờ dữ liệu hiện loài và % khi máy chủ thấy con mới · Cảnh báo server sắp khởi động lại trước 10, 5, 1 phút · Sửa lỗi 2 con khủng long chồng lên nhau ở mục Thông tin",
+  "sha256": "1fd411f9d9a48144b0f659080a172763056720f3060935687ee6f3def3ec615d",
+  "sig": "LdXtJaVMmTHePPzCjxBoynfCnHW8Nw_tYSxf5MUjIOkZUJY1H2SN_G5ZX1le0wKs3hjhAoyC2STUBgZSM1mNBA",
+  "size": 3622943,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.113.zip",
+  "version": "7.9.113"
 }
