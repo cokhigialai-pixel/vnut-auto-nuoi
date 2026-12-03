@@ -1,8 +1,8 @@
 {
-  "notes": "Bảng Máy chủ thêm thẻ BẢN ĐỒ (vị trí + chỉ số mọi người chơi) và GIÁM SÁT (theo dõi người chơi, chào người mới, tự kick tên cấm, nhật ký vào/ra, ghi chú, biểu đồ máy chủ, xếp hạng hạ gục, nhật ký lệnh) · Chặn loài AI nhớ trạng thái đang chặn",
-  "sha256": "ee2b1dd6d9b5e56a0ff5c951957ba3b1c47b42f674b9b8386dc958257f2229e3",
-  "sig": "yL0Aqt1gS9lKmigMGYbF7YwReUwKVfJxBsxwsUmcrXwkC-DhT3j22ZBy5kKUYzcSr04daqnXz6SzA0kEVh0_Dw",
-  "size": 3728903,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.124.zip",
-  "version": "7.9.124"
+  "notes": "Bảng Máy chủ gộp lại còn 7 thẻ gọn hơn · Thêm: sửa Game.ini bằng nút, biến khởi động + lịch tự động trên panel, khôi phục / khoá / xoá sao lưu, tặng / trừ điểm, giờ vàng tăng trưởng, sự kiện AI, thông báo xoay vòng, kick tất cả, tự bật lại máy chủ khi sập, cảnh báo quá tải, tự lưu định kỳ, báo hạ gục lên server, nhắc người sắp chết đói / khát",
+  "sha256": "9544f143022c3fe78930e662723bd189982ab36f5706f73e0baff73d322fc96d",
+  "sig": "enqQbCjRgqBQyXsPtaGl5jriPeWb0jJ0ss3crQvBtfxoC7V0F5nrb9Cpio5rEvT_DwsmhZwVOIZH4ieqP6gHBA",
+  "size": 3741534,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.125.zip",
+  "version": "7.9.125"
 }
