@@ -1,8 +1,8 @@
 {
-  "notes": "Bảng Máy chủ (chủ server) chia 5 thẻ: Nâng cao (chặn loài AI, di cư, AI học, danh sách khủng long được chơi, lệnh custom) · Nguồn \u0026 Console (bật/tắt/khởi động lại có đếm ngược, console trực tiếp) · Tệp \u0026 Sao lưu (tạo/tải sao lưu, sửa Game.ini) · Tiện ích (tìm người chơi, mẫu thông báo, thông báo tự động, nhắn riêng tất cả)",
-  "sha256": "fecb996c245eed70354c0c4aaab42b437f2bfdd1f641691f6c12f4ec301a95b7",
-  "sig": "a3pHWZJq95g8pliIvMmqnecjnZBkSMWDP3HcbfQnHNdQ6m48RmwIPbwq--bL903kQYCq3_ohB_bsoYfBJxqsAg",
-  "size": 3723098,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.123.zip",
-  "version": "7.9.123"
+  "notes": "Bảng Máy chủ thêm thẻ BẢN ĐỒ (vị trí + chỉ số mọi người chơi) và GIÁM SÁT (theo dõi người chơi, chào người mới, tự kick tên cấm, nhật ký vào/ra, ghi chú, biểu đồ máy chủ, xếp hạng hạ gục, nhật ký lệnh) · Chặn loài AI nhớ trạng thái đang chặn",
+  "sha256": "ee2b1dd6d9b5e56a0ff5c951957ba3b1c47b42f674b9b8386dc958257f2229e3",
+  "sig": "yL0Aqt1gS9lKmigMGYbF7YwReUwKVfJxBsxwsUmcrXwkC-DhT3j22ZBy5kKUYzcSr04daqnXz6SzA0kEVh0_Dw",
+  "size": 3728903,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.124.zip",
+  "version": "7.9.124"
 }
