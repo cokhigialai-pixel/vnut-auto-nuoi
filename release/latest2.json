@@ -1,8 +1,8 @@
 {
-  "notes": "Nhấn F4 mở/tắt bảng Máy chủ · Sửa lỗi bấm TAB lại ra bảng Máy chủ · Thông báo cập nhật hiện ngay trong game · Bảng xác nhận khi bấm lệnh màu đỏ",
-  "sha256": "2061369fca77d17e4f88f4079356b57fb13d7369d01e2bc0bd9a13d710d2b6d3",
-  "sig": "xeyLzsheZCGYuT0yG_EX8yyahRZjjVM11jlMxP9v4YN2q2oy0lxNcHSq4D-GKHJDu2o9SAPOuYXI0EF3H2itAQ",
-  "size": 3707942,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.119.zip",
-  "version": "7.9.119"
+  "notes": "Thông báo cập nhật hiện trên màn hình game ngay cả khi đang chơi (app tự kiểm tra 10 phút/lần)",
+  "sha256": "4bda7f0e34051e9c128fd87f2dae5a1d802be583b1553985b3cb1a31d1f3bd15",
+  "sig": "ERlWv5vzMMqm8iiEmfTh-AelBT8UhkbP-Z8C7Ef4gpFKlr8yrC6gtpALDFyYwJbcZgFCqXQ_o9X8mdrBIKHNDA",
+  "size": 3708094,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.120.zip",
+  "version": "7.9.120"
 }
