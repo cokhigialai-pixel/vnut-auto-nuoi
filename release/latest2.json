@@ -1,8 +1,8 @@
 {
-  "notes": "Sửa lỗi đôi khi không Alt+Tab được khi đang mở app · Bảng Thông tin hiện đủ ngay khi vào game (đọc thẳng từ máy chủ) · Hình khủng long bạo chúa chạy lúc đang lấy dữ liệu",
-  "sha256": "bb79505ccc798380a70f6b95bb6c436f095aafc4193885c76716492158c3c4cc",
-  "sig": "bxLps9h2NPJ1mj2hz1yW_c8JvZnz53pLFeEG0pLrSO69P8tREfPV0O9mvHW9WHjRV83WLLvAg3w6PIPAuvHxDg",
-  "size": 3707047,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.118.zip",
-  "version": "7.9.118"
+  "notes": "Nhấn F4 mở/tắt bảng Máy chủ · Sửa lỗi bấm TAB lại ra bảng Máy chủ · Thông báo cập nhật hiện ngay trong game · Bảng xác nhận khi bấm lệnh màu đỏ",
+  "sha256": "2061369fca77d17e4f88f4079356b57fb13d7369d01e2bc0bd9a13d710d2b6d3",
+  "sig": "xeyLzsheZCGYuT0yG_EX8yyahRZjjVM11jlMxP9v4YN2q2oy0lxNcHSq4D-GKHJDu2o9SAPOuYXI0EF3H2itAQ",
+  "size": 3707942,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.119.zip",
+  "version": "7.9.119"
 }
