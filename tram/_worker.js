@@ -129,7 +129,7 @@ async function verifyAdmin(env, b) {
   try { ok = await crypto.subtle.verify(ECDSA, await pub(), unb64u(String(b.sig || '')), msg); } catch (e) {}
   if (!ok) return 'Chữ ký không hợp lệ (không phải khoá chủ).';
   usedN.set(n, 1); if (usedN.size > 5000) usedN.clear();
-  if (env.KV && String(b.cmd || '') !== 'srv' && !(String(b.cmd || '') === 'rcon' && /^(playerlist|playerdata|details|queue|playables)$/.test(String((b.a || {}).op || ''))) && !(String(b.cmd || '') === 'panel' && /^(console|backups|ls|read|schedules|backup_dl)$/.test(String((b.a || {}).op || '')))) { try { await env.KV.put('n:' + n, '1', { expirationTtl: 900 }); } catch (e) {} } // srv: chỉ đọc, gọi thường xuyên → không ghi KV
+  if (env.KV && String(b.cmd || '') !== 'srv' && !(String(b.cmd || '') === 'rcon' && /^(playerlist|playerdata|details|queue|playables)$/.test(String((b.a || {}).op || ''))) && !(String(b.cmd || '') === 'panel' && /^(console|backups|ls|read|schedules|backup_dl|startup|activity)$/.test(String((b.a || {}).op || ''))) && !(String(b.cmd || '') === 'eco' && String((b.a || {}).op || '') === 'wallet')) { try { await env.KV.put('n:' + n, '1', { expirationTtl: 900 }); } catch (e) {} } // srv: chỉ đọc, gọi thường xuyên → không ghi KV
   return '';
 }
 async function admin(env, b) {
@@ -204,10 +204,60 @@ async function admin(env, b) {
       if (op === 'schedules') {
         const r = await fetch(base + '/schedules', { headers: H() }); if (!r.ok) return await err(r);
         const d = await J(r);
-        return [{ ok: true, op, list: (d.data || []).map((x) => { const t = x.attributes || {}, c = t.cron || {}; return { name: t.name, on: t.is_active, next: t.next_run_at, last: t.last_run_at, cron: [c.minute, c.hour, c.day_of_month, c.month, c.day_of_week].join(' '), tasks: ((t.relationships && t.relationships.tasks && t.relationships.tasks.data) || []).map((k) => { const q = k.attributes || {}; return q.action + (q.payload ? ': ' + String(q.payload).slice(0, 80) : ''); }) }; }) }, 200];
+        return [{ ok: true, op, list: (d.data || []).map((x) => { const t = x.attributes || {}, c = t.cron || {}; return { id: t.id, name: t.name, on: t.is_active, next: t.next_run_at, last: t.last_run_at, cron: [c.minute, c.hour, c.day_of_month, c.month, c.day_of_week].join(' '), tasks: ((t.relationships && t.relationships.tasks && t.relationships.tasks.data) || []).map((k) => { const q = k.attributes || {}; return q.action + (q.payload ? ': ' + String(q.payload).slice(0, 80) : ''); }) }; }) }, 200];
+      }
+      if (op === 'startup') {
+        const r = await fetch(base + '/startup', { headers: H() }); if (!r.ok) return await err(r);
+        const d = await J(r);
+        return [{ ok: true, op, cmdline: d.meta && d.meta.startup_command, list: (d.data || []).map((x) => { const t = x.attributes || {}; return { name: t.name, key: t.env_variable, val: t.server_value, def: t.default_value, edit: !!t.is_editable, rules: t.rules, desc: t.description }; }) }, 200];
+      }
+      if (op === 'startup_set') {
+        const key = String(a.key || ''); if (!/^[A-Z0-9_]{1,64}$/.test(key)) return [{ ok: false, message: 'Tên biến sai.' }, 400];
+        const r = await fetch(base + '/startup/variable', { method: 'PUT', headers: H('application/json'), body: JSON.stringify({ key, value: String(a.value == null ? '' : a.value).slice(0, 1000) }) });
+        return r.ok ? [{ ok: true, op, key }, 200] : await err(r);
+      }
+      if (op === 'activity') {
+        const r = await fetch(base + '/activity?per_page=50&sort=-timestamp', { headers: H() }); if (!r.ok) return await err(r);
+        const d = await J(r);
+        return [{ ok: true, op, list: (d.data || []).map((x) => { const t = x.attributes || {}, u = t.relationships && t.relationships.actor && t.relationships.actor.attributes; return { ev: t.event, at: t.timestamp, ip: t.ip, by: u ? (u.username || u.email) : '', p: t.properties }; }) }, 200];
+      }
+      if (op === 'sched_new') {
+        const c = String(a.cron || '').trim().split(/\s+/); if (c.length !== 5 || !c.every((x) => /^[\d*\/,-]{1,20}$/.test(x))) return [{ ok: false, message: 'Cron phải có 5 phần (phút giờ ngày tháng thứ).' }, 400];
+        const act = String(a.act || ''); if (!/^(power|backup|command)$/.test(act)) return [{ ok: false, message: 'Hành động sai.' }, 400];
+        const pay = act === 'power' ? (/^(start|stop|restart|kill)$/.test(String(a.payload)) ? String(a.payload) : 'restart') : String(a.payload || '').slice(0, 300);
+        const r = await fetch(base + '/schedules', { method: 'POST', headers: H('application/json'), body: JSON.stringify({ name: String(a.name || 'VNUT').slice(0, 100), minute: c[0], hour: c[1], day_of_month: c[2], month: c[3], day_of_week: c[4], is_active: true, only_when_online: false }) });
+        if (!r.ok) return await err(r);
+        const id = ((await J(r)).attributes || {}).id;
+        const t = await fetch(base + '/schedules/' + id + '/tasks', { method: 'POST', headers: H('application/json'), body: JSON.stringify({ action: act, payload: pay, time_offset: 0, continue_on_failure: false }) });
+        return t.ok ? [{ ok: true, op, id }, 200] : await err(t);
+      }
+      if (op === 'sched_del') {
+        const id = parseInt(a.id, 10); if (!(id > 0)) return [{ ok: false, message: 'Mã lịch sai.' }, 400];
+        const r = await fetch(base + '/schedules/' + id, { method: 'DELETE', headers: H() });
+        return r.ok || r.status === 204 ? [{ ok: true, op, id }, 200] : await err(r);
+      }
+      if (op === 'backup_restore' || op === 'backup_del' || op === 'backup_lock') {
+        const u = String(a.uuid || ''); if (!/^[0-9a-f-]{36}$/i.test(u)) return [{ ok: false, message: 'Mã sao lưu sai.' }, 400];
+        const r = op === 'backup_del' ? await fetch(base + '/backups/' + u, { method: 'DELETE', headers: H() })
+          : op === 'backup_lock' ? await fetch(base + '/backups/' + u + '/lock', { method: 'POST', headers: H() })
+          : await fetch(base + '/backups/' + u + '/restore', { method: 'POST', headers: H('application/json'), body: JSON.stringify({ truncate: !!a.truncate }) });
+        return r.ok || r.status === 204 ? [{ ok: true, op }, 200] : await err(r);
       }
       return [{ ok: false, message: 'Lệnh panel không hỗ trợ.' }, 400];
     } catch (e) { return [{ ok: false, message: 'Panel: ' + String(e && e.message || e).slice(0, 120) }, 502]; }
+  }
+  if (cmd === 'eco') { // điểm Synstack của người chơi (chủ server, đã kiểm chữ ký)
+    const op = String(a.op || ''), sid = String(a.sid || '');
+    if (!/^7656119\d{10}$/.test(sid)) return [{ ok: false, message: 'Steam ID sai.' }, 400];
+    if (op === 'wallet') { const w = await api(env, 'GET', '/economy/wallets/' + sid); return [{ ok: w.status < 300, status: w.status, data: w.data, message: w.status < 300 ? undefined : errMsg(w) }, 200]; }
+    if (op === 'give' || op === 'take') {
+      const amt = Math.floor(Number(a.amount)); if (!(amt > 0 && amt <= 1000000)) return [{ ok: false, message: 'Số điểm phải từ 1 đến 1.000.000.' }, 400];
+      const body = { steam_id: sid, amount: amt, reason: 'VNUT · chủ server · ' + String(a.reason || (op === 'give' ? 'tặng' : 'trừ')).slice(0, 120) };
+      if (a.currency) body.currency = String(a.currency).slice(0, 40);
+      const r = await api(env, 'POST', '/actions/economy.points_' + op, body);
+      return [{ ok: r.status < 300, status: r.status, data: r.data, message: r.status < 300 ? undefined : errMsg(r) }, 200];
+    }
+    return [{ ok: false, message: 'Lệnh điểm không hỗ trợ.' }, 400];
   }
   if (cmd === 'srv') return env.PTERO_KEY ? await srvInfo(env) : [{ ok: false, code: 'no_key', message: 'Trạm chưa có khoá panel.' }, 503];
   if (cmd === 'status') return [await status(), 200];
