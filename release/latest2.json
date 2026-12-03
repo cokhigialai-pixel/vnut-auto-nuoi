@@ -1,8 +1,8 @@
 {
   "notes": "Giao diện màu game, bộ 4 đột biến tự cộng theo % trưởng thành, xoá khủng long trong Kho, vị trí cất kho, kho cuộn ngang, khoá combat chỉ áp dụng Tự động nuôi",
-  "sha256": "0ed4c445cf5b373d207d34b8a1e886d17fe7a66c438de714a841c0c61f29ee7b",
-  "sig": "BksQ4bjj_OPad_joEoA_OtTpbHebKqLVTgdXWhqrxr8d0CB38dj-A3qg56IpE2JjItQyAb9uHtJc6HAH5wzhDw",
-  "size": 3617084,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.105.zip",
-  "version": "7.9.105"
+  "sha256": "9c5115dfe2286347b90fe54d839bb69ec3f642f415f63263823282763d953fb3",
+  "sig": "R1LbRVLfupBo3OLzOI1u--9-tp76w3vKyh7Du7NxHe8M14iyfJw55pmCe2YmBk1KGFNrvYgLd89b9I1dVnZHAg",
+  "size": 3617497,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.108.zip",
+  "version": "7.9.108"
 }
