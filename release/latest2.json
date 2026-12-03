@@ -1,8 +1,8 @@
 {
-  "notes": "Màn chờ dữ liệu hiện ngay loài, %, máu, thể lực, đói, khát (đọc thẳng từ game) · Popup cập nhật luôn hiện ra dù đang ở mục nào · Bảng hạ gục đọc thẳng từ máy chủ, báo ngay khi khủng long của bạn chết",
-  "sha256": "f4f3d6f4a1ef2b2350e89f97efb8a3deb822c39cbb9adbdfd7f91e979288c91e",
-  "sig": "SSDEa0ab-HRQG8-VewCyT2-u9LXyyFygXy2AhCqir6Z-hmwjY-s5LmBwO9yIawTN0AZFZW9FSQcbMhJDuiffCg",
-  "size": 3622909,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.115.zip",
-  "version": "7.9.115"
+  "notes": "Bảng Thông tin khủng long hiện ngay khi vào game (đọc thẳng từ máy chủ), không phải chờ · Popup cập nhật luôn hiện ra dù đang ở mục nào · Bảng hạ gục đọc thẳng từ máy chủ, báo ngay khi khủng long của bạn chết",
+  "sha256": "3dd8bcfb2079dc30afbfe674e6b7e8533370ca519018bd5ea8ce328fed3e06bd",
+  "sig": "-kWnNjW7zSwaetaKos3A9pcNPdSTjS7YWJeBNk9tEe7d9hQ_1sqxNnHzNmBwT5VstcfFTFpUxXf6FHbaO04mBg",
+  "size": 3624517,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.116.zip",
+  "version": "7.9.116"
 }
