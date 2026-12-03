@@ -598,9 +598,20 @@ async function killsConsole(env, diag) {
 }
 // khủng long của chính người chơi: dòng nhân vật mới nhất + lần chết gần nhất (từ console)
 async function meInfo(env, pl) {
-  await kfFresh(env);
-  const sid = String(pl.s), death = kfMem.rows.find((r) => r.victim_sid === sid) || null;
-  return [{ ok: !!env.PTERO_KEY, now: Math.floor(Date.now() / 1000), char: kfMem.chars[sid] || null, death }, 200];
+  const kfP = kfFresh(env).catch(() => {}); // đọc console song song với RCON
+  const sid = String(pl.s);
+  // RCON (Synstack /rcon/players/{sid}): dữ liệu sống của con đang chơi, trả lời ngay (không chờ web 10–15 giây)
+  let live = null, rerr = '';
+  try {
+    const r = await api(env, 'GET', '/rcon/players/' + sid), f = r.data && (r.data.fields || (r.data.data && r.data.data.fields));
+    if (r.status < 300 && f && f.Class) {
+      const n = (v) => { const x = Number(v); return isFinite(x) ? Math.round((x <= 1.0001 ? x * 100 : x) * 10) / 10 : null; };
+      live = { species: kfClean(f.Class), growth: n(f.Growth), health: n(f.Health), stamina: n(f.Stamina), hunger: n(f.Hunger), thirst: n(f.Thirst) };
+    } else rerr = r.status + '';
+  } catch (e) { rerr = 'x'; }
+  await kfP;
+  const death = kfMem.rows.find((r) => r.victim_sid === sid) || null;
+  return [{ ok: true, now: Math.floor(Date.now() / 1000), char: kfMem.chars[sid] || null, death, live, rerr: rerr || undefined }, 200];
 }
 // chủ server: tình trạng máy chủ (panel) + người vào/ra + lịch restart
 async function srvInfo(env) {
