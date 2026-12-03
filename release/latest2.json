@@ -1,8 +1,8 @@
 {
-  "notes": "Bảng hạ gục đọc thẳng từ máy chủ, ghi rõ nguyên nhân chết · Báo ngay khi khủng long của bạn chết · Màn chờ dữ liệu hiện loài và % khi máy chủ thấy con mới · Cảnh báo server sắp khởi động lại trước 10, 5, 1 phút · Sửa lỗi 2 con khủng long chồng lên nhau ở mục Thông tin",
-  "sha256": "1fd411f9d9a48144b0f659080a172763056720f3060935687ee6f3def3ec615d",
-  "sig": "LdXtJaVMmTHePPzCjxBoynfCnHW8Nw_tYSxf5MUjIOkZUJY1H2SN_G5ZX1le0wKs3hjhAoyC2STUBgZSM1mNBA",
-  "size": 3622943,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.113.zip",
-  "version": "7.9.113"
+  "notes": "Popup cập nhật luôn hiện ra dù đang ở mục nào · Bảng hạ gục đọc thẳng từ máy chủ, ghi rõ nguyên nhân chết · Báo ngay khi khủng long của bạn chết · Cảnh báo server sắp khởi động lại trước 10, 5, 1 phút",
+  "sha256": "56de1747e2e2be4ff9087bf25f6c2b8625b96a229f95c8b374b4e717b0ba6710",
+  "sig": "AlMM7oK-6kaFadEGnjDTzvbJNyjX64_BkVLOFA021TFJs4o4YhqzSUKUhIDYuIE6QjLmZ4bsj6cHZ4CVjUK_Ag",
+  "size": 3622743,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.114.zip",
+  "version": "7.9.114"
 }
