@@ -1,8 +1,8 @@
 {
-  "notes": "Nút DỪNG TỰ ĐỘNG luôn nằm gọn trong khung · Nút HUỶ trong ô thông báo theo kiểu game · Màn chờ dữ liệu có khủng long chạy · Nhận dữ liệu khủng long nhanh hơn khi mới vào game · Mở app có bản mới sẽ tự cập nhật",
-  "sha256": "0a26bf7ce35af351ff3f881116d84b25b0368deede018bd05079a05b37ba6467",
-  "sig": "iddKnHmMOpQmfS-dK-YGHluCo3xHm4kuo0VIFR84GOir99ZA8ZIWpV4ifdIttTL1fZ4gEoHBduodyWCispOgAA",
-  "size": 3617634,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.110.zip",
-  "version": "7.9.110"
+  "notes": "Popup cập nhật theo màu game · Nút DỪNG TỰ ĐỘNG luôn nằm gọn trong khung · Màn chờ dữ liệu có khủng long chạy · Nhận dữ liệu khủng long nhanh hơn khi mới vào game",
+  "sha256": "24bf916d56a427cd5960df06b4eb00b9251851f7bfa2650705e8345781931085",
+  "sig": "_1rAMR2oKga_hnXzmc7_BXs4F9SMQX2_Ilmhm3yqtJuWoJy6NFlln0l7N6nsYFa57o0HB1DFTYfAYVzyHT_CAQ",
+  "size": 3617755,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.111.zip",
+  "version": "7.9.111"
 }
