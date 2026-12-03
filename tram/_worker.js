@@ -7,9 +7,12 @@
 //   POST /v1/sex { code, sex: male|female }         → đổi giới tính, thu 15 Ultra (game từ chối → hoàn)
 //   POST /v1/zones { code }                         → danh sách khu vực được dịch chuyển
 //   POST /v1/tp { code, zone }                      → dịch chuyển tới khu vực, thu 30 Ultra, chờ 5 phút/lần
+//   POST /v1/tppt { code, a, b, z }                 → dịch chuyển tới toạ độ tự chọn (Copy Location), cùng phí / giới hạn với /v1/tp (TP_POINTS=off để tắt)
 //   POST /v1/care { code, what: stamina|heal }       → hồi thể lực / chữa lành (gãy xương)
-//   POST /v1/mutlive { code, own[4] }               → điền đột biến vào ô trống của con đang chơi (null = giữ)
+//   POST /v1/mutlive { code, own[4], parent[4], elder[8], wait } → điền đột biến vào ô trống của con đang chơi (null = giữ)
 //   POST /v1/mut  { code, dino_id, species, growth, plan[] } → điền đột biến vào ô trống của con trong Kho
+//   POST /v1/pos  { code }                          → vị trí khủng long đang chơi (cần khoá API có quyền location:read) — app ghi lại chỗ cất kho
+//   POST /v1/garage { code }                        → danh sách Kho (kèm vị trí cất nếu server có lưu)
 //   POST /v1/admin { t, n, cmd, a, sig }            → lệnh của CHỦ SERVER (ký bằng khoá chủ): status, pause, ban, revoke
 // Bảo mật: chỉ nhận yêu cầu từ trang vietnamultra.com · mã kích hoạt ký bằng khoá chủ, kiểm hạn · có thể thu hồi mã / cấm Steam ID /
 // tạm dừng trạm · giới hạn lệnh trả phí mỗi ngày · giới hạn tần suất theo IP · nhật ký lệnh trả phí (cần KV để lưu lâu dài).
@@ -319,6 +322,17 @@ async function teleport(env, pl, b) {
   return [o, st];
 }
 
+// Dịch chuyển tới toạ độ người chơi tự chọn (Copy Location trong game: a, b, z — cùng thứ tự với ZONE_POS),
+// cùng phí / giới hạn 5 phút với /v1/tp. Chủ server tắt được bằng biến môi trường TP_POINTS=off.
+async function teleportPoint(env, pl, b) {
+  if (String(env.TP_POINTS || '').toLowerCase() === 'off') return [{ ok: false, code: 'off', message: 'Server không cho dịch chuyển tới toạ độ tự chọn.' }, 403];
+  const a = Number(b.a), bb = Number(b.b), z = Number(b.z);
+  if (![a, bb, z].every(isFinite) || Math.abs(a) > 900000 || Math.abs(bb) > 900000 || z < -20000 || z > 200000) return [{ ok: false, message: 'Toạ độ không hợp lệ.' }, 400];
+  const [o, st] = await paid(env, String(pl.s), 'tp', 'dịch chuyển → toạ độ ' + Math.round(a) + ', ' + Math.round(bb), 'players.teleport', { x: bb, y: a, z: z + 250 }, TP_GAP, TP_FEE);
+  if (o.ok) o.point = [a, bb, z];
+  return [o, st];
+}
+
 async function sex(env, pl, b) {
   const x = String(b.sex || '').toLowerCase();
   if (x !== 'male' && x !== 'female') return [{ ok: false, message: 'Giới tính không hợp lệ.' }, 400];
@@ -340,18 +354,55 @@ async function care(env, pl, b) {
   return [{ ok: true, state: r.data && r.data.state, action: r.data && r.data.id }, 200];
 }
 
-// Đột biến cho con ĐANG CHƠI: own = 4 ô, null = giữ nguyên ô đó (chỉ điền ô trống)
+// Đột biến cho con ĐANG CHƠI: own[4] · parent[4] · elder[8] — null = giữ nguyên ô đó (chỉ điền ô trống, không gỡ)
+// v2: thêm ô cha mẹ + ô khi chôn; wait:true → chờ game xác nhận (tối đa ~14 giây) để báo đúng kết quả.
 async function mutLive(env, pl, b) {
   const sid = String(pl.s);
-  const own = (Array.isArray(b.own) ? b.own : []).slice(0, 4).map((x) => (x == null || x === '' ? null : nameOf(x)));
-  while (own.length < 4) own.push(null);
-  if (!own.some(Boolean)) return [{ ok: false, message: 'Chưa chọn đột biến.' }, 400];
-  if (own.some((x) => x && !/^[A-Za-z][A-Za-z '\-]{1,39}$/.test(x))) return [{ ok: false, message: 'Tên đột biến không hợp lệ.' }, 400];
-  const wait = throttle('mutl:' + sid, 20e3);
+  const pick = (a, n) => { const x = (Array.isArray(a) ? a : []).slice(0, n).map((m) => (m == null || m === '' ? null : nameOf(m))); while (x.length < n) x.push(null); return x; };
+  const own = pick(b.own, 4), parent = pick(b.parent, 4), elder = pick(b.elder, 8), all = own.concat(parent, elder);
+  if (!all.some(Boolean)) return [{ ok: false, message: 'Chưa chọn đột biến.' }, 400];
+  if (all.some((x) => x && !/^[A-Za-z][A-Za-z '\-]{1,39}$/.test(x))) return [{ ok: false, message: 'Tên đột biến không hợp lệ.' }, 400];
+  const wait = throttle('mutl:' + sid, 15e3);
   if (wait) return [{ ok: false, code: 'too_soon', retry_in: wait, message: 'Thử lại sau ' + wait + ' giây.' }, 429];
-  const r = await api(env, 'POST', '/actions/dino.mutations', { steam_id: sid, own, parent: [null, null, null, null], elder: [null, null, null, null, null, null, null, null], reason: 'VNUT Auto Nuôi · tự cộng đột biến' });
-  if (r.status >= 300) { last.delete('mutl:' + sid); return [{ ok: false, message: errMsg(r) }, 502]; }
-  return [{ ok: true, added: own.filter(Boolean), state: r.data && r.data.state, action: r.data && r.data.id }, 200];
+  const r = await api(env, 'POST', '/actions/dino.mutations', { steam_id: sid, own, parent, elder, reason: 'VNUT Auto Nuôi · cộng đột biến' });
+  if (r.status >= 300) { last.delete('mutl:' + sid); return [{ ok: false, v: 2, message: errMsg(r) }, 502]; }
+  const id = r.data && (r.data.id || (r.data.data && r.data.data.id));
+  if (b.wait === true && id) {
+    for (let i = 0; i < 7; i++) {
+      await sleep(2000);
+      const q = await api(env, 'GET', '/actions/' + encodeURIComponent(id));
+      const d = q.data && (q.data.data || q.data), st = String(d && (d.state || d.status) || '').toLowerCase();
+      if (/^(done|succeeded|success|completed|complete|ok|applied|delivered)$/.test(st)) return [{ ok: true, v: 2, added: all.filter(Boolean), state: 'done', action: id }, 200];
+      if (/^(failed|failure|error|rejected|refused|expired|cancel+ed|timeout|timed_out)$/.test(st)) { last.delete('mutl:' + sid); return [{ ok: false, v: 2, message: 'Game từ chối: ' + (d.error && (d.error.message || d.error.code) || d.message || d.reason || st) }, 502]; }
+    }
+    return [{ ok: true, v: 2, added: all.filter(Boolean), state: 'pending', action: id }, 200];
+  }
+  return [{ ok: true, v: 2, added: all.filter(Boolean), state: r.data && r.data.state, action: id }, 200];
+}
+
+// tìm toạ độ { x, y, z } trong dữ liệu trả về (khác nhau tuỳ bản API): { x, y } / { position: {...} } / [x, y, z]
+function findPos(o, depth) {
+  depth = depth || 0; if (!o || typeof o !== 'object' || depth > 3) return null;
+  const num = (v) => (typeof v === 'number' && isFinite(v)) ? v : (typeof v === 'string' && v.trim() !== '' && isFinite(Number(v)) ? Number(v) : null);
+  if (Array.isArray(o)) return o.length >= 2 && num(o[0]) !== null && num(o[1]) !== null ? { x: num(o[0]), y: num(o[1]), z: o.length > 2 ? num(o[2]) : null } : null;
+  const x = num(o.x !== undefined ? o.x : o.X), y = num(o.y !== undefined ? o.y : o.Y);
+  if (x !== null && y !== null) return { x, y, z: num(o.z !== undefined ? o.z : o.Z) };
+  for (const k of POS_KEYS) if (o[k] != null) { const p = findPos(o[k], depth + 1); if (p) return p; }
+  return null;
+}
+const POS_KEYS = ['data', 'position', 'pos', 'location', 'loc', 'coords', 'coordinates', 'parked_position', 'park_position', 'parked_location', 'park_location', 'parked_at_position', 'stored_position', 'stored_location'];
+const PARK_KEYS = POS_KEYS.slice(1); // trong một con của Kho: chỉ xem các trường tên kiểu vị trí
+
+async function position(env, pl) {
+  const wait = throttle('pos:' + pl.s, 4e3);
+  if (wait) return [{ ok: false, code: 'too_soon', retry_in: wait }, 429];
+  const r = await api(env, 'GET', '/dino/' + String(pl.s) + '/position');
+  if (r.status === 401 || r.status === 403) return [{ ok: false, code: 'no_scope', message: 'Khoá API của Trạm chưa có quyền location:read.' }, 403];
+  if (r.status === 404) return [{ ok: false, code: 'no_dino', message: 'Không thấy khủng long trong game.' }, 404];
+  if (r.status >= 300) return [{ ok: false, message: errMsg(r) }, 502];
+  const p = findPos(r.data);
+  if (!p) return [{ ok: false, code: 'no_pos', message: 'Server không trả vị trí.' }, 502];
+  return [{ ok: true, x: p.x, y: p.y, z: p.z }, 200];
 }
 
 async function garage(env, pl) {
@@ -359,7 +410,10 @@ async function garage(env, pl) {
   if (wait) return [{ ok: false, code: 'too_soon', retry_in: wait }, 429];
   const g = await api(env, 'GET', '/garage/' + String(pl.s));
   if (g.status >= 300) return [{ ok: false, message: errMsg(g) }, 502];
-  const rows = ((g.data && g.data.data) || []).map((x) => ({ dino_id: x.dino_id, species: x.species, growth_percent: x.growth_percent, mutations: ownOf(x.mutations) }));
+  const rows = ((g.data && g.data.data) || []).map((x) => {
+    let pos = null; for (const k of PARK_KEYS) if (x && x[k] != null) { pos = findPos(x[k], 1); if (pos) break; }
+    return { dino_id: x.dino_id, species: x.species, growth_percent: x.growth_percent, mutations: ownOf(x.mutations), pos };
+  });
   return [{ ok: true, rows }, 200];
 }
 
@@ -412,7 +466,7 @@ export default {
       const r = await env.ASSETS.fetch(new Request(new URL('/latest.json', url.origin)));
       return new Response(r.body, { status: r.status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
     }
-    if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage|care|grow|sex|tp|zones|info|admin)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
+    if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage|care|grow|sex|tp|tppt|pos|zones|info|admin)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
     // 1) Chỉ nhận yêu cầu gửi từ trang vietnamultra.com (app chạy trên trang này)
     if (!ALLOW_ORIGINS.includes(origin)) return out({ ok: false, code: 'bad_origin', message: 'Nguồn gửi không được phép.' }, 403, origin);
     // 2) Giới hạn tần suất theo IP
@@ -432,7 +486,7 @@ export default {
     if (S.rev.includes(String(pl.s) + ':' + Number(pl.i))) return out({ ok: false, code: 'bad_code', message: 'Mã kích hoạt này đã bị thu hồi.' }, 403, origin);
     if (S.paused) return out({ ok: false, code: 'paused', message: 'Trạm đang tạm dừng (chủ server bảo trì).' }, 503, origin);
     try {
-      const [res, st] = url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/tp' ? await teleport(env, pl, b) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
+      const [res, st] = url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/tp' ? await teleport(env, pl, b) : url.pathname === '/v1/tppt' ? await teleportPoint(env, pl, b) : url.pathname === '/v1/pos' ? await position(env, pl) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
       return out(res, st, origin);
     } catch (e) {
       return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin);
