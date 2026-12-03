@@ -1,8 +1,8 @@
 {
-  "notes": "Sửa lỗi bấm TAB vẫn hiện bảng Máy chủ · Sửa lỗi khoá app khi vào server khác",
-  "sha256": "079784ccdc30db7c419e69aab4cbd1305cc0b00aa7e9580330549b766b654b97",
-  "sig": "hs6-2qMn_IARgm14lPQiVkfGH502YZ2fIXwGCm_kFb13oY-KrBo417W2rAn3cZYBvnkEnerK3qh0HZf8HDwoBg",
-  "size": 3708056,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.122.zip",
-  "version": "7.9.122"
+  "notes": "Bảng Máy chủ (chủ server) chia 5 thẻ: Nâng cao (chặn loài AI, di cư, AI học, danh sách khủng long được chơi, lệnh custom) · Nguồn \u0026 Console (bật/tắt/khởi động lại có đếm ngược, console trực tiếp) · Tệp \u0026 Sao lưu (tạo/tải sao lưu, sửa Game.ini) · Tiện ích (tìm người chơi, mẫu thông báo, thông báo tự động, nhắn riêng tất cả)",
+  "sha256": "fecb996c245eed70354c0c4aaab42b437f2bfdd1f641691f6c12f4ec301a95b7",
+  "sig": "a3pHWZJq95g8pliIvMmqnecjnZBkSMWDP3HcbfQnHNdQ6m48RmwIPbwq--bL903kQYCq3_ohB_bsoYfBJxqsAg",
+  "size": 3723098,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.123.zip",
+  "version": "7.9.123"
 }
