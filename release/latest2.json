@@ -1,8 +1,8 @@
 {
-  "notes": "Bản thử thông báo cập nhật trên màn hình game",
-  "sha256": "bd9e2d7828a89858f622b2c83ee98d57508b40b687714fd0004232234039ee25",
-  "sig": "7aUi7oAgFh0GnuMka5nnUKWZrIu3dqZBa22UfOTHSmjX1qlzzQhcR3z6dTer8UnZrCzhfO02Z0l_tSbslTukAQ",
-  "size": 3708094,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.121.zip",
-  "version": "7.9.121"
+  "notes": "Sửa lỗi bấm TAB vẫn hiện bảng Máy chủ · Sửa lỗi khoá app khi vào server khác",
+  "sha256": "079784ccdc30db7c419e69aab4cbd1305cc0b00aa7e9580330549b766b654b97",
+  "sig": "hs6-2qMn_IARgm14lPQiVkfGH502YZ2fIXwGCm_kFb13oY-KrBo417W2rAn3cZYBvnkEnerK3qh0HZf8HDwoBg",
+  "size": 3708056,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.122.zip",
+  "version": "7.9.122"
 }
