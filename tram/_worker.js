@@ -2,6 +2,7 @@
 // App người chơi gửi yêu cầu kèm MÃ KÍCH HOẠT của chính họ; trạm kiểm chữ ký mã (khoá công khai của app),
 // rồi dùng API chính thức của Synstack (khoá API lưu ở secret SQM_KEY) để làm thay cho đúng Steam ID trong mã.
 //   GET  /v1/ping                                   → { ok, v }
+//   POST /v1/me { code }                           → khủng long của chính mình theo console (dòng nhân vật mới nhất + lần chết gần nhất)
 //   GET  /v1/kills                                  → bảng tin hạ gục đọc thẳng từ console máy chủ game (cần secret PTERO_KEY, chỉ quyền xem console)
 //   POST /v1/feed { code, hunger, thirst }           → làm đầy Đói / Khát của khủng long đang chơi
 //   POST /v1/grow { code, growth }                  → sửa % trưởng thành, thu 15 Ultra (game từ chối → hoàn)
@@ -127,7 +128,7 @@ async function verifyAdmin(env, b) {
   try { ok = await crypto.subtle.verify(ECDSA, await pub(), unb64u(String(b.sig || '')), msg); } catch (e) {}
   if (!ok) return 'Chữ ký không hợp lệ (không phải khoá chủ).';
   usedN.set(n, 1); if (usedN.size > 5000) usedN.clear();
-  if (env.KV) { try { await env.KV.put('n:' + n, '1', { expirationTtl: 900 }); } catch (e) {} }
+  if (env.KV && String(b.cmd || '') !== 'srv') { try { await env.KV.put('n:' + n, '1', { expirationTtl: 900 }); } catch (e) {} } // srv: chỉ đọc, gọi thường xuyên → không ghi KV
   return '';
 }
 async function admin(env, b) {
@@ -136,6 +137,7 @@ async function admin(env, b) {
   const cmd = String(b.cmd || ''), a = b.a || {}, S = await getSec(env);
   const status = async () => ({ ok: true, kv: !!env.KV, paused: S.paused, free: S.free, lim: S.lim, owners: S.owners, ban: S.ban, rev: S.rev, envBan: listOf(env.BANNED), day_max: PAID_DAY_MAX,
     log: env.KV ? ((await env.KV.get('log', 'json')) || []).slice(0, 60) : [], elog: env.KV ? ((await env.KV.get('elog', 'json')) || []).slice(0, 60) : [] });
+  if (cmd === 'srv') return env.PTERO_KEY ? await srvInfo(env) : [{ ok: false, code: 'no_key', message: 'Trạm chưa có khoá panel.' }, 503];
   if (cmd === 'status') return [await status(), 200];
   if (cmd === 'ptest') { // thử trừ 1 rồi cộng lại 1 (chủ server cho phép) — trả nguyên văn phản hồi Synstack
     const sid = String(a.sid || '');
@@ -480,7 +482,8 @@ async function mut(env, pl, b) {
 const PANEL = 'https://panel.xgamingserver.com';
 const PSRV = '73140fc7';
 let wsTok = null;            // { token, socket, exp }
-let kfMem = { rows: [], raw: [], at: 0, err: '' };
+let kfMem = { rows: [], raw: [], at: 0, err: '', chars: {}, joins: [], jraw: [] };
+let rsMem = { at: 0, v: null };
 let kfBusy = null;
 async function wsToken(env, force) {
   if (!force && wsTok && wsTok.exp > Date.now()) return wsTok;
@@ -546,18 +549,69 @@ async function kfRefresh(env) {
   const have = new Set(kfMem.rows.map(key));
   for (const l of raw) { const r = kfParse(l); if (r && r.victim_species !== undefined && !have.has(key(r))) { kfMem.rows.push(r); have.add(key(r)); } }
   kfMem.rows.sort((a, b) => b.at - a.at); kfMem.rows = kfMem.rows.slice(0, 40);
+  // dòng nhân vật: [time] [SID], Dino: X, Gender: Y, Growth: 0.88 → biết ngay loài / % khi người chơi vào game
+  for (const l of lines) {
+    if (l.indexOf('LogTheIsleCharacter') >= 0) {
+      const m = /\[(7656119\d{10})\],?\s*Dino:\s*([^,]+),\s*Gender:\s*([^,]+),\s*Growth:\s*([\d.]+)/i.exec(l);
+      if (m) { const at = kfTs(l.slice(l.indexOf('LogTheIsleCharacter'))) || kfTs(l); const o = kfMem.chars[m[1]]; if (!o || at >= o.at) kfMem.chars[m[1]] = { at, species: kfClean(m[2]), sex: m[3].trim(), growth: kfG(m[4]) }; }
+    } else if (l.indexOf('LogTheIsleJoinData') >= 0) {
+      const body = l.slice(l.indexOf('LogTheIsleJoinData') + 19);
+      const m = /([^\]]*?)\s*\[(7656119\d{10})\]\s*(Joined|Left)/i.exec(body.replace(/^\s*\[[^\]]*\]\s*/, ''));
+      if (m) {
+        const at = kfTs(body) || kfTs(l), ev = /join/i.test(m[3]) ? 'join' : 'leave';
+        const d = /Dino:\s*([^,]+),\s*(?:Gender:\s*)?([^,]+),\s*(?:Growth:\s*)?([\d.]+)/i.exec(body);
+        const k = at + '|' + m[2] + '|' + ev;
+        if (!kfMem.joins.some((x) => x.k === k)) kfMem.joins.push({ k, at, ev, name: m[1].trim(), sid: m[2], species: d ? kfClean(d[1]) : '', growth: d ? kfG(d[3]) : null });
+      } else if (!/Deleting save data/i.test(body)) { kfMem.jraw.push(body.trim().slice(0, 300)); kfMem.jraw = kfMem.jraw.slice(-10); }
+    }
+  }
+  kfMem.joins.sort((a, b) => b.at - a.at); kfMem.joins = kfMem.joins.slice(0, 60);
+  const ck = Object.keys(kfMem.chars); if (ck.length > 400) for (const k of ck.sort((a, b) => kfMem.chars[a].at - kfMem.chars[b].at).slice(0, ck.length - 300)) delete kfMem.chars[k];
   const rawSet = new Set(kfMem.raw); for (const l of raw) if (!rawSet.has(l)) kfMem.raw.push(l);
   kfMem.raw = kfMem.raw.slice(-30); kfMem.at = Date.now(); kfMem.err = ''; kfMem.lines = lines.length;
 }
-async function killsConsole(env, diag) {
-  if (!env.PTERO_KEY) return [{ ok: false, code: 'no_key', message: 'Trạm chưa có khoá đọc console.' }, 503];
+async function kfFresh(env) {
+  if (!env.PTERO_KEY) return false;
   if (Date.now() - kfMem.at > 2500) {
     if (!kfBusy) kfBusy = kfRefresh(env).catch((e) => { kfMem.err = String(e && e.message || e); kfMem.at = Date.now() - 1000; }).finally(() => { kfBusy = null; });
     await kfBusy;
   }
-  const o = { ok: !kfMem.err || kfMem.rows.length > 0, now: Math.floor(Date.now() / 1000), src: 'console', rows: kfMem.rows, err: kfMem.err || undefined };
-  if (diag) { o.raw = kfMem.raw; o.lines = kfMem.lines; }
+  return true;
+}
+// lịch restart (Synstack /server/restarts) — đọc lại mỗi 60 giây
+async function restartInfo(env) {
+  if (rsMem.v && Date.now() - rsMem.at < 60e3) { const n = rsMem.v; return { at: n.at, in_seconds: Math.max(0, Math.round(n.at - Date.now() / 1000)), times: n.times }; }
+  rsMem.at = Date.now();
+  try {
+    const r = await api(env, 'GET', '/server/restarts'), d = r.data && (r.data.data || r.data);
+    const sec = d && d.next && Number(d.next.in_seconds);
+    rsMem.v = r.status < 300 && isFinite(sec) ? { at: Date.now() / 1000 + sec, times: d.times || [] } : null;
+  } catch (e) { rsMem.v = null; }
+  const n = rsMem.v; return n ? { at: n.at, in_seconds: Math.max(0, Math.round(n.at - Date.now() / 1000)), times: n.times } : null;
+}
+const kfPlayer = (r) => !!(r.victim_sid || (r.cause === 'pvp' && r.killer_sid));
+async function killsConsole(env, diag) {
+  if (!(await kfFresh(env))) return [{ ok: false, code: 'no_key', message: 'Trạm chưa có khoá đọc console.' }, 503];
+  const o = { ok: !kfMem.err || kfMem.rows.length > 0, now: Math.floor(Date.now() / 1000), src: 'console', rows: kfMem.rows.filter(kfPlayer), err: kfMem.err || undefined, restart: env.SQM_KEY ? await restartInfo(env) : null };
+  if (diag) { o.raw = kfMem.raw.slice(-8); o.lines = kfMem.lines; o.all = kfMem.rows.length; }
   return [o, 200];
+}
+// khủng long của chính người chơi: dòng nhân vật mới nhất + lần chết gần nhất (từ console)
+async function meInfo(env, pl) {
+  await kfFresh(env);
+  const sid = String(pl.s), death = kfMem.rows.find((r) => r.victim_sid === sid) || null;
+  return [{ ok: !!env.PTERO_KEY, now: Math.floor(Date.now() / 1000), char: kfMem.chars[sid] || null, death }, 200];
+}
+// chủ server: tình trạng máy chủ (panel) + người vào/ra + lịch restart
+async function srvInfo(env) {
+  await kfFresh(env);
+  let res = null;
+  try {
+    const r = await fetch(PANEL + '/api/client/servers/' + PSRV + '/resources', { headers: { Authorization: 'Bearer ' + env.PTERO_KEY, Accept: 'application/json' } });
+    const a = r.ok ? ((await r.json()).attributes || {}) : null;
+    if (a) res = { state: a.current_state, cpu: a.resources && a.resources.cpu_absolute, mem: a.resources && a.resources.memory_bytes, disk: a.resources && a.resources.disk_bytes, uptime: a.resources && a.resources.uptime };
+  } catch (e) {}
+  return [{ ok: true, now: Math.floor(Date.now() / 1000), res, joins: kfMem.joins.slice(0, 40), jraw: kfMem.jraw, online: Object.keys(kfMem.chars).length, restart: env.SQM_KEY ? await restartInfo(env) : null, err: kfMem.err || undefined }, 200];
 }
 
 export default {
@@ -574,7 +628,7 @@ export default {
     if (req.method === 'GET' && (url.pathname === '/v1/kills' || url.pathname === '/v1/kfraw')) {
       try { const [r, st] = await killsConsole(env, url.pathname === '/v1/kfraw'); return out(r, st, origin); } catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
     }
-    if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage|care|grow|sex|tp|tppt|pos|del|zones|info|admin)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
+    if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage|care|grow|sex|tp|tppt|pos|del|zones|info|me|admin)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
     // 1) Chỉ nhận yêu cầu gửi từ trang vietnamultra.com (app chạy trên trang này)
     if (!ALLOW_ORIGINS.includes(origin)) return out({ ok: false, code: 'bad_origin', message: 'Nguồn gửi không được phép.' }, 403, origin);
     // 2) Giới hạn tần suất theo IP
@@ -594,7 +648,7 @@ export default {
     if (S.rev.includes(String(pl.s) + ':' + Number(pl.i))) return out({ ok: false, code: 'bad_code', message: 'Mã kích hoạt này đã bị thu hồi.' }, 403, origin);
     if (S.paused) return out({ ok: false, code: 'paused', message: 'Trạm đang tạm dừng (chủ server bảo trì).' }, 503, origin);
     try {
-      const [res, st] = url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/tp' ? await teleport(env, pl, b) : url.pathname === '/v1/tppt' ? await teleportPoint(env, pl, b) : url.pathname === '/v1/pos' ? await position(env, pl) : url.pathname === '/v1/del' ? await delDino(env, pl, b) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
+      const [res, st] = url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/tp' ? await teleport(env, pl, b) : url.pathname === '/v1/tppt' ? await teleportPoint(env, pl, b) : url.pathname === '/v1/pos' ? await position(env, pl) : url.pathname === '/v1/del' ? await delDino(env, pl, b) : url.pathname === '/v1/me' ? await meInfo(env, pl) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
       return out(res, st, origin);
     } catch (e) {
       return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin);
