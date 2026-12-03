@@ -2,6 +2,7 @@
 // App người chơi gửi yêu cầu kèm MÃ KÍCH HOẠT của chính họ; trạm kiểm chữ ký mã (khoá công khai của app),
 // rồi dùng API chính thức của Synstack (khoá API lưu ở secret SQM_KEY) để làm thay cho đúng Steam ID trong mã.
 //   GET  /v1/ping                                   → { ok, v }
+//   GET  /v1/kills                                  → bảng tin hạ gục đọc thẳng từ console máy chủ game (cần secret PTERO_KEY, chỉ quyền xem console)
 //   POST /v1/feed { code, hunger, thirst }           → làm đầy Đói / Khát của khủng long đang chơi
 //   POST /v1/grow { code, growth }                  → sửa % trưởng thành, thu 15 Ultra (game từ chối → hoàn)
 //   POST /v1/sex { code, sex: male|female }         → đổi giới tính, thu 15 Ultra (game từ chối → hoàn)
@@ -473,6 +474,92 @@ async function mut(env, pl, b) {
   return [{ ok: true, added, dino_id: row.dino_id, state: r.data && r.data.state }, 200];
 }
 
+
+// ---------- Bảng tin hạ gục đọc thẳng từ console máy chủ game (panel XGamingServer / Pterodactyl) ----------
+// Khoá PTERO_KEY (secret) là khoá của TÀI KHOẢN PHỤ chỉ có quyền Websocket → Connect: chỉ xem console, không điều khiển được máy chủ.
+const PANEL = 'https://panel.xgamingserver.com';
+const PSRV = '73140fc7';
+let wsTok = null;            // { token, socket, exp }
+let kfMem = { rows: [], raw: [], at: 0, err: '' };
+let kfBusy = null;
+async function wsToken(env, force) {
+  if (!force && wsTok && wsTok.exp > Date.now()) return wsTok;
+  const r = await fetch(PANEL + '/api/client/servers/' + PSRV + '/websocket', { headers: { Authorization: 'Bearer ' + env.PTERO_KEY, Accept: 'application/json' } });
+  if (!r.ok) throw new Error('panel ' + r.status);
+  const d = (await r.json()).data || {};
+  wsTok = { token: d.token, socket: d.socket, exp: Date.now() + 8 * 60e3 };
+  return wsTok;
+}
+function consoleLines(env) {
+  return new Promise(async (resolve, reject) => {
+    let t;
+    try { t = await wsToken(env); } catch (e) { return reject(e); }
+    let resp;
+    try { resp = await fetch(t.socket.replace(/^wss:/, 'https:').replace(/^ws:/, 'http:'), { headers: { Upgrade: 'websocket', Origin: PANEL } }); } catch (e) { wsTok = null; return reject(e); }
+    const ws = resp.webSocket;
+    if (!ws) { wsTok = null; return reject(new Error('ws ' + resp.status)); }
+    ws.accept();
+    const lines = []; let done = false, quiet = 0;
+    const fin = () => { if (done) return; done = true; clearTimeout(quiet); clearTimeout(hard); try { ws.close(1000); } catch (e) {} resolve(lines); };
+    const hard = setTimeout(fin, 2500);
+    ws.addEventListener('message', (ev) => {
+      let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+      if (m.event === 'auth success') ws.send(JSON.stringify({ event: 'send logs', args: [null] }));
+      else if (m.event === 'console output') { for (const a of m.args || []) for (const l of String(a).split('\n')) lines.push(l); clearTimeout(quiet); quiet = setTimeout(fin, 350); }
+      else if (m.event === 'token expired' || m.event === 'jwt error') { wsTok = null; fin(); }
+    });
+    ws.addEventListener('close', fin);
+    ws.addEventListener('error', fin);
+    ws.send(JSON.stringify({ event: 'auth', args: [t.token] }));
+  });
+}
+const kfClean = (s) => String(s || '').replace(/^BP_|_C$/g, '').trim();
+const kfG = (v) => { const n = Number(v); return isFinite(n) ? Math.round(n <= 1.0001 ? n * 100 : n) : null; };
+// [2026.12.03-16.38.02] → giây (giờ máy chủ = UTC)
+const kfTs = (s) => { const m = /(\d{4})\.(\d\d)\.(\d\d)-(\d\d)\.(\d\d)\.(\d\d)/.exec(s || ''); return m ? Math.floor(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]) / 1000) : 0; };
+function kfParse(line) {
+  const i = line.indexOf('LogTheIsleKillData:'); if (i < 0) return null;
+  const body = line.slice(i + 19).trim();
+  const at = kfTs(body) || kfTs(line);
+  const rest = body.replace(/^\[[^\]]*\]\s*/, '');
+  // "<tên> [<steamid>] Dino: <loài>, <giới tính>, <growth>"  (tên/steamid có thể rỗng)
+  const side = (s) => {
+    const m = /^(.*?)\s*\[(\d*)\]\s*,?\s*Dino:\s*([^,]+),\s*(?:Gender:\s*)?([^,]+),\s*(?:Growth:\s*)?([\d.]+)/i.exec(s.trim());
+    return m ? { name: m[1].replace(/,\s*$/, '').trim(), sid: m[2], sp: kfClean(m[3]), sex: m[4].trim(), g: kfG(m[5]) } : null;
+  };
+  const kk = /\s-\s*Killed the following player:\s*/i.exec(rest);
+  if (kk) {
+    const k = side(rest.slice(0, kk.index)), v = side(rest.slice(kk.index + kk[0].length));
+    if (!v) return { at, raw: body };
+    return { at, cause: 'pvp', teamkill: false, killer_name: k ? k.name : '', killer_known: !!(k && (k.name || k.sid)), killer_species: k ? k.sp : '', killer_growth: k ? k.g : null, killer_sid: k ? k.sid : '',
+      victim_name: v.name, victim_species: v.sp, victim_growth: v.g, victim_sid: v.sid, src: 'console' };
+  }
+  const dm = /\s-\s*(Died from|Was killed by|Killed by)\s*(.*)$/i.exec(rest);
+  const v = side(dm ? rest.slice(0, dm.index) : rest);
+  if (!v) return { at, raw: body };
+  return { at, cause: 'env', reason: dm ? dm[2].trim() : '', victim_name: v.name, victim_species: v.sp, victim_growth: v.g, victim_sid: v.sid, src: 'console' };
+}
+async function kfRefresh(env) {
+  const lines = await consoleLines(env);
+  const raw = lines.filter((l) => l.indexOf('LogTheIsleKillData') >= 0);
+  const key = (r) => [r.at, r.victim_sid || r.victim_name, r.victim_species].join('|');
+  const have = new Set(kfMem.rows.map(key));
+  for (const l of raw) { const r = kfParse(l); if (r && r.victim_species !== undefined && !have.has(key(r))) { kfMem.rows.push(r); have.add(key(r)); } }
+  kfMem.rows.sort((a, b) => b.at - a.at); kfMem.rows = kfMem.rows.slice(0, 40);
+  const rawSet = new Set(kfMem.raw); for (const l of raw) if (!rawSet.has(l)) kfMem.raw.push(l);
+  kfMem.raw = kfMem.raw.slice(-30); kfMem.at = Date.now(); kfMem.err = ''; kfMem.lines = lines.length;
+}
+async function killsConsole(env, diag) {
+  if (!env.PTERO_KEY) return [{ ok: false, code: 'no_key', message: 'Trạm chưa có khoá đọc console.' }, 503];
+  if (Date.now() - kfMem.at > 2500) {
+    if (!kfBusy) kfBusy = kfRefresh(env).catch((e) => { kfMem.err = String(e && e.message || e); kfMem.at = Date.now() - 1000; }).finally(() => { kfBusy = null; });
+    await kfBusy;
+  }
+  const o = { ok: !kfMem.err || kfMem.rows.length > 0, now: Math.floor(Date.now() / 1000), src: 'console', rows: kfMem.rows, err: kfMem.err || undefined };
+  if (diag) { o.raw = kfMem.raw; o.lines = kfMem.lines; }
+  return [o, 200];
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url), origin = req.headers.get('Origin') || '';
@@ -482,6 +569,10 @@ export default {
     if (req.method === 'GET' && url.pathname === '/latest.json' && env.ASSETS) {
       const r = await env.ASSETS.fetch(new Request(new URL('/latest.json', url.origin)));
       return new Response(r.body, { status: r.status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+    }
+    // Bảng tin hạ gục trực tiếp (thông tin công khai như bảng hạ gục trên web) — GET, không cần mã
+    if (req.method === 'GET' && (url.pathname === '/v1/kills' || url.pathname === '/v1/kfraw')) {
+      try { const [r, st] = await killsConsole(env, url.pathname === '/v1/kfraw'); return out(r, st, origin); } catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
     }
     if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage|care|grow|sex|tp|tppt|pos|del|zones|info|admin)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
     // 1) Chỉ nhận yêu cầu gửi từ trang vietnamultra.com (app chạy trên trang này)
