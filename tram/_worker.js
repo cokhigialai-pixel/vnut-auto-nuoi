@@ -129,7 +129,7 @@ async function verifyAdmin(env, b) {
   try { ok = await crypto.subtle.verify(ECDSA, await pub(), unb64u(String(b.sig || '')), msg); } catch (e) {}
   if (!ok) return 'Chữ ký không hợp lệ (không phải khoá chủ).';
   usedN.set(n, 1); if (usedN.size > 5000) usedN.clear();
-  if (env.KV && String(b.cmd || '') !== 'srv' && !(String(b.cmd || '') === 'rcon' && /^(playerlist|playerdata|details|queue|playables)$/.test(String((b.a || {}).op || ''))) && !(String(b.cmd || '') === 'panel' && /^(console|backups|ls|read|schedules|backup_dl|startup|activity)$/.test(String((b.a || {}).op || ''))) && !(String(b.cmd || '') === 'eco' && String((b.a || {}).op || '') === 'wallet')) { try { await env.KV.put('n:' + n, '1', { expirationTtl: 900 }); } catch (e) {} } // srv: chỉ đọc, gọi thường xuyên → không ghi KV
+  if (env.KV && String(b.cmd || '') !== 'srv' && !(String(b.cmd || '') === 'rcon' && /^(playerlist|playerdata|details|queue|playables)$/.test(String((b.a || {}).op || ''))) && !(String(b.cmd || '') === 'panel' && /^(console|backups|ls|read|schedules|backup_dl|startup|activity)$/.test(String((b.a || {}).op || ''))) && !(String(b.cmd || '') === 'eco' && String((b.a || {}).op || '') === 'wallet') && !(String(b.cmd || '') === 'sq' && String((b.a || {}).m || 'GET').toUpperCase() === 'GET')) { try { await env.KV.put('n:' + n, '1', { expirationTtl: 900 }); } catch (e) {} } // srv: chỉ đọc, gọi thường xuyên → không ghi KV
   return '';
 }
 async function admin(env, b) {
@@ -258,6 +258,19 @@ async function admin(env, b) {
       return [{ ok: r.status < 300, status: r.status, data: r.data, message: r.status < 300 ? undefined : errMsg(r) }, 200];
     }
     return [{ ok: false, message: 'Lệnh điểm không hỗ trợ.' }, 400];
+  }
+  if (cmd === 'sq') { // cổng chung tới API Synstack cho chủ server (đã kiểm chữ ký khoá chủ) — mọi chức năng Synstack trong 1 thẻ
+    const m = String(a.m || 'GET').toUpperCase(), path = String(a.path || '');
+    if (!/^(GET|POST)$/.test(m) || !/^\/[a-z0-9_.\/-]{1,120}$/i.test(path) || /\.\./.test(path)) return [{ ok: false, message: 'Đường dẫn sai.' }, 400];
+    if (!/^\/(actions|deliveries|dino|economy|garage|logs|map|moderation|players|clans|rcon|server|shops|stats|sandbox)(\/|$)/.test(path)) return [{ ok: false, message: 'Đường dẫn không được phép.' }, 400];
+    if (m === 'POST' && !/^\/(actions\/|deliveries$|rcon\/|sandbox\/trigger$)/.test(path)) return [{ ok: false, message: 'Không gửi được tới đường dẫn này.' }, 400];
+    let q = '';
+    if (a.query && typeof a.query === 'object') { const u = new URLSearchParams(); for (const k of Object.keys(a.query)) { const v = a.query[k]; if (v !== '' && v != null && /^[a-z_]{1,30}$/.test(k)) u.set(k, String(v).slice(0, 200)); } q = u.toString() ? '?' + u.toString() : ''; }
+    if (!env.SQM_KEY) return [{ ok: false, message: 'Trạm chưa có khoá Synstack.' }, 503];
+    try {
+      const r = await api(env, m, path + q, m === 'POST' ? (a.body && typeof a.body === 'object' ? a.body : {}) : undefined);
+      return [{ ok: r.status < 300, status: r.status, data: r.data, message: r.status < 300 ? undefined : errMsg(r) }, 200];
+    } catch (e) { return [{ ok: false, message: 'Synstack: ' + String(e && e.message || e).slice(0, 120) }, 502]; }
   }
   if (cmd === 'srv') return env.PTERO_KEY ? await srvInfo(env) : [{ ok: false, code: 'no_key', message: 'Trạm chưa có khoá panel.' }, 503];
   if (cmd === 'status') return [await status(), 200];
