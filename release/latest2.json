@@ -1,8 +1,8 @@
 {
-  "notes": "Thông báo cập nhật hiện trên màn hình game ngay cả khi đang chơi (app tự kiểm tra 10 phút/lần)",
-  "sha256": "4bda7f0e34051e9c128fd87f2dae5a1d802be583b1553985b3cb1a31d1f3bd15",
-  "sig": "ERlWv5vzMMqm8iiEmfTh-AelBT8UhkbP-Z8C7Ef4gpFKlr8yrC6gtpALDFyYwJbcZgFCqXQ_o9X8mdrBIKHNDA",
+  "notes": "Bản thử thông báo cập nhật trên màn hình game",
+  "sha256": "bd9e2d7828a89858f622b2c83ee98d57508b40b687714fd0004232234039ee25",
+  "sig": "7aUi7oAgFh0GnuMka5nnUKWZrIu3dqZBa22UfOTHSmjX1qlzzQhcR3z6dTer8UnZrCzhfO02Z0l_tSbslTukAQ",
   "size": 3708094,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.120.zip",
-  "version": "7.9.120"
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.121.zip",
+  "version": "7.9.121"
 }
