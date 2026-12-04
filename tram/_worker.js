@@ -508,33 +508,56 @@ async function care(env, pl, b) {
 
 // Đột biến cho con ĐANG CHƠI: own[4] · parent[4] · elder[8] — null = giữ nguyên ô đó (chỉ điền ô trống, không gỡ)
 // v2: thêm ô cha mẹ + ô khi chôn; wait:true → chờ game xác nhận (tối đa ~14 giây) để báo đúng kết quả.
+// v3 (7.9.157): full:true → app gửi ĐỦ 4 ô chính theo đúng vị trí ('' = ô trống). Lỗi cũ: web chỉ cho người chơi danh sách
+//   tên đột biến (không có vị trí ô) → app đoán sai ô trống → ghi đè lên đột biến đang có → mất đột biến, cộng mãi không xong.
 async function mutLive(env, pl, b) {
-  const sid = String(pl.s);
-  const pick = (a, n) => { const x = (Array.isArray(a) ? a : []).slice(0, n).map((m) => (m == null || m === '' ? null : nameOf(m))); while (x.length < n) x.push(null); return x; };
-  const own = pick(b.own, 4), parent = pick(b.parent, 4), elder = pick(b.elder, 8), all = own.concat(parent, elder);
+  const sid = String(pl.s), full = b.full === true;
+  const pick = (a, n, keepEmpty) => { const x = (Array.isArray(a) ? a : []).slice(0, n).map((m) => (m == null ? null : (m === '' ? (keepEmpty ? '' : null) : nameOf(m)))); while (x.length < n) x.push(keepEmpty ? '' : null); return x; };
+  const own = pick(b.own, 4, full), parent = pick(b.parent, 4, false), elder = pick(b.elder, 8, false), all = own.concat(parent, elder);
   if (!all.some(Boolean)) return [{ ok: false, message: 'Chưa chọn đột biến.' }, 400];
   if (all.some((x) => x && !/^[A-Za-z][A-Za-z '\-]{1,39}$/.test(x))) return [{ ok: false, message: 'Tên đột biến không hợp lệ.' }, 400];
-  const wait = throttle('mutl:' + sid, 15e3);
+  if (full) { const seen = {}; for (const x of own) { if (!x) continue; const k = x.toLowerCase(); if (seen[k]) return [{ ok: false, message: 'Một đột biến bị chọn 2 lần.' }, 400]; seen[k] = 1; } }
+  const wait = throttle('mutl:' + sid, 12e3);
   if (wait) return [{ ok: false, code: 'too_soon', retry_in: wait, message: 'Thử lại sau ' + wait + ' giây.' }, 429];
-  const r = await api(env, 'POST', '/actions/dino.mutations', { steam_id: sid, own, parent, elder, reason: 'VNUT Auto Nuôi · cộng đột biến' });
-  if (r.status >= 300) { last.delete('mutl:' + sid); return [{ ok: false, v: 2, message: errMsg(r) }, 502]; }
+  let sent = own, mode = full ? 'full' : 'keep', final = full ? own.slice() : null;
+  if (full) { // đọc 4 ô thật của con đang chơi (nếu Synstack cho đủ vị trí) → chỉ thêm vào ô TRỐNG thật, không bao giờ gỡ / đè đột biến đang có
+    try {
+      const L = await liveDino(env, sid), t = L && L.muts && Array.isArray(L.muts.own) && L.muts.own.length === 4 ? L.muts.own.map((x) => String(x || '').trim()) : null;
+      if (t) {
+        const has = t.map((x) => x.toLowerCase()), out = [null, null, null, null], free = t.map((x) => !x);
+        const adds = own.map((x, i) => ({ x, i })).filter((o) => o.x && !has.includes(o.x.toLowerCase()));
+        if (!adds.length) { last.delete('mutl:' + sid); return [{ ok: true, v: 3, mode: 'diff', added: [], sent: out, final: t, have: t, state: 'done', applied: true }, 200]; }
+        let fit = true;
+        for (const o of adds) { const j = free[o.i] ? o.i : free.indexOf(true); if (j < 0) { fit = false; break; } out[j] = o.x; free[j] = false; }
+        if (!fit) { last.delete('mutl:' + sid); return [{ ok: false, v: 3, code: 'full', have: t, message: '4 ô đột biến chính đã đầy.' }, 409]; }
+        sent = out; mode = 'diff'; final = t.map((x, i) => out[i] || x || '');
+      }
+    } catch (e) {}
+  }
+  let r = await api(env, 'POST', '/actions/dino.mutations', { steam_id: sid, own: sent, parent, elder, reason: 'VNUT Auto Nuôi · cộng đột biến' });
+  if (mode === 'full' && r.status >= 400 && own.some((x) => x === '')) { // máy chủ không nhận '' → gửi lại, ô trống để null (giữ nguyên)
+    sent = own.map((x) => (x === '' ? null : x)); mode = 'full-null'; final = null;
+    r = await api(env, 'POST', '/actions/dino.mutations', { steam_id: sid, own: sent, parent, elder, reason: 'VNUT Auto Nuôi · cộng đột biến' });
+  }
+  if (r.status >= 300) { last.delete('mutl:' + sid); return [{ ok: false, v: 3, message: errMsg(r) }, 502]; }
   const id = r.data && (r.data.id || (r.data.data && r.data.data.id));
+  const want = sent.filter(Boolean).concat(parent.filter(Boolean), elder.filter(Boolean));
   if (b.wait === true && id) {
     for (let i = 0; i < 7; i++) {
       await sleep(2000);
       const q = await api(env, 'GET', '/actions/' + encodeURIComponent(id));
       const d = q.data && (q.data.data || q.data), st = String(d && (d.state || d.status) || '').toLowerCase();
       if (/^(done|succeeded|success|completed|complete|ok|applied|delivered)$/.test(st)) {
-        // 7.9.147: đọc lại con đang chơi để biết game có THẬT SỰ nhận đột biến không
-        let applied = null;
-        try { await sleep(1500); const L = await liveDino(env, sid); if (L && L.muts) { const have = [].concat(L.muts.own, L.muts.parent, L.muts.elder).map((x) => String(x || '').toLowerCase()); applied = all.filter(Boolean).every((x) => have.includes(x.toLowerCase())); } } catch (e) {}
-        return [{ ok: true, v: 2, added: all.filter(Boolean), state: 'done', applied, action: id }, 200];
+        // chỉ để chẩn đoán: đọc lại con đang chơi (app tự kiểm tra lại bằng dữ liệu của web, không dựa vào số này)
+        let applied = null, have = null;
+        try { await sleep(1200); const L = await liveDino(env, sid); if (L && L.muts) { have = L.muts.own; const h = [].concat(L.muts.own, L.muts.parent, L.muts.elder).map((x) => String(x || '').toLowerCase()); applied = want.every((x) => h.includes(x.toLowerCase())); } } catch (e) {}
+        return [{ ok: true, v: 3, mode, added: want, sent, final, state: 'done', applied, have, note: d && (d.message || d.result) || undefined, action: id }, 200];
       }
-      if (/^(failed|failure|error|rejected|refused|expired|cancel+ed|timeout|timed_out)$/.test(st)) { last.delete('mutl:' + sid); return [{ ok: false, v: 2, message: 'Game từ chối: ' + (d.error && (d.error.message || d.error.code) || d.message || d.reason || st) }, 502]; }
+      if (/^(failed|failure|error|rejected|refused|expired|cancel+ed|timeout|timed_out)$/.test(st)) { last.delete('mutl:' + sid); return [{ ok: false, v: 3, message: 'Game từ chối: ' + (d.error && (d.error.message || d.error.code) || d.message || d.reason || st) }, 502]; }
     }
-    return [{ ok: true, v: 2, added: all.filter(Boolean), state: 'pending', action: id }, 200];
+    return [{ ok: true, v: 3, mode, added: want, sent, final, state: 'pending', action: id }, 200];
   }
-  return [{ ok: true, v: 2, added: all.filter(Boolean), state: r.data && r.data.state, action: id }, 200];
+  return [{ ok: true, v: 3, mode, added: want, sent, final, state: r.data && r.data.state, action: id }, 200];
 }
 
 // tìm toạ độ { x, y, z } trong dữ liệu trả về (khác nhau tuỳ bản API): { x, y } / { position: {...} } / [x, y, z]
