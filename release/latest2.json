@@ -1,8 +1,8 @@
 {
-  "notes": "Bảng Máy chủ gộp lại còn 7 thẻ gọn hơn · Thêm: sửa Game.ini bằng nút, biến khởi động + lịch tự động trên panel, khôi phục / khoá / xoá sao lưu, tặng / trừ điểm, giờ vàng tăng trưởng, sự kiện AI, thông báo xoay vòng, kick tất cả, tự bật lại máy chủ khi sập, cảnh báo quá tải, tự lưu định kỳ, báo hạ gục lên server, nhắc người sắp chết đói / khát",
-  "sha256": "9544f143022c3fe78930e662723bd189982ab36f5706f73e0baff73d322fc96d",
-  "sig": "enqQbCjRgqBQyXsPtaGl5jriPeWb0jJ0ss3crQvBtfxoC7V0F5nrb9Cpio5rEvT_DwsmhZwVOIZH4ieqP6gHBA",
-  "size": 3741534,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.125.zip",
-  "version": "7.9.125"
+  "notes": "App tự khoá hoàn toàn khi mở game bằng launcher của server khác hoặc đã vào server khác (giữ khoá tới khi tắt game) · Bảng Máy chủ thêm thẻ SYNSTACK gom toàn bộ chức năng API Synstack",
+  "sha256": "326a109ec54d07931a8bcbbca01f896349ee666f431e33e94e90c11242354292",
+  "sig": "3xWyVQv34Lra4pG0yNxjXJ3zrGCqZFWe-XhxFlgV_QKnegIzY5VIvYvLSWmgaxhQMuHPaWedgA_gW7oJHs5DBQ",
+  "size": 3750506,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.127.zip",
+  "version": "7.9.127"
 }
