@@ -585,6 +585,101 @@ async function garage(env, pl) {
   return [{ ok: true, rows }, 200];
 }
 
+// ===== Lưu & phục hồi khi lấy khủng long ra khỏi Kho (đột biến + % trưởng thành) =====
+// Trước khi lấy ra: app gửi /v1/snap {dino_id} → Trạm đọc con đó TRONG KHO (dữ liệu của Synstack, không tin số app gửi) và lưu lại.
+// Sau khi lấy ra: app gọi /v1/restore → Trạm so con đang chơi với bản đã lưu; bị mất đột biến / tụt % → tự cài lại (miễn phí, 1 lần).
+const SNAP_TTL = 10 * 60e3; // chỉ phục hồi trong 10 phút sau khi lấy ra
+const snapMem = new Map();
+const pctOf = (v) => { v = Number(v); return !isFinite(v) ? NaN : v <= 1.0001 ? v * 100 : v; };
+const spKeyT = (s) => String(s || '').toLowerCase().replace(/^bp_|_c$/g, '').replace(/[^a-z]/g, '');
+function mutGroups(m) {
+  const g = (a) => (Array.isArray(a) ? a : []).map(nameOf);
+  if (Array.isArray(m)) return { own: g(m), parent: [], elder: [] };
+  if (m && typeof m === 'object') return { own: g(m.own), parent: g(m.parent || m.parents), elder: g(m.elder || m.elders), full: true };
+  return null;
+}
+async function snapGet(env, sid) {
+  const m = snapMem.get(sid); if (m) return m;
+  if (!env.KV) return null;
+  try { return await env.KV.get('snap:' + sid, 'json'); } catch (e) { return null; }
+}
+async function snapPut(env, sid, v) {
+  if (v) snapMem.set(sid, v); else snapMem.delete(sid);
+  if (!env.KV) return;
+  try { if (v) await env.KV.put('snap:' + sid, JSON.stringify(v), { expirationTtl: 7200 }); else await env.KV.delete('snap:' + sid); } catch (e) {}
+}
+async function garageAll(env, sid) {
+  let rows = [], cursor = null;
+  for (let i = 0; i < 4; i++) {
+    const g = await api(env, 'GET', '/garage/' + sid + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''));
+    if (g.status >= 300) return null;
+    rows = rows.concat((g.data && g.data.data) || []);
+    cursor = g.data && g.data.next_cursor; if (!cursor) break;
+  }
+  return rows;
+}
+async function snap(env, pl, b) {
+  const sid = String(pl.s), id = String(b.dino_id || '');
+  if (!id || id.length > 80) return [{ ok: false, message: 'Thiếu mã khủng long.' }, 400];
+  const wait = throttle('snap:' + sid, 3e3);
+  if (wait) return [{ ok: false, code: 'too_soon', retry_in: wait }, 429];
+  const rows = await garageAll(env, sid);
+  if (!rows) return [{ ok: false, message: 'Không đọc được Kho.' }, 502];
+  const row = rows.find((x) => x && String(x.dino_id) === id);
+  if (!row) return [{ ok: false, code: 'not_found', message: 'Không thấy con này trong Kho.' }, 404];
+  const v = { dino_id: id, species: String(row.species || ''), growth: Math.round(pctOf(row.growth_percent) * 10) / 10, muts: mutGroups(row.mutations), at: Date.now() };
+  await snapPut(env, sid, v);
+  return [{ ok: true, saved: { species: v.species, growth: v.growth, own: v.muts ? v.muts.own.filter(Boolean) : [] } }, 200];
+}
+async function restore(env, pl) {
+  const sid = String(pl.s), s = await snapGet(env, sid);
+  if (!s) return [{ ok: true, code: 'none' }, 200];
+  if (Date.now() - s.at > SNAP_TTL) { await snapPut(env, sid, null); return [{ ok: true, code: 'expired' }, 200]; }
+  const wait = throttle('rst:' + sid, 5e3);
+  if (wait) return [{ ok: true, code: 'wait', retry_in: wait }, 200];
+  const rows = await garageAll(env, sid);
+  if (rows && rows.some((x) => x && String(x.dino_id) === s.dino_id)) return [{ ok: true, code: 'wait', why: 'still_in_vault' }, 200];
+  // chống lợi dụng: đã chết (bảng hạ gục trong console) sau lúc lưu → con đang chơi là con mới, không phục hồi
+  try {
+    await kfFresh(env);
+    const died = kfMem.rows.find((x) => x && x.victim_sid === sid && x.at && x.at >= Math.floor(s.at / 1000) - 60);
+    if (died) { await snapPut(env, sid, null); return [{ ok: true, code: 'cancel', why: 'died', message: 'Khủng long đã chết sau khi lấy ra — không phục hồi.' }, 200]; }
+  } catch (e) {}
+  // con đang chơi
+  let sp = '', gr = NaN, lm = null;
+  const r = await api(env, 'GET', '/dino/' + sid);
+  if (r.status < 300 && r.data) {
+    const d = (r.data.data && typeof r.data.data === 'object' && !Array.isArray(r.data.data)) ? r.data.data : r.data;
+    sp = String(d.species || d.class || d.dino || d.species_class || ''); gr = pctOf(d.growth_percent != null ? d.growth_percent : d.growth); lm = mutGroups(d.mutations);
+  }
+  if (!sp || !isFinite(gr)) { try { const L = await rconLive(env, sid); if (L) { sp = sp || L.species; if (!isFinite(gr)) gr = Number(L.growth); } } catch (e) {} }
+  if (!sp) return [{ ok: true, code: 'wait', why: 'no_dino' }, 200];
+  if (spKeyT(sp) !== spKeyT(s.species)) return [{ ok: true, code: 'wait', why: 'other_species', species: sp }, 200];
+  const fixed = {};
+  // % trưởng thành: chỉ kéo LÊN lại đúng mức đã lưu (không bao giờ cao hơn lúc cất kho)
+  if (isFinite(s.growth) && s.growth >= 5 && isFinite(gr) && gr < s.growth - 1) {
+    const g = Math.min(100, Math.max(5, Math.round(s.growth)));
+    const a = await api(env, 'POST', '/actions/dino.growth', { steam_id: sid, growth: g, reason: 'VNUT Auto Nuôi · phục hồi % sau khi lấy khỏi Kho' });
+    fixed.growth = a.status < 300 ? { from: Math.round(gr * 10) / 10, to: g } : { error: errMsg(a) };
+  }
+  // đột biến: con đang chơi thiếu đột biến đã lưu (hoặc không đọc được) → cài lại đúng bộ đã lưu
+  const want = s.muts && s.muts.own.filter(Boolean);
+  if (want && want.length) {
+    const have = lm ? lm.own.map((x) => x.toLowerCase()) : null;
+    const lost = have ? want.filter((x) => !have.includes(x.toLowerCase())) : want;
+    if (lost.length) {
+      const pad = (a, n) => { a = (a || []).slice(0, n); while (a.length < n) a.push(null); return a.map((x) => x || null); };
+      const body = { steam_id: sid, own: pad(s.muts.own, 4), reason: 'VNUT Auto Nuôi · phục hồi đột biến sau khi lấy khỏi Kho' };
+      if (s.muts.full) { body.parent = pad(s.muts.parent, 4); body.elder = pad(s.muts.elder, 8); } // chỉ gửi nhóm đã biết, không xoá nhầm đột biến cha mẹ / tổ tiên
+      const a = await api(env, 'POST', '/actions/dino.mutations', body);
+      fixed.muts = a.status < 300 ? { lost } : { lost, error: errMsg(a) };
+    }
+  }
+  await snapPut(env, sid, null);
+  if (fixed.growth || fixed.muts) await paidAdd(env, sid, { k: 'restore', w: 'phục hồi sau khi lấy khỏi Kho: ' + s.species, f: 0, r: JSON.stringify(fixed).slice(0, 180) });
+  return [{ ok: true, code: 'done', species: s.species, saved: { growth: s.growth, own: want || [] }, now: { growth: isFinite(gr) ? Math.round(gr * 10) / 10 : null }, fixed }, 200];
+}
+
 async function mut(env, pl, b) {
   const sid = String(pl.s);
   const plan = (Array.isArray(b.plan) ? b.plan : []).map(nameOf).filter(Boolean).slice(0, 4);
@@ -848,7 +943,7 @@ export default {
     if (req.method === 'GET' && (url.pathname === '/v1/kills' || url.pathname === '/v1/kfraw')) {
       try { const [r, st] = await killsConsole(env, url.pathname === '/v1/kfraw'); return out(r, st, origin); } catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
     }
-    if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage|care|grow|sex|tp|tppt|pos|del|zones|info|me|admin)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
+    if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage|care|grow|sex|tp|tppt|pos|del|zones|info|me|snap|restore|admin)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
     // 1) Chỉ nhận yêu cầu gửi từ trang vietnamultra.com (app chạy trên trang này)
     if (!ALLOW_ORIGINS.includes(origin)) return out({ ok: false, code: 'bad_origin', message: 'Nguồn gửi không được phép.' }, 403, origin);
     // 2) Giới hạn tần suất theo IP
@@ -868,7 +963,7 @@ export default {
     if (S.rev.includes(String(pl.s) + ':' + Number(pl.i))) return out({ ok: false, code: 'bad_code', message: 'Mã kích hoạt này đã bị thu hồi.' }, 403, origin);
     if (S.paused) return out({ ok: false, code: 'paused', message: 'Trạm đang tạm dừng (chủ server bảo trì).' }, 503, origin);
     try {
-      const [res, st] = url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/tp' ? await teleport(env, pl, b) : url.pathname === '/v1/tppt' ? await teleportPoint(env, pl, b) : url.pathname === '/v1/pos' ? await position(env, pl) : url.pathname === '/v1/del' ? await delDino(env, pl, b) : url.pathname === '/v1/me' ? await meInfo(env, pl) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
+      const [res, st] = url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/tp' ? await teleport(env, pl, b) : url.pathname === '/v1/tppt' ? await teleportPoint(env, pl, b) : url.pathname === '/v1/pos' ? await position(env, pl) : url.pathname === '/v1/snap' ? await snap(env, pl, b) : url.pathname === '/v1/restore' ? await restore(env, pl) : url.pathname === '/v1/del' ? await delDino(env, pl, b) : url.pathname === '/v1/me' ? await meInfo(env, pl) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
       return out(res, st, origin);
     } catch (e) {
       return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin);
