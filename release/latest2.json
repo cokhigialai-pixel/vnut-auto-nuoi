@@ -1,8 +1,8 @@
 {
-  "notes": "VNUT Auto Nuôi 7.9.169 · Tab Thông tin khủng long: thêm ô CÂN NẶNG ở hàng Trạng thái (theo máu tối đa của con đang chơi — trong The Isle máu tối đa = cân nặng kg).",
-  "sha256": "12fe88a8518b227e81ca512a40ff8df834e434d8d7ef7bf21f21a968229add05",
-  "sig": "UY3JaL4J7hSHqoIOt2JWlFKnAfCT5mtRFXUCbLC1v1xsI8EUsBGPyEJ3dNfJEp7dqxD8i4Nd3v-KHcUAOAhtDw",
-  "size": 3925335,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.169.zip",
-  "version": "7.9.169"
+  "notes": "VNUT Auto Nuôi 7.9.183 · Tự động nuôi đang tắt: dính combat với người chơi KHÔNG còn thông báo (không kêu, không popup, không nháy, không đọc giọng, không hiện đếm ngược khoá dưới đáy game). Khoá vẫn được ghi để không bật tự nuôi hồi máu ngay sau khi đánh nhau. · Sửa ô tình trạng trên khung 3D không có nền xanh.",
+  "sha256": "6bb09e4696ac4c7abe67f76e449537e239c7bae541fd78b435a25a11230d599d",
+  "sig": "KYNSUvafWvwPO6s3edpFF4qHGVw_LUNdM_Z3pH3lHxattmCTcoKZp2IVPTMPK9hjAcKE93ocus_fUGREldbACw",
+  "size": 3940960,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.183.zip",
+  "version": "7.9.183"
 }
