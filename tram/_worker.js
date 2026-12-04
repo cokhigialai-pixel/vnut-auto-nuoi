@@ -141,6 +141,9 @@ async function admin(env, b) {
   if (cmd === 'isltime') { // giờ thật trong game do app của chủ đọc ở owner hub Synstack
     const line = String(a.line || '').slice(0, 400), f = islParse(line);
     if (!line.startsWith('v1;') || !f) return [{ ok: false, message: 'Dòng giờ không hợp lệ.' }, 400];
+    const num = (x, hi) => { const v = Number(x); return isFinite(v) && v > 0 && v < hi ? Math.round(v * 100) / 100 : null; };
+    if (!(f.day > 0)) f.day = num(a.day, 1000); if (!(f.nl > 0)) f.nl = num(a.nl, 1000); // Synstack đôi khi thiếu độ dài ngày / đêm → app của chủ gửi số đã biết
+    f.rd = num(a.rd, 600); f.rn = num(a.rn, 600); // tốc độ giờ chạy thật (đơn vị / phút) app của chủ đo được
     const v = { line, f, at: Date.now(), mode: String(a.mode || '').slice(0, 20), lockMinute: Number.isInteger(a.lockMinute) ? a.lockMinute : null };
     if (env.KV) { try { await env.KV.put('isl', JSON.stringify(v), { expirationTtl: 2 * 86400 }); } catch (e) { return [{ ok: false, message: 'KV: ' + String(e).slice(0, 80) }, 500]; } }
     islMem.at = Date.now(); islMem.v = v;
