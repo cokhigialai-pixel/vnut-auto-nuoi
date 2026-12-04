@@ -1185,6 +1185,17 @@ export default {
       try { const [r, st] = await gameClock(env); return out(r, st, origin); } catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
     }
     // Bảng tin hạ gục trực tiếp (thông tin công khai như bảng hạ gục trên web) — GET, không cần mã
+    if (req.method === 'GET' && url.pathname === '/v1/pvdiag') { // chẩn đoán tạm: nguồn dữ liệu combat/vị trí của Synstack nhanh cỡ nào (không trả toạ độ / tên)
+      const o = {}; const T = async (k, path) => { const t0 = Date.now(); try { const x = await api(env, 'GET', path); o[k] = { st: x.status, ms: Date.now() - t0, d: x.data }; } catch (e) { o[k] = { err: String(e).slice(0, 80) }; } };
+      await Promise.all([T('pos', '/map/positions'), T('cb', '/stats/combat/76561198748218617?limit=30'), T('cbo', '/stats/combat/76561198878363504?limit=5')]);
+      const now = Date.now() / 1000, sum = (x) => {
+        if (!x || !x.d) return x; const d = x.d, r = { st: x.st, ms: x.ms, keys: Object.keys(d).slice(0, 12) };
+        const arr = d.positions || d.pins || d.events || d.rows || d.data || []; r.n = Array.isArray(arr) ? arr.length : -1;
+        if (Array.isArray(arr) && arr[0]) { r.k0 = Object.keys(arr[0]).slice(0, 20); r.age = arr.slice(0, 12).map(e => e.age_s != null ? e.age_s : (e.at || e.ts ? Math.round(now - Number(e.at || e.ts)) : null)); r.kind = arr.slice(0, 12).map(e => e.kind || e.dir || ''); }
+        if (d.feed) r.feed = d.feed; if (d.error) r.error = d.error; return r; };
+      let stream = null; try { const t0 = Date.now(), ac = new AbortController(); setTimeout(() => ac.abort(), 2500); const r = await fetch(SITE + '/map/positions/stream', { headers: { Authorization: 'Bearer ' + env.SQM_KEY, Accept: 'text/event-stream' }, signal: ac.signal }); stream = { st: r.status, ct: r.headers.get('content-type'), ms: Date.now() - t0 }; try { const rd = r.body.getReader(); const c = await rd.read(); stream.first = c.value ? new TextDecoder().decode(c.value).replace(/-?\d+(\.\d+)?/g, '#').slice(0, 200) : ''; rd.cancel(); } catch (e) { stream.rerr = String(e).slice(0, 60); } } catch (e) { stream = { err: String(e).slice(0, 80) }; }
+      return out({ ok: true, pos: sum(o.pos), cb: sum(o.cb), cbo: sum(o.cbo), stream }, 200, origin);
+    }
     if (req.method === 'GET' && url.pathname === '/v1/kfcat') { // chẩn đoán: console máy chủ có những loại dòng nào (chỉ đếm, không trả nội dung)
       try { await kfFresh(env); } catch (e) {}
       const cat = {}, kw = {}; for (const l of (kfMem.tail || [])) { const m = l.match(/(Log[A-Za-z]+)/); if (m) cat[m[1]] = (cat[m[1]] || 0) + 1; for (const k of ['Fleet', 'Damage', 'Dmg', 'Combat', 'Attack', 'Hit', 'Bleed']) if (l.indexOf(k) >= 0) kw[k] = (kw[k] || 0) + 1; }
