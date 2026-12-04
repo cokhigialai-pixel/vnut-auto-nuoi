@@ -1185,6 +1185,11 @@ export default {
       try { const [r, st] = await gameClock(env); return out(r, st, origin); } catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
     }
     // Bảng tin hạ gục trực tiếp (thông tin công khai như bảng hạ gục trên web) — GET, không cần mã
+    if (req.method === 'GET' && url.pathname === '/v1/kfcat') { // chẩn đoán: console máy chủ có những loại dòng nào (chỉ đếm, không trả nội dung)
+      try { await kfFresh(env); } catch (e) {}
+      const cat = {}, kw = {}; for (const l of (kfMem.tail || [])) { const m = l.match(/(Log[A-Za-z]+)/); if (m) cat[m[1]] = (cat[m[1]] || 0) + 1; for (const k of ['Fleet', 'Damage', 'Dmg', 'Combat', 'Attack', 'Hit', 'Bleed']) if (l.indexOf(k) >= 0) kw[k] = (kw[k] || 0) + 1; }
+      return out({ ok: true, lines: (kfMem.tail || []).length, cat, kw }, 200, origin);
+    }
     if (req.method === 'GET' && (url.pathname === '/v1/kills' || url.pathname === '/v1/kfraw')) {
       try { const [r, st] = await killsConsole(env, url.pathname === '/v1/kfraw'); return out(r, st, origin); } catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
     }
