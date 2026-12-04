@@ -524,7 +524,12 @@ async function mutLive(env, pl, b) {
       await sleep(2000);
       const q = await api(env, 'GET', '/actions/' + encodeURIComponent(id));
       const d = q.data && (q.data.data || q.data), st = String(d && (d.state || d.status) || '').toLowerCase();
-      if (/^(done|succeeded|success|completed|complete|ok|applied|delivered)$/.test(st)) return [{ ok: true, v: 2, added: all.filter(Boolean), state: 'done', action: id }, 200];
+      if (/^(done|succeeded|success|completed|complete|ok|applied|delivered)$/.test(st)) {
+        // 7.9.147: đọc lại con đang chơi để biết game có THẬT SỰ nhận đột biến không
+        let applied = null;
+        try { await sleep(1500); const L = await liveDino(env, sid); if (L && L.muts) { const have = [].concat(L.muts.own, L.muts.parent, L.muts.elder).map((x) => String(x || '').toLowerCase()); applied = all.filter(Boolean).every((x) => have.includes(x.toLowerCase())); } } catch (e) {}
+        return [{ ok: true, v: 2, added: all.filter(Boolean), state: 'done', applied, action: id }, 200];
+      }
       if (/^(failed|failure|error|rejected|refused|expired|cancel+ed|timeout|timed_out)$/.test(st)) { last.delete('mutl:' + sid); return [{ ok: false, v: 2, message: 'Game từ chối: ' + (d.error && (d.error.message || d.error.code) || d.message || d.reason || st) }, 502]; }
     }
     return [{ ok: true, v: 2, added: all.filter(Boolean), state: 'pending', action: id }, 200];
@@ -678,6 +683,159 @@ async function restore(env, pl) {
   await snapPut(env, sid, null);
   if (fixed.growth || fixed.muts) await paidAdd(env, sid, { k: 'restore', w: 'phục hồi sau khi lấy khỏi Kho: ' + s.species, f: 0, r: JSON.stringify(fixed).slice(0, 180) });
   return [{ ok: true, code: 'done', species: s.species, saved: { growth: s.growth, own: want || [] }, now: { growth: isFinite(gr) ? Math.round(gr * 10) / 10 : null }, fixed }, 200];
+}
+
+// ===== Lưu & phục hồi khi CẤT vào Kho =====
+// Trước khi cất: /v1/psnap → Trạm đọc con ĐANG CHƠI (Synstack) + danh sách Kho hiện có và lưu lại.
+// Sau khi cất: /v1/pfix → tìm con mới vào Kho (mã chưa có lúc lưu, cùng loài); tụt % / mất đột biến → sửa thẳng bản ghi trong Kho.
+const PSNAP_TTL = 10 * 60e3;
+async function liveDino(env, sid) {
+  let sp = '', gr = NaN, lm = null;
+  const r = await api(env, 'GET', '/dino/' + sid);
+  if (r.status < 300 && r.data) {
+    const d = (r.data.data && typeof r.data.data === 'object' && !Array.isArray(r.data.data)) ? r.data.data : r.data;
+    sp = String(d.species || d.class || d.dino || d.species_class || ''); gr = pctOf(d.growth_percent != null ? d.growth_percent : d.growth); lm = mutGroups(d.mutations);
+  }
+  if (!sp || !isFinite(gr)) { try { const L = await rconLive(env, sid); if (L) { sp = sp || L.species; if (!isFinite(gr)) gr = Number(L.growth); } } catch (e) {} }
+  return sp ? { species: sp, growth: gr, muts: lm } : null;
+}
+async function psnap(env, pl) {
+  const sid = String(pl.s);
+  const wait = throttle('psnap:' + sid, 3e3);
+  if (wait) return [{ ok: false, code: 'too_soon', retry_in: wait }, 429];
+  const L = await liveDino(env, sid);
+  if (!L) return [{ ok: false, code: 'no_dino', message: 'Không thấy khủng long trong game.' }, 404];
+  const rows = (await garageAll(env, sid)) || [];
+  const v = { species: L.species, growth: isFinite(L.growth) ? Math.round(L.growth * 10) / 10 : null, muts: L.muts, ids: rows.map((x) => String(x && x.dino_id)).slice(0, 300), at: Date.now() };
+  snapMem.set('p:' + sid, v);
+  if (env.KV) { try { await env.KV.put('psnap:' + sid, JSON.stringify(v), { expirationTtl: 3600 }); } catch (e) {} }
+  return [{ ok: true, saved: { species: v.species, growth: v.growth, own: v.muts ? v.muts.own.filter(Boolean) : null } }, 200];
+}
+async function pfix(env, pl) {
+  const sid = String(pl.s);
+  let s = snapMem.get('p:' + sid);
+  if (!s && env.KV) { try { s = await env.KV.get('psnap:' + sid, 'json'); } catch (e) {} }
+  const drop = async () => { snapMem.delete('p:' + sid); if (env.KV) { try { await env.KV.delete('psnap:' + sid); } catch (e) {} } };
+  if (!s) return [{ ok: true, code: 'none' }, 200];
+  if (Date.now() - s.at > PSNAP_TTL) { await drop(); return [{ ok: true, code: 'expired' }, 200]; }
+  const wait = throttle('pfix:' + sid, 5e3);
+  if (wait) return [{ ok: true, code: 'wait', retry_in: wait }, 200];
+  const rows = await garageAll(env, sid);
+  if (!rows) return [{ ok: true, code: 'wait', why: 'garage' }, 200];
+  const had = new Set(s.ids || []);
+  const row = rows.find((x) => x && !had.has(String(x.dino_id)) && spKeyT(x.species) === spKeyT(s.species));
+  if (!row) return [{ ok: true, code: 'wait', why: 'not_in_vault' }, 200];
+  const id = String(row.dino_id), fixed = {}, changes = {};
+  const rg = pctOf(row.growth_percent);
+  if (isFinite(s.growth) && s.growth >= 5 && isFinite(rg) && rg < s.growth - 1) {
+    const raw = Number(row.growth_percent), frac = isFinite(raw) && raw <= 1.0001;
+    changes.growth_percent = frac ? Math.round(s.growth * 10) / 1000 : Math.round(s.growth * 10) / 10;
+    fixed.growth = { from: Math.round(rg * 10) / 10, to: s.growth };
+  }
+  const want = s.muts && s.muts.own.filter(Boolean);
+  if (want && want.length) {
+    const have = ownOf(row.mutations).map((x) => x.toLowerCase());
+    const lost = want.filter((x) => !have.includes(x.toLowerCase()));
+    if (lost.length) { const own = s.muts.own.slice(0, 4); while (own.length < 4) own.push(null); changes.mutations = own.map((x) => x || null); fixed.muts = { lost }; }
+  }
+  await drop();
+  if (!Object.keys(changes).length) return [{ ok: true, code: 'done', species: s.species, dino_id: id, fixed }, 200];
+  const a = await api(env, 'POST', '/actions/garage.edit', { dino_id: id, changes, reason: 'VNUT Auto Nuôi · phục hồi sau khi cất vào Kho' });
+  if (a.status >= 300) { fixed.error = errMsg(a); }
+  else { const res = await actionResult(env, a.data && a.data.id); if (res.startsWith('fail')) fixed.error = res.slice(5); }
+  await paidAdd(env, sid, { k: 'pfix', w: 'phục hồi sau khi cất Kho: ' + s.species, f: 0, r: JSON.stringify(fixed).slice(0, 180) });
+  return [{ ok: true, code: 'done', species: s.species, dino_id: id, fixed }, 200];
+}
+
+// ===== Canh Kho (lấy ra / cất vào ở BẤT KỲ đâu: app hay trang web) =====
+// App gọi /v1/guard mỗi ~30 giây khi đang trong game. Trạm nhớ Kho + con đang chơi của lần trước:
+//  - con biến khỏi Kho (lấy ra) → giữ bản cũ 10 phút; con đang chơi đúng loài mà tụt % / mất đột biến → cài lại (huỷ nếu đã chết)
+//  - con mới vào Kho (cất)      → so với con đang chơi lần trước; bản ghi trong Kho tụt % / mất đột biến → sửa bản ghi
+const slim = (x) => ({ species: String(x.species || ''), growth: Math.round(pctOf(x.growth_percent) * 10) / 10, muts: mutGroups(x.mutations), raw: x.growth_percent });
+async function guard(env, pl) {
+  const sid = String(pl.s);
+  const wait = throttle('guard:' + sid, 20e3);
+  if (wait) return [{ ok: true, code: 'wait', retry_in: wait }, 200];
+  if (!env.KV) return [{ ok: false, message: 'Trạm chưa có KV.' }, 503];
+  let st = null; try { st = await env.KV.get('g:' + sid, 'json'); } catch (e) {}
+  const rows = await garageAll(env, sid);
+  if (!rows) return [{ ok: false, message: 'Không đọc được Kho.' }, 502];
+  const L = await liveDino(env, sid).catch(() => null);
+  const now = Date.now(), cur = {}, out = { ok: true, events: [] };
+  for (const x of rows) if (x && x.dino_id != null) cur[String(x.dino_id)] = slim(x);
+  const nst = { rows: cur, live: L && isFinite(L.growth) ? { species: L.species, growth: Math.round(L.growth * 10) / 10, muts: L.muts, at: now } : (st && st.live && now - st.live.at < 180e3 ? st.live : null), pend: st && st.pend && now - st.pend.at < 10 * 60e3 ? st.pend : null };
+  if (st && st.rows) {
+    const gone = Object.keys(st.rows).filter((id) => !cur[id]), added = Object.keys(cur).filter((id) => !st.rows[id]);
+    if (gone.length) {
+      const id = gone[gone.length - 1];
+      // chỉ tính là LẤY RA: con bị tặng / xoá / thả / bán khỏi Kho thì không phục hồi (tránh nhân bản khủng long)
+      let how = '';
+      try {
+        const h = await api(env, 'GET', '/garage/' + sid + '/history');
+        const list = (h.data && (h.data.data || h.data.rows || h.data.history)) || [];
+        const ev = (Array.isArray(list) ? list : []).find((e) => JSON.stringify(e).indexOf(id) >= 0);
+        how = ev ? JSON.stringify(ev).toLowerCase() : '';
+      } catch (e) {}
+      const bad = /gift|remov|delet|releas|sold|sell|export|transfer|trade|tặng|xoá|xóa/.test(how) || (how && !/redeem|take|claim|spawn|lấy/.test(how));
+      if (!bad) nst.pend = Object.assign({ id, at: now }, st.rows[id]);
+      else out.events.push({ kind: 'gone', species: st.rows[id].species });
+    }
+    // CẤT VÀO: so bản ghi mới trong Kho với con đang chơi lần trước
+    for (const id of added) {
+      const r = cur[id], lv = st.live;
+      if (!lv || spKeyT(lv.species) !== spKeyT(r.species) || now - lv.at > 180e3) continue;
+      const changes = {}, fixed = {};
+      if (isFinite(lv.growth) && lv.growth >= 5 && isFinite(r.growth) && r.growth < lv.growth - 1) {
+        const frac = isFinite(Number(r.raw)) && Number(r.raw) <= 1.0001;
+        changes.growth_percent = frac ? Math.round(lv.growth * 10) / 1000 : lv.growth; fixed.growth = { from: r.growth, to: lv.growth };
+      }
+      const want = lv.muts && lv.muts.own.filter(Boolean);
+      if (want && want.length) {
+        const have = r.muts ? r.muts.own.map((x) => x.toLowerCase()) : [];
+        const lost = want.filter((x) => !have.includes(x.toLowerCase()));
+        if (lost.length) { const own = lv.muts.own.slice(0, 4); while (own.length < 4) own.push(null); changes.mutations = own.map((x) => x || null); fixed.muts = { lost }; }
+      }
+      if (Object.keys(changes).length) {
+        const a = await api(env, 'POST', '/actions/garage.edit', { dino_id: id, changes, reason: 'VNUT Auto Nuôi · phục hồi sau khi cất vào Kho' });
+        if (a.status >= 300) fixed.error = errMsg(a);
+        await paidAdd(env, sid, { k: 'gpark', w: 'canh Kho · cất: ' + r.species, f: 0, r: JSON.stringify(fixed).slice(0, 180) });
+      }
+      out.events.push({ kind: 'park', species: r.species, fixed });
+    }
+  }
+  // LẤY RA: con đang chơi đúng loài với con vừa rời Kho
+  const p = nst.pend;
+  if (p && L && spKeyT(L.species) === spKeyT(p.species)) {
+    let died = false;
+    try { await kfFresh(env); died = !!kfMem.rows.find((x) => x && x.victim_sid === sid && x.at && x.at >= Math.floor(p.at / 1000) - 60); } catch (e) {}
+    const fixed = {};
+    if (!died) {
+      if (isFinite(p.growth) && p.growth >= 5 && isFinite(L.growth) && L.growth < p.growth - 1) {
+        const g = Math.min(100, Math.max(5, Math.round(p.growth)));
+        const a = await api(env, 'POST', '/actions/dino.growth', { steam_id: sid, growth: g, reason: 'VNUT Auto Nuôi · phục hồi % sau khi lấy khỏi Kho' });
+        fixed.growth = a.status < 300 ? { from: Math.round(L.growth * 10) / 10, to: g } : { error: errMsg(a) };
+      }
+      const want = p.muts && p.muts.own.filter(Boolean);
+      if (want && want.length) {
+        const have = L.muts ? L.muts.own.map((x) => x.toLowerCase()) : null;
+        const lost = have ? want.filter((x) => !have.includes(x.toLowerCase())) : want;
+        if (lost.length) {
+          const pad = (a, n) => { a = (a || []).slice(0, n); while (a.length < n) a.push(null); return a.map((x) => x || null); };
+          const body = { steam_id: sid, own: pad(p.muts.own, 4), reason: 'VNUT Auto Nuôi · phục hồi đột biến sau khi lấy khỏi Kho' };
+          if (p.muts.full) { body.parent = pad(p.muts.parent, 4); body.elder = pad(p.muts.elder, 8); }
+          const a = await api(env, 'POST', '/actions/dino.mutations', body);
+          fixed.muts = a.status < 300 ? { lost } : { lost, error: errMsg(a) };
+        }
+      }
+      if (fixed.growth || fixed.muts) await paidAdd(env, sid, { k: 'gredeem', w: 'canh Kho · lấy ra: ' + p.species, f: 0, r: JSON.stringify(fixed).slice(0, 180) });
+    }
+    out.events.push({ kind: 'redeem', species: p.species, died, fixed });
+    nst.pend = null;
+    // nếu app đã gửi /v1/snap cho đúng con này thì bỏ luôn (tránh sửa 2 lần)
+    try { const s2 = await snapGet(env, sid); if (s2 && String(s2.dino_id) === String(p.id)) await snapPut(env, sid, null); } catch (e) {}
+  }
+  try { await env.KV.put('g:' + sid, JSON.stringify(nst), { expirationTtl: 6 * 3600 }); } catch (e) {}
+  return [out, 200];
 }
 
 async function mut(env, pl, b) {
@@ -943,7 +1101,7 @@ export default {
     if (req.method === 'GET' && (url.pathname === '/v1/kills' || url.pathname === '/v1/kfraw')) {
       try { const [r, st] = await killsConsole(env, url.pathname === '/v1/kfraw'); return out(r, st, origin); } catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
     }
-    if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage|care|grow|sex|tp|tppt|pos|del|zones|info|me|snap|restore|admin)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
+    if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage|care|grow|sex|tp|tppt|pos|del|zones|info|me|snap|restore|psnap|pfix|guard|admin)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
     // 1) Chỉ nhận yêu cầu gửi từ trang vietnamultra.com (app chạy trên trang này)
     if (!ALLOW_ORIGINS.includes(origin)) return out({ ok: false, code: 'bad_origin', message: 'Nguồn gửi không được phép.' }, 403, origin);
     // 2) Giới hạn tần suất theo IP
@@ -963,7 +1121,7 @@ export default {
     if (S.rev.includes(String(pl.s) + ':' + Number(pl.i))) return out({ ok: false, code: 'bad_code', message: 'Mã kích hoạt này đã bị thu hồi.' }, 403, origin);
     if (S.paused) return out({ ok: false, code: 'paused', message: 'Trạm đang tạm dừng (chủ server bảo trì).' }, 503, origin);
     try {
-      const [res, st] = url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/tp' ? await teleport(env, pl, b) : url.pathname === '/v1/tppt' ? await teleportPoint(env, pl, b) : url.pathname === '/v1/pos' ? await position(env, pl) : url.pathname === '/v1/snap' ? await snap(env, pl, b) : url.pathname === '/v1/restore' ? await restore(env, pl) : url.pathname === '/v1/del' ? await delDino(env, pl, b) : url.pathname === '/v1/me' ? await meInfo(env, pl) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
+      const [res, st] = url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/tp' ? await teleport(env, pl, b) : url.pathname === '/v1/tppt' ? await teleportPoint(env, pl, b) : url.pathname === '/v1/pos' ? await position(env, pl) : url.pathname === '/v1/snap' ? await snap(env, pl, b) : url.pathname === '/v1/psnap' ? await psnap(env, pl) : url.pathname === '/v1/guard' ? await guard(env, pl) : url.pathname === '/v1/pfix' ? await pfix(env, pl) : url.pathname === '/v1/restore' ? await restore(env, pl) : url.pathname === '/v1/del' ? await delDino(env, pl, b) : url.pathname === '/v1/me' ? await meInfo(env, pl) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
       return out(res, st, origin);
     } catch (e) {
       return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin);
