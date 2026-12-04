@@ -1,8 +1,8 @@
 {
-  "notes": "VNUT Auto Nuôi 7.9.168 · Khoá combat PvP gần như tức thì: vừa có đòn trong game (gây hoặc dính), Trạm hỏi thẳng máy chủ qua RCON (~1 giây) · xem có người chơi khác đứng trong 35 m không. Có → khoá ngay. Không có (chỉ AI) → không khoá. · Khoá kiểu này chờ nhật ký sát thương của web xác nhận; 2 phút không có đòn với người chơi → tự mở khoá (đánh AI cạnh đồng đội). · Tiếng \"ting\" khi bấm TAB do app phát ngay (không còn trễ), và kêu cả khi đóng app. · Gồm thay đổi của 7.9.166 (dò nhanh) và 7.9.167 (hạ sát xong tự ẩn app). · Trạm: thêm /v1/pvp (cần mã kích hoạt), gỡ 2 endpoint chẩn đoán tạm.",
-  "sha256": "47f05f13aaaca464362ac1925275feedc2c9b6aa928af8f8c1aafbf6cdcdebd2",
-  "sig": "KpZcSOLSsOSkPOKZ7YNpd_4_uRul_l1VbMwt-xj9Jk5ZqxDQ7RXwMilUzzXRYnF_M8GNUq2GscvmYjIErsaiBQ",
-  "size": 3925351,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.168.zip",
-  "version": "7.9.168"
+  "notes": "VNUT Auto Nuôi 7.9.169 · Tab Thông tin khủng long: thêm ô CÂN NẶNG ở hàng Trạng thái (theo máu tối đa của con đang chơi — trong The Isle máu tối đa = cân nặng kg).",
+  "sha256": "12fe88a8518b227e81ca512a40ff8df834e434d8d7ef7bf21f21a968229add05",
+  "sig": "UY3JaL4J7hSHqoIOt2JWlFKnAfCT5mtRFXUCbLC1v1xsI8EUsBGPyEJ3dNfJEp7dqxD8i4Nd3v-KHcUAOAhtDw",
+  "size": 3925335,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.169.zip",
+  "version": "7.9.169"
 }
