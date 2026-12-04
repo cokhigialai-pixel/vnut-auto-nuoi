@@ -1,8 +1,8 @@
 {
-  "notes": "App tự khoá hoàn toàn khi mở game bằng launcher của server khác hoặc đã vào server khác (giữ khoá tới khi tắt game) · Bảng Máy chủ thêm thẻ SYNSTACK gom toàn bộ chức năng API Synstack",
-  "sha256": "326a109ec54d07931a8bcbbca01f896349ee666f431e33e94e90c11242354292",
-  "sig": "3xWyVQv34Lra4pG0yNxjXJ3zrGCqZFWe-XhxFlgV_QKnegIzY5VIvYvLSWmgaxhQMuHPaWedgA_gW7oJHs5DBQ",
-  "size": 3750506,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.127.zip",
-  "version": "7.9.127"
+  "notes": "App chỉ hoạt động khi đang ở (hoặc đang vào) server Viet Nam Ultra: tắt game, ở menu game hay ở server khác thì app tự ẩn, không mở được",
+  "sha256": "521d7076e6b1afd59c3aadf874e35a71ea4dc985b6b1b4322ef9f355262584a2",
+  "sig": "lEUGh6qLpRP05tYHA7hMUva0UsuuuHhLN6u_n8CFiGEkt4zn5AWQdCqGA_-qwlIbK4o77xTCPMViDYzswIpIAg",
+  "size": 3751885,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.128.zip",
+  "version": "7.9.128"
 }
