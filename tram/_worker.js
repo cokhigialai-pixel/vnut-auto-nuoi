@@ -1224,11 +1224,6 @@ export default {
       try { const [r, st] = await gameClock(env); return out(r, st, origin); } catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
     }
     // Bảng tin hạ gục trực tiếp (thông tin công khai như bảng hạ gục trên web) — GET, không cần mã
-    if (req.method === 'GET' && url.pathname === '/v1/clkdiag') { // chẩn đoán tạm: API Synstack có giờ trong game (clockLine "v1;...tod=") không — chỉ trả tên mục, không trả dữ liệu người chơi
-      const P = ['/server/status', '/world', '/server/settings', '/server/weather', '/rcon/details'], o = {};
-      await Promise.all(P.map(async (p) => { try { const x = await api(env, 'GET', p); const s = JSON.stringify(x.data || {}); const m = s.match(/v1;[^"]{0,200}/); o[p] = { st: x.status, len: s.length, keys: x.data && typeof x.data === 'object' ? Object.keys(x.data.data && typeof x.data.data === 'object' ? x.data.data : x.data).slice(0, 40) : null, clock: m ? m[0] : null, tod: (s.match(/.{0,40}(tod|island_time|time_of_day|clock).{0,60}/i) || [null])[0] }; } catch (e) { o[p] = { err: String(e).slice(0, 60) }; } }));
-      return out({ ok: true, o }, 200, origin);
-    }
     if (req.method === 'GET' && (url.pathname === '/v1/kills' || url.pathname === '/v1/kfraw')) {
       try { const [r, st] = await killsConsole(env, url.pathname === '/v1/kfraw'); return out(r, st, origin); } catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
     }
