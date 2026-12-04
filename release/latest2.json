@@ -1,8 +1,8 @@
 {
-  "notes": "Bấm ô F0–F3 ở hàng Bộ yêu thích → menu: Lưu bộ đang chọn làm bộ yêu thích · Chọn / Sửa bộ · Xoá bộ của đời đó · nhãn đột biến đã chọn trong danh sách ghi gọn \"Ô 2\" (bỏ chữ Ở)",
-  "sha256": "d0d6b82cab9714a5dc1cc53d8558d842072373ad681abe15bf2904c83bd7838a",
-  "sig": "IZRnOqikeHYwKePFsSDGwNaC5L-4qZjzMQOZHZ6OGuNZ8K6WPQ-5TcsQFEgU8AtowMuMbJmx8fihY4QdQn8VBg",
-  "size": 3854227,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.161.zip",
-  "version": "7.9.161"
+  "notes": "VNUT Auto Nuôi 7.9.168 · Khoá combat PvP gần như tức thì: vừa có đòn trong game (gây hoặc dính), Trạm hỏi thẳng máy chủ qua RCON (~1 giây) · xem có người chơi khác đứng trong 35 m không. Có → khoá ngay. Không có (chỉ AI) → không khoá. · Khoá kiểu này chờ nhật ký sát thương của web xác nhận; 2 phút không có đòn với người chơi → tự mở khoá (đánh AI cạnh đồng đội). · Tiếng \"ting\" khi bấm TAB do app phát ngay (không còn trễ), và kêu cả khi đóng app. · Gồm thay đổi của 7.9.166 (dò nhanh) và 7.9.167 (hạ sát xong tự ẩn app). · Trạm: thêm /v1/pvp (cần mã kích hoạt), gỡ 2 endpoint chẩn đoán tạm.",
+  "sha256": "47f05f13aaaca464362ac1925275feedc2c9b6aa928af8f8c1aafbf6cdcdebd2",
+  "sig": "KpZcSOLSsOSkPOKZ7YNpd_4_uRul_l1VbMwt-xj9Jk5ZqxDQ7RXwMilUzzXRYnF_M8GNUq2GscvmYjIErsaiBQ",
+  "size": 3925351,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.168.zip",
+  "version": "7.9.168"
 }
