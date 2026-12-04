@@ -1,8 +1,8 @@
 {
-  "notes": "Bộ yêu thích theo từng đời F0–F3 (mỗi đời 4 đột biến khác nhau, app đọc số lần trùng sinh của con để tự áp đúng bộ) · gây sát thương cho con khác cũng tính là dính combat (đọc từ nhật ký game) · đổi mọi chữ CHÔN thành TRÙNG SINH · ô đột biến có sẵn từ đời trước ghi CÓ SẴN TỪ ĐỜI TRƯỚC · vẽ lại sơ đồ đột biến giống màn Mutations trong game (4 ô to nối thanh đôi, ô nhỏ ở đỉnh, 2 cụm vỡ)",
-  "sha256": "f8e0ecc76b043f5c93a50f0b533f6cbd23b58ae9174738d6aa5d61ff38635a0e",
-  "sig": "5k_WnQhLEh0LYPzVL9DY6sARfIDKn3_teRb4V2TYR-R_KafknjJ8jP7Fsd6uSAPkDqvcfIDMJ0yUvV7SHxIqCw",
-  "size": 3804090,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.158.zip",
-  "version": "7.9.158"
+  "notes": "Bấm CỘNG ở một đột biến → hiện pop-up XÁC NHẬN, xác nhận là lưu ngay vào ô của Bộ 4 (bỏ nút LƯU 4/4), đủ mốc % trạm tự cộng · Ô 4 ghi thêm PRIME màu vàng · bấm CỘNG hoặc bấm vào ô đột biến sẽ đọc giọng hướng dẫn · chữ MÃ CÒN … và số dư ở cột trái luôn nằm gọn trong khung · sửa lỗi thỉnh thoảng báo CHƯA ĐĂNG NHẬP STEAM dù đã đăng nhập · mở app có bản mới: hiện popup ĐANG CẬP NHẬT trên màn hình game, cập nhật xong báo ĐÃ CẬP NHẬT",
+  "sha256": "ab280db0771ff006aaff7a886cea5b3badcb2ec202ea441ffcf2e54fd42cba2b",
+  "sig": "BssuuH4oKOxlIPqLXJMETl2qI7OGBQGRHcvcOkgJSNgNik5y7smq9Eg7I9MWCsmKOba132p4Jvba6XuYcCsmCg",
+  "size": 3853916,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.159.zip",
+  "version": "7.9.159"
 }
