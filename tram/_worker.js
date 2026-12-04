@@ -129,7 +129,7 @@ async function verifyAdmin(env, b) {
   try { ok = await crypto.subtle.verify(ECDSA, await pub(), unb64u(String(b.sig || '')), msg); } catch (e) {}
   if (!ok) return 'Chữ ký không hợp lệ (không phải khoá chủ).';
   usedN.set(n, 1); if (usedN.size > 5000) usedN.clear();
-  if (env.KV && String(b.cmd || '') !== 'srv' && !(String(b.cmd || '') === 'rcon' && /^(playerlist|playerdata|details|queue|playables)$/.test(String((b.a || {}).op || ''))) && !(String(b.cmd || '') === 'panel' && /^(console|backups|ls|read|schedules|backup_dl|startup|activity)$/.test(String((b.a || {}).op || ''))) && !(String(b.cmd || '') === 'eco' && String((b.a || {}).op || '') === 'wallet') && !(String(b.cmd || '') === 'sq' && String((b.a || {}).m || 'GET').toUpperCase() === 'GET')) { try { await env.KV.put('n:' + n, '1', { expirationTtl: 900 }); } catch (e) {} } // srv: chỉ đọc, gọi thường xuyên → không ghi KV
+  if (env.KV && String(b.cmd || '') !== 'srv' && !(String(b.cmd || '') === 'rcon' && /^(playerlist|playerdata|details|queue|playables)$/.test(String((b.a || {}).op || ''))) && !(String(b.cmd || '') === 'panel' && /^(console|backups|ls|read|schedules|backup_dl|startup|activity)$/.test(String((b.a || {}).op || ''))) && !(String(b.cmd || '') === 'eco' && String((b.a || {}).op || '') === 'wallet') && !(String(b.cmd || '') === 'beacon' && String((b.a || {}).op || '') === 'list') && !(String(b.cmd || '') === 'sq' && String((b.a || {}).m || 'GET').toUpperCase() === 'GET')) { try { await env.KV.put('n:' + n, '1', { expirationTtl: 900 }); } catch (e) {} } // srv: chỉ đọc, gọi thường xuyên → không ghi KV
   return '';
 }
 async function admin(env, b) {
@@ -271,6 +271,19 @@ async function admin(env, b) {
       const r = await api(env, m, path + q, m === 'POST' ? (a.body && typeof a.body === 'object' ? a.body : {}) : undefined);
       return [{ ok: r.status < 300, status: r.status, data: r.data, message: r.status < 300 ? undefined : errMsg(r) }, 200];
     } catch (e) { return [{ ok: false, message: 'Synstack: ' + String(e && e.message || e).slice(0, 120) }, 502]; }
+  }
+  if (cmd === 'beacon') { // cột mốc dịch chuyển: chủ server đứng ở 1 khu vực, tạo mã trên web → lưu để người chơi bấm dùng
+    if (!env.KV) return [{ ok: false, message: 'Trạm chưa có KV.' }, 503];
+    let L = ((await env.KV.get('beacons', 'json')) || []).filter((x) => x && x.exp > Date.now());
+    const name = String(a.name || '').slice(0, 40).trim(), code = String(a.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+    if (a.op === 'set') {
+      if (!name || !code) return [{ ok: false, message: 'Thiếu tên khu vực hoặc mã.' }, 400];
+      const ttl = Math.max(30, Math.min(3600, Number(a.ttl) || 300));
+      L = L.filter((x) => x.name !== name); L.unshift({ name, code, exp: Date.now() + ttl * 1000, at: Date.now() });
+    } else if (a.op === 'del') L = L.filter((x) => x.name !== name);
+    else if (a.op === 'clear') L = [];
+    if (a.op !== 'list') await env.KV.put('beacons', JSON.stringify(L.slice(0, 20)));
+    return [{ ok: true, beacons: L }, 200];
   }
   if (cmd === 'srv') return env.PTERO_KEY ? await srvInfo(env) : [{ ok: false, code: 'no_key', message: 'Trạm chưa có khoá panel.' }, 503];
   if (cmd === 'status') return [await status(), 200];
@@ -825,6 +838,11 @@ export default {
     if (req.method === 'GET' && url.pathname === '/v1/rconok') {
       if (env.RCON_PASS) { try { const t = await rconQuery(env, 0x40, ''); return out({ ok: true, direct: true, bytes: t.length, n: (t.match(/7656119\d{10}/g) || []).length }, 200, origin); } catch (e) { return out({ ok: false, direct: true, message: String(e && e.message || e).slice(0, 120) }, 200, origin); } }
       try { const r = await api(env, 'GET', '/rcon/players'), d = r.data || {}, L = d.players || d.data || d; return out({ ok: r.status < 300, status: r.status, n: Array.isArray(L) ? L.length : null, err: r.status >= 300 ? errMsg(r) : undefined }, 200, origin); } catch (e) { return out({ ok: false, message: String(e && e.message || e) }, 200, origin); }
+    }
+    // Cột mốc dịch chuyển đang mở (tên khu vực + mã dịch chuyển trên web, hết hạn sau vài phút) — GET, không cần mã
+    if (req.method === 'GET' && url.pathname === '/v1/beacons') {
+      let L = []; try { L = ((env.KV && (await env.KV.get('beacons', 'json'))) || []).filter((x) => x && x.exp > Date.now()); } catch (e) {}
+      return out({ ok: true, beacons: L.map((x) => ({ name: x.name, code: x.code, left: Math.floor((x.exp - Date.now()) / 1000) })) }, 200, origin);
     }
     // Bảng tin hạ gục trực tiếp (thông tin công khai như bảng hạ gục trên web) — GET, không cần mã
     if (req.method === 'GET' && (url.pathname === '/v1/kills' || url.pathname === '/v1/kfraw')) {
