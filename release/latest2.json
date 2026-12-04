@@ -1,8 +1,8 @@
 {
-  "notes": "Nút CỘNG đột biến luôn bấm được: còn ô trống thì hiện pop-up XÁC NHẬN; chưa thấy khủng long, chưa có mã, hay Bộ 4 đã đủ (kể cả bộ yêu thích tự áp) thì pop-up nói rõ lý do · giọng hướng dẫn khi bấm CỘNG / bấm ô đột biến chỉ đọc 1 lần (lần bấm đầu tiên mỗi khi mở app)",
-  "sha256": "5312de4c42b0fb42889272f7386c9e057a0a21100b6670adccf1f1693f14a0bc",
-  "sig": "OIy2mWuK-XD-n9UivKgbcEWqU3OrZqJAI2D6fwi8jY1QpgPZeZf8-3GZv8RCR_HZm4afuYLruGyLMj4Ta7C9BA",
-  "size": 3853908,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.160.zip",
-  "version": "7.9.160"
+  "notes": "Bấm ô F0–F3 ở hàng Bộ yêu thích → menu: Lưu bộ đang chọn làm bộ yêu thích · Chọn / Sửa bộ · Xoá bộ của đời đó · nhãn đột biến đã chọn trong danh sách ghi gọn \"Ô 2\" (bỏ chữ Ở)",
+  "sha256": "d0d6b82cab9714a5dc1cc53d8558d842072373ad681abe15bf2904c83bd7838a",
+  "sig": "IZRnOqikeHYwKePFsSDGwNaC5L-4qZjzMQOZHZ6OGuNZ8K6WPQ-5TcsQFEgU8AtowMuMbJmx8fihY4QdQn8VBg",
+  "size": 3854227,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.161.zip",
+  "version": "7.9.161"
 }
