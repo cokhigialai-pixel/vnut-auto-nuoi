@@ -1,8 +1,8 @@
 {
-  "notes": "Bấm CỘNG ở một đột biến → hiện pop-up XÁC NHẬN, xác nhận là lưu ngay vào ô của Bộ 4 (bỏ nút LƯU 4/4), đủ mốc % trạm tự cộng · Ô 4 ghi thêm PRIME màu vàng · bấm CỘNG hoặc bấm vào ô đột biến sẽ đọc giọng hướng dẫn · chữ MÃ CÒN … và số dư ở cột trái luôn nằm gọn trong khung · sửa lỗi thỉnh thoảng báo CHƯA ĐĂNG NHẬP STEAM dù đã đăng nhập · mở app có bản mới: hiện popup ĐANG CẬP NHẬT trên màn hình game, cập nhật xong báo ĐÃ CẬP NHẬT",
-  "sha256": "ab280db0771ff006aaff7a886cea5b3badcb2ec202ea441ffcf2e54fd42cba2b",
-  "sig": "BssuuH4oKOxlIPqLXJMETl2qI7OGBQGRHcvcOkgJSNgNik5y7smq9Eg7I9MWCsmKOba132p4Jvba6XuYcCsmCg",
-  "size": 3853916,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.159.zip",
-  "version": "7.9.159"
+  "notes": "Nút CỘNG đột biến luôn bấm được: còn ô trống thì hiện pop-up XÁC NHẬN; chưa thấy khủng long, chưa có mã, hay Bộ 4 đã đủ (kể cả bộ yêu thích tự áp) thì pop-up nói rõ lý do · giọng hướng dẫn khi bấm CỘNG / bấm ô đột biến chỉ đọc 1 lần (lần bấm đầu tiên mỗi khi mở app)",
+  "sha256": "5312de4c42b0fb42889272f7386c9e057a0a21100b6670adccf1f1693f14a0bc",
+  "sig": "OIy2mWuK-XD-n9UivKgbcEWqU3OrZqJAI2D6fwi8jY1QpgPZeZf8-3GZv8RCR_HZm4afuYLruGyLMj4Ta7C9BA",
+  "size": 3853908,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.160.zip",
+  "version": "7.9.160"
 }
