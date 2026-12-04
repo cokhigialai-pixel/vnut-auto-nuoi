@@ -1014,6 +1014,39 @@ async function restartInfo(env) {
   const n = rsMem.v; return n ? { at: n.at, in_seconds: Math.max(0, Math.round(n.at - Date.now() / 1000)), times: n.times } : null;
 }
 const kfPlayer = (r) => !!(r.victim_sid || (r.cause === 'pvp' && r.killer_sid));
+// ===== 7.9.156: Giờ trong game (ước tính) — số ngày + độ dài ngày/đêm + thời gian máy chủ đã chạy =====
+const clkMem = { at: 0, v: null };
+async function gameClock(env) {
+  if (clkMem.v && Date.now() - clkMem.at < 60e3) return [clkMem.v, 200];
+  const pick = (o) => { const f = {}; if (o && typeof o === 'object') for (const [k, x] of Object.entries(o)) { if (/pass/i.test(k)) continue; if (/time|day|night|hour|clock|cycle|minute/i.test(k) && (typeof x !== 'object' || x === null)) f[k] = x; } return f; };
+  const [R, C, S] = await Promise.all([api(env, 'GET', '/rcon/details').catch(() => null), api(env, 'GET', '/species/calendar').catch(() => null), api(env, 'GET', '/server/status').catch(() => null)]);
+  const rd = R && R.data && (R.data.data || R.data), cd = C && C.data && (C.data.data || C.data), sd = S && S.data && (S.data.data || S.data);
+  const dn = (cd && cd.day_night) || {};
+  const num = (x) => { const n = Number(x); return isFinite(n) ? n : null; };
+  const day = num(rd && (rd.day ?? rd.current_day ?? rd.ServerCurrentDay));
+  const up = num(sd && (sd.uptime_seconds ?? sd.uptime));
+  const now = Date.now();
+  // mốc: lúc Trạm thấy số ngày tăng lên (đổi ngày trong game) — dùng để tính giờ chính xác hơn
+  let anc = null;
+  if (env.KV) {
+    try {
+      anc = (await env.KV.get('clock:anc', 'json')) || null;
+      const boot = up != null ? now - up * 1000 : null;
+      if (anc && boot && anc.boot && Math.abs(anc.boot - boot) > 10 * 60e3) anc = null; // máy chủ đã khởi động lại
+      if (day != null) {
+        if (anc && anc.last != null && day > anc.last) anc = { boot, last: day, day, at: now, gap: now - (anc.seen || now) };
+        else if (!anc) anc = { boot, last: day, day: null, at: null };
+        anc.last = day; anc.seen = now;
+        await env.KV.put('clock:anc', JSON.stringify(anc), { expirationTtl: 3 * 86400 });
+      }
+    } catch (e) {}
+  }
+  const v = { ok: true, now: Math.floor(now / 1000), day, day_minutes: num(dn.day_minutes ?? (rd && rd.day_minutes)), night_minutes: num(dn.night_minutes ?? (rd && rd.night_minutes)), uptime_s: up,
+    anchor: anc && anc.at ? { day: anc.day, at: Math.floor(anc.at / 1000), gap_s: Math.round((anc.gap || 0) / 1000) } : null,
+    fields: Object.assign({}, pick(rd)), keys: rd && typeof rd === 'object' ? Object.keys(rd).filter((k) => !/pass/i.test(k)).slice(0, 60) : [], src: { rcon: R ? R.status : 0, cal: C ? C.status : 0, st: S ? S.status : 0 } };
+  clkMem.at = now; clkMem.v = v;
+  return [v, 200];
+}
 async function killsConsole(env, diag) {
   if (!(await kfFresh(env))) return [{ ok: false, code: 'no_key', message: 'Trạm chưa có khoá đọc console.' }, 503];
   const o = { ok: !kfMem.err || kfMem.rows.length > 0, now: Math.floor(Date.now() / 1000), src: 'console', rows: kfMem.rows.filter(kfPlayer), err: kfMem.err || undefined, restart: env.SQM_KEY ? await restartInfo(env) : null };
@@ -1123,6 +1156,10 @@ export default {
     // Chế độ ăn + món ăn được của 1 loài (thông tin công khai của Synstack, nhớ 6 giờ) — GET, không cần mã
     if (req.method === 'GET' && url.pathname === '/v1/foods') {
       try { const [r, st] = await speciesFoods(env, String(url.searchParams.get('sp') || '')); return out(r, st, origin); } catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
+    }
+    // Giờ trong game (ước tính) — GET, không cần mã, nhớ 60 giây
+    if (req.method === 'GET' && url.pathname === '/v1/clock') {
+      try { const [r, st] = await gameClock(env); return out(r, st, origin); } catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
     }
     // Bảng tin hạ gục trực tiếp (thông tin công khai như bảng hạ gục trên web) — GET, không cần mã
     if (req.method === 'GET' && (url.pathname === '/v1/kills' || url.pathname === '/v1/kfraw')) {
