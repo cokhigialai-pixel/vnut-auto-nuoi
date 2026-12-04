@@ -838,6 +838,29 @@ async function guard(env, pl) {
   return [out, 200];
 }
 
+// ===== Chế độ ăn của từng loài (Synstack /species) =====
+const foodMem = new Map();
+const spNorm = (s) => String(s || '').toLowerCase().replace(/^bp_|_c$/g, '').replace(/[^a-z]/g, '');
+async function speciesFoods(env, sp) {
+  const k = spNorm(sp);
+  if (!k || k.length > 40) return [{ ok: false, message: 'Thiếu tên loài.' }, 400];
+  const c = foodMem.get(k); if (c && Date.now() - c.at < 6 * 3600e3) return [c.v, 200];
+  if (env.KV) { try { const v = await env.KV.get('foods:' + k, 'json'); if (v && v.at && Date.now() - v.at < 6 * 3600e3) { foodMem.set(k, { at: v.at, v: v.v }); return [v.v, 200]; } } catch (e) {} }
+  let id = sp;
+  const L = await api(env, 'GET', '/species');
+  const rows = (L.data && (L.data.data || L.data.species)) || [];
+  const hit = (Array.isArray(rows) ? rows : []).find((x) => x && [x.id, x.name, x.class, x.species].some((y) => spNorm(y) === k || (spNorm(y) && (spNorm(y).startsWith(k) || k.startsWith(spNorm(y))))));
+  if (hit) id = hit.id || hit.name || sp;
+  const r = await api(env, 'GET', '/species/' + encodeURIComponent(id));
+  if (r.status >= 300 || !r.data) return [{ ok: false, message: errMsg(r) }, r.status === 404 ? 404 : 502];
+  const d = (r.data.data && typeof r.data.data === 'object' && !Array.isArray(r.data.data)) ? r.data.data : r.data;
+  const foods = (Array.isArray(d.foods) ? d.foods : []).map((x) => (x && typeof x === 'object' ? (x.id || x.key || x.name || '') : String(x || ''))).filter(Boolean).slice(0, 30);
+  const v = { ok: true, species: String(d.id || id), diet: String(d.diet || (hit && hit.diet) || '').toLowerCase(), foods };
+  foodMem.set(k, { at: Date.now(), v });
+  if (env.KV) { try { await env.KV.put('foods:' + k, JSON.stringify({ at: Date.now(), v }), { expirationTtl: 86400 }); } catch (e) {} }
+  return [v, 200];
+}
+
 async function mut(env, pl, b) {
   const sid = String(pl.s);
   const plan = (Array.isArray(b.plan) ? b.plan : []).map(nameOf).filter(Boolean).slice(0, 4);
@@ -1096,6 +1119,10 @@ export default {
     if (req.method === 'GET' && url.pathname === '/v1/beacons') {
       let L = []; try { L = ((env.KV && (await env.KV.get('beacons', 'json'))) || []).filter((x) => x && x.exp > Date.now()); } catch (e) {}
       return out({ ok: true, beacons: L.map((x) => ({ name: x.name, code: x.code, left: Math.floor((x.exp - Date.now()) / 1000) })) }, 200, origin);
+    }
+    // Chế độ ăn + món ăn được của 1 loài (thông tin công khai của Synstack, nhớ 6 giờ) — GET, không cần mã
+    if (req.method === 'GET' && url.pathname === '/v1/foods') {
+      try { const [r, st] = await speciesFoods(env, String(url.searchParams.get('sp') || '')); return out(r, st, origin); } catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
     }
     // Bảng tin hạ gục trực tiếp (thông tin công khai như bảng hạ gục trên web) — GET, không cần mã
     if (req.method === 'GET' && (url.pathname === '/v1/kills' || url.pathname === '/v1/kfraw')) {
