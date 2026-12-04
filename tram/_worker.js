@@ -138,6 +138,14 @@ async function admin(env, b) {
   const cmd = String(b.cmd || ''), a = b.a || {}, S = await getSec(env);
   const status = async () => ({ ok: true, kv: !!env.KV, paused: S.paused, free: S.free, lim: S.lim, owners: S.owners, ban: S.ban, rev: S.rev, envBan: listOf(env.BANNED), day_max: PAID_DAY_MAX,
     log: env.KV ? ((await env.KV.get('log', 'json')) || []).slice(0, 60) : [], elog: env.KV ? ((await env.KV.get('elog', 'json')) || []).slice(0, 60) : [] });
+  if (cmd === 'isltime') { // giờ thật trong game do app của chủ đọc ở owner hub Synstack
+    const line = String(a.line || '').slice(0, 400), f = islParse(line);
+    if (!line.startsWith('v1;') || !f) return [{ ok: false, message: 'Dòng giờ không hợp lệ.' }, 400];
+    const v = { line, f, at: Date.now(), mode: String(a.mode || '').slice(0, 20), lockMinute: Number.isInteger(a.lockMinute) ? a.lockMinute : null };
+    if (env.KV) { try { await env.KV.put('isl', JSON.stringify(v), { expirationTtl: 2 * 86400 }); } catch (e) { return [{ ok: false, message: 'KV: ' + String(e).slice(0, 80) }, 500]; } }
+    islMem.at = Date.now(); islMem.v = v;
+    return [{ ok: true, f }, 200];
+  }
   if (cmd === 'rcon') { // lệnh RCON của chủ server (đã kiểm chữ ký khoá chủ ở trên)
     const R = { announce: 0x10, dm: 0x11, ban: 0x20, kick: 0x30, wl_toggle: 0x81, wl_add: 0x82, wl_remove: 0x83, playerlist: 0x40, playerdata: 0x77, details: 0x12,
       save: 0x50, pause: 0x60, ai_toggle: 0x90, ai_density: 0x92, wipecorpses: 0x13, growth_toggle: 0x21, growth_set: 0x22, globalchat: 0x84, humans: 0x86, queue: 0x93, playables: 0x14,
@@ -1038,9 +1046,25 @@ async function restartInfo(env) {
 }
 const kfPlayer = (r) => !!(r.victim_sid || (r.cause === 'pvp' && r.killer_sid));
 // ===== 7.9.156: Giờ trong game (ước tính) — số ngày + độ dài ngày/đêm + thời gian máy chủ đã chạy =====
+// ===== Giờ thật trong game: app của chủ server đọc ở bảng điều khiển Synstack (owner hub) rồi gửi lên đây (lệnh có chữ ký khoá chủ) =====
+// clockLine "v1;on=1;tod=382.3;night=1;...;day=45;nl=20;ts=...;locked=0;paused=0;reason=ok" — tod 0–2400 (= 0–24 giờ), day/nl = số phút thật của ngày / đêm
+const islMem = { at: 0, v: null };
+function islParse(line) {
+  const f = {}; String(line || '').split(';').forEach((kv) => { const i = kv.indexOf('='); if (i > 0) f[kv.slice(0, i)] = kv.slice(i + 1); });
+  const n = (x) => { const v = Number(x); return x !== '' && x != null && isFinite(v) ? v : null; };
+  const o = { tod: n(f.tod), ts: n(f.ts), day: n(f.day), nl: n(f.nl), locked: f.locked === '1', paused: f.paused === '1', reason: String(f.reason || '').slice(0, 20), mode: String(f.mode || '').slice(0, 20), src: String(f.src || '').slice(0, 40) };
+  return o.tod == null || o.ts == null ? null : o;
+}
+async function islGet(env) {
+  if (islMem.v && Date.now() - islMem.at < 30e3) return islMem.v;
+  let v = null; if (env.KV) { try { v = await env.KV.get('isl', 'json'); } catch (e) {} }
+  islMem.at = Date.now(); islMem.v = v; return v;
+}
 const clkMem = { at: 0, v: null };
 async function gameClock(env) {
-  if (clkMem.v && Date.now() - clkMem.at < 60e3) return [clkMem.v, 200];
+  const isl = await islGet(env).catch(() => null);
+  const withIsl = (v) => Object.assign({}, v, { island: isl && Date.now() - isl.at < 12 * 3600e3 ? Object.assign({ got: Math.floor(isl.at / 1000), lock_minute: isl.lockMinute }, isl.f) : null });
+  if (clkMem.v && Date.now() - clkMem.at < 60e3) return [withIsl(clkMem.v), 200];
   const pick = (o) => { const f = {}; if (o && typeof o === 'object') for (const [k, x] of Object.entries(o)) { if (/pass/i.test(k)) continue; if (/time|day|night|hour|clock|cycle|minute/i.test(k) && (typeof x !== 'object' || x === null)) f[k] = x; } return f; };
   const [R, C, S] = await Promise.all([api(env, 'GET', '/rcon/details').catch(() => null), api(env, 'GET', '/species/calendar').catch(() => null), api(env, 'GET', '/server/status').catch(() => null)]);
   const rd = R && R.data && (R.data.data || R.data), cd = C && C.data && (C.data.data || C.data), sd = S && S.data && (S.data.data || S.data);
@@ -1068,7 +1092,7 @@ async function gameClock(env) {
     anchor: anc && anc.at ? { day: anc.day, at: Math.floor(anc.at / 1000), gap_s: Math.round((anc.gap || 0) / 1000) } : null,
     fields: Object.assign({}, pick(rd)), keys: rd && typeof rd === 'object' ? Object.keys(rd).filter((k) => !/pass/i.test(k)).slice(0, 60) : [], src: { rcon: R ? R.status : 0, cal: C ? C.status : 0, st: S ? S.status : 0 } };
   clkMem.at = now; clkMem.v = v;
-  return [v, 200];
+  return [withIsl(v), 200];
 }
 async function killsConsole(env, diag) {
   if (!(await kfFresh(env))) return [{ ok: false, code: 'no_key', message: 'Trạm chưa có khoá đọc console.' }, 503];
