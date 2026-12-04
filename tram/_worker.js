@@ -1156,6 +1156,45 @@ async function rconLive(env, sid) {
   return v;
 }
 
+// ---------- Khoá combat PvP nhanh: ai đang đứng sát người chơi (RCON getplayerdata, tất cả người chơi, ~0,8 giây) ----------
+let pdAll = { at: 0, v: null, p: null };
+const pdHist = new Map(); // sid → [{ at, hp }] (3 lần gần nhất) để biết máu có tụt không
+function rconAll(env) {
+  if (pdAll.v && Date.now() - pdAll.at < 1200) return Promise.resolve(pdAll.v);
+  if (pdAll.p) return pdAll.p;
+  pdAll.p = rconQuery(env, 0x77, '').then((txt) => {
+    const L = [], now = Date.now();
+    for (const line of txt.split(/\r?\n/)) {
+      const id = line.match(/PlayerID:\s*(7656119\d{10})/), loc = line.match(/Location:\s*X=(-?[\d.]+)\s+Y=(-?[\d.]+)\s+Z=(-?[\d.]+)/);
+      if (!id || !loc) continue;
+      const h = line.match(/Health:\s*([\d.]+)/), c = line.match(/Class:\s*([^,]+)/);
+      const p = { sid: id[1], x: +loc[1], y: +loc[2], z: +loc[3], hp: h ? +h[1] : null, cls: c ? kfClean(c[1].trim()) : '' };
+      const hs = pdHist.get(p.sid) || []; p.prev = hs.length ? hs[hs.length - 1] : null; hs.push({ at: now, hp: p.hp }); if (hs.length > 3) hs.shift(); pdHist.set(p.sid, hs);
+      L.push(p);
+    }
+    if (pdHist.size > 400) pdHist.clear();
+    pdAll = { at: now, v: L, p: null }; return L;
+  }, (e) => { pdAll.p = null; throw e; });
+  return pdAll.p;
+}
+async function pvpNear(env, pl, b) {
+  if (!env.RCON_PASS) return [{ ok: false, code: 'no_rcon', message: 'Trạm chưa có RCON.' }, 503];
+  const sid = String(pl.s), R = 35; // mét
+  let L; try { L = await rconAll(env); } catch (e) { return [{ ok: false, code: 'rcon', message: 'RCON: ' + String(e && e.message || e).slice(0, 80) }, 502]; }
+  const me = L.find((p) => p.sid === sid);
+  if (!me) return [{ ok: true, me: false, near: [], n: L.length }, 200];
+  const near = [];
+  for (const p of L) {
+    if (p.sid === sid) continue;
+    const d = Math.sqrt((p.x - me.x) ** 2 + (p.y - me.y) ** 2 + (p.z - me.z) ** 2) / 100;
+    if (d > R) continue;
+    const drop = p.prev && p.prev.hp != null && p.hp != null && Date.now() - p.prev.at < 20e3 ? Math.round((p.prev.hp - p.hp) * 1000) / 10 : null;
+    near.push({ d: Math.round(d * 10) / 10, cls: p.cls, drop });
+  }
+  near.sort((x, y) => x.d - y.d);
+  return [{ ok: true, me: true, near: near.slice(0, 5), n: L.length, at: pdAll.at }, 200];
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url), origin = req.headers.get('Origin') || '';
@@ -1185,28 +1224,10 @@ export default {
       try { const [r, st] = await gameClock(env); return out(r, st, origin); } catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
     }
     // Bảng tin hạ gục trực tiếp (thông tin công khai như bảng hạ gục trên web) — GET, không cần mã
-    if (req.method === 'GET' && url.pathname === '/v1/pvdiag') { // chẩn đoán tạm: nguồn dữ liệu combat/vị trí của Synstack nhanh cỡ nào (không trả toạ độ / tên)
-      const o = {}; const T = async (k, path) => { const t0 = Date.now(); try { const x = await api(env, 'GET', path); o[k] = { st: x.status, ms: Date.now() - t0, d: x.data }; } catch (e) { o[k] = { err: String(e).slice(0, 80) }; } };
-      await Promise.all([T('pos', '/map/positions'), T('cb', '/stats/combat/76561198748218617?limit=30'), T('cbo', '/stats/combat/76561198878363504?limit=5')]);
-      const now = Date.now() / 1000, sum = (x) => {
-        if (!x || !x.d) return x; const d = x.d, r = { st: x.st, ms: x.ms, keys: Object.keys(d).slice(0, 12) };
-        const arr = d.positions || d.pins || d.events || d.rows || d.data || []; r.n = Array.isArray(arr) ? arr.length : -1;
-        if (Array.isArray(arr) && arr[0]) { r.k0 = Object.keys(arr[0]).slice(0, 20); r.age = arr.slice(0, 12).map(e => e.age_s != null ? e.age_s : (e.at || e.ts ? Math.round(now - Number(e.at || e.ts)) : null)); r.kind = arr.slice(0, 12).map(e => e.kind || e.dir || ''); }
-        if (d.feed) r.feed = d.feed; if (d.error) r.error = d.error; return r; };
-      let stream = null; try { const t0 = Date.now(), ac = new AbortController(); setTimeout(() => ac.abort(), 2500); const r = await fetch(SITE + '/map/positions/stream', { headers: { Authorization: 'Bearer ' + env.SQM_KEY, Accept: 'text/event-stream' }, signal: ac.signal }); stream = { st: r.status, ct: r.headers.get('content-type'), ms: Date.now() - t0 }; try { const rd = r.body.getReader(); const c = await rd.read(); stream.first = c.value ? new TextDecoder().decode(c.value).replace(/-?\d+(\.\d+)?/g, '#').slice(0, 200) : ''; rd.cancel(); } catch (e) { stream.rerr = String(e).slice(0, 60); } } catch (e) { stream = { err: String(e).slice(0, 80) }; }
-      let rc = null; try { const t0 = Date.now(), x = await api(env, 'GET', '/rcon/players/76561198748218617'), d = x.data || {}; rc = { st: x.status, ms: Date.now() - t0, keys: Object.keys(d).slice(0, 15), sub: d.player || d.data ? Object.keys(d.player || d.data).slice(0, 30) : null, err: x.status >= 300 ? errMsg(x) : undefined }; } catch (e) { rc = { err: String(e).slice(0, 80) }; }
-      let rd = null; try { const t0 = Date.now(), txt = await rconQuery(env, 0x77, ''); rd = { ms: Date.now() - t0, bytes: txt.length, n: (txt.match(/7656119\d{10}/g) || []).length, fields: Object.keys(rcFields(txt.slice(0, 1500))).slice(0, 30), sample: txt.slice(0, 700).replace(/(Name:\s*)[^,\n]*/g, '$1N').replace(/\d/g, '#') }; } catch (e) { rd = { err: String(e && e.message || e).slice(0, 80), pass: !!env.RCON_PASS }; }
-      return out({ ok: true, pos: sum(o.pos), cb: sum(o.cb), cbo: sum(o.cbo), stream: stream && { st: stream.st, ms: stream.ms }, rc, rd }, 200, origin);
-    }
-    if (req.method === 'GET' && url.pathname === '/v1/kfcat') { // chẩn đoán: console máy chủ có những loại dòng nào (chỉ đếm, không trả nội dung)
-      try { await kfFresh(env); } catch (e) {}
-      const cat = {}, kw = {}; for (const l of (kfMem.tail || [])) { const m = l.match(/(Log[A-Za-z]+)/); if (m) cat[m[1]] = (cat[m[1]] || 0) + 1; for (const k of ['Fleet', 'Damage', 'Dmg', 'Combat', 'Attack', 'Hit', 'Bleed']) if (l.indexOf(k) >= 0) kw[k] = (kw[k] || 0) + 1; }
-      return out({ ok: true, lines: (kfMem.tail || []).length, cat, kw }, 200, origin);
-    }
     if (req.method === 'GET' && (url.pathname === '/v1/kills' || url.pathname === '/v1/kfraw')) {
       try { const [r, st] = await killsConsole(env, url.pathname === '/v1/kfraw'); return out(r, st, origin); } catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
     }
-    if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage|care|grow|sex|tp|tppt|pos|del|zones|info|me|snap|restore|psnap|pfix|guard|admin)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
+    if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage|care|grow|sex|tp|tppt|pos|del|zones|info|me|snap|restore|psnap|pfix|guard|admin|pvp)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
     // 1) Chỉ nhận yêu cầu gửi từ trang vietnamultra.com (app chạy trên trang này)
     if (!ALLOW_ORIGINS.includes(origin)) return out({ ok: false, code: 'bad_origin', message: 'Nguồn gửi không được phép.' }, 403, origin);
     // 2) Giới hạn tần suất theo IP
@@ -1226,7 +1247,7 @@ export default {
     if (S.rev.includes(String(pl.s) + ':' + Number(pl.i))) return out({ ok: false, code: 'bad_code', message: 'Mã kích hoạt này đã bị thu hồi.' }, 403, origin);
     if (S.paused) return out({ ok: false, code: 'paused', message: 'Trạm đang tạm dừng (chủ server bảo trì).' }, 503, origin);
     try {
-      const [res, st] = url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/tp' ? await teleport(env, pl, b) : url.pathname === '/v1/tppt' ? await teleportPoint(env, pl, b) : url.pathname === '/v1/pos' ? await position(env, pl) : url.pathname === '/v1/snap' ? await snap(env, pl, b) : url.pathname === '/v1/psnap' ? await psnap(env, pl) : url.pathname === '/v1/guard' ? await guard(env, pl) : url.pathname === '/v1/pfix' ? await pfix(env, pl) : url.pathname === '/v1/restore' ? await restore(env, pl) : url.pathname === '/v1/del' ? await delDino(env, pl, b) : url.pathname === '/v1/me' ? await meInfo(env, pl) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
+      const [res, st] = url.pathname === '/v1/pvp' ? await pvpNear(env, pl, b) : url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/tp' ? await teleport(env, pl, b) : url.pathname === '/v1/tppt' ? await teleportPoint(env, pl, b) : url.pathname === '/v1/pos' ? await position(env, pl) : url.pathname === '/v1/snap' ? await snap(env, pl, b) : url.pathname === '/v1/psnap' ? await psnap(env, pl) : url.pathname === '/v1/guard' ? await guard(env, pl) : url.pathname === '/v1/pfix' ? await pfix(env, pl) : url.pathname === '/v1/restore' ? await restore(env, pl) : url.pathname === '/v1/del' ? await delDino(env, pl, b) : url.pathname === '/v1/me' ? await meInfo(env, pl) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
       return out(res, st, origin);
     } catch (e) {
       return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin);
