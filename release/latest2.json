@@ -1,7 +1,7 @@
 {
-  "notes": "VNUT Auto Nuôi 7.9.183 · Tự động nuôi đang tắt: dính combat với người chơi KHÔNG còn thông báo (không kêu, không popup, không nháy, không đọc giọng, không hiện đếm ngược khoá dưới đáy game). Khoá vẫn được ghi để không bật tự nuôi hồi máu ngay sau khi đánh nhau. · Sửa ô tình trạng trên khung 3D không có nền xanh.",
+  "notes": "VNUT Auto Nuôi 7.9.183 · Giờ thật trong game ở đầu tab Thông tin: biểu đồ ngày / đêm, giờ:phút:giây, trời sáng / tối sau bao nhiêu phút · Bấm TAB hiện ngay toàn bộ thông tin, không còn tải lại, không còn hiệu ứng phóng to thu nhỏ · Khung khủng long 3D: tên loài + % ở dưới, ô tình trạng ở trên (gãy đầu / cổ / xương sườn / chân, chảy máu, nôn mửa, co giật cơ) sáng đỏ khi dính · Khoá combat chỉ khi đánh nhau với người chơi, phát hiện gần như tức thì; tự nuôi đang tắt thì không thông báo khoá · Hạ sát xong app tự ẩn về game; tiếng ting khi mở / đóng app không còn trễ · Thêm ô Cân nặng; báo khi tài khoản web khác tài khoản đang chơi",
   "sha256": "6bb09e4696ac4c7abe67f76e449537e239c7bae541fd78b435a25a11230d599d",
-  "sig": "KYNSUvafWvwPO6s3edpFF4qHGVw_LUNdM_Z3pH3lHxattmCTcoKZp2IVPTMPK9hjAcKE93ocus_fUGREldbACw",
+  "sig": "MrJOyiSaNA8FMUlz_5CQ4h0o0a5qaQrTLEZ1gfRQPwYNnyM39ltgO4WlK1yHE8GWCRDzDnSz2QzEmJkpkj7gDQ",
   "size": 3940960,
   "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.183.zip",
   "version": "7.9.183"
