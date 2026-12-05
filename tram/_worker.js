@@ -132,7 +132,7 @@ async function verifyAdmin(env, b) {
   try { ok = await crypto.subtle.verify(ECDSA, await pub(), unb64u(String(b.sig || '')), msg); } catch (e) {}
   if (!ok) return 'Chữ ký không hợp lệ (không phải khoá chủ).';
   usedN.set(n, 1); if (usedN.size > 5000) usedN.clear();
-  if (env.KV && String(b.cmd || '') !== 'srv' && !(String(b.cmd || '') === 'rcon' && /^(playerlist|playerdata|details|queue|playables)$/.test(String((b.a || {}).op || ''))) && !(String(b.cmd || '') === 'panel' && /^(console|backups|ls|read|schedules|backup_dl|startup|activity)$/.test(String((b.a || {}).op || ''))) && !(String(b.cmd || '') === 'eco' && String((b.a || {}).op || '') === 'wallet') && !(String(b.cmd || '') === 'beacon' && String((b.a || {}).op || '') === 'list') && !(String(b.cmd || '') === 'ultraq' && String((b.a || {}).op || 'list') === 'list') && String(b.cmd || '') !== 'payhist' && !(String(b.cmd || '') === 'sq' && String((b.a || {}).m || 'GET').toUpperCase() === 'GET')) { try { await env.KV.put('n:' + n, '1', { expirationTtl: 900 }); } catch (e) {} } // srv: chỉ đọc, gọi thường xuyên → không ghi KV
+  if (env.KV && String(b.cmd || '') !== 'srv' && !(String(b.cmd || '') === 'rcon' && /^(playerlist|playerdata|details|queue|playables)$/.test(String((b.a || {}).op || ''))) && !(String(b.cmd || '') === 'panel' && /^(console|backups|ls|read|schedules|backup_dl|startup|activity)$/.test(String((b.a || {}).op || ''))) && !(String(b.cmd || '') === 'eco' && String((b.a || {}).op || '') === 'wallet') && !(String(b.cmd || '') === 'beacon' && String((b.a || {}).op || '') === 'list') && !(String(b.cmd || '') === 'ultraq' && String((b.a || {}).op || 'list') === 'list') && String(b.cmd || '') !== 'payhist' && !(String(b.cmd || '') === 'payexp' && String((b.a || {}).op || 'list') === 'list') && !(String(b.cmd || '') === 'sq' && String((b.a || {}).m || 'GET').toUpperCase() === 'GET')) { try { await env.KV.put('n:' + n, '1', { expirationTtl: 900 }); } catch (e) {} } // srv: chỉ đọc, gọi thường xuyên → không ghi KV
   return '';
 }
 async function admin(env, b) {
@@ -286,6 +286,23 @@ async function admin(env, b) {
       const r = await api(env, m, path + q, m === 'POST' ? (a.body && typeof a.body === 'object' ? a.body : {}) : undefined);
       return [{ ok: r.status < 300, status: r.status, data: r.data, message: r.status < 300 ? undefined : errMsg(r) }, 200];
     } catch (e) { return [{ ok: false, message: 'Synstack: ' + String(e && e.message || e).slice(0, 120) }, 502]; }
+  }
+  if (cmd === 'payexp') { // 6/12: khoản ĐÃ CHI do chủ tự ghi (tab KẾ TOÁN)
+    if (!env.KV) return [{ ok: false, message: 'Trạm chưa có KV.' }, 503];
+    const L = (await env.KV.get('payexp', 'json')) || [], op = String(a.op || 'list');
+    if (op === 'add') {
+      const amt = Math.round(Number(a.amt) || 0), at = Number(a.at) || Date.now(), note = String(a.note || '').replace(/[\x00-\x1f<>]/g, '').slice(0, 120).trim(), cat = String(a.cat || '').replace(/[\x00-\x1f<>]/g, '').slice(0, 40).trim();
+      if (!(amt > 0 && amt <= 1e10)) return [{ ok: false, message: 'Số tiền không hợp lệ.' }, 400];
+      if (!(at > Date.UTC(2020, 0, 1) && at < Date.now() + 366 * 86400e3)) return [{ ok: false, message: 'Ngày không hợp lệ.' }, 400];
+      if (!note) return [{ ok: false, message: 'Nhập nội dung khoản chi.' }, 400];
+      const rn = new Uint32Array(1); crypto.getRandomValues(rn);
+      L.unshift({ id: 'x' + Date.now().toString(36) + rn[0].toString(36), at, amt, note, cat, by: Date.now() }); L.sort((x, y) => y.at - x.at);
+      await env.KV.put('payexp', JSON.stringify(L.slice(0, 3000)));
+    } else if (op === 'del') {
+      const i = L.findIndex((x) => x.id === String(a.id || '')); if (i < 0) return [{ ok: false, message: 'Không tìm thấy khoản chi.' }, 404];
+      L.splice(i, 1); await env.KV.put('payexp', JSON.stringify(L));
+    }
+    return [{ ok: true, rows: L }, 200];
   }
   if (cmd === 'payhist') { if (!env.KV) return [{ ok: false, message: 'Trạm chưa có KV.' }, 503]; return payHistView(env); }
   if (cmd === 'ultraq') { // 6/12: app của chủ (đang đăng nhập web quản trị) cộng ULTRA thay khi khoá API chưa có quyền
@@ -1487,6 +1504,11 @@ async function payHistGet(env) {
   if (!H) { H = ((await env.KV.get('paylog', 'json')) || []).filter((r) => r && PAYHIST_K.has(r.k)); } // lần đầu: lấy từ nhật ký cũ (300 dòng gần nhất)
   return H;
 }
+// 6/12: sổ tay cũ của chủ (chép từ ảnh vở ghi tay, đơn vị nghìn đồng, không ghi ngày) — 3 cột, bỏ 2 dòng bị gạch ở cột 1
+const PAY_BOOK1 = [[249, 500, 299, 49, 500, 249, 100, 249, 299, 1000, 500, 99, 299, 99, 249, 170, 2200, 50, 99],
+  [99, 249, 299, 100, 250, 250, 250, 500, 100, 100, 249, 170, 100, 500, 50, 100, 99, 99, 400, 400, 399],
+  [600, 100, 850, 50, 500, 250, 300, 50, 249, 200, 249, 249, 299, 600, 500, 1000, 1000, 200, 450, 100]];
+function payBookRows() { const out = []; PAY_BOOK1.forEach((col, ci) => col.forEach((v, ri) => out.push({ at: 0, kind: 'manual', sid: '', name: '', amt: v * 1000, code: '', tx: '', pkg: 'Sổ tay · cột ' + (ci + 1) + ' dòng ' + (ri + 1), st: 'Ghi tay (không rõ ngày)', ok: 1 }))); return out; }
 // lệnh 'payhist' của app chủ: trả các dòng đã dịch sẵn tên gói / trạng thái
 async function payHistView(env) {
   const H = await payHistGet(env), M = memCfg(env), pn = {}; M.pkgs.forEach((p) => { pn[p.k] = p.name; }); MEM_DEF.forEach((p) => { if (!pn[p.k]) pn[p.k] = p.name; });
@@ -1496,20 +1518,20 @@ async function payHistView(env) {
     const b = { at: r.at, sid: r.sid || '', name: r.name || '', amt: Number(r.amt) || 0, code: r.code || '', tx: r.tx || '' };
     if (r.k === 'paid') rows.push(Object.assign(b, { kind: 'auto', pkg: r.test ? 'Tự Động Nuôi · gói thử' : 'Tự Động Nuôi · ' + (r.days === 1 ? '24 giờ' : r.days + ' ngày'), st: 'Đã kích hoạt', ok: 1 }));
     else if (r.k === 'mem_paid') rows.push(Object.assign(b, { kind: 'mem', pkg: pn[r.pk] || r.pk || 'Gói thành viên', st: r.err ? 'Đã nhận tiền · lỗi cấp quyền: ' + String(r.err).slice(0, 60) : 'Đã kích hoạt', ok: r.err ? 0 : 1 }));
-    else if (r.k === 'ultra_paid') { const g = !r.err || giv[r.code]; rows.push(Object.assign(b, { kind: 'ultra', pkg: 'Nạp ' + (r.pts || '?') + ' ULTRA', st: !r.err ? 'Đã cộng ULTRA (API)' : giv[r.code] === 'ultra_owner_give' ? 'Đã cộng ULTRA (app chủ) · API lỗi lúc tiền về' : giv[r.code] ? 'Đã cộng ULTRA (cộng bù)' : 'Chờ cộng ULTRA · ' + String(r.err).replace(/^Chưa cộng được ULTRA\s*/, 'API lỗi ').slice(0, 70), ok: g ? 1 : 0 })); }
+    else if (r.k === 'ultra_paid') { const g = !r.err || giv[r.code]; rows.push(Object.assign(b, { kind: 'ultra', pkg: 'Nạp ' + (r.pts || '?') + ' ULTRA', st: !r.err ? 'Đã cộng ULTRA · qua API Synstack' : giv[r.code] === 'ultra_owner_give' ? 'Đã cộng ULTRA · qua app (web quản trị) · API lỗi lúc tiền về' : giv[r.code] ? 'Đã cộng ULTRA · qua API Synstack (cộng bù)' : 'Chờ cộng ULTRA · ' + String(r.err).replace(/^Chưa cộng được ULTRA\s*/, 'API Synstack lỗi ').slice(0, 70), ok: g ? 1 : 0 })); }
     else if (r.k === 'short') rows.push(Object.assign(b, { kind: 'bad', pkg: 'Chuyển thiếu', st: 'Thiếu tiền · cần ' + (Number(r.need) || 0).toLocaleString('vi-VN') + 'đ', ok: 0 }));
     else if (r.k === 'extra') rows.push(Object.assign(b, { kind: 'bad', pkg: 'Chuyển thêm', st: 'Đơn đã trả rồi · tiền dư', ok: 0 }));
     else if (r.k === 'no_code') rows.push(Object.assign(b, { kind: 'bad', pkg: 'Không có mã đơn', st: 'Nội dung: ' + String(r.content || '').slice(0, 60), ok: 0 }));
     else if (r.k === 'no_order') rows.push(Object.assign(b, { kind: 'bad', pkg: 'Mã đơn không tồn tại', st: 'Đơn hết hạn / sai mã', ok: 0 }));
     else if (r.k === 'other_acc') rows.push(Object.assign(b, { kind: 'bad', pkg: 'Sai tài khoản nhận', st: 'Tiền vào tài khoản khác', ok: 0 }));
     else if (r.k === 'trial') rows.push(Object.assign(b, { kind: 'trial', pkg: 'Dùng thử Tự Động Nuôi 1 giờ', st: 'Miễn phí', ok: 1 }));
-    else if (r.k === 'ultra_owner_fail') rows.push(Object.assign(b, { kind: 'err', pkg: 'Nạp ' + (r.pts || '?') + ' ULTRA', st: 'APP chủ cộng lỗi: ' + String(r.err || '').slice(0, 70) + (r.hold ? ' · đã giữ lại, cộng tay' : ' · sẽ thử lại'), ok: 0 }));
-    else if (r.k === 'ultra_regive_fail') rows.push(Object.assign(b, { kind: 'err', pkg: 'Nạp ' + (r.pts || '?') + ' ULTRA', st: 'API cộng bù lỗi: ' + String(r.err || '').replace(/^Chưa cộng được ULTRA\s*/, '').slice(0, 70), ok: 0 }));
-    else if (r.k === 'ultra_api_down') rows.push(Object.assign(b, { kind: 'err', pkg: 'API Synstack lỗi / bảo trì', st: 'Chuyển sang APP chủ cộng ULTRA · ' + String(r.why || '').slice(0, 50), ok: 0 }));
-    else if (r.k === 'ultra_api_back' || r.k === 'ultra_auto_on') rows.push(Object.assign(b, { kind: 'sys', pkg: 'API Synstack hoạt động lại', st: 'Trạm tự cộng ULTRA qua API', ok: 1 }));
+    else if (r.k === 'ultra_owner_fail') rows.push(Object.assign(b, { kind: 'err', pkg: 'Nạp ' + (r.pts || '?') + ' ULTRA', st: 'Cộng qua app (web quản trị) lỗi: ' + String(r.err || '').slice(0, 70) + (r.hold ? ' · đã giữ lại, cộng tay' : ' · sẽ thử lại'), ok: 0 }));
+    else if (r.k === 'ultra_regive_fail') rows.push(Object.assign(b, { kind: 'err', pkg: 'Nạp ' + (r.pts || '?') + ' ULTRA', st: 'Cộng qua API Synstack lỗi: ' + String(r.err || '').replace(/^Chưa cộng được ULTRA\s*/, '').slice(0, 70), ok: 0 }));
+    else if (r.k === 'ultra_api_down') rows.push(Object.assign(b, { kind: 'err', pkg: 'API Synstack lỗi / bảo trì', st: 'Chuyển sang cộng qua app (web quản trị) · ' + String(r.why || '').slice(0, 50), ok: 0 }));
+    else if (r.k === 'ultra_api_back' || r.k === 'ultra_auto_on') rows.push(Object.assign(b, { kind: 'sys', pkg: 'API Synstack hoạt động lại', st: 'Cộng ULTRA lại qua API Synstack', ok: 1 }));
     else if (r.k === 'ultra_hold_amb') rows.push(Object.assign(b, { kind: 'bad', pkg: 'Nạp ' + (r.pts || '?') + ' ULTRA', st: 'Giữ lại — kiểm tra ví rồi cộng tay', ok: 0 }));
   }
-  return [{ ok: true, now: Date.now(), rows: rows.slice(0, 1500) }, 200];
+  return [{ ok: true, now: Date.now(), rows: rows.slice(0, 1500).concat(payBookRows()) }, 200];
 }
 // tạo đơn: { sid, name, pkg, cur } — không cần mã kích hoạt (người chưa có mã vẫn mua được); mã cấp ra gắn đúng Steam ID trong đơn
 async function payNew(env, b) {
