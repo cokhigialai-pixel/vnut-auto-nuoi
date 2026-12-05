@@ -32,12 +32,14 @@ let pubP = null;
 const pub = () => pubP || (pubP = crypto.subtle.importKey('jwk', PUB, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']));
 const unb64u = (t) => { t = t.replace(/-/g, '+').replace(/_/g, '/'); while (t.length % 4) t += '='; const x = atob(t); const b = new Uint8Array(x.length); for (let i = 0; i < x.length; i++) b[i] = x.charCodeAt(i); return b; };
 
-async function verifyCode(text) {
+async function verifyCode(text, env) {
   const m = String(text || '').match(/VNUT1\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)/);
   if (!m) return null;
   try {
     const body = unb64u(m[1]), sig = unb64u(m[2]);
-    if (!(await crypto.subtle.verify(ECDSA, await pub(), sig, body))) return null;
+    let okSig = await crypto.subtle.verify(ECDSA, await pub(), sig, body);
+    if (!okSig && env) { const sk = await shopKey(env, false).catch(() => null); if (sk) okSig = await crypto.subtle.verify(ECDSA, sk.pub, sig, body); } // mã do Trạm tự cấp sau khi thanh toán
+    if (!okSig) return null;
     const pl = JSON.parse(new TextDecoder().decode(body));
     if (!/^7656119\d{10}$/.test(String(pl.s))) return null;
     const e = Number(pl.e);
@@ -1380,11 +1382,167 @@ async function pvpNear(env, pl, b) {
   return [{ ok: true, me: true, near: near.slice(0, 5), n: L.length, at: pdAll.at }, 200];
 }
 
+// ================= THANH TOÁN TỰ ĐỘNG (chuyển khoản QR + SePay) — 5/12/2026 =================
+// Người chơi bấm MUA trong app → Trạm tạo đơn (mã VNUTxxxxxxxx) → app hiện QR (số tiền + nội dung = mã đơn)
+// → người chơi chuyển khoản → SePay báo về /v1/pay/sepay (kèm khoá API) → Trạm cấp mã kích hoạt (ký bằng khoá bán hàng riêng
+// của Trạm, cộng dồn vào hạn đang có) → app hỏi /v1/pay/status thấy "paid" → tự kích hoạt.
+// Cấu hình (Cloudflare, dự án Trạm): secret SEPAY_KEY (khoá API webhook của SePay) · biến PAY_BANK (mã ngân hàng, vd MBBank)
+// · PAY_ACC (số tài khoản) · PAY_NAME (tên chủ tài khoản) · PAY_PKGS (tuỳ chọn, JSON [{"days":30,"vnd":399000}])
+// (mặc định: 7 ngày 149.000đ · 30 ngày 399.000đ) · PAY_TEST_VND (tuỳ chọn, chỉ lúc thử: thêm gói 1 ngày giá nhỏ — xoá đi sau khi thử xong).
+const PAY_DEF = [{ days: 1, vnd: 49000 }, { days: 7, vnd: 149000 }, { days: 30, vnd: 399000 }]; // 5/12: gói 1 ngày 49k + 7 ngày 149k + 30 ngày 399k
+const TRIAL_MS = 3600e3; // dùng thử miễn phí 1 giờ — mỗi Steam ID 1 lần, mỗi IP 1 lần / 30 ngày (TRIAL_OFF=1 để tắt)
+function payCfg(env) {
+  let pkgs = PAY_DEF;
+  try { if (env.PAY_PKGS) { const a = JSON.parse(env.PAY_PKGS); if (Array.isArray(a)) { const L = a.filter((p) => p && Number(p.days) > 0 && Number(p.vnd) >= 1000).map((p) => ({ days: Math.floor(Number(p.days)), vnd: Math.floor(Number(p.vnd)) })); if (L.length) pkgs = L; } } } catch (e) {}
+  pkgs = pkgs.slice(0, 6);
+  const tv = Math.floor(Number(env.PAY_TEST_VND) || 0);
+  if (tv >= 1000) pkgs = pkgs.concat([{ days: 1, vnd: tv, test: true }]);
+  return { bank: String(env.PAY_BANK || '').trim(), acc: String(env.PAY_ACC || '').replace(/\s+/g, ''), name: String(env.PAY_NAME || '').trim(), pkgs, ready: !!(env.KV && env.SEPAY_KEY && env.PAY_BANK && env.PAY_ACC) };
+}
+const b64uOf = (buf) => { const b = new Uint8Array(buf); let x = ''; for (let i = 0; i < b.length; i++) x += String.fromCharCode(b[i]); return btoa(x).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+let shopMem = null;
+// khoá bán hàng của Trạm: tự tạo 1 lần, lưu trong KV (không rời Cloudflare); app nhúng khoá công khai (x, y) để kiểm mã
+async function shopKey(env, create) {
+  if (shopMem) return shopMem;
+  if (!env.KV) return null;
+  let j = null; try { j = await env.KV.get('shopkey', 'json'); } catch (e) {}
+  if (!j && create) {
+    const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+    const k = await crypto.subtle.exportKey('jwk', kp.privateKey);
+    j = { x: k.x, y: k.y, d: k.d, at: Date.now() };
+    await env.KV.put('shopkey', JSON.stringify(j));
+  }
+  if (!j || !j.d) return null;
+  const P = { name: 'ECDSA', namedCurve: 'P-256' };
+  const priv = await crypto.subtle.importKey('jwk', { kty: 'EC', crv: 'P-256', x: j.x, y: j.y, d: j.d, ext: true }, P, false, ['sign']);
+  const pubk = await crypto.subtle.importKey('jwk', { kty: 'EC', crv: 'P-256', x: j.x, y: j.y, ext: true }, P, false, ['verify']);
+  shopMem = { priv, pub: pubk, x: j.x, y: j.y }; return shopMem;
+}
+async function shopIssue(env, sid, name, e, kind) {
+  const k = await shopKey(env, false); if (!k) throw new Error('Trạm chưa có khoá bán hàng.');
+  const pl = { s: sid, e, i: Math.floor(Date.now() / 1000), t: kind || 'shop' }; if (name) pl.n = String(name).slice(0, 32);
+  const body = new TextEncoder().encode(JSON.stringify(pl));
+  const sig = await crypto.subtle.sign(ECDSA, k.priv, body);
+  return 'VNUT1.' + b64uOf(body) + '.' + b64uOf(sig);
+}
+const payQr = (C, vnd, des) => 'https://qr.sepay.vn/img?acc=' + encodeURIComponent(C.acc) + '&bank=' + encodeURIComponent(C.bank) + '&amount=' + vnd + '&des=' + encodeURIComponent(des);
+async function payLog(env, row) { try { const L = (await env.KV.get('paylog', 'json')) || []; L.unshift(Object.assign({ at: Date.now() }, row)); await env.KV.put('paylog', JSON.stringify(L.slice(0, 300))); } catch (e) {} }
+// tạo đơn: { sid, name, pkg, cur } — không cần mã kích hoạt (người chưa có mã vẫn mua được); mã cấp ra gắn đúng Steam ID trong đơn
+async function payNew(env, b) {
+  const C = payCfg(env);
+  if (!C.ready) return [{ ok: false, code: 'off', message: 'Chủ server chưa mở thanh toán tự động.' }, 503];
+  const sid = String(b.sid || '');
+  if (!/^7656119\d{10}$/.test(sid)) return [{ ok: false, message: 'Steam ID không hợp lệ.' }, 400];
+  const S = await getSec(env);
+  if (S.ban.includes(sid)) return [{ ok: false, code: 'banned', message: 'Steam ID này đã bị chủ server khoá.' }, 403];
+  const i = Math.max(0, Math.min(C.pkgs.length - 1, Math.floor(Number(b.pkg) || 0))), pk = C.pkgs[i];
+  let curE = 0;
+  if (b.cur) { const pl = await verifyCode(b.cur, env); if (pl && String(pl.s) === sid) { if (Number(pl.e) === 0) return [{ ok: false, code: 'forever', message: 'Tài khoản này đang được dùng vĩnh viễn — không cần mua.' }, 409]; curE = Number(pl.e) || 0; } }
+  const wait = throttle('paynew:' + sid, 8e3);
+  if (wait) return [{ ok: false, code: 'too_soon', retry_in: wait, message: 'Thử lại sau ' + wait + ' giây.' }, 429];
+  const rnd = new Uint32Array(1); crypto.getRandomValues(rnd);
+  const code = 'VNUT' + String(10000000 + (rnd[0] % 90000000));
+  const name = String(b.name || '').replace(/[\x00-\x1f<>]/g, '').slice(0, 32);
+  const ord = { code, sid, name, days: pk.days, vnd: pk.vnd, test: !!pk.test, curE, at: Date.now(), st: 'pending', paid: 0 };
+  await env.KV.put('ord:' + code, JSON.stringify(ord), { expirationTtl: 7 * 86400 });
+  return [{ ok: true, order: code, vnd: pk.vnd, days: pk.days, test: !!pk.test, bank: C.bank, acc: C.acc, holder: C.name, des: code, qr: payQr(C, pk.vnd, code), ttl: 7 * 86400 }, 200];
+}
+async function payInfo(env, b) {
+  const C = payCfg(env);
+  let trial = !env.TRIAL_OFF && !!env.KV;
+  if (trial && b && /^7656119\d{10}$/.test(String(b.sid || ''))) { try { if (await env.KV.get('trial:' + b.sid)) trial = 'used'; } catch (e) {} }
+  return [{ ok: true, ready: C.ready, pkgs: C.pkgs.map((p) => ({ days: p.days, vnd: p.vnd, test: !!p.test })), bank: C.ready ? C.bank : undefined, trial, trial_min: TRIAL_MS / 60e3 }, 200];
+}
+// dùng thử 1 giờ: { sid, name } → mã kích hoạt hết hạn sau 1 giờ (ký bằng khoá bán hàng, t:'trial')
+async function payTrial(env, b, ip) {
+  if (env.TRIAL_OFF || !env.KV) return [{ ok: false, code: 'off', message: 'Chủ server đang tắt dùng thử.' }, 503];
+  const sid = String(b.sid || '');
+  if (!/^7656119\d{10}$/.test(sid)) return [{ ok: false, message: 'Steam ID không hợp lệ.' }, 400];
+  const S = await getSec(env);
+  if (S.ban.includes(sid)) return [{ ok: false, code: 'banned', message: 'Steam ID này đã bị chủ server khoá.' }, 403];
+  if (await env.KV.get('trial:' + sid)) return [{ ok: false, code: 'used', message: 'Tài khoản này đã dùng thử rồi — mỗi tài khoản chỉ được dùng thử 1 lần.' }, 409];
+  if (await env.KV.get('licc:' + sid)) return [{ ok: false, code: 'bought', message: 'Tài khoản này đã từng mua — không cần dùng thử.' }, 409];
+  const ipk = 'trialip:' + String(ip || 'x').slice(0, 64);
+  if (await env.KV.get(ipk)) return [{ ok: false, code: 'used_ip', message: 'Máy / mạng này đã dùng thử cho tài khoản khác rồi.' }, 409];
+  const wait = throttle('trial:' + sid, 8e3);
+  if (wait) return [{ ok: false, code: 'too_soon', retry_in: wait, message: 'Thử lại sau ' + wait + ' giây.' }, 429];
+  const e = Math.floor((Date.now() + TRIAL_MS) / 1000);
+  const name = String(b.name || '').replace(/[\x00-\x1f<>]/g, '').slice(0, 32);
+  let lic; try { lic = await shopIssue(env, sid, name, e, 'trial'); } catch (x) { return [{ ok: false, message: String(x && x.message || x) }, 503]; }
+  await env.KV.put('trial:' + sid, JSON.stringify({ at: Date.now(), e, ip: ipk.slice(8) }));
+  await env.KV.put(ipk, sid, { expirationTtl: 30 * 86400 });
+  await payLog(env, { k: 'trial', sid, name });
+  return [{ ok: true, license: lic, e }, 200];
+}
+async function payStatus(env, b) {
+  const code = String(b.order || '').toUpperCase();
+  if (!/^VNUT\d{8}$/.test(code) || !env.KV) return [{ ok: false, message: 'Mã đơn không hợp lệ.' }, 400];
+  const o = await env.KV.get('ord:' + code, 'json');
+  if (!o) return [{ ok: false, code: 'gone', message: 'Không còn đơn này (quá 7 ngày).' }, 404];
+  if (o.st === 'paid' && !o.lic) { // đã nhận tiền nhưng lúc đó chưa cấp được mã → cấp lại
+    try { o.lic = await shopIssue(env, o.sid, o.name, o.e); delete o.err; await env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 30 * 86400 }); await env.KV.put('licc:' + o.sid, o.lic); } catch (e) { o.err = String(e && e.message || e); }
+  }
+  return [{ ok: true, order: code, st: o.st, vnd: o.vnd, paid: o.paid || 0, days: o.days, e: o.e || null, license: o.st === 'paid' ? (o.lic || null) : null, err: o.err || undefined }, 200];
+}
+// mã mua gần nhất của 1 Steam ID (cài lại app / máy khác)
+async function payMine(env, b) {
+  const sid = String(b.sid || ''); if (!/^7656119\d{10}$/.test(sid) || !env.KV) return [{ ok: false, message: 'Steam ID không hợp lệ.' }, 400];
+  const lic = await env.KV.get('licc:' + sid);
+  return [{ ok: true, license: lic || null }, 200];
+}
+function payEq(a, b) { a = String(a); b = String(b); if (a.length !== b.length) return false; let r = 0; for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i); return r === 0; }
+// webhook SePay: header "Authorization: Apikey <SEPAY_KEY>" · body { id, transferType, transferAmount, code, content, accountNumber, referenceCode, ... }
+async function paySepay(env, req) {
+  const R = (o, s) => new Response(JSON.stringify(o), { status: s || 200, headers: { 'Content-Type': 'application/json' } });
+  if (!env.SEPAY_KEY || !env.KV) return R({ success: false, message: 'not configured' }, 503);
+  const auth = String(req.headers.get('Authorization') || '').trim();
+  const key = auth.replace(/^(Apikey|Bearer)\s+/i, '').replace(/^Apikey\s+/i, '');
+  if (!payEq(key, String(env.SEPAY_KEY))) return R({ success: false, message: 'unauthorized' }, 401);
+  let d = null; try { d = await req.json(); } catch (e) { return R({ success: false, message: 'bad json' }, 400); }
+  if (!d || String(d.transferType || '').toLowerCase() !== 'in') return R({ success: true });
+  const C = payCfg(env);
+  const txid = String(d.id || d.referenceCode || '');
+  if (txid) { if (await env.KV.get('tx:' + txid)) return R({ success: true, dup: true }); await env.KV.put('tx:' + txid, '1', { expirationTtl: 60 * 86400 }); }
+  const amt = Math.floor(Number(d.transferAmount) || 0);
+  const pick = (s) => { const m = String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ' ').match(/VNUT\s?(\d{8})/); return m ? 'VNUT' + m[1] : ''; };
+  const code = pick(d.code) || pick(d.content) || pick(d.description);
+  if (C.acc && d.accountNumber && String(d.accountNumber).replace(/\s+/g, '') !== C.acc) { await payLog(env, { k: 'other_acc', tx: txid, amt, code }); return R({ success: true }); }
+  if (!code) { await payLog(env, { k: 'no_code', tx: txid, amt, content: String(d.content || '').slice(0, 120) }); return R({ success: true }); }
+  const o = await env.KV.get('ord:' + code, 'json');
+  if (!o) { await payLog(env, { k: 'no_order', tx: txid, amt, code }); return R({ success: true }); }
+  if (o.st === 'paid') { await payLog(env, { k: 'extra', tx: txid, amt, code, sid: o.sid }); return R({ success: true }); }
+  o.paid = (o.paid || 0) + amt; o.tx = (o.tx || []).concat(txid).slice(-5);
+  if (o.paid < o.vnd) { o.st = 'short'; await env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 30 * 86400 }); await payLog(env, { k: 'short', tx: txid, amt, code, sid: o.sid, need: o.vnd }); return R({ success: true }); }
+  const now = Math.floor(Date.now() / 1000);
+  const lastE = Number((await env.KV.get('lice:' + o.sid)) || 0) || 0;
+  const base = Math.max(now, Number(o.curE) || 0, lastE);
+  o.e = base + o.days * 86400; o.st = 'paid'; o.paidAt = Date.now();
+  await env.KV.put('lice:' + o.sid, String(o.e));
+  try { o.lic = await shopIssue(env, o.sid, o.name, o.e); await env.KV.put('licc:' + o.sid, o.lic); } catch (e) { o.lic = null; o.err = String(e && e.message || e); }
+  await env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 30 * 86400 });
+  await payLog(env, { k: 'paid', tx: txid, amt, code, sid: o.sid, name: o.name, days: o.days, e: o.e, test: o.test || undefined });
+  return R({ success: true });
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url), origin = req.headers.get('Origin') || '';
     if (req.method === 'OPTIONS') return new Response(null, { status: ALLOW_ORIGINS.includes(origin) ? 204 : 403, headers: cors(origin) });
     if (url.pathname === '/v1/ping') return out({ ok: true, v: V, ready: !!env.SQM_KEY }, 200, origin);
+    // Thanh toán tự động: SePay gọi thẳng (không có Origin, xác thực bằng khoá API trong header)
+    if (req.method === 'POST' && url.pathname === '/v1/pay/sepay') { try { return await paySepay(env, req); } catch (e) { return new Response(JSON.stringify({ success: false, message: String(e && e.message || e) }), { status: 500, headers: { 'Content-Type': 'application/json' } }); } }
+    // khoá công khai bán hàng của Trạm (app nhúng để kiểm mã mua) — lần đầu gọi thì Trạm tự tạo khoá
+    if (req.method === 'GET' && url.pathname === '/v1/shop/pub') { try { const k = await shopKey(env, true); return out(k ? { ok: true, x: k.x, y: k.y } : { ok: false, message: 'Trạm chưa có KV.' }, 200, origin); } catch (e) { return out({ ok: false, message: String(e && e.message || e) }, 500, origin); } }
+    if (req.method === 'POST' && /^\/v1\/pay\/(new|status|info|mine|trial)$/.test(url.pathname)) {
+      if (!ALLOW_ORIGINS.includes(origin)) return out({ ok: false, code: 'bad_origin', message: 'Nguồn gửi không được phép.' }, 403, origin);
+      if (ipLimited(req.headers.get('CF-Connecting-IP') || 'x')) return out({ ok: false, code: 'rate', message: 'Gửi quá nhanh — thử lại sau 1 phút.' }, 429, origin);
+      let pb = {}; try { pb = await req.json(); } catch (e) { return out({ ok: false, message: 'Sai dữ liệu.' }, 400, origin); }
+      if (!pb || typeof pb !== 'object' || Array.isArray(pb)) return out({ ok: false, message: 'Sai dữ liệu.' }, 400, origin);
+      try {
+        const w = url.pathname.slice(8), [r, st] = w === 'new' ? await payNew(env, pb) : w === 'status' ? await payStatus(env, pb) : w === 'mine' ? await payMine(env, pb) : w === 'trial' ? await payTrial(env, pb, req.headers.get('CF-Connecting-IP')) : await payInfo(env, pb);
+        return out(r, st, origin);
+      } catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
+    }
     // Thông tin bản cập nhật app (tệp tĩnh đẩy cùng mỗi lần phát hành, đã ký bằng khoá chủ) — app đọc ở đây trước GitHub (GitHub hay giới hạn lượt)
     if (req.method === 'GET' && url.pathname === '/latest.json' && env.ASSETS) {
       const r = await env.ASSETS.fetch(new Request(new URL('/latest.json', url.origin)));
@@ -1425,7 +1583,7 @@ export default {
     if (url.pathname === '/v1/admin') { try { const [r, st] = await admin(env, b); return out(r, st, origin); } catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); } }
     if (!env.SQM_KEY) return out({ ok: false, code: 'no_key', message: 'Trạm chưa được cài khoá API.' }, 503, origin);
     // 4) Mã kích hoạt: chữ ký khoá chủ + còn hạn + chưa bị thu hồi / cấm
-    const pl = await verifyCode(b.code);
+    const pl = await verifyCode(b.code, env);
     if (!pl) return out({ ok: false, code: 'bad_code', message: 'Mã kích hoạt không hợp lệ hoặc đã hết hạn.' }, 403, origin);
     const S = await getSec(env);
     if (S.ban.includes(String(pl.s))) return out({ ok: false, code: 'banned', message: 'Steam ID này đã bị chủ server khoá khỏi trạm.' }, 403, origin);
