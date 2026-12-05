@@ -1479,6 +1479,7 @@ async function payStatus(env, b) {
   if (!/^VNUT\d{8}$/.test(code) || !env.KV) return [{ ok: false, message: 'Mã đơn không hợp lệ.' }, 400];
   const o = await env.KV.get('ord:' + code, 'json');
   if (!o) return [{ ok: false, code: 'gone', message: 'Không còn đơn này (quá 7 ngày).' }, 404];
+  if (o.kind === 'mem') return memStatusOf(env, o, code);
   if (o.st === 'paid' && !o.lic) { // đã nhận tiền nhưng lúc đó chưa cấp được mã → cấp lại
     try { o.lic = await shopIssue(env, o.sid, o.name, o.e); delete o.err; await env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 30 * 86400 }); await env.KV.put('licc:' + o.sid, o.lic); } catch (e) { o.err = String(e && e.message || e); }
   }
@@ -1514,6 +1515,7 @@ async function paySepay(env, req) {
   if (o.st === 'paid') { await payLog(env, { k: 'extra', tx: txid, amt, code, sid: o.sid }); return R({ success: true }); }
   o.paid = (o.paid || 0) + amt; o.tx = (o.tx || []).concat(txid).slice(-5);
   if (o.paid < o.vnd) { o.st = 'short'; await env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 30 * 86400 }); await payLog(env, { k: 'short', tx: txid, amt, code, sid: o.sid, need: o.vnd }); return R({ success: true }); }
+  if (o.kind === 'mem') { await memPaid(env, o, code, txid, amt); return R({ success: true }); }
   const now = Math.floor(Date.now() / 1000);
   const lastE = Number((await env.KV.get('lice:' + o.sid)) || 0) || 0;
   const base = Math.max(now, Number(o.curE) || 0, lastE);
@@ -1525,8 +1527,105 @@ async function paySepay(env, req) {
   return R({ success: true });
 }
 
+// ===== 5/12: GÓI THÀNH VIÊN — Trạm tự bán (QR SePay như gói Tự động nuôi), trao quyền lợi bằng vai trò Discord (bot VNUT Tram) =====
+// web vietnamultra.com đã gắn quyền lợi theo vai trò: Gói Garage 2/7 + Gói Cao Cấp → thêm chỗ gara; Skin Nâng Cao; Battle Pass Premium.
+// Hết hạn → Trạm tự gỡ vai trò (quét khi có người gọi /v1/mem/* hoặc /v1/pay/*). Biến: DISCORD_BOT_TOKEN (secret), DISCORD_GUILD, MEM_PKGS (tuỳ chọn).
+const MEM_GUILD = '1550346707252936728';
+const MEM_DEF = [
+  { k: 'g2', name: 'Gói Mở Rộng Garage 2', vnd: 99000, days: 15, role: '1572474229486780546', perks: ['+2 chỗ gara (tổng 5 chỗ)'] },
+  { k: 'g7', name: 'Gói Mở Rộng Garage 7', vnd: 299000, days: 30, role: '1572474378359279627', perks: ['+7 chỗ gara (tổng 10 chỗ)'] },
+  { k: 'skin', name: 'Skin Nâng Cao', vnd: 299000, days: 30, role: '1572474835345481850', perks: ['Mở khoá skin nâng cao'] },
+  { k: 'bp', name: 'Battle Pass Premium', vnd: 500000, days: 30, role: '1572474748737159270', perks: ['Mở hàng thưởng Premium của Battle Pass'] },
+  { k: 'vip', name: 'Gói Cao Cấp + Battle Pass', vnd: 999000, days: 30, role: '1572475523026653304', perks: ['Battle Pass Premium', 'Thêm chỗ gara', 'Skin nâng cao', '+20% điểm kiếm được'] }
+];
+function memCfg(env) {
+  let pkgs = MEM_DEF;
+  try { if (env.MEM_PKGS) { const a = JSON.parse(env.MEM_PKGS); if (Array.isArray(a) && a.length) pkgs = a.filter((p) => p && p.k && p.role && Number(p.vnd) >= 1000 && Number(p.days) > 0); } } catch (e) {}
+  const C = payCfg(env);
+  return { pkgs, guild: String(env.DISCORD_GUILD || MEM_GUILD), C, ready: !!(C.ready && env.DISCORD_BOT_TOKEN) };
+}
+async function dc(env, method, path) {
+  const r = await fetch('https://discord.com/api/v10' + path, { method, headers: { Authorization: 'Bot ' + env.DISCORD_BOT_TOKEN, 'X-Audit-Log-Reason': 'VNUT Tram goi thanh vien' } });
+  let j = null; if (r.status !== 204) { try { j = await r.json(); } catch (e) {} }
+  return { st: r.status, ok: r.status >= 200 && r.status < 300, j };
+}
+async function memRole(env, uid, rid, add) { const M = memCfg(env); return dc(env, add ? 'PUT' : 'DELETE', '/guilds/' + M.guild + '/members/' + uid + '/roles/' + rid); }
+async function memListGet(env) { try { return (await env.KV.get('memlist', 'json')) || []; } catch (e) { return []; } }
+let memSweptAt = 0;
+async function memSweep(env) {
+  if (!env.KV || !env.DISCORD_BOT_TOKEN || Date.now() - memSweptAt < 60e3) return;
+  memSweptAt = Date.now();
+  const L = await memListGet(env), now = Math.floor(Date.now() / 1000); let ch = false;
+  for (const m of L) {
+    if (m.e > now || m.off) continue;
+    if (L.some((x) => x !== m && x.uid === m.uid && x.rid === m.rid && x.e > now)) { m.off = now; ch = true; continue; } // còn gói khác cùng vai trò
+    const r = await memRole(env, m.uid, m.rid, false);
+    if (r.ok || r.st === 404) { m.off = now; ch = true; await payLog(env, { k: 'mem_off', sid: m.sid, pk: m.k }); }
+  }
+  if (ch) await env.KV.put('memlist', JSON.stringify(L.filter((m) => !m.off || now - m.off < 30 * 86400)));
+}
+async function memInfo(env, b) {
+  const M = memCfg(env), sid = String(b.sid || ''), now = Math.floor(Date.now() / 1000);
+  const mine = /^7656119\d{10}$/.test(sid) ? (await memListGet(env)).filter((m) => m.sid === sid && m.e > now).map((m) => ({ k: m.k, e: m.e })) : [];
+  return [{ ok: true, ready: M.ready, pkgs: M.pkgs.map((p) => ({ k: p.k, name: p.name, vnd: p.vnd, days: p.days, perks: p.perks || [] })), mine }, 200];
+}
+async function memNew(env, b) {
+  const M = memCfg(env);
+  if (!M.ready) return [{ ok: false, code: 'off', message: 'Chủ server chưa mở bán gói thành viên.' }, 503];
+  const sid = String(b.sid || ''), uid = String(b.discord || '');
+  if (!/^7656119\d{10}$/.test(sid)) return [{ ok: false, message: 'Steam ID không hợp lệ.' }, 400];
+  if (!/^\d{15,21}$/.test(uid)) return [{ ok: false, code: 'no_discord', message: 'Tài khoản chưa liên kết Discord trên vietnamultra.com — liên kết trước rồi mua.' }, 400];
+  const S = await getSec(env);
+  if (S.ban.includes(sid)) return [{ ok: false, code: 'banned', message: 'Steam ID này đã bị chủ server khoá.' }, 403];
+  const pk = M.pkgs.find((p) => p.k === String(b.pkg || ''));
+  if (!pk) return [{ ok: false, message: 'Không có gói này.' }, 400];
+  const wait = throttle('memnew:' + sid, 8e3);
+  if (wait) return [{ ok: false, code: 'too_soon', retry_in: wait, message: 'Thử lại sau ' + wait + ' giây.' }, 429];
+  const mem = await dc(env, 'GET', '/guilds/' + M.guild + '/members/' + uid);
+  if (mem.st === 404) return [{ ok: false, code: 'not_in_guild', message: 'Tài khoản Discord của bạn chưa vào server Discord Viet Nam Ultra — vào server trước rồi mua.' }, 409];
+  if (!mem.ok) return [{ ok: false, code: 'bot', message: 'Trạm chưa kết nối được bot Discord (lỗi ' + mem.st + ') — báo chủ server.' }, 503];
+  const rnd = new Uint32Array(1); crypto.getRandomValues(rnd);
+  const code = 'VNUT' + String(10000000 + (rnd[0] % 90000000));
+  const name = String(b.name || '').replace(/[\x00-\x1f<>]/g, '').slice(0, 32);
+  const ord = { kind: 'mem', code, sid, uid, name, k: pk.k, pname: pk.name, rid: pk.role, days: pk.days, vnd: pk.vnd, at: Date.now(), st: 'pending', paid: 0 };
+  await env.KV.put('ord:' + code, JSON.stringify(ord), { expirationTtl: 7 * 86400 });
+  const des = 'TIENSINHHOAT2027 ' + code.slice(4);
+  return [{ ok: true, order: code, vnd: pk.vnd, days: pk.days, pkg: pk.k, pname: pk.name, bank: M.C.bank, acc: M.C.acc, holder: M.C.name, des, qr: payQr(M.C, pk.vnd, des), ttl: 7 * 86400 }, 200];
+}
+async function memGrant(env, o) {
+  const r = await memRole(env, o.uid, o.rid, true);
+  if (r.ok) { delete o.err; o.granted = Date.now(); return true; }
+  o.err = 'Chưa gán được quyền lợi (Discord ' + r.st + ')'; return false;
+}
+async function memPaid(env, o, code, txid, amt) {
+  const now = Math.floor(Date.now() / 1000), L = await memListGet(env);
+  let m = L.find((x) => x.sid === o.sid && x.k === o.k && !x.off);
+  const base = Math.max(now, m ? Number(m.e) || 0 : 0);
+  o.e = base + o.days * 86400; o.st = 'paid'; o.paidAt = Date.now();
+  if (m) { m.e = o.e; m.uid = o.uid; } else { m = { sid: o.sid, uid: o.uid, k: o.k, rid: o.rid, e: o.e }; L.push(m); }
+  await env.KV.put('memlist', JSON.stringify(L));
+  await memGrant(env, o);
+  await env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 30 * 86400 });
+  await payLog(env, { k: 'mem_paid', tx: txid, amt, code, sid: o.sid, name: o.name, pk: o.k, e: o.e, err: o.err });
+}
+async function memStatusOf(env, o, code) {
+  if (o.st === 'paid' && o.err) { await memGrant(env, o); await env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 30 * 86400 }); }
+  return [{ ok: true, kind: 'mem', order: code, st: o.st, vnd: o.vnd, paid: o.paid || 0, days: o.days, pkg: o.k, pname: o.pname, e: o.e || null, err: o.err || undefined }, 200];
+}
+// chủ server kiểm bot: vào server chưa, vai trò bot có nằm trên các vai trò gói không
+async function memCheck(env) {
+  const M = memCfg(env);
+  if (!env.DISCORD_BOT_TOKEN) return [{ ok: false, message: 'Chưa có DISCORD_BOT_TOKEN.' }, 200];
+  const me = await dc(env, 'GET', '/users/@me'); if (!me.ok) return [{ ok: false, message: 'Token bot sai (' + me.st + ').' }, 200];
+  const roles = await dc(env, 'GET', '/guilds/' + M.guild + '/roles'); if (!roles.ok) return [{ ok: false, message: 'Bot chưa vào server (' + roles.st + ').' }, 200];
+  const bm = await dc(env, 'GET', '/guilds/' + M.guild + '/members/' + me.j.id);
+  const pos = (id) => { const r = (roles.j || []).find((x) => x.id === id); return r ? r.position : -1; };
+  const top = Math.max(-1, ...((bm.j && bm.j.roles) || []).map(pos));
+  return [{ ok: true, bot: me.j.username, top, pkgs: M.pkgs.map((p) => ({ k: p.k, name: p.name, found: pos(p.role) >= 0, under_bot: pos(p.role) >= 0 && pos(p.role) < top })) }, 200];
+}
+
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url), origin = req.headers.get('Origin') || '';
     if (req.method === 'OPTIONS') return new Response(null, { status: ALLOW_ORIGINS.includes(origin) ? 204 : 403, headers: cors(origin) });
     if (url.pathname === '/v1/ping') return out({ ok: true, v: V, ready: !!env.SQM_KEY }, 200, origin);
@@ -1534,9 +1633,19 @@ export default {
     if (req.method === 'POST' && url.pathname === '/v1/pay/sepay') { try { return await paySepay(env, req); } catch (e) { return new Response(JSON.stringify({ success: false, message: String(e && e.message || e) }), { status: 500, headers: { 'Content-Type': 'application/json' } }); } }
     // khoá công khai bán hàng của Trạm (app nhúng để kiểm mã mua) — lần đầu gọi thì Trạm tự tạo khoá
     if (req.method === 'GET' && url.pathname === '/v1/shop/pub') { try { const k = await shopKey(env, true); return out(k ? { ok: true, x: k.x, y: k.y } : { ok: false, message: 'Trạm chưa có KV.' }, 200, origin); } catch (e) { return out({ ok: false, message: String(e && e.message || e) }, 500, origin); } }
+    if (req.method === 'GET' && url.pathname === '/v1/mem/check') { try { const [r, st] = await memCheck(env); return out(r, st, origin); } catch (e) { return out({ ok: false, message: String(e && e.message || e) }, 500, origin); } }
+    if (req.method === 'POST' && /^\/v1\/mem\/(new|info)$/.test(url.pathname)) {
+      if (!ALLOW_ORIGINS.includes(origin)) return out({ ok: false, code: 'bad_origin', message: 'Nguồn gửi không được phép.' }, 403, origin);
+      if (ipLimited(req.headers.get('CF-Connecting-IP') || 'x')) return out({ ok: false, code: 'rate', message: 'Gửi quá nhanh — thử lại sau 1 phút.' }, 429, origin);
+      let mb = {}; try { mb = await req.json(); } catch (e) { return out({ ok: false, message: 'Sai dữ liệu.' }, 400, origin); }
+      if (!mb || typeof mb !== 'object' || Array.isArray(mb)) return out({ ok: false, message: 'Sai dữ liệu.' }, 400, origin);
+      try { if (ctx && ctx.waitUntil) ctx.waitUntil(memSweep(env)); } catch (e) {}
+      try { const [r, st] = url.pathname.endsWith('/new') ? await memNew(env, mb) : await memInfo(env, mb); return out(r, st, origin); } catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
+    }
     if (req.method === 'POST' && /^\/v1\/pay\/(new|status|info|mine|trial)$/.test(url.pathname)) {
       if (!ALLOW_ORIGINS.includes(origin)) return out({ ok: false, code: 'bad_origin', message: 'Nguồn gửi không được phép.' }, 403, origin);
       if (ipLimited(req.headers.get('CF-Connecting-IP') || 'x')) return out({ ok: false, code: 'rate', message: 'Gửi quá nhanh — thử lại sau 1 phút.' }, 429, origin);
+      try { if (ctx && ctx.waitUntil) ctx.waitUntil(memSweep(env)); } catch (e) {}
       let pb = {}; try { pb = await req.json(); } catch (e) { return out({ ok: false, message: 'Sai dữ liệu.' }, 400, origin); }
       if (!pb || typeof pb !== 'object' || Array.isArray(pb)) return out({ ok: false, message: 'Sai dữ liệu.' }, 400, origin);
       try {
