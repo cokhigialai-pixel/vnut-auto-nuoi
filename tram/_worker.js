@@ -650,9 +650,17 @@ async function entomb(env, pl, b) {
   const F = m && m.full ? m : (b.fam && typeof b.fam === 'object' ? b.fam : null);
   if (!F) return fail({ code: 'no_slots', message: 'Chưa biết đột biến nằm ở ô nào — mở tab Đột biến chờ vài giây rồi thử lại.' }, 409);
   const own0 = fit(F.own, 4), par0 = fit(F.parent, 4), eld0 = fit(F.elder, 8);
-  const key = (a) => a.filter(Boolean).map((x) => x.toLowerCase()).sort().join('|');
-  const all0 = own0.concat(par0, eld0), flat = m ? [].concat(m.own || [], m.parent || [], m.elder || []).map(nm) : null;
-  if (!flat || key(flat) !== key(all0)) return fail({ code: 'slots_mismatch', message: 'Danh sách đột biến trên app chưa khớp với game — đợi vài giây cho app cập nhật rồi thử lại. Chưa có gì thay đổi.' }, 409);
+  const key = (a) => a.filter(Boolean).map((x) => x.toLowerCase().replace(/[^a-z0-9]/g, '')).filter(Boolean).sort().join('|');
+  // danh sách tên của máy chủ: mutations có thể là mảng tên / mảng đối tượng / {own,parent,elder} / chỉ là SỐ LƯỢNG → thử thêm mutation_names, mutation_families
+  const nm2 = (x) => (x == null ? '' : String(typeof x === 'object' ? (x.name || x.label || x.key || x.id || '') : x).trim());
+  const grab = (dd) => { if (!dd) return null; const mm = mutGroups(dd.mutations);
+    if (mm && [].concat(mm.own || [], mm.parent || [], mm.elder || []).length) return [].concat(mm.own || [], mm.parent || [], mm.elder || []).map(nm2);
+    if (Array.isArray(dd.mutation_names)) return dd.mutation_names.map(nm2);
+    const f = dd.mutation_families; if (f && typeof f === 'object') return [].concat(f.own || [], f.parent || [], f.elder || []).map(nm2);
+    if (Array.isArray(dd.mutations)) return dd.mutations.map(nm2);
+    return null; };
+  const all0 = own0.concat(par0, eld0), flat = grab(d);
+  if (!flat || key(flat) !== key(all0)) return fail({ code: 'slots_mismatch', srv: flat, app: all0.filter(Boolean), keys: Object.keys(d).slice(0, 40), mtype: Array.isArray(d.mutations) ? 'array:' + d.mutations.length + ':' + typeof d.mutations[0] : typeof d.mutations, message: 'Danh sách đột biến trên app chưa khớp với game — đợi vài giây cho app cập nhật rồi thử lại. Chưa có gì thay đổi.' }, 409);
   const own1 = ['', '', '', ''], par1 = own0.slice(), eld1 = par0.concat(eld0.slice(0, 4));
   const lost = eld0.slice(4).filter(Boolean); // 4 ô trùng sinh cũ nhất bị đời mới đẩy ra (giống game)
   const want = key(par1.concat(eld1));
@@ -668,8 +676,8 @@ async function entomb(env, pl, b) {
     const t0 = Date.now(); let k = '';
     while (Date.now() - t0 < ms) {
       await sleep(5000);
-      const dd = await dinoRaw(env, sid), mm = dd && mutGroups(dd.mutations);
-      if (mm) { k = key([].concat(mm.own || [], mm.parent || [], mm.elder || []).map(nm)); if (k === target) return true; }
+      const dd = await dinoRaw(env, sid), fl = grab(dd);
+      if (fl) { k = key(fl); if (k === target) return true; }
     }
     return false;
   };
