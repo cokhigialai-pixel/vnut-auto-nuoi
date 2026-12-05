@@ -13,7 +13,7 @@ import { connect } from 'cloudflare:sockets';
 //   POST /v1/tppt { code, a, b, z }                 → dịch chuyển tới toạ độ tự chọn (Copy Location), cùng phí / giới hạn với /v1/tp (TP_POINTS=off để tắt)
 //   POST /v1/care { code, what: stamina|heal }       → hồi thể lực / chữa lành (gãy xương)
 //   POST /v1/mutlive { code, own[4], parent[4], elder[8], wait } → điền đột biến vào ô trống của con đang chơi (null = giữ)
-//   POST /v1/entomb { code }                       → TRÙNG SINH như trong game: cần 100%; 4 ô chính → ô cha mẹ, ô cha mẹ → ô trùng sinh, đời +1 (tối đa F3), về con non
+//   POST /v1/entomb { code }                       → TRÙNG SINH thật của game (dino.entomb): cần 100%, game tự về con non + dồn đột biến, đời +1 (tối đa F3)
 //   POST /v1/mut  { code, dino_id, species, growth, plan[] } → điền đột biến vào ô trống của con trong Kho
 //   POST /v1/pos  { code }                          → vị trí khủng long đang chơi (cần khoá API có quyền location:read) — app ghi lại chỗ cất kho
 //   POST /v1/del { code, dino_id }                 → xoá vĩnh viễn 1 con trong Kho của chính người chơi
@@ -578,10 +578,7 @@ async function mutLive(env, pl, b) {
 // 4 ô trùng sinh đầu cũ dồn xuống 4 ô sau (4 ô cuối cũ — đời cũ nhất — bị thay), 4 ô chính trống, đời (entomb) +1 tối đa 3,
 // rồi về con non. Web không công bố tên lệnh đặt đời → thử lần lượt vài cách, nhớ cách chạy được (KV 'entact').
 const ENT_MAX = 3, ENT_GROW = 5;
-const ENT_TRY = [
-  ['dino.entomb', (n) => ({ entomb: n })], ['dino.entomb', (n) => ({ value: n })], ['dino.entomb', (n) => ({ stacks: n })],
-  ['dino.elder', (n) => ({ stacks: n })], ['dino.elder_stacks', (n) => ({ value: n })], ['dino.set_entomb', (n) => ({ value: n })],
-];
+const ENT_TRY = [['dino.entomb', (n) => ({ entomb: n })]]; // đã xác nhận chạy được (5/12/2026) — không thử lệnh lạ nữa
 async function actWait(env, r) { // chờ lệnh game chạy xong: true = xong, false = bị từ chối, null = chưa rõ
   const id = r.data && (r.data.id || (r.data.data && r.data.data.id)); if (!id) return null;
   for (let i = 0; i < 7; i++) {
@@ -631,43 +628,14 @@ async function entomb(env, pl, b) {
   if (!isFinite(g)) { try { const R = await rconLive(env, sid); if (R && isFinite(Number(R.growth))) g = pctOf(R.growth); } catch (e) {} } // web không có % → đọc qua RCON như liveDino
   if (!isFinite(g)) return fail({ message: 'Không đọc được % trưởng thành.' }, 502);
   if (g < 99.5) return fail({ code: 'not_elder', growth: g, message: 'Phải lớn đủ 100% (Elder) mới trùng sinh được — đang ' + Math.floor(g) + '%.' }, 409);
-  // web chỉ trả danh sách tên (không chia ô chính / cha mẹ / trùng sinh) → dùng cách chia app gửi lên (lấy từ trang web của chính người chơi),
-  // nhưng chỉ nhận nếu đúng y hệt các đột biến máy chủ đang có (không thêm / bớt được cái nào)
-  let M = m && m.full ? m : null;
-  if (!M) {
-    const f = b.fam || {}, cl = (a, n) => (Array.isArray(a) ? a : []).slice(0, n).map((x) => nameOf(x));
-    const C = { own: cl(f.own, 4), parent: cl(f.parent, 4), elder: cl(f.elder, 8) };
-    // (ô cha mẹ / trùng sinh vốn đã cộng tự do được qua /v1/mutlive → chỉ cần mọi đột biến máy chủ báo đều có trong danh sách app gửi)
-    const k1 = (x) => String(x || '').toLowerCase().replace(/[^a-z]/g, ''), cli = {};
-    C.own.concat(C.parent, C.elder).forEach((x) => { if (x) cli[k1(x)] = 1; });
-    if (((m && m.own) || []).every((x) => !x || cli[k1(x)])) M = C;
-    else return fail({ code: 'fam', message: 'Danh sách đột biến trên app khác máy chủ — mở lại tab Đột biến chờ vài giây rồi thử lại.' }, 409);
-  }
   let e = entOf(d); if (e == null && isFinite(Number(b.cur))) e = Number(b.cur);
   if (e == null) return fail({ message: 'Không đọc được đời hiện tại.' }, 502);
   if (e >= ENT_MAX) return fail({ code: 'max', message: 'Đã ở đời F' + ENT_MAX + ' — tối đa.' }, 409);
-  const fit = (a, n) => { const x = (Array.isArray(a) ? a : []).slice(0, n).map((v) => String(v || '').trim()); while (x.length < n) x.push(''); return x; };
-  const own0 = fit(M.own, 4), par0 = fit(M.parent, 4), eld0 = fit(M.elder, 8);
-  const own1 = ['', '', '', ''], par1 = own0.slice(), eld1 = par0.concat(eld0.slice(0, 4));
-  const send = (own, parent, elder) => api(env, 'POST', '/actions/dino.mutations', { steam_id: sid, own, parent, elder, reason: 'VNUT Auto Nuôi · trùng sinh' });
-  // 1) dồn đột biến
-  const r1 = await send(own1, par1, eld1);
-  if (r1.status >= 300) return fail({ step: 'mut', message: 'Máy chủ không nhận dồn đột biến: ' + errMsg(r1) }, 502);
-  if ((await actWait(env, r1)) === false) return fail({ step: 'mut', message: 'Game từ chối dồn đột biến.' }, 502);
-  await sleep(1200);
-  const d2 = await dinoRaw(env, sid), m2 = d2 && mutGroups(d2.mutations);
-  const low = (a) => (a || []).map((x) => String(x || '').toLowerCase());
-  if (m2 && m2.full && low(m2.own).some(Boolean) && own0.some(Boolean)) { // máy chủ không xoá ô chính → trả lại như cũ
-    await send(own0, par0, eld0);
-    return fail({ step: 'clear', message: 'Máy chủ không cho xoá 4 ô chính — đã trả đột biến về như cũ, chưa trùng sinh.' }, 502);
-  }
-  // 2) đời +1
+  // 7.9.186b: 'dino.entomb' của máy chủ là TRÙNG SINH THẬT của game (tự về con non, tự dồn đột biến xuống ô đời trước).
+  // Bản trước tự dồn + xoá 4 ô chính TRƯỚC khi gọi → game trùng sinh con đã trống ô → mất đột biến. Giờ chỉ gọi lệnh của game.
   const s = await entSet(env, sid, e + 1);
-  if (!s.ok) { await send(own0, par0, eld0); return fail({ step: 'entomb', tried: s.tried, message: 'Máy chủ không nhận lệnh đặt đời — đã trả đột biến về như cũ.' }, 502); }
-  // 3) về con non
-  const r3 = await api(env, 'POST', '/actions/dino.growth', { steam_id: sid, growth: ENT_GROW, reason: 'VNUT Auto Nuôi · trùng sinh (về con non)' });
-  const grown = r3.status < 300 ? await actWait(env, r3) : false;
-  return [{ ok: true, from: e, to: e + 1, act: s.act, growth: grown === false ? null : ENT_GROW, own: own1, parent: par1, elder: eld1 }, 200];
+  if (!s.ok) return fail({ step: 'entomb', tried: s.tried, message: 'Máy chủ không nhận lệnh trùng sinh — chưa có gì thay đổi.' }, 502);
+  return [{ ok: true, from: e, to: e + 1, act: s.act }, 200];
 }
 // tìm toạ độ { x, y, z } trong dữ liệu trả về (khác nhau tuỳ bản API): { x, y } / { position: {...} } / [x, y, z]
 function findPos(o, depth) {
