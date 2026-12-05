@@ -1,8 +1,8 @@
 {
-  "notes": "VNUT Auto Nuôi 7.9.193 · Tab GÓI THÀNH VIÊN ULTRA tự canh vừa màn hình: màn cao thì phóng to và kéo các khối sát mép dưới, màn thấp thì thu nhỏ — không còn khoảng trống, không phải cuộn. · Mục NẠP ULTRA đang tạm đóng: vẫn hiện các gói với nhãn SẮP MỞ BÁN, tự mở lại khi bắt đầu bán. · Popup chuyển khoản thành công phát lời cảm ơn mới. · Sửa chữ bị xuống dòng ở khối nạp ULTRA và khối gara.",
-  "sha256": "36f398dc493c8ca61a9e322cc2bc5881e996c1b3c4628acfa10d76643321ebe8",
-  "sig": "s7RHMWfH08hB8DUPXTMXcUALvjA1Tk243LxJNBMRqIH3UKxjMfwX_RJN4LNr_5JxGvLB2YX5w9LBF-SAykDoBw",
-  "size": 2699134,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.193.zip",
-  "version": "7.9.193"
+  "notes": "VNUT Auto Nuôi 7.9.194 · Cột trái gọn hơn: bỏ nút GIỌNG NÓI (giọng nói của app luôn bật). · Sửa lỗi hiếm gặp khi mở trang web trong khung của app.",
+  "sha256": "174d34acfb355e16dc4f5a3a8931792e3292bd34712e30fa3583d50be7b5317e",
+  "sig": "6qDIhpI_NQpWH13kk7gI7hDn1q-RtbwZbdZjULmguJXdiQuPJh2xWrQG67L2O6wz_VllYdAsNk_RTUxJbuNEBQ",
+  "size": 2704289,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.194.zip",
+  "version": "7.9.194"
 }
