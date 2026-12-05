@@ -1,8 +1,8 @@
 {
-  "notes": "VNUT Auto Nuôi 7.9.195 · Mở lại NẠP ULTRA: chuyển khoản xong app báo ĐÃ NHẬN TIỀN, ULTRA vào ví sau vài phút và app báo khi đã cộng. · Bảng thanh toán ULTRA ghi rõ thời gian nhận điểm.",
-  "sha256": "16a48c4d5c9abda64df2fc57377a26c2a62013194499e44e8066f2417f14302a",
-  "sig": "Udrfu-8JD3iMwJvCGCv6lzwTyM510zRGEwFx4P4iwXYOgBdimplogi_lqBUzG6sXG4YRIeRVZiiDHjTIeidKCQ",
-  "size": 2706663,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.195.zip",
-  "version": "7.9.195"
+  "notes": "VNUT Auto Nuôi 7.9.196 · Sửa lỗi giữ Alt+Tab chọn cửa sổ khác bị trả về cửa sổ cũ khi đang mở app. · Bảng thanh toán Tự Động Nuôi mới, cùng kiểu với các gói thành viên. · Gói Mở Rộng Gara hiển thị dạng vé, ghi rõ số slot. · Gói Siêu Khủng trong NẠP ULTRA nổi bật màu tím. · Tab Cộng đồng gọn hơn: mua gói ở tab GÓI THÀNH VIÊN ULTRA.",
+  "sha256": "3c9e4b04187c340eca0471783cab17da70532f9ae187fb981c5d9fdf15073ca2",
+  "sig": "rALI_rbYezlw2i-RMV3DVq8001-h3nzYmoGuxUqj1tJ6YfZaTJ8hykFebpWgrBzi26_x62UeH_6cHoPhAdKhAg",
+  "size": 2714840,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.196.zip",
+  "version": "7.9.196"
 }
