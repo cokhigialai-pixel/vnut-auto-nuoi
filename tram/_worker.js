@@ -631,12 +631,23 @@ async function entomb(env, pl, b) {
   if (!isFinite(g)) { try { const R = await rconLive(env, sid); if (R && isFinite(Number(R.growth))) g = pctOf(R.growth); } catch (e) {} } // web không có % → đọc qua RCON như liveDino
   if (!isFinite(g)) return fail({ message: 'Không đọc được % trưởng thành.' }, 502);
   if (g < 99.5) return fail({ code: 'not_elder', growth: g, message: 'Phải lớn đủ 100% (Elder) mới trùng sinh được — đang ' + Math.floor(g) + '%.' }, 409);
-  if (!m || !m.full) return fail({ message: 'Máy chủ không cho biết đủ các ô đột biến — chưa trùng sinh được.' }, 502);
+  // web chỉ trả danh sách tên (không chia ô chính / cha mẹ / trùng sinh) → dùng cách chia app gửi lên (lấy từ trang web của chính người chơi),
+  // nhưng chỉ nhận nếu đúng y hệt các đột biến máy chủ đang có (không thêm / bớt được cái nào)
+  let M = m && m.full ? m : null;
+  if (!M) {
+    const f = b.fam || {}, cl = (a, n) => (Array.isArray(a) ? a : []).slice(0, n).map((x) => nameOf(x));
+    const C = { own: cl(f.own, 4), parent: cl(f.parent, 4), elder: cl(f.elder, 8) };
+    // (ô cha mẹ / trùng sinh vốn đã cộng tự do được qua /v1/mutlive → chỉ cần mọi đột biến máy chủ báo đều có trong danh sách app gửi)
+    const k1 = (x) => String(x || '').toLowerCase().replace(/[^a-z]/g, ''), cli = {};
+    C.own.concat(C.parent, C.elder).forEach((x) => { if (x) cli[k1(x)] = 1; });
+    if (((m && m.own) || []).every((x) => !x || cli[k1(x)])) M = C;
+    else return fail({ code: 'fam', message: 'Danh sách đột biến trên app khác máy chủ — mở lại tab Đột biến chờ vài giây rồi thử lại.' }, 409);
+  }
   let e = entOf(d); if (e == null && isFinite(Number(b.cur))) e = Number(b.cur);
   if (e == null) return fail({ message: 'Không đọc được đời hiện tại.' }, 502);
   if (e >= ENT_MAX) return fail({ code: 'max', message: 'Đã ở đời F' + ENT_MAX + ' — tối đa.' }, 409);
   const fit = (a, n) => { const x = (Array.isArray(a) ? a : []).slice(0, n).map((v) => String(v || '').trim()); while (x.length < n) x.push(''); return x; };
-  const own0 = fit(m.own, 4), par0 = fit(m.parent, 4), eld0 = fit(m.elder, 8);
+  const own0 = fit(M.own, 4), par0 = fit(M.parent, 4), eld0 = fit(M.elder, 8);
   const own1 = ['', '', '', ''], par1 = own0.slice(), eld1 = par0.concat(eld0.slice(0, 4));
   const send = (own, parent, elder) => api(env, 'POST', '/actions/dino.mutations', { steam_id: sid, own, parent, elder, reason: 'VNUT Auto Nuôi · trùng sinh' });
   // 1) dồn đột biến
