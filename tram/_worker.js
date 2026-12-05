@@ -13,6 +13,7 @@ import { connect } from 'cloudflare:sockets';
 //   POST /v1/tppt { code, a, b, z }                 → dịch chuyển tới toạ độ tự chọn (Copy Location), cùng phí / giới hạn với /v1/tp (TP_POINTS=off để tắt)
 //   POST /v1/care { code, what: stamina|heal }       → hồi thể lực / chữa lành (gãy xương)
 //   POST /v1/mutlive { code, own[4], parent[4], elder[8], wait } → điền đột biến vào ô trống của con đang chơi (null = giữ)
+//   POST /v1/entomb { code }                       → TRÙNG SINH như trong game: cần 100%; 4 ô chính → ô cha mẹ, ô cha mẹ → ô trùng sinh, đời +1 (tối đa F3), về con non
 //   POST /v1/mut  { code, dino_id, species, growth, plan[] } → điền đột biến vào ô trống của con trong Kho
 //   POST /v1/pos  { code }                          → vị trí khủng long đang chơi (cần khoá API có quyền location:read) — app ghi lại chỗ cất kho
 //   POST /v1/del { code, dino_id }                 → xoá vĩnh viễn 1 con trong Kho của chính người chơi
@@ -572,6 +573,89 @@ async function mutLive(env, pl, b) {
   return [{ ok: true, v: 3, mode, added: want, sent, final, state: r.data && r.data.state, action: id }, 200];
 }
 
+// ================= TRÙNG SINH (7.9.186) =================
+// Giống game (Entomb): con 100% → 4 ô chính dồn xuống ô cha mẹ / đời trước, ô cha mẹ cũ dồn xuống 4 ô trùng sinh đầu,
+// 4 ô trùng sinh đầu cũ dồn xuống 4 ô sau (4 ô cuối cũ — đời cũ nhất — bị thay), 4 ô chính trống, đời (entomb) +1 tối đa 3,
+// rồi về con non. Web không công bố tên lệnh đặt đời → thử lần lượt vài cách, nhớ cách chạy được (KV 'entact').
+const ENT_MAX = 3, ENT_GROW = 5;
+const ENT_TRY = [
+  ['dino.entomb', (n) => ({ entomb: n })], ['dino.entomb', (n) => ({ value: n })], ['dino.entomb', (n) => ({ stacks: n })],
+  ['dino.elder', (n) => ({ stacks: n })], ['dino.elder_stacks', (n) => ({ value: n })], ['dino.set_entomb', (n) => ({ value: n })],
+];
+async function actWait(env, r) { // chờ lệnh game chạy xong: true = xong, false = bị từ chối, null = chưa rõ
+  const id = r.data && (r.data.id || (r.data.data && r.data.data.id)); if (!id) return null;
+  for (let i = 0; i < 7; i++) {
+    await sleep(2000);
+    const q = await api(env, 'GET', '/actions/' + encodeURIComponent(id));
+    const d = q.data && (q.data.data || q.data), s = String(d && (d.state || d.status) || '').toLowerCase();
+    if (/^(done|succeeded|success|completed|complete|ok|applied|delivered)$/.test(s)) return true;
+    if (/^(failed|failure|error|rejected|refused|expired|cancel+ed|timeout|timed_out)$/.test(s)) return false;
+  }
+  return null;
+}
+async function dinoRaw(env, sid) {
+  const r = await api(env, 'GET', '/dino/' + sid);
+  if (r.status >= 300 || !r.data) return null;
+  return (r.data.data && typeof r.data.data === 'object' && !Array.isArray(r.data.data)) ? r.data.data : r.data;
+}
+function entOf(d) {
+  for (const k of ['entomb', 'entombs', 'elder_stacks', 'entomb_stacks', 'elder']) { const v = d && d[k]; if (typeof v === 'number' && isFinite(v)) return v; if (typeof v === 'string' && v.trim() !== '' && isFinite(Number(v))) return Number(v); }
+  return null;
+}
+async function entSet(env, sid, n) {
+  let order = ENT_TRY.map((x, i) => i);
+  if (env.KV) { try { const w = Number(await env.KV.get('entact')); if (isFinite(w) && ENT_TRY[w]) order = [w].concat(order.filter((i) => i !== w)); } catch (e) {} }
+  const tried = [];
+  for (const i of order) {
+    const [act, f] = ENT_TRY[i];
+    const r = await api(env, 'POST', '/actions/' + act, Object.assign({ steam_id: sid, reason: 'VNUT Auto Nuôi · trùng sinh' }, f(n)));
+    tried.push(act + ':' + r.status);
+    if (r.status < 300) {
+      const ok = await actWait(env, r);
+      if (ok === false) { tried.push('từ chối'); continue; }
+      if (env.KV) { try { await env.KV.put('entact', String(i)); } catch (e) {} }
+      return { ok: true, act, tried };
+    }
+  }
+  return { ok: false, tried };
+}
+async function entomb(env, pl, b) {
+  const sid = String(pl.s);
+  const wait = throttle('ent:' + sid, 60e3);
+  if (wait) return [{ ok: false, code: 'too_soon', retry_in: wait, message: 'Thử lại sau ' + wait + ' giây.' }, 429];
+  const fail = (o, st) => { last.delete('ent:' + sid); return [Object.assign({ ok: false }, o), st]; };
+  const d = await dinoRaw(env, sid);
+  if (!d) return fail({ code: 'no_dino', message: 'Không thấy khủng long trên đảo — vào game trước.' }, 404);
+  const g = pctOf(d.growth_percent != null ? d.growth_percent : d.growth), m = mutGroups(d.mutations);
+  if (!isFinite(g)) return fail({ message: 'Không đọc được % trưởng thành.' }, 502);
+  if (g < 99.5) return fail({ code: 'not_elder', growth: g, message: 'Phải lớn đủ 100% (Elder) mới trùng sinh được — đang ' + Math.floor(g) + '%.' }, 409);
+  if (!m || !m.full) return fail({ message: 'Máy chủ không cho biết đủ các ô đột biến — chưa trùng sinh được.' }, 502);
+  let e = entOf(d); if (e == null && isFinite(Number(b.cur))) e = Number(b.cur);
+  if (e == null) return fail({ message: 'Không đọc được đời hiện tại.' }, 502);
+  if (e >= ENT_MAX) return fail({ code: 'max', message: 'Đã ở đời F' + ENT_MAX + ' — tối đa.' }, 409);
+  const fit = (a, n) => { const x = (Array.isArray(a) ? a : []).slice(0, n).map((v) => String(v || '').trim()); while (x.length < n) x.push(''); return x; };
+  const own0 = fit(m.own, 4), par0 = fit(m.parent, 4), eld0 = fit(m.elder, 8);
+  const own1 = ['', '', '', ''], par1 = own0.slice(), eld1 = par0.concat(eld0.slice(0, 4));
+  const send = (own, parent, elder) => api(env, 'POST', '/actions/dino.mutations', { steam_id: sid, own, parent, elder, reason: 'VNUT Auto Nuôi · trùng sinh' });
+  // 1) dồn đột biến
+  const r1 = await send(own1, par1, eld1);
+  if (r1.status >= 300) return fail({ step: 'mut', message: 'Máy chủ không nhận dồn đột biến: ' + errMsg(r1) }, 502);
+  if ((await actWait(env, r1)) === false) return fail({ step: 'mut', message: 'Game từ chối dồn đột biến.' }, 502);
+  await sleep(1200);
+  const d2 = await dinoRaw(env, sid), m2 = d2 && mutGroups(d2.mutations);
+  const low = (a) => (a || []).map((x) => String(x || '').toLowerCase());
+  if (m2 && m2.full && low(m2.own).some(Boolean) && own0.some(Boolean)) { // máy chủ không xoá ô chính → trả lại như cũ
+    await send(own0, par0, eld0);
+    return fail({ step: 'clear', message: 'Máy chủ không cho xoá 4 ô chính — đã trả đột biến về như cũ, chưa trùng sinh.' }, 502);
+  }
+  // 2) đời +1
+  const s = await entSet(env, sid, e + 1);
+  if (!s.ok) { await send(own0, par0, eld0); return fail({ step: 'entomb', tried: s.tried, message: 'Máy chủ không nhận lệnh đặt đời — đã trả đột biến về như cũ.' }, 502); }
+  // 3) về con non
+  const r3 = await api(env, 'POST', '/actions/dino.growth', { steam_id: sid, growth: ENT_GROW, reason: 'VNUT Auto Nuôi · trùng sinh (về con non)' });
+  const grown = r3.status < 300 ? await actWait(env, r3) : false;
+  return [{ ok: true, from: e, to: e + 1, act: s.act, growth: grown === false ? null : ENT_GROW, own: own1, parent: par1, elder: eld1 }, 200];
+}
 // tìm toạ độ { x, y, z } trong dữ liệu trả về (khác nhau tuỳ bản API): { x, y } / { position: {...} } / [x, y, z]
 function findPos(o, depth) {
   depth = depth || 0; if (!o || typeof o !== 'object' || depth > 3) return null;
@@ -1255,7 +1339,7 @@ export default {
     if (req.method === 'GET' && (url.pathname === '/v1/kills' || url.pathname === '/v1/kfraw')) {
       try { const [r, st] = await killsConsole(env, url.pathname === '/v1/kfraw'); return out(r, st, origin); } catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
     }
-    if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage|care|grow|sex|tp|tppt|pos|del|zones|info|me|snap|restore|psnap|pfix|guard|admin|pvp)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
+    if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage|care|grow|sex|tp|tppt|pos|del|zones|info|me|snap|restore|psnap|pfix|guard|admin|pvp|entomb)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
     // 1) Chỉ nhận yêu cầu gửi từ trang vietnamultra.com (app chạy trên trang này)
     if (!ALLOW_ORIGINS.includes(origin)) return out({ ok: false, code: 'bad_origin', message: 'Nguồn gửi không được phép.' }, 403, origin);
     // 2) Giới hạn tần suất theo IP
@@ -1275,7 +1359,7 @@ export default {
     if (S.rev.includes(String(pl.s) + ':' + Number(pl.i))) return out({ ok: false, code: 'bad_code', message: 'Mã kích hoạt này đã bị thu hồi.' }, 403, origin);
     if (S.paused) return out({ ok: false, code: 'paused', message: 'Trạm đang tạm dừng (chủ server bảo trì).' }, 503, origin);
     try {
-      const [res, st] = url.pathname === '/v1/pvp' ? await pvpNear(env, pl, b) : url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/tp' ? await teleport(env, pl, b) : url.pathname === '/v1/tppt' ? await teleportPoint(env, pl, b) : url.pathname === '/v1/pos' ? await position(env, pl) : url.pathname === '/v1/snap' ? await snap(env, pl, b) : url.pathname === '/v1/psnap' ? await psnap(env, pl) : url.pathname === '/v1/guard' ? await guard(env, pl) : url.pathname === '/v1/pfix' ? await pfix(env, pl) : url.pathname === '/v1/restore' ? await restore(env, pl) : url.pathname === '/v1/del' ? await delDino(env, pl, b) : url.pathname === '/v1/me' ? await meInfo(env, pl) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
+      const [res, st] = url.pathname === '/v1/pvp' ? await pvpNear(env, pl, b) : url.pathname === '/v1/entomb' ? await entomb(env, pl, b) : url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/tp' ? await teleport(env, pl, b) : url.pathname === '/v1/tppt' ? await teleportPoint(env, pl, b) : url.pathname === '/v1/pos' ? await position(env, pl) : url.pathname === '/v1/snap' ? await snap(env, pl, b) : url.pathname === '/v1/psnap' ? await psnap(env, pl) : url.pathname === '/v1/guard' ? await guard(env, pl) : url.pathname === '/v1/pfix' ? await pfix(env, pl) : url.pathname === '/v1/restore' ? await restore(env, pl) : url.pathname === '/v1/del' ? await delDino(env, pl, b) : url.pathname === '/v1/me' ? await meInfo(env, pl) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
       return out(res, st, origin);
     } catch (e) {
       return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin);
