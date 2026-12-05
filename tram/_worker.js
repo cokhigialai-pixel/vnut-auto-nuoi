@@ -132,7 +132,7 @@ async function verifyAdmin(env, b) {
   try { ok = await crypto.subtle.verify(ECDSA, await pub(), unb64u(String(b.sig || '')), msg); } catch (e) {}
   if (!ok) return 'Chữ ký không hợp lệ (không phải khoá chủ).';
   usedN.set(n, 1); if (usedN.size > 5000) usedN.clear();
-  if (env.KV && String(b.cmd || '') !== 'srv' && !(String(b.cmd || '') === 'rcon' && /^(playerlist|playerdata|details|queue|playables)$/.test(String((b.a || {}).op || ''))) && !(String(b.cmd || '') === 'panel' && /^(console|backups|ls|read|schedules|backup_dl|startup|activity)$/.test(String((b.a || {}).op || ''))) && !(String(b.cmd || '') === 'eco' && String((b.a || {}).op || '') === 'wallet') && !(String(b.cmd || '') === 'beacon' && String((b.a || {}).op || '') === 'list') && !(String(b.cmd || '') === 'sq' && String((b.a || {}).m || 'GET').toUpperCase() === 'GET')) { try { await env.KV.put('n:' + n, '1', { expirationTtl: 900 }); } catch (e) {} } // srv: chỉ đọc, gọi thường xuyên → không ghi KV
+  if (env.KV && String(b.cmd || '') !== 'srv' && !(String(b.cmd || '') === 'rcon' && /^(playerlist|playerdata|details|queue|playables)$/.test(String((b.a || {}).op || ''))) && !(String(b.cmd || '') === 'panel' && /^(console|backups|ls|read|schedules|backup_dl|startup|activity)$/.test(String((b.a || {}).op || ''))) && !(String(b.cmd || '') === 'eco' && String((b.a || {}).op || '') === 'wallet') && !(String(b.cmd || '') === 'beacon' && String((b.a || {}).op || '') === 'list') && !(String(b.cmd || '') === 'ultraq' && String((b.a || {}).op || 'list') === 'list') && !(String(b.cmd || '') === 'sq' && String((b.a || {}).m || 'GET').toUpperCase() === 'GET')) { try { await env.KV.put('n:' + n, '1', { expirationTtl: 900 }); } catch (e) {} } // srv: chỉ đọc, gọi thường xuyên → không ghi KV
   return '';
 }
 async function admin(env, b) {
@@ -286,6 +286,50 @@ async function admin(env, b) {
       const r = await api(env, m, path + q, m === 'POST' ? (a.body && typeof a.body === 'object' ? a.body : {}) : undefined);
       return [{ ok: r.status < 300, status: r.status, data: r.data, message: r.status < 300 ? undefined : errMsg(r) }, 200];
     } catch (e) { return [{ ok: false, message: 'Synstack: ' + String(e && e.message || e).slice(0, 120) }, 502]; }
+  }
+  if (cmd === 'ultraq') { // 6/12: app của chủ (đang đăng nhập web quản trị) cộng ULTRA thay khi khoá API chưa có quyền
+    if (!env.KV) return [{ ok: false, message: 'Trạm chưa có KV.' }, 503];
+    const op = String(a.op || 'list'), now = Date.now(), dk = 'ultra_day:' + new Date(now + 7 * 3600e3).toISOString().slice(0, 10);
+    const day = Number(await env.KV.get(dk)) || 0;
+    if (op === 'list') {
+      if (now - (Number(await env.KV.get('ultra_mgr_at')) || 0) > 5 * 60e3) await env.KV.put('ultra_mgr_at', String(now)); // ghi ít (giới hạn KV)
+      await ultraDueInit(env);
+      if ((await env.KV.get('ultra_ok')) === '1') return [{ ok: true, items: [], day, cap: ULTRA_DAY_CAP, auto: true }, 200]; // khoá API đã có quyền → Trạm tự cộng
+      const due = (await env.KV.get('ultra_due', 'json')) || [], keep = [], items = [];
+      for (const code of due) {
+        const o = await env.KV.get('ord:' + code, 'json');
+        if (!o || o.kind !== 'ultra' || o.st !== 'paid' || o.given || o.hold) continue;
+        keep.push(code); items.push({ code, sid: o.sid, name: o.name || '', pts: o.pts, k: o.k, paidAt: o.paidAt || 0 });
+      }
+      if (keep.length !== due.length) await env.KV.put('ultra_due', JSON.stringify(keep));
+      items.sort((x, y) => x.paidAt - y.paidAt);
+      return [{ ok: true, items: items.slice(0, 20), day, cap: ULTRA_DAY_CAP }, 200];
+    }
+    const code = String(a.code || ''); if (!/^VNUT\d{8}$/.test(code)) return [{ ok: false, message: 'Mã đơn sai.' }, 400];
+    const o = await env.KV.get('ord:' + code, 'json');
+    if (!o || o.kind !== 'ultra' || o.st !== 'paid') return [{ ok: false, message: 'Đơn không ở trạng thái đã trả.' }, 409];
+    const save = () => env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 30 * 86400 });
+    if (op === 'claim') {
+      if (o.given) return [{ ok: false, code: 'given', message: 'Đơn đã cộng rồi.' }, 409];
+      if ((o.paidAt || 0) < ULTRA_MANUAL_BEFORE) { o.given = now; o.gv = 2; o.by = 'manual'; await save(); await ultraDue(env, code, false); return [{ ok: false, code: 'given', message: 'Đơn cũ đã cộng tay.' }, 409]; }
+      if (!ULTRA_DEF.some((p) => p.k === o.k && p.pts === o.pts) || !/^7656119\d{10}$/.test(String(o.sid))) { o.hold = 'bad'; await save(); return [{ ok: false, code: 'hold', message: 'Đơn lạ — đã giữ lại cho chủ xem.' }, 409]; }
+      if (o.claim && now - o.claim < 120e3) return [{ ok: false, code: 'busy', message: 'Đơn đang được cộng.' }, 409];
+      if (!o.claim && day + o.pts > ULTRA_DAY_CAP) return [{ ok: false, code: 'cap', message: 'Đã chạm trần ' + ULTRA_DAY_CAP + ' ULTRA/ngày — chờ chủ duyệt.' }, 429];
+      if (!o.claim) await env.KV.put(dk, String(day + o.pts), { expirationTtl: 3 * 86400 }); // tính trần ngay khi nhận (lần thử lại không tính 2 lần)
+      o.claim = now; o.tries = (o.tries || 0) + 1; await save();
+      return [{ ok: true, code, sid: o.sid, pts: o.pts, note: 'VNUT Nap ULTRA · don ' + code }, 200];
+    }
+    if (op === 'done') {
+      o.given = now; o.gv = 2; o.by = 'owner'; o.bal = Number(a.bal) || null; delete o.err; delete o.claim; await save(); await ultraDue(env, code, false);
+      await payLog(env, { k: 'ultra_owner_give', code, sid: o.sid, pts: o.pts, dup: !!a.dup });
+      return [{ ok: true }, 200];
+    }
+    if (op === 'fail') {
+      o.err = String(a.msg || 'lỗi').slice(0, 120); o.claim = 0; if ((o.tries || 0) >= 5) o.hold = 'fail'; await save(); if (o.hold) await ultraDue(env, code, false);
+      await payLog(env, { k: 'ultra_owner_fail', code, sid: o.sid, err: o.err });
+      return [{ ok: true, hold: !!o.hold }, 200];
+    }
+    return [{ ok: false, message: 'Lệnh không hỗ trợ.' }, 400];
   }
   if (cmd === 'beacon') { // cột mốc dịch chuyển: chủ server đứng ở 1 khu vực, tạo mã trên web → lưu để người chơi bấm dùng
     if (!env.KV) return [{ ok: false, message: 'Trạm chưa có KV.' }, 503];
@@ -1553,8 +1597,33 @@ const ULTRA_DEF = [
 async function ultraOn(env) {
   if (String(env.ULTRA_ON || '') === '0') return false;
   if (String(env.ULTRA_ON || '') === '1') return true;
-  try { return env.KV && (await env.KV.get('ultra_ok')) === '1'; } catch (e) { return false; }
+  try { return env.KV && ((await env.KV.get('ultra_ok')) === '1' || Date.now() - (Number(await env.KV.get('ultra_mgr_at')) || 0) < ULTRA_MGR_TTL); } catch (e) { return false; }
 }
+// 6/12: khoá API chưa có quyền → app của chủ cộng thay (cách 2). Chỉ mở bán khi app chủ vừa hỏi Trạm trong 30 phút qua.
+const ULTRA_MGR_TTL = 30 * 60e3, ULTRA_DAY_CAP = 2000;
+// danh sách đơn đã nhận tiền mà chưa cộng ULTRA (tránh KV.list liên tục)
+async function ultraDue(env, code, add) {
+  const L = (await env.KV.get('ultra_due', 'json')) || [], has = L.includes(code);
+  if (add && !has) L.push(code); else if (!add && has) L.splice(L.indexOf(code), 1); else return;
+  await env.KV.put('ultra_due', JSON.stringify(L.slice(-200)));
+}
+// chạy 1 lần: 2 đơn nạp ULTRA trả tiền trước 6/12 01:30 (+07) đã được chủ cộng tay (+70 cho miuu) → đánh dấu đã cộng, không cộng lại
+const ULTRA_MANUAL_BEFORE = Date.UTC(2026, 11, 5, 18, 30, 0);
+async function ultraDueInit(env) {
+  if (await env.KV.get('ultra_due_init')) return;
+  let cur, n0 = 0;
+  for (let n = 0; n < 5; n++) {
+    const L = await env.KV.list({ prefix: 'ord:', cursor: cur });
+    for (const k of L.keys) {
+      const o = await env.KV.get(k.name, 'json'); if (!o || o.kind !== 'ultra' || o.st !== 'paid' || o.given) continue;
+      if ((o.paidAt || 0) < ULTRA_MANUAL_BEFORE) { o.given = Date.now(); o.gv = 2; o.by = 'manual'; delete o.err; await env.KV.put(k.name, JSON.stringify(o), { expirationTtl: 30 * 86400 }); n0++; await payLog(env, { k: 'ultra_manual_mark', code: k.name.slice(4), sid: o.sid, pts: o.pts }); }
+      else await ultraDue(env, k.name.slice(4), true);
+    }
+    if (L.list_complete) break; cur = L.cursor;
+  }
+  await env.KV.put('ultra_due_init', String(Date.now()));
+}
+async function ultraAuto(env) { if (String(env.ULTRA_ON || '') === '1') return true; try { return env.KV && (await env.KV.get('ultra_ok')) === '1'; } catch (e) { return false; } }
 async function ultraProbe(env) {
   if (!env.KV || !env.SQM_KEY) return;
   const at = Number(await env.KV.get('ultra_probe_at')) || 0; if (Date.now() - at < 3600e3) return;
@@ -1566,6 +1635,10 @@ async function ultraProbe(env) {
 }
 const OWNER_SID_PROBE = '76561198878363504';
 async function ultraGive(env, o, code) {
+  if (o.given) return true;
+  if (o.st === 'paid' && (o.paidAt || 0) < ULTRA_MANUAL_BEFORE) { o.given = Date.now(); o.gv = 2; o.by = 'manual'; return true; } // đơn cũ chủ đã cộng tay
+  if (!(await ultraAuto(env))) { o.wait = 'owner'; return false; } // chờ app của chủ cộng
+  if (o.claim && Date.now() - o.claim < 120e3) return false; // app chủ đang cộng đơn này
   if (o.given && o.gv === 2) return true; // gv 2: cộng vào ví Ultra chính (không ghi currency), đã chờ game xác nhận
   let r = null; try { r = await api(env, 'POST', '/actions/economy.points_give', { steam_id: o.sid, amount: o.pts, reason: 'VNUT · nạp ' + o.pts + ' ULTRA · đơn ' + code }); } catch (e) { o.err = 'Chưa cộng được ULTRA (' + String(e && e.message || e).slice(0, 60) + ')'; return false; }
   if (!r || r.status >= 300) { o.err = 'Chưa cộng được ULTRA (' + errMsg(r || { status: 0 }) + ')'; if (r && r.status === 403 && env.KV) await env.KV.put('ultra_ok', '0'); return false; }
@@ -1577,13 +1650,13 @@ async function ultraGive(env, o, code) {
 let ultraSweptAt = 0;
 async function ultraSweep(env) {
   if (!env.KV || !env.SQM_KEY || Date.now() - ultraSweptAt < 60e3) return;
-  if (!(await ultraOn(env))) return;
+  if (!(await ultraAuto(env))) return;
   ultraSweptAt = Date.now();
   const okAt = Number(await env.KV.get('ultra_ok_at')) || 0;
   let cur; for (let n = 0; n < 5; n++) {
     const L = await env.KV.list({ prefix: 'ord:', cursor: cur });
     for (const k of L.keys) {
-      const o = await env.KV.get(k.name, 'json'); if (!o || o.kind !== 'ultra' || o.st !== 'paid' || (o.given && o.gv === 2)) continue;
+      const o = await env.KV.get(k.name, 'json'); if (!o || o.kind !== 'ultra' || o.st !== 'paid' || o.given || o.hold) continue;
       const fresh = okAt && (o.lt || 0) < okAt; // lần thử trước xảy ra trước khi được mở quyền → cho thử lại từ đầu
       if ((o.tries || 0) >= 5 && !fresh) continue;
       if (fresh) o.tries = 0;
@@ -1599,11 +1672,12 @@ async function ultraPaid(env, o, code, txid, amt) {
   await env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 30 * 86400 }); // lưu 'đã trả' trước khi cộng điểm
   await ultraGive(env, o, code);
   await env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 30 * 86400 });
+  if (!o.given) await ultraDue(env, code, true);
   await payLog(env, { k: 'ultra_paid', tx: txid, amt, code, sid: o.sid, name: o.name, pts: o.pts, err: o.err });
 }
 async function ultraStatusOf(env, o, code) {
-  if (o.st === 'paid' && !(o.given && o.gv === 2)) { await ultraGive(env, o, code); await env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 30 * 86400 }); }
-  return [{ ok: true, kind: 'ultra', order: code, st: o.st, vnd: o.vnd, paid: o.paid || 0, pkg: o.k, pname: o.pname, pts: o.pts, e: null, err: o.err || undefined }, 200];
+  if (o.st === 'paid' && !o.given && (await ultraAuto(env))) { await ultraGive(env, o, code); await env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 30 * 86400 }); }
+  return [{ ok: true, kind: 'ultra', order: code, st: o.st, vnd: o.vnd, paid: o.paid || 0, pkg: o.k, pname: o.pname, pts: o.pts, e: null, given: !!o.given, wait: o.st === 'paid' && !o.given ? (o.hold ? 'hold' : 'owner') : undefined, err: o.given ? undefined : (o.wait === 'owner' ? undefined : o.err || undefined) }, 200];
 }
 function memCfg(env) {
   let pkgs = MEM_DEF;
@@ -1642,7 +1716,7 @@ async function memSweep(env) {
 async function memInfo(env, b) {
   const M = memCfg(env), sid = String(b.sid || ''), now = Math.floor(Date.now() / 1000); await memRoles(env, M);
   const mine = /^7656119\d{10}$/.test(sid) ? (await memListGet(env)).filter((m) => m.sid === sid && m.e > now).map((m) => ({ k: m.k, e: m.e })) : [];
-  return [{ ok: true, ready: M.ready, pkgs: M.pkgs.map((p) => ({ k: p.k, name: p.name, vnd: p.vnd, days: p.days, perks: p.perks || [], on: !!p.role })), ultra: M.C.ready && env.SQM_KEY && (await ultraOn(env)) ? ULTRA_DEF : [], mine }, 200];
+  return [{ ok: true, ready: M.ready, pkgs: M.pkgs.map((p) => ({ k: p.k, name: p.name, vnd: p.vnd, days: p.days, perks: p.perks || [], on: !!p.role })), ultra: M.C.ready && env.SQM_KEY && (await ultraOn(env)) ? ULTRA_DEF : [], ultraMode: (await ultraAuto(env)) ? 'auto' : 'owner', mine }, 200];
 }
 async function memNew(env, b) {
   const M = memCfg(env);
