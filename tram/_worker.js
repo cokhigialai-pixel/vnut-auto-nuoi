@@ -1620,7 +1620,7 @@ async function memSweep(env) {
 async function memInfo(env, b) {
   const M = memCfg(env), sid = String(b.sid || ''), now = Math.floor(Date.now() / 1000); await memRoles(env, M);
   const mine = /^7656119\d{10}$/.test(sid) ? (await memListGet(env)).filter((m) => m.sid === sid && m.e > now).map((m) => ({ k: m.k, e: m.e })) : [];
-  return [{ ok: true, ready: M.ready, pkgs: M.pkgs.map((p) => ({ k: p.k, name: p.name, vnd: p.vnd, days: p.days, perks: p.perks || [], on: !!p.role })), ultra: M.C.ready && env.SQM_KEY ? ULTRA_DEF : [], mine }, 200];
+  return [{ ok: true, ready: M.ready, pkgs: M.pkgs.map((p) => ({ k: p.k, name: p.name, vnd: p.vnd, days: p.days, perks: p.perks || [], on: !!p.role })), ultra: M.C.ready && env.SQM_KEY && String(env.ULTRA_ON || '') === '1' ? ULTRA_DEF : [], mine }, 200];
 }
 async function memNew(env, b) {
   const M = memCfg(env);
@@ -1629,7 +1629,7 @@ async function memNew(env, b) {
   if (!/^7656119\d{10}$/.test(sid)) return [{ ok: false, message: 'Steam ID không hợp lệ.' }, 400];
   const up = ULTRA_DEF.find((p) => p.k === String(b.pkg || ''));
   if (up) { // nạp ULTRA: không cần Discord
-    if (!M.C.ready || !env.SQM_KEY) return [{ ok: false, code: 'off', message: 'Chủ server chưa mở nạp ULTRA.' }, 503];
+    if (!M.C.ready || !env.SQM_KEY || String(env.ULTRA_ON || '') !== '1') return [{ ok: false, code: 'off', message: 'Nạp ULTRA đang tạm đóng.' }, 503]; // 6/12: Synstack từ chối API cộng điểm (403) → đóng nạp cho tới khi bật ULTRA_ON=1
     const S0 = await getSec(env); if (S0.ban.includes(sid)) return [{ ok: false, code: 'banned', message: 'Steam ID này đã bị chủ server khoá.' }, 403];
     const rn = new Uint32Array(1); crypto.getRandomValues(rn);
     const code = 'VNUT' + String(10000000 + (rn[0] % 90000000)), name = String(b.name || '').replace(/[\x00-\x1f<>]/g, '').slice(0, 32);
