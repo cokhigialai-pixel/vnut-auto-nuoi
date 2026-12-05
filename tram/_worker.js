@@ -1549,10 +1549,28 @@ const ULTRA_DEF = [
   { k: 'u500', name: 'Gói Siêu Khủng', vnd: 500000, pts: 600, bonus: 20 }
 ];
 async function ultraGive(env, o, code) {
-  if (o.given) return true;
-  let r = null; try { r = await api(env, 'POST', '/actions/economy.points_give', { steam_id: o.sid, amount: o.pts, currency: 'points', reason: 'VNUT · nạp ' + o.pts + ' ULTRA · đơn ' + code }); } catch (e) { o.err = 'Chưa cộng được ULTRA (' + String(e && e.message || e).slice(0, 60) + ')'; return false; }
-  if (r && r.status < 300) { o.given = Date.now(); delete o.err; return true; }
-  o.err = 'Chưa cộng được ULTRA (Synstack ' + (r && r.status) + ')'; return false;
+  if (o.given && o.gv === 2) return true; // gv 2: cộng vào ví Ultra chính (không ghi currency), đã chờ game xác nhận
+  let r = null; try { r = await api(env, 'POST', '/actions/economy.points_give', { steam_id: o.sid, amount: o.pts, reason: 'VNUT · nạp ' + o.pts + ' ULTRA · đơn ' + code }); } catch (e) { o.err = 'Chưa cộng được ULTRA (' + String(e && e.message || e).slice(0, 60) + ')'; return false; }
+  if (!r || r.status >= 300) { o.err = 'Chưa cộng được ULTRA (' + errMsg(r || { status: 0 }) + ')'; return false; }
+  const aid = r.data && (r.data.id || (r.data.data && r.data.data.id)), res = await actionResult(env, aid);
+  if (res.startsWith('fail')) { o.err = 'Chưa cộng được ULTRA (' + res.slice(5) + ')'; return false; }
+  o.given = Date.now(); o.gv = 2; o.aid = aid || null; o.ares = res; delete o.err; return true;
+}
+// 6/12: quét đơn nạp ULTRA đã trả tiền mà chưa cộng được điểm (vd lỗi Synstack lúc tiền về) → cộng bù, mỗi đơn 1 lần
+let ultraSweptAt = 0;
+async function ultraSweep(env) {
+  if (!env.KV || !env.SQM_KEY || Date.now() - ultraSweptAt < 60e3) return;
+  ultraSweptAt = Date.now();
+  let cur; for (let n = 0; n < 5; n++) {
+    const L = await env.KV.list({ prefix: 'ord:', cursor: cur });
+    for (const k of L.keys) {
+      const o = await env.KV.get(k.name, 'json'); if (!o || o.kind !== 'ultra' || o.st !== 'paid' || (o.given && o.gv === 2) || (o.tries || 0) >= 5) continue;
+      o.tries = (o.tries || 0) + 1; const ok = await ultraGive(env, o, k.name.slice(4));
+      await env.KV.put(k.name, JSON.stringify(o), { expirationTtl: 30 * 86400 });
+      await payLog(env, { k: ok ? 'ultra_regive' : 'ultra_regive_fail', code: k.name.slice(4), sid: o.sid, pts: o.pts, err: o.err });
+    }
+    if (L.list_complete) break; cur = L.cursor;
+  }
 }
 async function ultraPaid(env, o, code, txid, amt) {
   o.st = 'paid'; o.paidAt = Date.now();
@@ -1562,7 +1580,7 @@ async function ultraPaid(env, o, code, txid, amt) {
   await payLog(env, { k: 'ultra_paid', tx: txid, amt, code, sid: o.sid, name: o.name, pts: o.pts, err: o.err });
 }
 async function ultraStatusOf(env, o, code) {
-  if (o.st === 'paid' && !o.given) { await ultraGive(env, o, code); await env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 30 * 86400 }); }
+  if (o.st === 'paid' && !(o.given && o.gv === 2)) { await ultraGive(env, o, code); await env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 30 * 86400 }); }
   return [{ ok: true, kind: 'ultra', order: code, st: o.st, vnd: o.vnd, paid: o.paid || 0, pkg: o.k, pname: o.pname, pts: o.pts, e: null, err: o.err || undefined }, 200];
 }
 function memCfg(env) {
@@ -1685,13 +1703,13 @@ export default {
       if (ipLimited(req.headers.get('CF-Connecting-IP') || 'x')) return out({ ok: false, code: 'rate', message: 'Gửi quá nhanh — thử lại sau 1 phút.' }, 429, origin);
       let mb = {}; try { mb = await req.json(); } catch (e) { return out({ ok: false, message: 'Sai dữ liệu.' }, 400, origin); }
       if (!mb || typeof mb !== 'object' || Array.isArray(mb)) return out({ ok: false, message: 'Sai dữ liệu.' }, 400, origin);
-      try { if (ctx && ctx.waitUntil) ctx.waitUntil(memSweep(env)); } catch (e) {}
+      try { if (ctx && ctx.waitUntil) ctx.waitUntil(memSweep(env).then(() => ultraSweep(env))); } catch (e) {}
       try { const [r, st] = url.pathname.endsWith('/new') ? await memNew(env, mb) : await memInfo(env, mb); return out(r, st, origin); } catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
     }
     if (req.method === 'POST' && /^\/v1\/pay\/(new|status|info|mine|trial)$/.test(url.pathname)) {
       if (!ALLOW_ORIGINS.includes(origin)) return out({ ok: false, code: 'bad_origin', message: 'Nguồn gửi không được phép.' }, 403, origin);
       if (ipLimited(req.headers.get('CF-Connecting-IP') || 'x')) return out({ ok: false, code: 'rate', message: 'Gửi quá nhanh — thử lại sau 1 phút.' }, 429, origin);
-      try { if (ctx && ctx.waitUntil) ctx.waitUntil(memSweep(env)); } catch (e) {}
+      try { if (ctx && ctx.waitUntil) ctx.waitUntil(memSweep(env).then(() => ultraSweep(env))); } catch (e) {}
       let pb = {}; try { pb = await req.json(); } catch (e) { return out({ ok: false, message: 'Sai dữ liệu.' }, 400, origin); }
       if (!pb || typeof pb !== 'object' || Array.isArray(pb)) return out({ ok: false, message: 'Sai dữ liệu.' }, 400, origin);
       try {
