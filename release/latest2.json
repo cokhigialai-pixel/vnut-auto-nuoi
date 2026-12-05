@@ -1,8 +1,8 @@
 {
-  "notes": "VNUT Auto Nuôi 7.9.192 · Thêm tab GÓI THÀNH VIÊN ULTRA ở cột trái (nằm trên tab TỰ ĐỘNG NUÔI): mua Tự Động Nuôi, Gói Mở Rộng Garage 2 / 7 / 17, Skin Nâng Cao, Battle Pass Premium, Gói Cao Cấp + Battle Pass bằng chuyển khoản quét QR, tiền về là tự nhận quyền lợi; mua thêm thì cộng dồn hạn. · Mỗi gói ghi rõ quyền lợi (số chỗ gara, thời hạn, Battle Pass, skin...), gói Cao Cấp hiện số tiền tiết kiệm so với mua lẻ. · Thêm mục NẠP ULTRA trong GÓI THÀNH VIÊN ULTRA: 1.000đ = 1 ULTRA, 5 gói 20.000đ–500.000đ, gói lớn tặng thêm đến 20%. Quét QR, tiền về là điểm vào ví ngay, không cần Discord. · Bảng thanh toán làm lại: mã QR lớn có khung vàng, số tiền nổi bật, ghi rõ quyền lợi sẽ nhận; bấm đổi gói liên tục không còn báo \"Thử lại sau N giây\". · Chưa liên kết Discord thì bấm LIÊN KẾT DISCORD ngay trong app, xong tự quay lại tab GÓI THÀNH VIÊN ULTRA để mua. Chưa vào server Discord thì có nút VÀO SERVER DISCORD. · Tab TỰ ĐỘNG NUÔI ở cột trái nổi bật hơn: nền và chữ xanh lá, phát sáng nhẹ; khi đang mở thì phủ xanh kín. · Bấm TAB mở app không còn làm game bật luôn bảng TAB của game khi máy đang nặng (game ngốn CPU).",
-  "sha256": "b7a69539433778b174273d8df90bb57e63778436c079fea77b4db0393e52c551",
-  "sig": "R3-HSu7ZuOYjKklW8kDKmg-cCsLZpL0C06M-icEYZ7-ErG-L5kHxKa72YPQGx2lwP4_C9QjLez6NNaubpIVICQ",
-  "size": 2695819,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.192.zip",
-  "version": "7.9.192"
+  "notes": "VNUT Auto Nuôi 7.9.193 · Tab GÓI THÀNH VIÊN ULTRA tự canh vừa màn hình: màn cao thì phóng to và kéo các khối sát mép dưới, màn thấp thì thu nhỏ — không còn khoảng trống, không phải cuộn. · Mục NẠP ULTRA đang tạm đóng: vẫn hiện các gói với nhãn SẮP MỞ BÁN, tự mở lại khi bắt đầu bán. · Popup chuyển khoản thành công phát lời cảm ơn mới. · Sửa chữ bị xuống dòng ở khối nạp ULTRA và khối gara.",
+  "sha256": "36f398dc493c8ca61a9e322cc2bc5881e996c1b3c4628acfa10d76643321ebe8",
+  "sig": "s7RHMWfH08hB8DUPXTMXcUALvjA1Tk243LxJNBMRqIH3UKxjMfwX_RJN4LNr_5JxGvLB2YX5w9LBF-SAykDoBw",
+  "size": 2699134,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.193.zip",
+  "version": "7.9.193"
 }
