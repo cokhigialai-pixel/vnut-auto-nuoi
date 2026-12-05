@@ -675,7 +675,8 @@ async function entomb(env, pl, b) {
     const seen = {}; for (const x of all) { if (!x) continue; const k = x.toLowerCase(); if (seen[k]) return fail({ message: 'Danh sách đột biến bị trùng — mở lại tab Đột biến rồi thử lại.' }, 409); seen[k] = 1; }
     await entRec(env, sid, { own0, par0, eld0, e, at: Date.now(), phase: 'clear' });
     if (own0.some(Boolean)) {
-      const s = await mut({ own: ['', '', '', ''] }, 'xoá 4 ô chính');
+      // 7.9.188b: gửi ĐỦ 3 nhóm (ô cha mẹ / trùng sinh giữ đúng như cũ) — chỉ gửi mỗi nhóm ô chính thì máy chủ nhận nhưng game không xoá (thử 5/12 14:15)
+      const s = await mut({ own: ['', '', '', ''], parent: par0, elder: eld0 }, 'xoá 4 ô chính');
       if (!s.ok) { await entRec(env, sid, null); return fail({ step: 'clear', message: 'Máy chủ không nhận xoá ô chính: ' + s.message + ' Chưa có gì thay đổi.' }, 502); }
     }
     return [{ ok: true, op, from: e }, 200];
@@ -685,7 +686,7 @@ async function entomb(env, pl, b) {
   if (op === 'move') {
     const par1 = rec.own0.slice(), eld1 = rec.par0.concat(rec.eld0.slice(0, 4));
     if (par1.some(Boolean) || eld1.some(Boolean)) {
-      const s = await mut({ parent: par1, elder: eld1 }, 'dồn xuống ô đời trước');
+      const s = await mut({ own: ['', '', '', ''], parent: par1, elder: eld1 }, 'dồn xuống ô đời trước');
       if (!s.ok) return [{ ok: false, step: 'move', message: 'Máy chủ không nhận dồn đột biến: ' + s.message }, 502];
     }
     rec.phase = 'move'; await entRec(env, sid, rec);
@@ -693,7 +694,7 @@ async function entomb(env, pl, b) {
   }
   if (op === 'restore') {
     // xoá ô cha mẹ / trùng sinh trước (tránh trùng tên), rồi ghi lại đúng như cũ
-    if (rec.phase === 'move') { await mut({ parent: ['', '', '', ''], elder: ['', '', '', '', '', '', '', ''] }, 'trả lại (xoá ô đời trước)'); await sleep(4000); }
+    if (rec.phase === 'move') { await mut({ own: ['', '', '', ''], parent: ['', '', '', ''], elder: ['', '', '', '', '', '', '', ''] }, 'trả lại (xoá ô đời trước)'); await sleep(4000); }
     const s = await mut({ own: rec.own0, parent: rec.par0, elder: rec.eld0 }, 'trả lại đột biến như cũ');
     if (s.ok) await entRec(env, sid, null);
     last.delete('ent:' + sid);
