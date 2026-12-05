@@ -1438,8 +1438,7 @@ async function payNew(env, b) {
   const i = Math.max(0, Math.min(C.pkgs.length - 1, Math.floor(Number(b.pkg) || 0))), pk = C.pkgs[i];
   let curE = 0;
   if (b.cur) { const pl = await verifyCode(b.cur, env); if (pl && String(pl.s) === sid) { if (Number(pl.e) === 0) return [{ ok: false, code: 'forever', message: 'Tài khoản này đang được dùng vĩnh viễn — không cần mua.' }, 409]; curE = Number(pl.e) || 0; } }
-  const wait = throttle('paynew:' + sid, 8e3);
-  if (wait) return [{ ok: false, code: 'too_soon', retry_in: wait, message: 'Thử lại sau ' + wait + ' giây.' }, 429];
+  // 5/12: bỏ chờ 8 giây giữa 2 lần tạo đơn (chủ server yêu cầu) — vẫn còn giới hạn 90 yêu cầu/phút mỗi IP
   const rnd = new Uint32Array(1); crypto.getRandomValues(rnd);
   const code = 'VNUT' + String(10000000 + (rnd[0] % 90000000));
   const name = String(b.name || '').replace(/[\x00-\x1f<>]/g, '').slice(0, 32);
@@ -1480,6 +1479,7 @@ async function payStatus(env, b) {
   const o = await env.KV.get('ord:' + code, 'json');
   if (!o) return [{ ok: false, code: 'gone', message: 'Không còn đơn này (quá 7 ngày).' }, 404];
   if (o.kind === 'mem') return memStatusOf(env, o, code);
+  if (o.kind === 'ultra') return ultraStatusOf(env, o, code);
   if (o.st === 'paid' && !o.lic) { // đã nhận tiền nhưng lúc đó chưa cấp được mã → cấp lại
     try { o.lic = await shopIssue(env, o.sid, o.name, o.e); delete o.err; await env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 30 * 86400 }); await env.KV.put('licc:' + o.sid, o.lic); } catch (e) { o.err = String(e && e.message || e); }
   }
@@ -1516,6 +1516,7 @@ async function paySepay(env, req) {
   o.paid = (o.paid || 0) + amt; o.tx = (o.tx || []).concat(txid).slice(-5);
   if (o.paid < o.vnd) { o.st = 'short'; await env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 30 * 86400 }); await payLog(env, { k: 'short', tx: txid, amt, code, sid: o.sid, need: o.vnd }); return R({ success: true }); }
   if (o.kind === 'mem') { await memPaid(env, o, code, txid, amt); return R({ success: true }); }
+  if (o.kind === 'ultra') { await ultraPaid(env, o, code, txid, amt); return R({ success: true }); }
   const now = Math.floor(Date.now() / 1000);
   const lastE = Number((await env.KV.get('lice:' + o.sid)) || 0) || 0;
   const base = Math.max(now, Number(o.curE) || 0, lastE);
@@ -1534,10 +1535,36 @@ const MEM_GUILD = '1550346707252936728';
 const MEM_DEF = [
   { k: 'g2', name: 'Gói Mở Rộng Garage 2', vnd: 99000, days: 15, role: '1572474229486780546', perks: ['+2 chỗ gara (tổng 5 chỗ)'] },
   { k: 'g7', name: 'Gói Mở Rộng Garage 7', vnd: 299000, days: 30, role: '1572474378359279627', perks: ['+7 chỗ gara (tổng 10 chỗ)'] },
+  { k: 'g17', name: 'Gói Mở Rộng Garage 17', vnd: 499000, days: 30, role: '', rname: /garage\s*17/i, perks: ['+17 chỗ gara (tổng 20 chỗ)'] }, // vai trò tìm theo tên "Gói Garage 17"
   { k: 'skin', name: 'Skin Nâng Cao', vnd: 299000, days: 30, role: '1572474835345481850', perks: ['Mở khoá skin nâng cao'] },
   { k: 'bp', name: 'Battle Pass Premium', vnd: 500000, days: 30, role: '1572474748737159270', perks: ['Mở hàng thưởng Premium của Battle Pass'] },
   { k: 'vip', name: 'Gói Cao Cấp + Battle Pass', vnd: 999000, days: 30, role: '1572475523026653304', perks: ['Battle Pass Premium', 'Thêm chỗ gara', 'Skin nâng cao', '+20% điểm kiếm được'] }
 ];
+// ===== 6/12: NẠP ULTRA — 1.000đ = 1 ULTRA (điểm Synstack 'points'), gói lớn có thưởng; tiền về Trạm tự cộng điểm vào ví theo Steam ID (không cần Discord)
+const ULTRA_DEF = [
+  { k: 'u20', name: 'Gói Nhỏ', vnd: 20000, pts: 20, bonus: 0 },
+  { k: 'u50', name: 'Gói Vừa', vnd: 50000, pts: 50, bonus: 0 },
+  { k: 'u100', name: 'Gói Lớn', vnd: 100000, pts: 110, bonus: 10 },
+  { k: 'u200', name: 'Gói Khủng', vnd: 200000, pts: 230, bonus: 15 },
+  { k: 'u500', name: 'Gói Siêu Khủng', vnd: 500000, pts: 600, bonus: 20 }
+];
+async function ultraGive(env, o, code) {
+  if (o.given) return true;
+  let r = null; try { r = await api(env, 'POST', '/actions/economy.points_give', { steam_id: o.sid, amount: o.pts, currency: 'points', reason: 'VNUT · nạp ' + o.pts + ' ULTRA · đơn ' + code }); } catch (e) { o.err = 'Chưa cộng được ULTRA (' + String(e && e.message || e).slice(0, 60) + ')'; return false; }
+  if (r && r.status < 300) { o.given = Date.now(); delete o.err; return true; }
+  o.err = 'Chưa cộng được ULTRA (Synstack ' + (r && r.status) + ')'; return false;
+}
+async function ultraPaid(env, o, code, txid, amt) {
+  o.st = 'paid'; o.paidAt = Date.now();
+  await env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 30 * 86400 }); // lưu 'đã trả' trước khi cộng điểm
+  await ultraGive(env, o, code);
+  await env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 30 * 86400 });
+  await payLog(env, { k: 'ultra_paid', tx: txid, amt, code, sid: o.sid, name: o.name, pts: o.pts, err: o.err });
+}
+async function ultraStatusOf(env, o, code) {
+  if (o.st === 'paid' && !o.given) { await ultraGive(env, o, code); await env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 30 * 86400 }); }
+  return [{ ok: true, kind: 'ultra', order: code, st: o.st, vnd: o.vnd, paid: o.paid || 0, pkg: o.k, pname: o.pname, pts: o.pts, e: null, err: o.err || undefined }, 200];
+}
 function memCfg(env) {
   let pkgs = MEM_DEF;
   try { if (env.MEM_PKGS) { const a = JSON.parse(env.MEM_PKGS); if (Array.isArray(a) && a.length) pkgs = a.filter((p) => p && p.k && p.role && Number(p.vnd) >= 1000 && Number(p.days) > 0); } } catch (e) {}
@@ -1548,6 +1575,14 @@ async function dc(env, method, path) {
   const r = await fetch('https://discord.com/api/v10' + path, { method, headers: { Authorization: 'Bot ' + env.DISCORD_BOT_TOKEN, 'X-Audit-Log-Reason': 'VNUT Tram goi thanh vien' } });
   let j = null; if (r.status !== 204) { try { j = await r.json(); } catch (e) {} }
   return { st: r.status, ok: r.status >= 200 && r.status < 300, j };
+}
+// gói chưa ghi sẵn id vai trò (rname) → tìm vai trò theo tên trong server Discord, nhớ 10 phút
+let memRolesAt = 0;
+async function memRoles(env, M) {
+  const need = M.pkgs.filter((p) => !p.role && p.rname); if (!need.length || !env.DISCORD_BOT_TOKEN || Date.now() - memRolesAt < 600e3) return;
+  memRolesAt = Date.now();
+  const r = await dc(env, 'GET', '/guilds/' + M.guild + '/roles'); if (!r.ok) { memRolesAt = 0; return; }
+  for (const p of need) { const x = (r.j || []).find((y) => p.rname.test(String(y.name || ''))); if (x) p.role = x.id; }
 }
 async function memRole(env, uid, rid, add) { const M = memCfg(env); return dc(env, add ? 'PUT' : 'DELETE', '/guilds/' + M.guild + '/members/' + uid + '/roles/' + rid); }
 async function memListGet(env) { try { return (await env.KV.get('memlist', 'json')) || []; } catch (e) { return []; } }
@@ -1565,22 +1600,32 @@ async function memSweep(env) {
   if (ch) await env.KV.put('memlist', JSON.stringify(L.filter((m) => !m.off || now - m.off < 30 * 86400)));
 }
 async function memInfo(env, b) {
-  const M = memCfg(env), sid = String(b.sid || ''), now = Math.floor(Date.now() / 1000);
+  const M = memCfg(env), sid = String(b.sid || ''), now = Math.floor(Date.now() / 1000); await memRoles(env, M);
   const mine = /^7656119\d{10}$/.test(sid) ? (await memListGet(env)).filter((m) => m.sid === sid && m.e > now).map((m) => ({ k: m.k, e: m.e })) : [];
-  return [{ ok: true, ready: M.ready, pkgs: M.pkgs.map((p) => ({ k: p.k, name: p.name, vnd: p.vnd, days: p.days, perks: p.perks || [] })), mine }, 200];
+  return [{ ok: true, ready: M.ready, pkgs: M.pkgs.map((p) => ({ k: p.k, name: p.name, vnd: p.vnd, days: p.days, perks: p.perks || [], on: !!p.role })), ultra: M.C.ready && env.SQM_KEY ? ULTRA_DEF : [], mine }, 200];
 }
 async function memNew(env, b) {
   const M = memCfg(env);
   if (!M.ready) return [{ ok: false, code: 'off', message: 'Chủ server chưa mở bán gói thành viên.' }, 503];
   const sid = String(b.sid || ''), uid = String(b.discord || '');
   if (!/^7656119\d{10}$/.test(sid)) return [{ ok: false, message: 'Steam ID không hợp lệ.' }, 400];
+  const up = ULTRA_DEF.find((p) => p.k === String(b.pkg || ''));
+  if (up) { // nạp ULTRA: không cần Discord
+    if (!M.C.ready || !env.SQM_KEY) return [{ ok: false, code: 'off', message: 'Chủ server chưa mở nạp ULTRA.' }, 503];
+    const S0 = await getSec(env); if (S0.ban.includes(sid)) return [{ ok: false, code: 'banned', message: 'Steam ID này đã bị chủ server khoá.' }, 403];
+    const rn = new Uint32Array(1); crypto.getRandomValues(rn);
+    const code = 'VNUT' + String(10000000 + (rn[0] % 90000000)), name = String(b.name || '').replace(/[\x00-\x1f<>]/g, '').slice(0, 32);
+    await env.KV.put('ord:' + code, JSON.stringify({ kind: 'ultra', code, sid, name, k: up.k, pname: up.name, pts: up.pts, vnd: up.vnd, at: Date.now(), st: 'pending', paid: 0 }), { expirationTtl: 7 * 86400 });
+    const des = 'TIENSINHHOAT2027 ' + code.slice(4);
+    return [{ ok: true, order: code, vnd: up.vnd, pts: up.pts, pkg: up.k, pname: up.name, bank: M.C.bank, acc: M.C.acc, holder: M.C.name, des, qr: payQr(M.C, up.vnd, des), ttl: 7 * 86400 }, 200];
+  }
   if (!/^\d{15,21}$/.test(uid)) return [{ ok: false, code: 'no_discord', message: 'Tài khoản chưa liên kết Discord trên vietnamultra.com — liên kết trước rồi mua.' }, 400];
   const S = await getSec(env);
   if (S.ban.includes(sid)) return [{ ok: false, code: 'banned', message: 'Steam ID này đã bị chủ server khoá.' }, 403];
   const pk = M.pkgs.find((p) => p.k === String(b.pkg || ''));
   if (!pk) return [{ ok: false, message: 'Không có gói này.' }, 400];
-  const wait = throttle('memnew:' + sid, 8e3);
-  if (wait) return [{ ok: false, code: 'too_soon', retry_in: wait, message: 'Thử lại sau ' + wait + ' giây.' }, 429];
+  await memRoles(env, M); if (!pk.role) return [{ ok: false, code: 'soon', message: 'Gói này sắp mở bán — chủ server đang cài đặt.' }, 409];
+  // 5/12: bỏ chờ 8 giây giữa 2 lần tạo đơn (chủ server yêu cầu) — vẫn còn giới hạn 90 yêu cầu/phút mỗi IP
   const mem = await dc(env, 'GET', '/guilds/' + M.guild + '/members/' + uid);
   if (mem.st === 404) return [{ ok: false, code: 'not_in_guild', message: 'Tài khoản Discord của bạn chưa vào server Discord Viet Nam Ultra — vào server trước rồi mua.' }, 409];
   if (!mem.ok) return [{ ok: false, code: 'bot', message: 'Trạm chưa kết nối được bot Discord (lỗi ' + mem.st + ') — báo chủ server.' }, 503];
@@ -1614,8 +1659,9 @@ async function memStatusOf(env, o, code) {
 }
 // chủ server kiểm bot: vào server chưa, vai trò bot có nằm trên các vai trò gói không
 async function memCheck(env) {
-  const M = memCfg(env);
+  const M = memCfg(env); memRolesAt = 0;
   if (!env.DISCORD_BOT_TOKEN) return [{ ok: false, message: 'Chưa có DISCORD_BOT_TOKEN.' }, 200];
+  await memRoles(env, M);
   const me = await dc(env, 'GET', '/users/@me'); if (!me.ok) return [{ ok: false, message: 'Token bot sai (' + me.st + ').' }, 200];
   const roles = await dc(env, 'GET', '/guilds/' + M.guild + '/roles'); if (!roles.ok) return [{ ok: false, message: 'Bot chưa vào server (' + roles.st + ').' }, 200];
   const bm = await dc(env, 'GET', '/guilds/' + M.guild + '/members/' + me.j.id);
