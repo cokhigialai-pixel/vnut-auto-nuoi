@@ -595,9 +595,17 @@ async function dinoRaw(env, sid) {
   if (r.status >= 300 || !r.data) return null;
   return (r.data.data && typeof r.data.data === 'object' && !Array.isArray(r.data.data)) ? r.data.data : r.data;
 }
-function entOf(d) {
-  for (const k of ['entomb', 'entombs', 'elder_stacks', 'entomb_stacks', 'elder']) { const v = d && d[k]; if (typeof v === 'number' && isFinite(v)) return v; if (typeof v === 'string' && v.trim() !== '' && isFinite(Number(v))) return Number(v); }
-  return null;
+function entOf(d) { // số lần trùng sinh hiện tại: tìm trong dữ liệu khủng long (kể cả lồng nhau) các khoá entomb / elder_stacks / entomb_stacks
+  let found = null;
+  const num = (v) => (typeof v === 'number' && isFinite(v)) ? v : (typeof v === 'string' && v.trim() !== '' && isFinite(Number(v)) ? Number(v) : null);
+  (function walk(o, depth) {
+    if (found != null || !o || typeof o !== 'object' || depth > 3) return;
+    for (const k of Object.keys(o)) {
+      if (/^(entomb|entombs|entomb_stacks|entomb_count|elder_stacks|stacks)$/i.test(k)) { const v = num(o[k]); if (v != null) { found = v; entOf.key = k; return; } }
+    }
+    for (const k of Object.keys(o)) if (o[k] && typeof o[k] === 'object') walk(o[k], depth + 1);
+  })(d, 0);
+  return found;
 }
 async function entSet(env, sid, n) {
   let order = ENT_TRY.map((x, i) => i);
@@ -628,14 +636,20 @@ async function entomb(env, pl, b) {
   if (!isFinite(g)) { try { const R = await rconLive(env, sid); if (R && isFinite(Number(R.growth))) g = pctOf(R.growth); } catch (e) {} } // web không có % → đọc qua RCON như liveDino
   if (!isFinite(g)) return fail({ message: 'Không đọc được % trưởng thành.' }, 502);
   if (g < 99.5) return fail({ code: 'not_elder', growth: g, message: 'Phải lớn đủ 100% (Elder) mới trùng sinh được — đang ' + Math.floor(g) + '%.' }, 409);
-  let e = entOf(d); if (e == null && isFinite(Number(b.cur))) e = Number(b.cur);
-  if (e == null) return fail({ message: 'Không đọc được đời hiện tại.' }, 502);
+  // 7.9.186c: đời phải đọc từ máy chủ — đời app đoán có thể sai (lần trước gửi F0 → F1 trong khi con đã ở F1 → game không làm gì mà vẫn báo xong)
+  entOf.key = ''; let e = entOf(d), src = e != null ? 'server:' + entOf.key : '';
+  if (e == null && isFinite(Number(b.cur)) && b.curSure === true) { e = Number(b.cur); src = 'app'; }
+  if (e == null) return fail({ code: 'no_entomb', keys: Object.keys(d).slice(0, 60), message: 'Máy chủ không cho biết đời hiện tại của khủng long — chưa trùng sinh.' }, 502);
   if (e >= ENT_MAX) return fail({ code: 'max', message: 'Đã ở đời F' + ENT_MAX + ' — tối đa.' }, 409);
   // 7.9.186b: 'dino.entomb' của máy chủ là TRÙNG SINH THẬT của game (tự về con non, tự dồn đột biến xuống ô đời trước).
   // Bản trước tự dồn + xoá 4 ô chính TRƯỚC khi gọi → game trùng sinh con đã trống ô → mất đột biến. Giờ chỉ gọi lệnh của game.
   const s = await entSet(env, sid, e + 1);
   if (!s.ok) return fail({ step: 'entomb', tried: s.tried, message: 'Máy chủ không nhận lệnh trùng sinh — chưa có gì thay đổi.' }, 502);
-  return [{ ok: true, from: e, to: e + 1, act: s.act }, 200];
+  // kiểm lại: đời có tăng không (máy chủ báo xong nhưng game không làm gì → báo lỗi thật)
+  await sleep(1500);
+  const d2 = await dinoRaw(env, sid); entOf.key = ''; const e2 = d2 ? entOf(d2) : null;
+  if (e2 != null && e2 <= e) return fail({ step: 'verify', src, from: e, now: e2, message: 'Máy chủ báo xong nhưng đời vẫn là F' + e2 + ' — trùng sinh chưa xảy ra.' }, 502);
+  return [{ ok: true, from: e, to: e + 1, now: e2, src, act: s.act }, 200];
 }
 // tìm toạ độ { x, y, z } trong dữ liệu trả về (khác nhau tuỳ bản API): { x, y } / { position: {...} } / [x, y, z]
 function findPos(o, depth) {
