@@ -1,8 +1,8 @@
 {
-  "notes": "VNUT Auto Nuôi 7.9.191 · Chuyển khoản mua quyền dùng thành công: app hiện bảng thông báo lớn \"CHUYỂN KHOẢN THÀNH CÔNG\" kèm số tiền đã nhận, gói và hạn dùng, có giọng đọc chúc mừng (tắt theo nút Giọng nói). · Khung chưa kích hoạt làm mới: tiêu đề \"MỞ KHOÁ TỰ ĐỘNG NUÔI\", nút Mua quyền dùng vàng nổi bật kèm giá mỗi ngày, Dùng thử nằm cạnh bên, phần nhập mã kích hoạt ở dưới. · Bảng mua đổi sang tông vàng, gói đang chọn sáng rõ hơn. · Màn hình thấp (vd 1366x768): ẩn dòng chú thích trong ô Tự động nuôi để chữ không đè nhau, rê chuột lên ô để xem chú thích.",
-  "sha256": "f0fd8cb3390dd2cc27c3f1da993b94f37506be616a74be5cfea83e6140da032d",
-  "sig": "QlMZQinwX6ylJ8PtIIakZ1vbQotVw60ZGV57RadqHSFge0w38yI8YacR1P8V8HfpBtmaw0cFDlI71FFgyrTVCg",
-  "size": 2681048,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.191.zip",
-  "version": "7.9.191"
+  "notes": "VNUT Auto Nuôi 7.9.192 · Thêm tab GÓI THÀNH VIÊN ULTRA ở cột trái (nằm trên tab TỰ ĐỘNG NUÔI): mua Tự Động Nuôi, Gói Mở Rộng Garage 2 / 7 / 17, Skin Nâng Cao, Battle Pass Premium, Gói Cao Cấp + Battle Pass bằng chuyển khoản quét QR, tiền về là tự nhận quyền lợi; mua thêm thì cộng dồn hạn. · Mỗi gói ghi rõ quyền lợi (số chỗ gara, thời hạn, Battle Pass, skin...), gói Cao Cấp hiện số tiền tiết kiệm so với mua lẻ. · Thêm mục NẠP ULTRA trong GÓI THÀNH VIÊN ULTRA: 1.000đ = 1 ULTRA, 5 gói 20.000đ–500.000đ, gói lớn tặng thêm đến 20%. Quét QR, tiền về là điểm vào ví ngay, không cần Discord. · Bảng thanh toán làm lại: mã QR lớn có khung vàng, số tiền nổi bật, ghi rõ quyền lợi sẽ nhận; bấm đổi gói liên tục không còn báo \"Thử lại sau N giây\". · Chưa liên kết Discord thì bấm LIÊN KẾT DISCORD ngay trong app, xong tự quay lại tab GÓI THÀNH VIÊN ULTRA để mua. Chưa vào server Discord thì có nút VÀO SERVER DISCORD. · Tab TỰ ĐỘNG NUÔI ở cột trái nổi bật hơn: nền và chữ xanh lá, phát sáng nhẹ; khi đang mở thì phủ xanh kín. · Bấm TAB mở app không còn làm game bật luôn bảng TAB của game khi máy đang nặng (game ngốn CPU).",
+  "sha256": "b7a69539433778b174273d8df90bb57e63778436c079fea77b4db0393e52c551",
+  "sig": "R3-HSu7ZuOYjKklW8kDKmg-cCsLZpL0C06M-icEYZ7-ErG-L5kHxKa72YPQGx2lwP4_C9QjLez6NNaubpIVICQ",
+  "size": 2695819,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.192.zip",
+  "version": "7.9.192"
 }
