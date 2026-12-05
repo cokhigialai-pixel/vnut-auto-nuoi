@@ -626,7 +626,9 @@ async function entomb(env, pl, b) {
   const fail = (o, st) => { last.delete('ent:' + sid); return [Object.assign({ ok: false }, o), st]; };
   const d = await dinoRaw(env, sid);
   if (!d) return fail({ code: 'no_dino', message: 'Không thấy khủng long trên đảo — vào game trước.' }, 404);
-  const g = pctOf(d.growth_percent != null ? d.growth_percent : d.growth), m = mutGroups(d.mutations);
+  let g = pctOf(d.growth_percent != null ? d.growth_percent : (d.growth_pct != null ? d.growth_pct : d.growth));
+  const m = mutGroups(d.mutations);
+  if (!isFinite(g)) { try { const R = await rconLive(env, sid); if (R && isFinite(Number(R.growth))) g = pctOf(R.growth); } catch (e) {} } // web không có % → đọc qua RCON như liveDino
   if (!isFinite(g)) return fail({ message: 'Không đọc được % trưởng thành.' }, 502);
   if (g < 99.5) return fail({ code: 'not_elder', growth: g, message: 'Phải lớn đủ 100% (Elder) mới trùng sinh được — đang ' + Math.floor(g) + '%.' }, 409);
   if (!m || !m.full) return fail({ message: 'Máy chủ không cho biết đủ các ô đột biến — chưa trùng sinh được.' }, 502);
