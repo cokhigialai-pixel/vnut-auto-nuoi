@@ -1506,7 +1506,8 @@ async function paySepay(env, req) {
   const amt = Math.floor(Number(d.transferAmount) || 0);
   const pick = (s) => { const m = String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ' ').match(/VNUT\s?(\d{8})/); return m ? 'VNUT' + m[1] : ''; };
   const code = pick(d.code) || pick(d.content) || pick(d.description);
-  if (C.acc && d.accountNumber && String(d.accountNumber).replace(/\s+/g, '') !== C.acc) { await payLog(env, { k: 'other_acc', tx: txid, amt, code }); return R({ success: true }); }
+  const accs = [d.accountNumber, d.subAccount].filter(Boolean).map((x) => String(x).replace(/\s+/g, '').toUpperCase()); // BIDV qua SePay: tiền vào tài khoản ảo (subAccount, vd 96247TUNGLAM)
+  if (C.acc && accs.length && !accs.includes(C.acc.toUpperCase())) { await payLog(env, { k: 'other_acc', tx: txid, amt, code }); return R({ success: true }); }
   if (!code) { await payLog(env, { k: 'no_code', tx: txid, amt, content: String(d.content || '').slice(0, 120) }); return R({ success: true }); }
   const o = await env.KV.get('ord:' + code, 'json');
   if (!o) { await payLog(env, { k: 'no_order', tx: txid, amt, code }); return R({ success: true }); }
