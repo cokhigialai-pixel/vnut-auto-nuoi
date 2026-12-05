@@ -1504,7 +1504,7 @@ async function paySepay(env, req) {
   const txid = String(d.id || d.referenceCode || '');
   if (txid) { if (await env.KV.get('tx:' + txid)) return R({ success: true, dup: true }); await env.KV.put('tx:' + txid, '1', { expirationTtl: 60 * 86400 }); }
   const amt = Math.floor(Number(d.transferAmount) || 0);
-  const pick = (s) => { const m = String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ' ').match(/VNUT\s?(\d{8})/); return m ? 'VNUT' + m[1] : ''; };
+  const pick = (s) => { const m = String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ' ').match(/(?:VNUT|TIENSINHHOAT2027)\s?(\d{8})/); return m ? 'VNUT' + m[1] : ''; }; // 5/12: nội dung CK hiện cho người chơi là TIENSINHHOAT2027 + 8 số của mã đơn
   const code = pick(d.code) || pick(d.content) || pick(d.description);
   const accs = [d.accountNumber, d.subAccount].filter(Boolean).map((x) => String(x).replace(/\s+/g, '').toUpperCase()); // BIDV qua SePay: tiền vào tài khoản ảo (subAccount, vd 96247TUNGLAM)
   if (C.acc && accs.length && !accs.includes(C.acc.toUpperCase())) { await payLog(env, { k: 'other_acc', tx: txid, amt, code }); return R({ success: true }); }
