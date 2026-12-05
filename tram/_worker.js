@@ -1548,10 +1548,27 @@ const ULTRA_DEF = [
   { k: 'u200', name: 'Gói Khủng', vnd: 200000, pts: 230, bonus: 15 },
   { k: 'u500', name: 'Gói Siêu Khủng', vnd: 500000, pts: 600, bonus: 20 }
 ];
+// 6/12: tự kiểm mỗi giờ xem khoá API đã được Synstack cho cộng/trừ điểm chưa (gửi lệnh cộng 0 điểm: không đổi ví).
+// 403 = chưa có quyền; còn lại (vd 400 vì số điểm 0, hoặc 2xx) = đã qua bước quyền → tự mở bán nạp ULTRA.
+async function ultraOn(env) {
+  if (String(env.ULTRA_ON || '') === '0') return false;
+  if (String(env.ULTRA_ON || '') === '1') return true;
+  try { return env.KV && (await env.KV.get('ultra_ok')) === '1'; } catch (e) { return false; }
+}
+async function ultraProbe(env) {
+  if (!env.KV || !env.SQM_KEY) return;
+  const at = Number(await env.KV.get('ultra_probe_at')) || 0; if (Date.now() - at < 3600e3) return;
+  await env.KV.put('ultra_probe_at', String(Date.now()));
+  let r = null; try { r = await api(env, 'POST', '/actions/economy.points_give', { steam_id: OWNER_SID_PROBE, amount: 0, reason: 'VNUT Trạm · kiểm quyền cộng điểm (0 điểm)' }); } catch (e) { return; }
+  const ok = !!r && r.status !== 403 && r.status !== 401 && r.status < 500, was = (await env.KV.get('ultra_ok')) === '1';
+  await env.KV.put('ultra_ok', ok ? '1' : '0');
+  if (ok && !was) { await env.KV.put('ultra_ok_at', String(Date.now())); await payLog(env, { k: 'ultra_auto_on', st: r.status }); }
+}
+const OWNER_SID_PROBE = '76561198878363504';
 async function ultraGive(env, o, code) {
   if (o.given && o.gv === 2) return true; // gv 2: cộng vào ví Ultra chính (không ghi currency), đã chờ game xác nhận
   let r = null; try { r = await api(env, 'POST', '/actions/economy.points_give', { steam_id: o.sid, amount: o.pts, reason: 'VNUT · nạp ' + o.pts + ' ULTRA · đơn ' + code }); } catch (e) { o.err = 'Chưa cộng được ULTRA (' + String(e && e.message || e).slice(0, 60) + ')'; return false; }
-  if (!r || r.status >= 300) { o.err = 'Chưa cộng được ULTRA (' + errMsg(r || { status: 0 }) + ')'; return false; }
+  if (!r || r.status >= 300) { o.err = 'Chưa cộng được ULTRA (' + errMsg(r || { status: 0 }) + ')'; if (r && r.status === 403 && env.KV) await env.KV.put('ultra_ok', '0'); return false; }
   const aid = r.data && (r.data.id || (r.data.data && r.data.data.id)), res = await actionResult(env, aid);
   if (res.startsWith('fail')) { o.err = 'Chưa cộng được ULTRA (' + res.slice(5) + ')'; return false; }
   o.given = Date.now(); o.gv = 2; o.aid = aid || null; o.ares = res; delete o.err; return true;
@@ -1560,12 +1577,17 @@ async function ultraGive(env, o, code) {
 let ultraSweptAt = 0;
 async function ultraSweep(env) {
   if (!env.KV || !env.SQM_KEY || Date.now() - ultraSweptAt < 60e3) return;
+  if (!(await ultraOn(env))) return;
   ultraSweptAt = Date.now();
+  const okAt = Number(await env.KV.get('ultra_ok_at')) || 0;
   let cur; for (let n = 0; n < 5; n++) {
     const L = await env.KV.list({ prefix: 'ord:', cursor: cur });
     for (const k of L.keys) {
-      const o = await env.KV.get(k.name, 'json'); if (!o || o.kind !== 'ultra' || o.st !== 'paid' || (o.given && o.gv === 2) || (o.tries || 0) >= 5) continue;
-      o.tries = (o.tries || 0) + 1; const ok = await ultraGive(env, o, k.name.slice(4));
+      const o = await env.KV.get(k.name, 'json'); if (!o || o.kind !== 'ultra' || o.st !== 'paid' || (o.given && o.gv === 2)) continue;
+      const fresh = okAt && (o.lt || 0) < okAt; // lần thử trước xảy ra trước khi được mở quyền → cho thử lại từ đầu
+      if ((o.tries || 0) >= 5 && !fresh) continue;
+      if (fresh) o.tries = 0;
+      o.tries = (o.tries || 0) + 1; o.lt = Date.now(); const ok = await ultraGive(env, o, k.name.slice(4));
       await env.KV.put(k.name, JSON.stringify(o), { expirationTtl: 30 * 86400 });
       await payLog(env, { k: ok ? 'ultra_regive' : 'ultra_regive_fail', code: k.name.slice(4), sid: o.sid, pts: o.pts, err: o.err });
     }
@@ -1620,7 +1642,7 @@ async function memSweep(env) {
 async function memInfo(env, b) {
   const M = memCfg(env), sid = String(b.sid || ''), now = Math.floor(Date.now() / 1000); await memRoles(env, M);
   const mine = /^7656119\d{10}$/.test(sid) ? (await memListGet(env)).filter((m) => m.sid === sid && m.e > now).map((m) => ({ k: m.k, e: m.e })) : [];
-  return [{ ok: true, ready: M.ready, pkgs: M.pkgs.map((p) => ({ k: p.k, name: p.name, vnd: p.vnd, days: p.days, perks: p.perks || [], on: !!p.role })), ultra: M.C.ready && env.SQM_KEY && String(env.ULTRA_ON || '') === '1' ? ULTRA_DEF : [], mine }, 200];
+  return [{ ok: true, ready: M.ready, pkgs: M.pkgs.map((p) => ({ k: p.k, name: p.name, vnd: p.vnd, days: p.days, perks: p.perks || [], on: !!p.role })), ultra: M.C.ready && env.SQM_KEY && (await ultraOn(env)) ? ULTRA_DEF : [], mine }, 200];
 }
 async function memNew(env, b) {
   const M = memCfg(env);
@@ -1629,7 +1651,7 @@ async function memNew(env, b) {
   if (!/^7656119\d{10}$/.test(sid)) return [{ ok: false, message: 'Steam ID không hợp lệ.' }, 400];
   const up = ULTRA_DEF.find((p) => p.k === String(b.pkg || ''));
   if (up) { // nạp ULTRA: không cần Discord
-    if (!M.C.ready || !env.SQM_KEY || String(env.ULTRA_ON || '') !== '1') return [{ ok: false, code: 'off', message: 'Nạp ULTRA đang tạm đóng.' }, 503]; // 6/12: Synstack từ chối API cộng điểm (403) → đóng nạp cho tới khi bật ULTRA_ON=1
+    if (!M.C.ready || !env.SQM_KEY || !(await ultraOn(env))) return [{ ok: false, code: 'off', message: 'Nạp ULTRA đang tạm đóng.' }, 503]; // 6/12: Synstack từ chối API cộng điểm (403) → đóng nạp cho tới khi bật ULTRA_ON=1
     const S0 = await getSec(env); if (S0.ban.includes(sid)) return [{ ok: false, code: 'banned', message: 'Steam ID này đã bị chủ server khoá.' }, 403];
     const rn = new Uint32Array(1); crypto.getRandomValues(rn);
     const code = 'VNUT' + String(10000000 + (rn[0] % 90000000)), name = String(b.name || '').replace(/[\x00-\x1f<>]/g, '').slice(0, 32);
@@ -1703,13 +1725,13 @@ export default {
       if (ipLimited(req.headers.get('CF-Connecting-IP') || 'x')) return out({ ok: false, code: 'rate', message: 'Gửi quá nhanh — thử lại sau 1 phút.' }, 429, origin);
       let mb = {}; try { mb = await req.json(); } catch (e) { return out({ ok: false, message: 'Sai dữ liệu.' }, 400, origin); }
       if (!mb || typeof mb !== 'object' || Array.isArray(mb)) return out({ ok: false, message: 'Sai dữ liệu.' }, 400, origin);
-      try { if (ctx && ctx.waitUntil) ctx.waitUntil(memSweep(env).then(() => ultraSweep(env))); } catch (e) {}
+      try { if (ctx && ctx.waitUntil) ctx.waitUntil(memSweep(env).then(() => ultraProbe(env)).then(() => ultraSweep(env))); } catch (e) {}
       try { const [r, st] = url.pathname.endsWith('/new') ? await memNew(env, mb) : await memInfo(env, mb); return out(r, st, origin); } catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
     }
     if (req.method === 'POST' && /^\/v1\/pay\/(new|status|info|mine|trial)$/.test(url.pathname)) {
       if (!ALLOW_ORIGINS.includes(origin)) return out({ ok: false, code: 'bad_origin', message: 'Nguồn gửi không được phép.' }, 403, origin);
       if (ipLimited(req.headers.get('CF-Connecting-IP') || 'x')) return out({ ok: false, code: 'rate', message: 'Gửi quá nhanh — thử lại sau 1 phút.' }, 429, origin);
-      try { if (ctx && ctx.waitUntil) ctx.waitUntil(memSweep(env).then(() => ultraSweep(env))); } catch (e) {}
+      try { if (ctx && ctx.waitUntil) ctx.waitUntil(memSweep(env).then(() => ultraProbe(env)).then(() => ultraSweep(env))); } catch (e) {}
       let pb = {}; try { pb = await req.json(); } catch (e) { return out({ ok: false, message: 'Sai dữ liệu.' }, 400, origin); }
       if (!pb || typeof pb !== 'object' || Array.isArray(pb)) return out({ ok: false, message: 'Sai dữ liệu.' }, 400, origin);
       try {
