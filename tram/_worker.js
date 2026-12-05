@@ -13,7 +13,7 @@ import { connect } from 'cloudflare:sockets';
 //   POST /v1/tppt { code, a, b, z }                 → dịch chuyển tới toạ độ tự chọn (Copy Location), cùng phí / giới hạn với /v1/tp (TP_POINTS=off để tắt)
 //   POST /v1/care { code, what: stamina|heal }       → hồi thể lực / chữa lành (gãy xương)
 //   POST /v1/mutlive { code, own[4], parent[4], elder[8], wait } → điền đột biến vào ô trống của con đang chơi (null = giữ)
-//   POST /v1/entomb { code, fam }                  → TRÙNG SINH: cần 100%; dồn đột biến xuống ô đời trước (kiểm lại, lỗi thì trả về), đời +1 (tối đa F3), về 25%
+//   POST /v1/entomb { code, op, ... }              → TRÙNG SINH 3 bước (start / move / finish, lỗi thì restore): app kiểm trên web sau mỗi bước
 //   POST /v1/mut  { code, dino_id, species, growth, plan[] } → điền đột biến vào ô trống của con trong Kho
 //   POST /v1/pos  { code }                          → vị trí khủng long đang chơi (cần khoá API có quyền location:read) — app ghi lại chỗ cất kho
 //   POST /v1/del { code, dino_id }                 → xoá vĩnh viễn 1 con trong Kho của chính người chơi
@@ -624,81 +624,89 @@ async function entSet(env, sid, n) {
   }
   return { ok: false, tried };
 }
-// 7.9.186d: lệnh 'dino.entomb' của máy chủ CHỈ đổi con số đời (đã thử 5/12: con vẫn 100%, đột biến vẫn ở ô chính).
-// Trùng sinh thật làm từng bước như game: (1) dồn đột biến xuống ô đời trước trong MỘT lệnh (game cấm 1 đột biến ở 2 ô cùng lúc,
-// nên phải xoá ô chính cùng lúc ghi ô cha mẹ), (2) đọc lại tới khi đủ tên — thiếu thì trả đột biến về như cũ và dừng,
-// (3) đời +1, (4) về 25%.
+// 7.9.188: TRÙNG SINH 3 bước do app điều khiển. Máy chủ game (/dino) KHÔNG trả ô đột biến / % / đời (chỉ in_game, online...),
+// nên Trạm không tự kiểm được → app đọc trang web (/api/live mutation_families) sau mỗi bước rồi mới gọi bước sau.
+//   op 'start'  : kiểm 100% (RCON), nhớ cách chia ô cũ, xoá 4 ô chính
+//   op 'move'   : ghi 4 đột biến cũ xuống ô cha mẹ, ô cha mẹ cũ xuống 4 ô trùng sinh đầu (game cấm 1 đột biến ở 2 ô → phải xoá trước)
+//   op 'finish' : đời +1 (dino.entomb chỉ đổi số đời), về 25%
+//   op 'restore': trả đột biến về như cũ (dùng bản Trạm đã nhớ, app không gửi lại được tên khác)
+// Lần trước gửi 1 lệnh (xoá ô chính + ghi ô cha mẹ cùng lúc) qua máy chủ → game từ chối ô cha mẹ vì trùng → mất hết đột biến.
+const entMem = new Map();
+async function entRec(env, sid, v) {
+  const k = 'ent2:' + sid;
+  if (v === undefined) { let r = entMem.get(k); if (!r && env.KV) { try { r = await env.KV.get(k, 'json'); } catch (e) {} } return r && Date.now() - r.at < 15 * 60e3 ? r : null; }
+  if (v) entMem.set(k, v); else entMem.delete(k);
+  if (env.KV) { try { if (v) await env.KV.put(k, JSON.stringify(v), { expirationTtl: 1200 }); else await env.KV.delete(k); } catch (e) {} }
+}
 async function entomb(env, pl, b) {
-  const sid = String(pl.s);
-  const wait = throttle('ent:' + sid, 60e3);
-  if (wait) return [{ ok: false, code: 'too_soon', retry_in: wait, message: 'Thử lại sau ' + wait + ' giây.' }, 429];
-  const fail = (o, st) => { last.delete('ent:' + sid); return [Object.assign({ ok: false }, o), st]; };
-  const d = await dinoRaw(env, sid);
-  if (!d) return fail({ code: 'no_dino', message: 'Không thấy khủng long trên đảo — vào game trước.' }, 404);
-  let g = pctOf(d.growth_percent != null ? d.growth_percent : (d.growth_pct != null ? d.growth_pct : d.growth));
-  const m = mutGroups(d.mutations);
-  if (!isFinite(g)) { try { const R = await rconLive(env, sid); if (R && isFinite(Number(R.growth))) g = pctOf(R.growth); } catch (e) {} }
-  if (!isFinite(g)) return fail({ message: 'Không đọc được % trưởng thành.' }, 502);
-  if (g < 99.5) return fail({ code: 'not_elder', growth: g, message: 'Phải lớn đủ 100% (Elder) mới trùng sinh được — đang ' + Math.floor(g) + '%.' }, 409);
-  entOf.key = ''; let e = entOf(d), src = e != null ? 'server:' + entOf.key : '';
-  if (e == null && isFinite(Number(b.cur)) && b.curSure === true) { e = Number(b.cur); src = 'app'; }
-  if (e == null) return fail({ code: 'no_entomb', message: 'Máy chủ không cho biết đời hiện tại của khủng long — chưa trùng sinh.' }, 502);
-  if (e >= ENT_MAX) return fail({ code: 'max', message: 'Đã ở đời F' + ENT_MAX + ' — tối đa.' }, 409);
-  // cách chia ô: máy chủ cho đủ ô thì dùng, không thì dùng cách chia app đọc trên web — phải khớp đúng danh sách tên của máy chủ
-  const nm = (x) => (x == null ? '' : String(typeof x === 'object' ? nameOf(x) : x).trim());
+  const sid = String(pl.s), op = String(b.op || '');
+  if (!op) return [{ ok: false, code: 'old_app', message: 'Bản app này trùng sinh chưa đúng — tắt app mở lại để tự cập nhật bản mới rồi thử lại.' }, 409];
+  const nm = (x) => (x == null ? '' : String(typeof x === 'object' ? (x.name || x.label || x.key || '') : x).trim());
   const fit = (a, n) => { const x = (Array.isArray(a) ? a : []).slice(0, n).map(nm); while (x.length < n) x.push(''); return x; };
-  const F = m && m.full ? m : (b.fam && typeof b.fam === 'object' ? b.fam : null);
-  if (!F) return fail({ code: 'no_slots', message: 'Chưa biết đột biến nằm ở ô nào — mở tab Đột biến chờ vài giây rồi thử lại.' }, 409);
-  const own0 = fit(F.own, 4), par0 = fit(F.parent, 4), eld0 = fit(F.elder, 8);
-  const key = (a) => a.filter(Boolean).map((x) => x.toLowerCase().replace(/[^a-z0-9]/g, '')).filter(Boolean).sort().join('|');
-  // danh sách tên của máy chủ: mutations có thể là mảng tên / mảng đối tượng / {own,parent,elder} / chỉ là SỐ LƯỢNG → thử thêm mutation_names, mutation_families
-  const nm2 = (x) => (x == null ? '' : String(typeof x === 'object' ? (x.name || x.label || x.key || x.id || '') : x).trim());
-  const grab = (dd) => { if (!dd) return null; const mm = mutGroups(dd.mutations);
-    if (mm && [].concat(mm.own || [], mm.parent || [], mm.elder || []).length) return [].concat(mm.own || [], mm.parent || [], mm.elder || []).map(nm2);
-    if (Array.isArray(dd.mutation_names)) return dd.mutation_names.map(nm2);
-    const f = dd.mutation_families; if (f && typeof f === 'object') return [].concat(f.own || [], f.parent || [], f.elder || []).map(nm2);
-    if (Array.isArray(dd.mutations)) return dd.mutations.map(nm2);
-    return null; };
-  const all0 = own0.concat(par0, eld0), flat = grab(d);
-  if (!flat || key(flat) !== key(all0)) return fail({ code: 'slots_mismatch', srv: flat, app: all0.filter(Boolean), keys: Object.keys(d).slice(0, 40), mtype: Array.isArray(d.mutations) ? 'array:' + d.mutations.length + ':' + typeof d.mutations[0] : typeof d.mutations, message: 'Danh sách đột biến trên app chưa khớp với game — đợi vài giây cho app cập nhật rồi thử lại. Chưa có gì thay đổi.' }, 409);
-  const own1 = ['', '', '', ''], par1 = own0.slice(), eld1 = par0.concat(eld0.slice(0, 4));
-  const lost = eld0.slice(4).filter(Boolean); // 4 ô trùng sinh cũ nhất bị đời mới đẩy ra (giống game)
-  const want = key(par1.concat(eld1));
-  const send = async (own, parent, elder, why) => {
-    let r = await api(env, 'POST', '/actions/dino.mutations', { steam_id: sid, own, parent, elder, reason: 'VNUT Auto Nuôi · trùng sinh · ' + why });
-    if (r.status >= 400) { // máy chủ không nhận '' ở ô cha mẹ / trùng sinh → ô trống gửi null (ô chính vẫn phải '' để xoá)
-      const nz = (a) => a.map((x) => x || null);
-      r = await api(env, 'POST', '/actions/dino.mutations', { steam_id: sid, own, parent: nz(parent), elder: nz(elder), reason: 'VNUT Auto Nuôi · trùng sinh · ' + why });
+  const okName = (x) => !x || /^[A-Za-z][A-Za-z '\-]{1,39}$/.test(x);
+  const mut = async (body, why) => {
+    let r = await api(env, 'POST', '/actions/dino.mutations', Object.assign({ steam_id: sid, reason: 'VNUT Auto Nuôi · trùng sinh · ' + why }, body));
+    if (r.status >= 400) { // máy chủ không nhận '' ở ô cha mẹ / trùng sinh → ô trống gửi null (giữ nguyên); ô chính cần xoá thì vẫn phải ''
+      const nz = (a) => (Array.isArray(a) ? a.map((x) => x || null) : a), b2 = Object.assign({}, body);
+      if (b2.parent) b2.parent = nz(b2.parent); if (b2.elder) b2.elder = nz(b2.elder);
+      if (JSON.stringify(b2) !== JSON.stringify(body)) r = await api(env, 'POST', '/actions/dino.mutations', Object.assign({ steam_id: sid, reason: 'VNUT Auto Nuôi · trùng sinh · ' + why }, b2));
     }
-    return r;
+    if (r.status >= 300) return { ok: false, message: errMsg(r) };
+    if ((await actWait(env, r)) === false) return { ok: false, message: 'Game từ chối.' };
+    return { ok: true };
   };
-  const settle = async (target, ms) => { // đọc lại tới khi game có đủ đúng bộ tên (game cài từng ô, mất khoảng 30–90 giây)
-    const t0 = Date.now(); let k = '';
-    while (Date.now() - t0 < ms) {
-      await sleep(5000);
-      const dd = await dinoRaw(env, sid), fl = grab(dd);
-      if (fl) { k = key(fl); if (k === target) return true; }
+  if (op === 'start') {
+    const wait = throttle('ent:' + sid, 30e3);
+    if (wait) return [{ ok: false, code: 'too_soon', retry_in: wait, message: 'Thử lại sau ' + wait + ' giây.' }, 429];
+    const fail = (o, st) => { last.delete('ent:' + sid); return [Object.assign({ ok: false }, o), st]; };
+    const old = await entRec(env, sid);
+    if (old && Date.now() - old.at < 6 * 60e3) return fail({ code: 'busy', message: 'Lần trùng sinh trước chưa xong — đợi vài phút rồi thử lại.' }, 409);
+    let g = NaN; try { const R = await rconLive(env, sid); if (R && isFinite(Number(R.growth))) g = Number(R.growth); } catch (e) {}
+    if (!isFinite(g) && isFinite(Number(b.g))) g = Number(b.g);
+    if (!isFinite(g)) return fail({ message: 'Không đọc được % trưởng thành — vào game trước.' }, 502);
+    if (g < 99.5) return fail({ code: 'not_elder', growth: g, message: 'Phải lớn đủ 100% (Elder) mới trùng sinh được — đang ' + Math.floor(g) + '%.' }, 409);
+    const e = Number(b.cur);
+    if (!Number.isInteger(e) || e < 0) return fail({ code: 'no_entomb', message: 'Chưa biết đời hiện tại — mở tab Đột biến chờ vài giây rồi thử lại.' }, 409);
+    if (e >= ENT_MAX) return fail({ code: 'max', message: 'Đã ở đời F' + ENT_MAX + ' — tối đa.' }, 409);
+    const F = b.fam && typeof b.fam === 'object' ? b.fam : null;
+    if (!F) return fail({ code: 'no_slots', message: 'Chưa biết đột biến nằm ở ô nào — mở tab Đột biến chờ vài giây rồi thử lại.' }, 409);
+    const own0 = fit(F.own, 4), par0 = fit(F.parent, 4), eld0 = fit(F.elder, 8), all = own0.concat(par0, eld0);
+    if (!all.every(okName)) return fail({ message: 'Tên đột biến không hợp lệ.' }, 400);
+    const seen = {}; for (const x of all) { if (!x) continue; const k = x.toLowerCase(); if (seen[k]) return fail({ message: 'Danh sách đột biến bị trùng — mở lại tab Đột biến rồi thử lại.' }, 409); seen[k] = 1; }
+    await entRec(env, sid, { own0, par0, eld0, e, at: Date.now(), phase: 'clear' });
+    if (own0.some(Boolean)) {
+      const s = await mut({ own: ['', '', '', ''] }, 'xoá 4 ô chính');
+      if (!s.ok) { await entRec(env, sid, null); return fail({ step: 'clear', message: 'Máy chủ không nhận xoá ô chính: ' + s.message + ' Chưa có gì thay đổi.' }, 502); }
     }
-    return false;
-  };
-  // 1) dồn đột biến (1 lệnh)
-  if (all0.some(Boolean)) {
-    const r1 = await send(own1, par1, eld1, 'dồn đột biến');
-    if (r1.status >= 300) return fail({ step: 'mut', message: 'Máy chủ không nhận dồn đột biến: ' + errMsg(r1) + '. Chưa có gì thay đổi.' }, 502);
-    if ((await actWait(env, r1)) === false) return fail({ step: 'mut', message: 'Game từ chối dồn đột biến. Chưa có gì thay đổi.' }, 502);
-    // 2) kiểm: đủ tên (trừ 4 ô cũ nhất bị đẩy ra) → tiếp; thiếu → trả đột biến về như cũ
-    if (!(await settle(want, 150e3))) {
-      await send(own0, par0, eld0, 'trả lại đột biến');
-      const back = await settle(key(all0), 150e3);
-      return fail({ step: 'verify', restored: back, message: back ? 'Game không dồn đột biến được — đã trả đột biến về như cũ, chưa trùng sinh.' : 'Game không dồn đột biến được — đang trả đột biến về như cũ, kiểm tra lại sau 1 phút.' }, 502);
-    }
+    return [{ ok: true, op, from: e }, 200];
   }
-  // 3) đời +1
-  const s = await entSet(env, sid, e + 1);
-  // 4) về 25%
-  const r3 = await api(env, 'POST', '/actions/dino.growth', { steam_id: sid, growth: ENT_GROW, reason: 'VNUT Auto Nuôi · trùng sinh (về ' + ENT_GROW + '%)' });
-  const grown = r3.status < 300 ? await actWait(env, r3) : false;
-  return [{ ok: true, from: e, to: e + 1, src, act: s.ok ? s.act : null, entomb_set: s.ok, growth: grown === false ? null : ENT_GROW, own: own1, parent: par1, elder: eld1, lost }, 200];
+  const rec = await entRec(env, sid);
+  if (!rec) return [{ ok: false, code: 'no_rec', message: 'Không còn thông tin lần trùng sinh này (quá 15 phút) — bấm TRÙNG SINH lại từ đầu.' }, 409];
+  if (op === 'move') {
+    const par1 = rec.own0.slice(), eld1 = rec.par0.concat(rec.eld0.slice(0, 4));
+    if (par1.some(Boolean) || eld1.some(Boolean)) {
+      const s = await mut({ parent: par1, elder: eld1 }, 'dồn xuống ô đời trước');
+      if (!s.ok) return [{ ok: false, step: 'move', message: 'Máy chủ không nhận dồn đột biến: ' + s.message }, 502];
+    }
+    rec.phase = 'move'; await entRec(env, sid, rec);
+    return [{ ok: true, op }, 200];
+  }
+  if (op === 'restore') {
+    // xoá ô cha mẹ / trùng sinh trước (tránh trùng tên), rồi ghi lại đúng như cũ
+    if (rec.phase === 'move') { await mut({ parent: ['', '', '', ''], elder: ['', '', '', '', '', '', '', ''] }, 'trả lại (xoá ô đời trước)'); await sleep(4000); }
+    const s = await mut({ own: rec.own0, parent: rec.par0, elder: rec.eld0 }, 'trả lại đột biến như cũ');
+    if (s.ok) await entRec(env, sid, null);
+    last.delete('ent:' + sid);
+    return [s.ok ? { ok: true, op } : { ok: false, op, message: s.message }, s.ok ? 200 : 502];
+  }
+  if (op === 'finish') {
+    const s = await entSet(env, sid, rec.e + 1);
+    const r3 = await api(env, 'POST', '/actions/dino.growth', { steam_id: sid, growth: ENT_GROW, reason: 'VNUT Auto Nuôi · trùng sinh (về ' + ENT_GROW + '%)' });
+    const grown = r3.status < 300 ? await actWait(env, r3) : false;
+    await entRec(env, sid, null);
+    return [{ ok: true, op, from: rec.e, to: rec.e + 1, entomb_set: s.ok, act: s.ok ? s.act : null, growth: grown === false ? null : ENT_GROW, lost: rec.eld0.slice(4).filter(Boolean) }, 200];
+  }
+  return [{ ok: false, message: 'Lệnh không hợp lệ.' }, 400];
 }
 // tìm toạ độ { x, y, z } trong dữ liệu trả về (khác nhau tuỳ bản API): { x, y } / { position: {...} } / [x, y, z]
 function findPos(o, depth) {
