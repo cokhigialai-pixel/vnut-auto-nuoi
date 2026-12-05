@@ -1,8 +1,8 @@
 {
-  "notes": "VNUT Auto Nuôi 7.9.190 · Tab Tự động nuôi: mỗi ô chức năng có thêm 2 dòng chú thích nói rõ ô đó làm gì; rê chuột lên các nút Công cụ để xem giải thích. · Chưa kích hoạt: thêm nút XEM CHỨC NĂNG TỰ ĐỘNG NUÔI để xem trước toàn bộ tab (chỉ xem, chưa bật được). · Dùng thử miễn phí 1 giờ: mỗi tài khoản Steam được thử 1 lần, không cần chuyển khoản. · Mua quyền dùng ngay trong app bằng chuyển khoản quét mã QR, tiền về là app tự kích hoạt: gói 1 ngày 49.000đ, 7 ngày 149.000đ, 30 ngày 399.000đ; mua thêm thì cộng dồn vào hạn đang có. · Chưa kích hoạt mà mở tab Tự động nuôi: bảng mua hiện lên luôn, chọn sẵn gói 1 ngày kèm mã QR. · Thời hạn mã còn dưới 1 giờ hiện theo phút (vd \"CÒN 59 PHÚT\"). · Ô \"Tự ngủ khi đầy kho\": gộp lời nhắc cần chạy app bằng quyền Administrator vào chú thích cho gọn.",
-  "sha256": "0e232cc6dbc587b96b6d6ba2a140285ac0d5a92ee4cd36269a6a92d0ecb49314",
-  "sig": "ACCN_4PqghES17FJhLtHL8QEYWTIPFGYoL2IQniRuj--zWLpEhYkPkr58e_dn00b6M8tU5UN3IH9GxAesOPGDQ",
-  "size": 2667464,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.190.zip",
-  "version": "7.9.190"
+  "notes": "VNUT Auto Nuôi 7.9.191 · Chuyển khoản mua quyền dùng thành công: app hiện bảng thông báo lớn \"CHUYỂN KHOẢN THÀNH CÔNG\" kèm số tiền đã nhận, gói và hạn dùng, có giọng đọc chúc mừng (tắt theo nút Giọng nói). · Khung chưa kích hoạt làm mới: tiêu đề \"MỞ KHOÁ TỰ ĐỘNG NUÔI\", nút Mua quyền dùng vàng nổi bật kèm giá mỗi ngày, Dùng thử nằm cạnh bên, phần nhập mã kích hoạt ở dưới. · Bảng mua đổi sang tông vàng, gói đang chọn sáng rõ hơn. · Màn hình thấp (vd 1366x768): ẩn dòng chú thích trong ô Tự động nuôi để chữ không đè nhau, rê chuột lên ô để xem chú thích.",
+  "sha256": "f0fd8cb3390dd2cc27c3f1da993b94f37506be616a74be5cfea83e6140da032d",
+  "sig": "QlMZQinwX6ylJ8PtIIakZ1vbQotVw60ZGV57RadqHSFge0w38yI8YacR1P8V8HfpBtmaw0cFDlI71FFgyrTVCg",
+  "size": 2681048,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.191.zip",
+  "version": "7.9.191"
 }
