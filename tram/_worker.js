@@ -132,7 +132,7 @@ async function verifyAdmin(env, b) {
   try { ok = await crypto.subtle.verify(ECDSA, await pub(), unb64u(String(b.sig || '')), msg); } catch (e) {}
   if (!ok) return 'Chữ ký không hợp lệ (không phải khoá chủ).';
   usedN.set(n, 1); if (usedN.size > 5000) usedN.clear();
-  if (env.KV && String(b.cmd || '') !== 'srv' && !(String(b.cmd || '') === 'rcon' && /^(playerlist|playerdata|details|queue|playables)$/.test(String((b.a || {}).op || ''))) && !(String(b.cmd || '') === 'panel' && /^(console|backups|ls|read|schedules|backup_dl|startup|activity)$/.test(String((b.a || {}).op || ''))) && !(String(b.cmd || '') === 'eco' && String((b.a || {}).op || '') === 'wallet') && !(String(b.cmd || '') === 'beacon' && String((b.a || {}).op || '') === 'list') && !(String(b.cmd || '') === 'ultraq' && String((b.a || {}).op || 'list') === 'list') && !(String(b.cmd || '') === 'sq' && String((b.a || {}).m || 'GET').toUpperCase() === 'GET')) { try { await env.KV.put('n:' + n, '1', { expirationTtl: 900 }); } catch (e) {} } // srv: chỉ đọc, gọi thường xuyên → không ghi KV
+  if (env.KV && String(b.cmd || '') !== 'srv' && !(String(b.cmd || '') === 'rcon' && /^(playerlist|playerdata|details|queue|playables)$/.test(String((b.a || {}).op || ''))) && !(String(b.cmd || '') === 'panel' && /^(console|backups|ls|read|schedules|backup_dl|startup|activity)$/.test(String((b.a || {}).op || ''))) && !(String(b.cmd || '') === 'eco' && String((b.a || {}).op || '') === 'wallet') && !(String(b.cmd || '') === 'beacon' && String((b.a || {}).op || '') === 'list') && !(String(b.cmd || '') === 'ultraq' && String((b.a || {}).op || 'list') === 'list') && String(b.cmd || '') !== 'payhist' && !(String(b.cmd || '') === 'sq' && String((b.a || {}).m || 'GET').toUpperCase() === 'GET')) { try { await env.KV.put('n:' + n, '1', { expirationTtl: 900 }); } catch (e) {} } // srv: chỉ đọc, gọi thường xuyên → không ghi KV
   return '';
 }
 async function admin(env, b) {
@@ -287,6 +287,7 @@ async function admin(env, b) {
       return [{ ok: r.status < 300, status: r.status, data: r.data, message: r.status < 300 ? undefined : errMsg(r) }, 200];
     } catch (e) { return [{ ok: false, message: 'Synstack: ' + String(e && e.message || e).slice(0, 120) }, 502]; }
   }
+  if (cmd === 'payhist') { if (!env.KV) return [{ ok: false, message: 'Trạm chưa có KV.' }, 503]; return payHistView(env); }
   if (cmd === 'ultraq') { // 6/12: app của chủ (đang đăng nhập web quản trị) cộng ULTRA thay khi khoá API chưa có quyền
     if (!env.KV) return [{ ok: false, message: 'Trạm chưa có KV.' }, 503];
     const op = String(a.op || 'list'), now = Date.now(), dk = 'ultra_day:' + new Date(now + 7 * 3600e3).toISOString().slice(0, 10);
@@ -331,7 +332,7 @@ async function admin(env, b) {
     }
     if (op === 'fail') {
       o.err = String(a.msg || 'lỗi').slice(0, 120); o.claim = 0; if ((o.tries || 0) >= 5) o.hold = 'fail'; await save(); if (o.hold) await ultraDue(env, code, false);
-      await payLog(env, { k: 'ultra_owner_fail', code, sid: o.sid, err: o.err });
+      await payLog(env, { k: 'ultra_owner_fail', code, sid: o.sid, name: o.name, pts: o.pts, err: o.err, hold: !!o.hold });
       return [{ ok: true, hold: !!o.hold }, 200];
     }
     return [{ ok: false, message: 'Lệnh không hỗ trợ.' }, 400];
@@ -1475,7 +1476,41 @@ async function shopIssue(env, sid, name, e, kind) {
   return 'VNUT1.' + b64uOf(body) + '.' + b64uOf(sig);
 }
 const payQr = (C, vnd, des) => 'https://qr.sepay.vn/img?acc=' + encodeURIComponent(C.acc) + '&bank=' + encodeURIComponent(C.bank) + '&amount=' + vnd + '&des=' + encodeURIComponent(des);
-async function payLog(env, row) { try { const L = (await env.KV.get('paylog', 'json')) || []; L.unshift(Object.assign({ at: Date.now() }, row)); await env.KV.put('paylog', JSON.stringify(L.slice(0, 300))); } catch (e) {} }
+async function payLog(env, row) {
+  try { const L = (await env.KV.get('paylog', 'json')) || []; L.unshift(Object.assign({ at: Date.now() }, row)); await env.KV.put('paylog', JSON.stringify(L.slice(0, 300))); } catch (e) {}
+  // 6/12: sổ thanh toán riêng (chỉ tiền vào + giao quyền lợi) cho tab NHẬT KÝ THANH TOÁN của chủ — giữ 2.000 dòng
+  if (PAYHIST_K.has(row.k)) { try { let H = await env.KV.get('payhist', 'json'); if (H) H.unshift(Object.assign({ at: Date.now() }, row)); else H = await payHistGet(env); /* lần đầu: nhật ký cũ đã có dòng này */ await env.KV.put('payhist', JSON.stringify(H.slice(0, 2000))); } catch (e) {} }
+}
+const PAYHIST_K = new Set(['paid', 'mem_paid', 'ultra_paid', 'short', 'extra', 'no_code', 'no_order', 'other_acc', 'trial', 'ultra_owner_give', 'ultra_regive', 'ultra_hold_amb', 'ultra_owner_fail', 'ultra_regive_fail', 'ultra_api_down', 'ultra_api_back', 'ultra_auto_on']);
+async function payHistGet(env) {
+  let H = await env.KV.get('payhist', 'json');
+  if (!H) { H = ((await env.KV.get('paylog', 'json')) || []).filter((r) => r && PAYHIST_K.has(r.k)); } // lần đầu: lấy từ nhật ký cũ (300 dòng gần nhất)
+  return H;
+}
+// lệnh 'payhist' của app chủ: trả các dòng đã dịch sẵn tên gói / trạng thái
+async function payHistView(env) {
+  const H = await payHistGet(env), M = memCfg(env), pn = {}; M.pkgs.forEach((p) => { pn[p.k] = p.name; }); MEM_DEF.forEach((p) => { if (!pn[p.k]) pn[p.k] = p.name; });
+  const giv = {}; for (const r of H) if (r.code && (r.k === 'ultra_owner_give' || r.k === 'ultra_regive')) giv[r.code] = giv[r.code] || r.k;
+  const rows = [];
+  for (const r of H) {
+    const b = { at: r.at, sid: r.sid || '', name: r.name || '', amt: Number(r.amt) || 0, code: r.code || '', tx: r.tx || '' };
+    if (r.k === 'paid') rows.push(Object.assign(b, { kind: 'auto', pkg: r.test ? 'Tự Động Nuôi · gói thử' : 'Tự Động Nuôi · ' + (r.days === 1 ? '24 giờ' : r.days + ' ngày'), st: 'Đã kích hoạt', ok: 1 }));
+    else if (r.k === 'mem_paid') rows.push(Object.assign(b, { kind: 'mem', pkg: pn[r.pk] || r.pk || 'Gói thành viên', st: r.err ? 'Đã nhận tiền · lỗi cấp quyền: ' + String(r.err).slice(0, 60) : 'Đã kích hoạt', ok: r.err ? 0 : 1 }));
+    else if (r.k === 'ultra_paid') { const g = !r.err || giv[r.code]; rows.push(Object.assign(b, { kind: 'ultra', pkg: 'Nạp ' + (r.pts || '?') + ' ULTRA', st: !r.err ? 'Đã cộng ULTRA (API)' : giv[r.code] === 'ultra_owner_give' ? 'Đã cộng ULTRA (app chủ) · API lỗi lúc tiền về' : giv[r.code] ? 'Đã cộng ULTRA (cộng bù)' : 'Chờ cộng ULTRA · ' + String(r.err).replace(/^Chưa cộng được ULTRA\s*/, 'API lỗi ').slice(0, 70), ok: g ? 1 : 0 })); }
+    else if (r.k === 'short') rows.push(Object.assign(b, { kind: 'bad', pkg: 'Chuyển thiếu', st: 'Thiếu tiền · cần ' + (Number(r.need) || 0).toLocaleString('vi-VN') + 'đ', ok: 0 }));
+    else if (r.k === 'extra') rows.push(Object.assign(b, { kind: 'bad', pkg: 'Chuyển thêm', st: 'Đơn đã trả rồi · tiền dư', ok: 0 }));
+    else if (r.k === 'no_code') rows.push(Object.assign(b, { kind: 'bad', pkg: 'Không có mã đơn', st: 'Nội dung: ' + String(r.content || '').slice(0, 60), ok: 0 }));
+    else if (r.k === 'no_order') rows.push(Object.assign(b, { kind: 'bad', pkg: 'Mã đơn không tồn tại', st: 'Đơn hết hạn / sai mã', ok: 0 }));
+    else if (r.k === 'other_acc') rows.push(Object.assign(b, { kind: 'bad', pkg: 'Sai tài khoản nhận', st: 'Tiền vào tài khoản khác', ok: 0 }));
+    else if (r.k === 'trial') rows.push(Object.assign(b, { kind: 'trial', pkg: 'Dùng thử Tự Động Nuôi 1 giờ', st: 'Miễn phí', ok: 1 }));
+    else if (r.k === 'ultra_owner_fail') rows.push(Object.assign(b, { kind: 'err', pkg: 'Nạp ' + (r.pts || '?') + ' ULTRA', st: 'APP chủ cộng lỗi: ' + String(r.err || '').slice(0, 70) + (r.hold ? ' · đã giữ lại, cộng tay' : ' · sẽ thử lại'), ok: 0 }));
+    else if (r.k === 'ultra_regive_fail') rows.push(Object.assign(b, { kind: 'err', pkg: 'Nạp ' + (r.pts || '?') + ' ULTRA', st: 'API cộng bù lỗi: ' + String(r.err || '').replace(/^Chưa cộng được ULTRA\s*/, '').slice(0, 70), ok: 0 }));
+    else if (r.k === 'ultra_api_down') rows.push(Object.assign(b, { kind: 'err', pkg: 'API Synstack lỗi / bảo trì', st: 'Chuyển sang APP chủ cộng ULTRA · ' + String(r.why || '').slice(0, 50), ok: 0 }));
+    else if (r.k === 'ultra_api_back' || r.k === 'ultra_auto_on') rows.push(Object.assign(b, { kind: 'sys', pkg: 'API Synstack hoạt động lại', st: 'Trạm tự cộng ULTRA qua API', ok: 1 }));
+    else if (r.k === 'ultra_hold_amb') rows.push(Object.assign(b, { kind: 'bad', pkg: 'Nạp ' + (r.pts || '?') + ' ULTRA', st: 'Giữ lại — kiểm tra ví rồi cộng tay', ok: 0 }));
+  }
+  return [{ ok: true, now: Date.now(), rows: rows.slice(0, 1500) }, 200];
+}
 // tạo đơn: { sid, name, pkg, cur } — không cần mã kích hoạt (người chưa có mã vẫn mua được); mã cấp ra gắn đúng Steam ID trong đơn
 async function payNew(env, b) {
   const C = payCfg(env);
@@ -1563,7 +1598,7 @@ async function paySepay(env, req) {
   if (!o) { await payLog(env, { k: 'no_order', tx: txid, amt, code }); return R({ success: true }); }
   if (o.st === 'paid') { await payLog(env, { k: 'extra', tx: txid, amt, code, sid: o.sid }); return R({ success: true }); }
   o.paid = (o.paid || 0) + amt; o.tx = (o.tx || []).concat(txid).slice(-5);
-  if (o.paid < o.vnd) { o.st = 'short'; await env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 30 * 86400 }); await payLog(env, { k: 'short', tx: txid, amt, code, sid: o.sid, need: o.vnd }); return R({ success: true }); }
+  if (o.paid < o.vnd) { o.st = 'short'; await env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 30 * 86400 }); await payLog(env, { k: 'short', tx: txid, amt, code, sid: o.sid, name: o.name, need: o.vnd }); return R({ success: true }); }
   if (o.kind === 'mem') { await memPaid(env, o, code, txid, amt); return R({ success: true }); }
   if (o.kind === 'ultra') { await ultraPaid(env, o, code, txid, amt); return R({ success: true }); }
   const now = Math.floor(Date.now() / 1000);
@@ -1686,7 +1721,7 @@ async function ultraSweep(env) {
       if (fresh) o.tries = 0;
       o.tries = (o.tries || 0) + 1; o.lt = Date.now(); const ok = await ultraGive(env, o, k.name.slice(4));
       await env.KV.put(k.name, JSON.stringify(o), { expirationTtl: 30 * 86400 });
-      await payLog(env, { k: ok ? 'ultra_regive' : 'ultra_regive_fail', code: k.name.slice(4), sid: o.sid, pts: o.pts, err: o.err });
+      await payLog(env, { k: ok ? 'ultra_regive' : 'ultra_regive_fail', code: k.name.slice(4), sid: o.sid, name: o.name, pts: o.pts, err: o.err });
     }
     if (L.list_complete) break; cur = L.cursor;
   }
