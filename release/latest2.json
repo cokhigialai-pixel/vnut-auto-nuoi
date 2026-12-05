@@ -1,8 +1,8 @@
 {
-  "notes": "VNUT Auto Nuôi 7.9.194 · Cột trái gọn hơn: bỏ nút GIỌNG NÓI (giọng nói của app luôn bật). · Sửa lỗi hiếm gặp khi mở trang web trong khung của app.",
-  "sha256": "174d34acfb355e16dc4f5a3a8931792e3292bd34712e30fa3583d50be7b5317e",
-  "sig": "6qDIhpI_NQpWH13kk7gI7hDn1q-RtbwZbdZjULmguJXdiQuPJh2xWrQG67L2O6wz_VllYdAsNk_RTUxJbuNEBQ",
-  "size": 2704289,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.194.zip",
-  "version": "7.9.194"
+  "notes": "VNUT Auto Nuôi 7.9.195 · Mở lại NẠP ULTRA: chuyển khoản xong app báo ĐÃ NHẬN TIỀN, ULTRA vào ví sau vài phút và app báo khi đã cộng. · Bảng thanh toán ULTRA ghi rõ thời gian nhận điểm.",
+  "sha256": "16a48c4d5c9abda64df2fc57377a26c2a62013194499e44e8066f2417f14302a",
+  "sig": "Udrfu-8JD3iMwJvCGCv6lzwTyM510zRGEwFx4P4iwXYOgBdimplogi_lqBUzG6sXG4YRIeRVZiiDHjTIeidKCQ",
+  "size": 2706663,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.195.zip",
+  "version": "7.9.195"
 }
