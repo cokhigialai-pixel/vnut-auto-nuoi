@@ -162,7 +162,7 @@ async function admin(env, b) {
     if (op === 'ban' && arg.split(',').length < 4) return [{ ok: false, message: 'Ban cần: Tên,SteamID,Lý do,Số phút.' }, 400];
     if (/^(announce|dm|set_playables|custom)$/.test(op) && !arg.trim()) return [{ ok: false, message: 'Chưa có nội dung.' }, 400];
     if (/^(ai_density|growth_set)$/.test(op) && !isFinite(parseFloat(arg))) return [{ ok: false, message: 'Giá trị phải là số.' }, 400];
-    try { const t = await rconQuery(env, code, arg); return [{ ok: true, op, text: t.slice(0, 12000) }, 200]; }
+    try { const t = await rconQuery(env, code, arg, true); return [{ ok: true, op, text: t.slice(0, 12000) }, 200]; }
     catch (e) { return [{ ok: false, message: 'RCON: ' + String(e && e.message || e).slice(0, 120) }, 502]; }
   }
   if (cmd === 'panel') { // điều khiển máy chủ qua panel (khoá PTERO_KEY toàn quyền) — chỉ chủ server (đã kiểm chữ ký)
@@ -1166,7 +1166,10 @@ async function kfRefresh(env) {
   const rawSet = new Set(kfMem.raw); for (const l of raw) if (!rawSet.has(l)) kfMem.raw.push(l);
   kfMem.raw = kfMem.raw.slice(-30); kfMem.tail = lines.slice(-300); kfMem.at = Date.now(); kfMem.err = ''; kfMem.lines = lines.length;
 }
+// 5/12 18:05: NGỪNG đọc console máy chủ qua panel (yêu cầu chủ server — nghi gây ping cao). Bảng hạ gục dùng dữ liệu web Synstack (app tự đọc).
+const KF_OFF = true;
 async function kfFresh(env) {
+  if (KF_OFF) return false;
   if (!env.PTERO_KEY) return false;
   if (Date.now() - kfMem.at > 2500) {
     if (!kfBusy) kfBusy = kfRefresh(env).catch((e) => { kfMem.err = String(e && e.message || e); kfMem.at = Date.now() - 1000; }).finally(() => { kfBusy = null; });
@@ -1236,6 +1239,7 @@ async function gameClock(env) {
   return [withIsl(v), 200];
 }
 async function killsConsole(env, diag) {
+  if (KF_OFF) return [{ ok: true, now: Math.floor(Date.now() / 1000), src: 'off', rows: [], restart: env.SQM_KEY ? await restartInfo(env) : null }, 200];
   if (!(await kfFresh(env))) return [{ ok: false, code: 'no_key', message: 'Trạm chưa có khoá đọc console.' }, 503];
   const o = { ok: !kfMem.err || kfMem.rows.length > 0, now: Math.floor(Date.now() / 1000), src: 'console', rows: kfMem.rows.filter(kfPlayer), err: kfMem.err || undefined, restart: env.SQM_KEY ? await restartInfo(env) : null };
   if (diag) { o.raw = kfMem.raw.slice(-8); o.lines = kfMem.lines; o.all = kfMem.rows.length; }
@@ -1247,8 +1251,8 @@ async function meInfo(env, pl) {
   const sid = String(pl.s);
   // RCON (Synstack /rcon/players/{sid}): dữ liệu sống của con đang chơi, trả lời ngay (không chờ web 10–15 giây)
   let live = null, rerr = '';
-  if (env.RCON_PASS) { try { live = await rconLive(env, sid); } catch (e) { rerr = 'rcon:' + String(e && e.message || e).slice(0, 60); } }
-  if (!live && !env.RCON_PASS) try {
+  try { live = await rconLive(env, sid); } catch (e) { rerr = 'syn:' + String(e && e.message || e).slice(0, 60); }
+  if (false) try {
     const r = await api(env, 'GET', '/rcon/players/' + sid), f = r.data && (r.data.fields || (r.data.data && r.data.data.fields));
     if (r.status < 300 && f && f.Class) {
       const n = (v) => { const x = Number(v); return isFinite(x) ? Math.round((x <= 1.0001 ? x * 100 : x) * 10) / 10 : null; };
@@ -1263,7 +1267,7 @@ async function meInfo(env, pl) {
 async function srvInfo(env) {
   await kfFresh(env);
   let res = null;
-  try {
+  if (!KF_OFF) try {
     const r = await fetch(PANEL + '/api/client/servers/' + PSRV + '/resources', { headers: { Authorization: 'Bearer ' + env.PTERO_KEY, Accept: 'application/json' } });
     const a = r.ok ? ((await r.json()).attributes || {}) : null;
     if (a) res = { state: a.current_state, cpu: a.resources && a.resources.cpu_absolute, mem: a.resources && a.resources.memory_bytes, disk: a.resources && a.resources.disk_bytes, uptime: a.resources && a.resources.uptime };
@@ -1276,8 +1280,12 @@ async function srvInfo(env) {
 // Trạm CHỈ gửi lệnh đọc: getplayerdata (0x77) và playerlist (0x40). Mật khẩu ở secret RCON_PASS.
 const RCON_HOST = '51.79.187.72', RCON_PORT = 2456;
 const rcCache = new Map(); // sid → { at, v }
-async function rconQuery(env, op, arg) {
+// 5/12 18:00: TẮT mọi lệnh RCON tự động (getplayerdata của /v1/guard 30 giây/người, /v1/me, /v1/pvp, trùng sinh) — nghi gây ping cao cho máy chủ.
+// Chỉ còn lệnh RCON chủ server tự bấm trong bảng MÁY CHỦ (owner = true).
+const RCON_AUTO_OFF = true;
+async function rconQuery(env, op, arg, owner) {
   if (!env.RCON_PASS) throw new Error('no_pass');
+  if (RCON_AUTO_OFF && !owner) throw new Error('rcon_off');
   const sock = connect({ hostname: RCON_HOST, port: RCON_PORT });
   const w = sock.writable.getWriter(), r = sock.readable.getReader(), te = new TextEncoder(), td = new TextDecoder();
   const pkt = (head, body) => { const b = te.encode(body || ''); const o = new Uint8Array(head.length + b.length + 1); o.set(head, 0); o.set(b, head.length); return o; };
@@ -1308,8 +1316,19 @@ function rcFields(txt) {
   while ((m = re.exec(txt))) f[m[1].trim().replace(/\s+/g, '')] = m[2].trim();
   return f;
 }
+// 5/12 18:05: dữ liệu sống của con đang chơi lấy từ Synstack (không hỏi thẳng máy chủ game nữa), giữ 30 giây
 async function rconLive(env, sid) {
-  const c = rcCache.get(sid); if (c && Date.now() - c.at < 4000) return c.v;
+  const c = rcCache.get(sid); if (c && Date.now() - c.at < 30e3) return c.v;
+  if (RCON_AUTO_OFF) {
+    let v = null;
+    if (env.SQM_KEY) {
+      const r = await api(env, 'GET', '/rcon/players/' + sid), f = r.data && (r.data.fields || (r.data.data && r.data.data.fields));
+      const n = (x) => { const y = Number(x); return isFinite(y) ? Math.round((y <= 1.0001 ? y * 100 : y) * 10) / 10 : null; };
+      if (r.status < 300 && f && f.Class) v = { species: kfClean(f.Class), growth: n(f.Growth), health: n(f.Health), stamina: n(f.Stamina), hunger: n(f.Hunger), thirst: n(f.Thirst), src: 'synstack' };
+    }
+    rcCache.set(sid, { at: Date.now(), v }); if (rcCache.size > 500) rcCache.clear();
+    return v;
+  }
   const txt = await rconQuery(env, 0x77, sid);
   // nhiều người → tách theo PlayerID / tên; lấy đoạn chứa đúng SteamID
   const parts = txt.split(/(?=PlayerDataName:|Name:\s)/), seg = parts.find((x) => x.indexOf(sid) >= 0) || (parts.length === 1 ? parts[0] : '');
@@ -1343,6 +1362,7 @@ function rconAll(env) {
   return pdAll.p;
 }
 async function pvpNear(env, pl, b) {
+  if (RCON_AUTO_OFF) return [{ ok: false, code: 'off', message: 'Tạm tắt (không hỏi thẳng máy chủ) — khoá PvP dùng nhật ký sát thương của web.' }, 200];
   if (!env.RCON_PASS) return [{ ok: false, code: 'no_rcon', message: 'Trạm chưa có RCON.' }, 503];
   const sid = String(pl.s), R = 35; // mét
   let L; try { L = await rconAll(env); } catch (e) { return [{ ok: false, code: 'rcon', message: 'RCON: ' + String(e && e.message || e).slice(0, 80) }, 502]; }
