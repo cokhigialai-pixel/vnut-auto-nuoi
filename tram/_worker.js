@@ -132,7 +132,7 @@ async function verifyAdmin(env, b) {
   try { ok = await crypto.subtle.verify(ECDSA, await pub(), unb64u(String(b.sig || '')), msg); } catch (e) {}
   if (!ok) return 'Chữ ký không hợp lệ (không phải khoá chủ).';
   usedN.set(n, 1); if (usedN.size > 5000) usedN.clear();
-  if (env.KV && String(b.cmd || '') !== 'srv' && !(String(b.cmd || '') === 'rcon' && /^(playerlist|playerdata|details|queue|playables)$/.test(String((b.a || {}).op || ''))) && !(String(b.cmd || '') === 'panel' && /^(console|backups|ls|read|schedules|backup_dl|startup|activity)$/.test(String((b.a || {}).op || ''))) && !(String(b.cmd || '') === 'eco' && String((b.a || {}).op || '') === 'wallet') && !(String(b.cmd || '') === 'beacon' && String((b.a || {}).op || '') === 'list') && !(String(b.cmd || '') === 'ultraq' && String((b.a || {}).op || 'list') === 'list') && String(b.cmd || '') !== 'payhist' && !(String(b.cmd || '') === 'payexp' && String((b.a || {}).op || 'list') === 'list') && !(String(b.cmd || '') === 'sq' && String((b.a || {}).m || 'GET').toUpperCase() === 'GET')) { try { await env.KV.put('n:' + n, '1', { expirationTtl: 900 }); } catch (e) {} } // srv: chỉ đọc, gọi thường xuyên → không ghi KV
+  if (env.KV && String(b.cmd || '') !== 'srv' && !(String(b.cmd || '') === 'rcon' && /^(playerlist|playerdata|details|queue|playables)$/.test(String((b.a || {}).op || ''))) && !(String(b.cmd || '') === 'panel' && /^(console|backups|ls|read|schedules|backup_dl|startup|activity)$/.test(String((b.a || {}).op || ''))) && !(String(b.cmd || '') === 'eco' && String((b.a || {}).op || '') === 'wallet') && !(String(b.cmd || '') === 'beacon' && String((b.a || {}).op || '') === 'list') && !(String(b.cmd || '') === 'ultraq' && String((b.a || {}).op || 'list') === 'list') && !(String(b.cmd || '') === 'questrv' && String((b.a || {}).op || 'list') === 'list') && String(b.cmd || '') !== 'payhist' && !(String(b.cmd || '') === 'payexp' && String((b.a || {}).op || 'list') === 'list') && !(String(b.cmd || '') === 'sq' && String((b.a || {}).m || 'GET').toUpperCase() === 'GET')) { try { await env.KV.put('n:' + n, '1', { expirationTtl: 900 }); } catch (e) {} } // srv: chỉ đọc, gọi thường xuyên → không ghi KV
   return '';
 }
 async function admin(env, b) {
@@ -309,6 +309,18 @@ async function admin(env, b) {
     return [{ ok: true, rows: L }, 200];
   }
   if (cmd === 'payhist') { if (!env.KV) return [{ ok: false, message: 'Trạm chưa có KV.' }, 503]; return payHistView(env); }
+  if (cmd === 'questrv') { // 6/12: chủ duyệt rương lớn của nhiệm vụ (≥ QST_REVIEW ULTRA)
+    if (!env.KV) return [{ ok: false, message: 'Trạm chưa có KV.' }, 503];
+    const op = String(a.op || 'list'), R = (await env.KV.get('qst_review', 'json')) || [];
+    if (op === 'list') { const rows = []; for (const c of R.slice(-50)) { const g = await qgGet(env, c); if (g && g.review) rows.push({ code: c, sid: g.sid, name: g.name, pts: g.pts, src: g.src, at: g.at }); } return [{ ok: true, rows }, 200]; }
+    const code = String(a.code || ''), g = await qgGet(env, code); if (!g || !g.review) return [{ ok: false, message: 'Không có quà chờ duyệt này.' }, 404];
+    delete g.review; if (op === 'no') g.hold = 'tuchoi';
+    await env.KV.put('qg:' + code, JSON.stringify(g), { expirationTtl: 60 * 86400 });
+    await env.KV.put('qst_review', JSON.stringify(R.filter((x) => x !== code)));
+    if (op === 'ok') await ultraDue(env, code, true);
+    await payLog(env, { k: op === 'ok' ? 'quest_review_ok' : 'quest_review_no', code, sid: g.sid, pts: g.pts, src: g.src });
+    return [{ ok: true }, 200];
+  }
   if (cmd === 'ultraq') { // 6/12: app của chủ (đang đăng nhập web quản trị) cộng ULTRA thay khi khoá API chưa có quyền
     if (!env.KV) return [{ ok: false, message: 'Trạm chưa có KV.' }, 503];
     const op = String(a.op || 'list'), now = Date.now(), dk = 'ultra_day:' + new Date(now + 7 * 3600e3).toISOString().slice(0, 10);
@@ -319,6 +331,10 @@ async function admin(env, b) {
       const auto = await ultraAuto(env);
       const due = (await env.KV.get('ultra_due', 'json')) || [], keep = [], items = [];
       for (const code of due) {
+        if (/^Q[a-z0-9]{6,20}$/.test(code)) { // quà nhiệm vụ
+          const g = await qgGet(env, code); if (!g || g.given || g.hold || g.review) continue;
+          keep.push(code); items.push({ code, sid: g.sid, name: g.name || '', pts: g.pts, k: 'quest', src: g.src, paidAt: g.at }); continue;
+        }
         const o = await env.KV.get('ord:' + code, 'json');
         if (!o || o.kind !== 'ultra' || o.st !== 'paid' || o.given || o.hold) continue;
         keep.push(code);
@@ -330,7 +346,22 @@ async function admin(env, b) {
       items.sort((x, y) => x.paidAt - y.paidAt);
       return [{ ok: true, items: items.slice(0, 20), day, cap: ULTRA_DAY_CAP, auto }, 200];
     }
-    const code = String(a.code || ''); if (!/^VNUT\d{8}$/.test(code)) return [{ ok: false, message: 'Mã đơn sai.' }, 400];
+    const code = String(a.code || '');
+    if (/^Q[a-z0-9]{6,20}$/.test(code)) { // quà nhiệm vụ: không tính vào trần Nạp ULTRA (đã có trần riêng của nhiệm vụ)
+      const g = await qgGet(env, code); if (!g) return [{ ok: false, message: 'Không có quà này.' }, 404];
+      const gs = () => env.KV.put('qg:' + code, JSON.stringify(g), { expirationTtl: 60 * 86400 });
+      if (op === 'claim') {
+        if (g.given) { await ultraDue(env, code, false); return [{ ok: false, code: 'given', message: 'Quà đã cộng rồi.' }, 409]; }
+        if (g.hold || g.review) return [{ ok: false, code: 'hold', message: 'Quà đang chờ duyệt.' }, 409];
+        if (g.claim && now - g.claim < 120e3) return [{ ok: false, code: 'busy', message: 'Quà đang được cộng.' }, 409];
+        g.claim = now; g.tries = (g.tries || 0) + 1; await gs();
+        return [{ ok: true, code, sid: g.sid, pts: g.pts, note: 'VNUT Nhiem vu · ' + String(g.src || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').slice(0, 60) }, 200];
+      }
+      if (op === 'done') { g.given = now; g.bal = Number(a.bal) || null; delete g.err; delete g.claim; await gs(); await ultraDue(env, code, false); await payLog(env, { k: 'quest_give', code, sid: g.sid, pts: g.pts, src: g.src }); return [{ ok: true }, 200]; }
+      if (op === 'fail') { g.err = String(a.msg || 'lỗi').slice(0, 120); g.claim = 0; if ((g.tries || 0) >= 5) g.hold = 'fail'; await gs(); if (g.hold) await ultraDue(env, code, false); return [{ ok: true, hold: !!g.hold }, 200]; }
+      return [{ ok: false, message: 'Lệnh không hỗ trợ.' }, 400];
+    }
+    if (!/^VNUT\d{8}$/.test(code)) return [{ ok: false, message: 'Mã đơn sai.' }, 400];
     const o = await env.KV.get('ord:' + code, 'json');
     if (!o || o.kind !== 'ultra' || o.st !== 'paid') return [{ ok: false, message: 'Đơn không ở trạng thái đã trả.' }, 409];
     const save = () => env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 30 * 86400 });
@@ -1695,6 +1726,143 @@ async function ultraOn(env) {
 // 6/12: khoá API chưa có quyền → app của chủ cộng thay (cách 2). Chỉ mở bán khi app chủ vừa hỏi Trạm trong 30 phút qua.
 const ULTRA_MGR_TTL = 30 * 60e3, ULTRA_DAY_CAP = 2000;
 // danh sách đơn đã nhận tiền mà chưa cộng ULTRA (tránh KV.list liên tục)
+// ===== 6/12: NHIỆM VỤ — truy nã ngày · điểm danh · hành trình · đấu trường tuần. Quà = rương ULTRA (Trạm quay), cộng qua hàng đợi ULTRA của app chủ.
+const QST_USER_DAY = 100, QST_SRV_DAY = 2000; // trần ULTRA / người / ngày · cả server / ngày · rương từ mức này chờ chủ duyệt
+const QST_CHEST = { // giá trị rương nằm trong trần 100 ULTRA / người / ngày (tỉ lệ hiện công khai trong app phải đúng thật)
+  go: { n: 'Rương Gỗ', v: [2, 3, 5, 8], w: [40, 30, 20, 10] },
+  tim: { n: 'Rương Tím', v: [8, 12, 20, 35], w: [40, 30, 20, 10] },
+  vang: { n: 'Rương Vàng', v: [25, 40, 60, 100], w: [40, 30, 20, 10] },
+  ht: { n: 'Rương Huyền Thoại', v: [100], w: [100] },
+};
+const QST_UP = { go: 'tim', tim: 'vang', vang: 'ht', ht: 'ht' };
+const QST_APEX = /tyranno|giga|spino|carcha|rex|deino|allo|tricera|stego|cama|anky|puerta|kentro|diablo/i;
+const QST_POOL = [
+  { id: 'apex', ic: '🦖', t: 'Săn đầu đàn', d: 'Hạ 1 khủng long cỡ lớn (Rex, Giga, Spino, Trike…) đang trên 75%', n: 1, c: 'tim' },
+  { id: 'david', ic: '🐜', t: 'Kiến cắn voi', d: 'Hạ 1 khủng long đang lớn hơn bạn', n: 1, c: 'vang' },
+  { id: 'blood', ic: '🩸', t: 'Mưa máu', d: 'Hạ 5 khủng long người chơi trong ngày', n: 5, c: 'tim' },
+  { id: 'wild', ic: '🐗', t: 'Thợ săn hoang dã', d: 'Hạ 10 thú hoang trong ngày', n: 10, c: 'go', x: 2 },
+  { id: 'mig', ic: '🧭', t: 'Dân di cư', d: 'Có mặt trong 1 vùng di cư đang mở', n: 1, c: 'go' },
+  { id: 'run', ic: '🏃', t: 'Chạy marathon', d: 'Đi được 15 km trong ngày', n: 15, c: 'go' },
+  { id: 'live', ic: '💀', t: 'Bất tử', d: 'Một đời sống liền 3 giờ', n: 180, c: 'tim', u: 'phút' },
+  { id: 'nest', ic: '🥚', t: 'Làm cha mẹ', d: 'Làm 1 tổ trong ngày', n: 1, c: 'tim' },
+];
+const QST_CHAP = [
+  { id: 'c1', ic: '🐣', t: 'Chào đời', d: 'Chơi đời khủng long đầu tiên', k: 'lives', n: 1, c: 'go' },
+  { id: 'c2', ic: '🍖', t: 'Miếng mồi đầu', d: 'Hạ khủng long đầu tiên', k: 'kills', n: 1, c: 'go' },
+  { id: 'c3', ic: '🧬', t: 'Đổi máu', d: 'Chơi 5 loài khác nhau', k: 'species', n: 5, c: 'tim' },
+  { id: 'c4', ic: '🔁', t: 'Bất diệt', d: 'Trùng sinh 3 lần', k: 'entombs', n: 3, c: 'tim' },
+  { id: 'c5', ic: '⚔️', t: 'Kẻ săn mồi', d: 'Tổng 50 lần hạ khi đã lớn', k: 'grown', n: 50, c: 'vang' },
+  { id: 'c6', ic: '👑', t: 'Chúa tể đảo', d: 'Tổng 200 lần hạ và K/D trên 2', k: 'kills', n: 200, c: 'ht', kd: 2 },
+];
+const qstVn = (t) => new Date((t || Date.now()) + 7 * 3600e3);
+const qstDay = (t) => qstVn(t).toISOString().slice(0, 10);
+function qstWeek(t) { const d = qstVn(t); const wd = (d.getUTCDay() + 6) % 7; d.setUTCDate(d.getUTCDate() - wd); return d.toISOString().slice(0, 10); } // thứ Hai đầu tuần
+function qstHash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function qstPicks(day) { const ids = QST_POOL.map((q) => q.id).sort((a, b) => qstHash(day + a) - qstHash(day + b)); return ids.slice(0, 3); }
+function qstGolden(t) { const h = qstVn(t).getUTCHours(); return h >= 20 && h < 22; }
+function qstNum(v, max) { const x = Number(v); return isFinite(x) && x >= 0 ? Math.min(x, max || 1e9) : 0; }
+function qstStats(b) { // số liệu app gửi (đọc từ web của chính người chơi) — chặn số vô lý
+  const s = b && b.st || {}, c = b && b.cur || {}, k = b && b.kf || {};
+  return {
+    kills: qstNum(s.kills, 1e6), wild: qstNum(s.wild, 1e6), km: qstNum(s.km, 1e7), nests: qstNum(s.nests, 1e5), lives: qstNum(s.lives, 1e6),
+    entombs: qstNum(s.entombs, 1e5), grown: qstNum(s.grown, 1e6), deaths: qstNum(s.deaths, 1e6), species: qstNum(s.species, 200),
+    cur: qstNum(c.sec, 864000) * (c.on ? 1 : 0), apex: qstNum(k.apex, 50), david: qstNum(k.david, 50), mig: b && b.mig ? 1 : 0,
+  };
+}
+function qstProg(q, S, P) { // tiến độ nhiệm vụ ngày = số hiện tại − mốc đầu ngày
+  const B = P.b || S, d = (k) => Math.max(0, S[k] - (B[k] || 0));
+  switch (q.id) {
+    case 'apex': return S.apex; case 'david': return S.david; case 'blood': return d('kills'); case 'wild': return d('wild');
+    case 'mig': return S.mig || (P.mg ? 1 : 0); case 'run': return Math.floor(d('km') * 10) / 10; case 'live': return Math.floor(S.cur / 60); case 'nest': return d('nests');
+  }
+  return 0;
+}
+function qstRoll(tier) {
+  const C = QST_CHEST[tier], tot = C.w.reduce((a, b) => a + b, 0), r = new Uint32Array(1); crypto.getRandomValues(r);
+  let x = r[0] % tot; for (let i = 0; i < C.v.length; i++) { if (x < C.w[i]) return C.v[i]; x -= C.w[i]; }
+  return C.v[0];
+}
+async function qstLoad(env, sid) { return (await env.KV.get('qp:' + sid, 'json')) || {}; }
+async function qstSave(env, sid, P) { await env.KV.put('qp:' + sid, JSON.stringify(P), { expirationTtl: 120 * 86400 }); }
+function qstRoll7(P, day) { // reset theo ngày / tuần
+  let ch = false;
+  if (P.d !== day) { P.d = day; P.c = []; P.b = null; P.mg = 0; P.got = 0; ch = true; }
+  const wk = qstWeek(); if (P.w !== wk) { P.w = wk; P.wb = null; P.wk = null; ch = true; }
+  return ch;
+}
+async function qstGrant(env, P, sid, name, tier, src, now) { // quay rương → đưa vào hàng đợi cộng ULTRA
+  let pts = qstRoll(tier); const dk = 'qst_srv:' + qstDay(now), srv = Number(await env.KV.get(dk)) || 0;
+  const left = Math.max(0, QST_USER_DAY - (P.got || 0)); if (left <= 0) return { err: 'Bạn đã nhận đủ ' + QST_USER_DAY + ' ULTRA hôm nay — mai quay lại nhé.' };
+  if (srv + Math.min(pts, left) > QST_SRV_DAY) return { err: 'Quỹ thưởng hôm nay của server đã hết — mai quay lại nhé.' };
+  const cut = pts > left; if (cut) pts = left;
+  const rn = new Uint32Array(1); crypto.getRandomValues(rn);
+  const code = 'Q' + now.toString(36) + rn[0].toString(36).slice(0, 4);
+  const g = { code, sid, name: String(name || '').slice(0, 40), pts, tier, src, at: now, kind: 'quest' };
+  if (tier === 'ht') g.review = 1; // rương Huyền Thoại: chủ duyệt rồi mới cộng
+  await env.KV.put('qg:' + code, JSON.stringify(g), { expirationTtl: 60 * 86400 });
+  await env.KV.put(dk, String(srv + pts), { expirationTtl: 3 * 86400 });
+  if (!g.review) await ultraDue(env, code, true); else { const R = (await env.KV.get('qst_review', 'json')) || []; R.push(code); await env.KV.put('qst_review', JSON.stringify(R.slice(-200))); }
+  P.got = (P.got || 0) + pts; P.log = [{ code, pts, tier, src, at: now }].concat(P.log || []).slice(0, 12);
+  return { code, pts, tier, cut, review: !!g.review };
+}
+async function qstBoard(env, wk, sid, name, S, P, write) { // bảng xếp hạng tuần (hạ, sống lâu nhất, km)
+  const k = 'qb:' + wk; let B = (await env.KV.get(k, 'json')) || {};
+  if (write && P.wb) {
+    const e = { n: String(name || '').slice(0, 24), k: Math.max(0, S.kills - P.wb.kills), km: Math.max(0, Math.round((S.km - P.wb.km) * 10) / 10), l: Math.max((B[sid] || {}).l || 0, Math.floor(S.cur / 60)) };
+    const o = B[sid] || {}; if (o.k !== e.k || o.km !== e.km || o.l !== e.l || o.n !== e.n) { B[sid] = e; await env.KV.put(k, JSON.stringify(B), { expirationTtl: 30 * 86400 }); }
+  }
+  const top = (f) => Object.keys(B).map((s) => ({ s, n: B[s].n, v: B[s][f] })).filter((x) => x.v > 0).sort((a, b) => b.v - a.v).slice(0, 5);
+  return { k: top('k'), l: top('l'), km: top('km'), wk };
+}
+async function qstFinal(env, now) { // chốt tuần trước (chạy 1 lần): top1 hạ = Huyền thoại, top2-3 = Vàng; sống lâu nhất = Vàng; đi xa nhất = Tím
+  const prev = qstWeek(now - 7 * 86400e3), fk = 'qbf:' + prev; if (await env.KV.get(fk)) return; await env.KV.put(fk, '1', { expirationTtl: 60 * 86400 });
+  const B = (await env.KV.get('qb:' + prev, 'json')) || {}, rk = (f, min) => Object.keys(B).filter((s) => (B[s][f] || 0) >= min).sort((a, b) => B[b][f] - B[a][f]);
+  const award = [];
+  rk('k', 5).slice(0, 3).forEach((s, i) => award.push([s, i ? 'vang' : 'ht', 'Đấu trường tuần · Sát thủ hạng ' + (i + 1)]));
+  rk('l', 60).slice(0, 1).forEach((s) => award.push([s, 'vang', 'Đấu trường tuần · Sống dai nhất']));
+  rk('km', 10).slice(0, 1).forEach((s) => award.push([s, 'tim', 'Đấu trường tuần · Lữ khách']));
+  for (const [s, tier, src] of award) { const P = await qstLoad(env, s); const g = await qstGrant(env, { got: 0 }, s, B[s].n, tier, src, now); if (g.code) { P.win = [{ src, pts: g.pts, tier, wk: prev }].concat(P.win || []).slice(0, 6); await qstSave(env, s, P); } }
+}
+async function questApi(env, w, b) {
+  if (!env.KV) return [{ ok: false, message: 'Trạm chưa có KV.' }, 503];
+  const sid = String(b.sid || ''); if (!/^7656119\d{10}$/.test(sid)) return [{ ok: false, message: 'Chưa đăng nhập Steam trên trang.' }, 400];
+  const now = Date.now(), day = qstDay(now), S = qstStats(b), name = String(b.name || '');
+  const P = await qstLoad(env, sid); let dirty = qstRoll7(P, day);
+  if (!P.b) { P.b = S; dirty = true; } // mốc đầu ngày = lần báo đầu tiên trong ngày
+  if (!P.wb) { P.wb = { kills: S.kills, km: S.km }; dirty = true; }
+  if (S.mig && !P.mg) { P.mg = 1; dirty = true; }
+  try { const pw = qstWeek(now - 7 * 86400e3); if (qstFinMem !== pw) { await qstFinal(env, now); qstFinMem = pw; } } catch (e) {}
+  const picks = qstPicks(day), golden = qstGolden(now);
+  const daily = picks.map((id) => { const q = QST_POOL.find((x) => x.id === id); const p = qstProg(q, S, P); return { id, ic: q.ic, t: q.t, d: q.d, n: q.n, u: q.u || '', p: Math.min(p, q.n), c: q.c, x: q.x || 1, done: p >= q.n, got: (P.c || []).includes(id) }; });
+  const allDone = daily.every((q) => q.got);
+  const yest = qstDay(now - 86400e3), sk = P.sk || { last: '', n: 0 }, ciGot = sk.last === day;
+  const ciN = ciGot ? sk.n : (sk.last === yest ? (sk.n % 7) + 1 : 1);
+  const kd = S.deaths ? S.kills / S.deaths : S.kills;
+  const chap = QST_CHAP.map((q, i) => { const v = S[q.k] || 0, ok = v >= q.n && (!q.kd || kd >= q.kd); return { id: q.id, ic: q.ic, t: q.t, d: q.d, n: q.n, p: Math.min(v, q.n), c: q.c, done: ok, got: (P.ch || []).includes(q.id), lock: i > 0 && !(P.ch || []).includes(QST_CHAP[i - 1].id) }; });
+  let res = null;
+  if (w === 'claim') {
+    const id = String(b.id || ''); let tier = '', src = '', mark = null;
+    if (id === 'ci') { if (ciGot) return [{ ok: false, message: 'Hôm nay bạn đã điểm danh rồi.' }, 409]; tier = ciN === 7 ? 'vang' : 'go'; src = 'Điểm danh ngày ' + ciN; mark = () => { P.sk = { last: day, n: ciN }; }; }
+    else if (id === 'bonus') { if (!allDone) return [{ ok: false, message: 'Nhận đủ quà 3 truy nã hôm nay trước đã.' }, 409]; if ((P.c || []).includes('bonus')) return [{ ok: false, message: 'Đã nhận rồi.' }, 409]; tier = 'vang'; src = 'Xong cả 3 truy nã'; mark = () => { P.c.push('bonus'); }; }
+    else if (/^c\d$/.test(id)) { const q = chap.find((x) => x.id === id); if (!q) return [{ ok: false, message: 'Không có chương này.' }, 404]; if (q.got) return [{ ok: false, message: 'Đã nhận rồi.' }, 409]; if (q.lock) return [{ ok: false, message: 'Hoàn thành chương trước đã.' }, 409]; if (!q.done) return [{ ok: false, message: 'Chưa đạt điều kiện.' }, 409]; tier = q.c; src = 'Hành trình · ' + q.t; mark = () => { P.ch = (P.ch || []).concat(id); }; }
+    else { const q = daily.find((x) => x.id === id); if (!q) return [{ ok: false, message: 'Nhiệm vụ này không có trong truy nã hôm nay.' }, 404]; if (q.got) return [{ ok: false, message: 'Đã nhận rồi.' }, 409]; if (!q.done) return [{ ok: false, message: 'Chưa xong nhiệm vụ.' }, 409]; tier = q.c; src = 'Truy nã · ' + q.t; mark = () => { P.c.push(id); }; }
+    if (golden) tier = QST_UP[tier];
+    const n = id !== 'ci' && !/^c/.test(id) && id !== 'bonus' ? (QST_POOL.find((x) => x.id === id) || {}).x || 1 : 1, got = [];
+    for (let i = 0; i < n; i++) { const g = await qstGrant(env, P, sid, name, tier, src, now); if (g.err) { if (!got.length) { if (dirty) await qstSave(env, sid, P); return [{ ok: false, message: g.err }, 429]; } break; } got.push(g); }
+    mark(); dirty = true; res = { tier, name: QST_CHEST[tier].n, golden, items: got.map((g) => ({ pts: g.pts, review: g.review, cut: g.cut })), pts: got.reduce((a, g) => a + g.pts, 0) };
+    // trả ngay trạng thái mới
+    daily.forEach((q) => { q.got = (P.c || []).includes(q.id); }); chap.forEach((q, i) => { q.got = (P.ch || []).includes(q.id); q.lock = i > 0 && !(P.ch || []).includes(QST_CHAP[i - 1].id); });
+  }
+  const bwrite = !P.bw || now - P.bw > 10 * 60e3; if (bwrite) { P.bw = now; dirty = true; }
+  if (dirty) await qstSave(env, sid, P);
+  const board = await qstBoard(env, qstWeek(now), sid, name, S, P, bwrite);
+  const sk2 = P.sk || sk;
+  return [{ ok: true, day, golden, daily, bonus: { ready: daily.every((q) => q.got), got: (P.c || []).includes('bonus'), c: 'vang' },
+    ci: { n: sk2.last === day ? sk2.n : ciN, got: sk2.last === day }, chap, board, me: sid, got: P.got || 0, cap: QST_USER_DAY, log: P.log || [], win: P.win || [],
+    chests: Object.keys(QST_CHEST).map((k) => ({ k, n: QST_CHEST[k].n, v: QST_CHEST[k].v, w: QST_CHEST[k].w })), res }, 200];
+}
+let qstFinMem = '';
+async function qgGet(env, code) { return env.KV.get('qg:' + code, 'json'); }
 async function ultraDue(env, code, add) {
   const L = (await env.KV.get('ultra_due', 'json')) || [], has = L.includes(code);
   if (add && !has) L.push(code); else if (!add && has) L.splice(L.indexOf(code), 1); else return;
@@ -1919,6 +2087,13 @@ export default {
       if (!ALLOW_ORIGINS.includes(origin)) return out({ ok: false, code: 'bad_origin', message: 'Nguồn gửi không được phép.' }, 403, origin);
       if (ipLimited(req.headers.get('CF-Connecting-IP') || 'x')) return out({ ok: false, code: 'rate', message: 'Gửi quá nhanh — thử lại sau 1 phút.' }, 429, origin);
       try { const [r, st] = await payAltPick(env, await req.json()); return out(r, st, origin); } catch (e) { return out({ ok: false, message: String(e && e.message || e) }, 500, origin); }
+    }
+    if (req.method === 'POST' && /^\/v1\/quest\/(state|claim)$/.test(url.pathname)) {
+      if (!ALLOW_ORIGINS.includes(origin)) return out({ ok: false, code: 'bad_origin', message: 'Nguồn gửi không được phép.' }, 403, origin);
+      if (ipLimited(req.headers.get('CF-Connecting-IP') || 'x')) return out({ ok: false, code: 'rate', message: 'Gửi quá nhanh — thử lại sau 1 phút.' }, 429, origin);
+      let qb = {}; try { qb = await req.json(); } catch (e) { return out({ ok: false, message: 'Sai dữ liệu.' }, 400, origin); }
+      if (!qb || typeof qb !== 'object' || Array.isArray(qb)) return out({ ok: false, message: 'Sai dữ liệu.' }, 400, origin);
+      try { const [r, st] = await questApi(env, url.pathname.slice(10), qb); return out(r, st, origin); } catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
     }
     if (req.method === 'GET' && url.pathname === '/v1/mem/check') { try { const [r, st] = await memCheck(env); return out(r, st, origin); } catch (e) { return out({ ok: false, message: String(e && e.message || e) }, 500, origin); } }
     if (req.method === 'POST' && /^\/v1\/mem\/(new|info)$/.test(url.pathname)) {
