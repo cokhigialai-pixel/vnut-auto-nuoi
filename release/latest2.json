@@ -1,8 +1,8 @@
 {
-  "notes": "VNUT Auto Nuôi 7.9.203 · Bảng thanh toán gọn và rõ hơn, bỏ quầng sáng phía sau. · Sửa một số lỗi nhỏ.",
-  "sha256": "f4a091d305fddb7c9cf932e3a47cbf17013212b9b0fc177b6fb6cddcf559427c",
-  "sig": "ZiTaf3Up1lxXZb-GaEkpr9umlrq1o2msU0J7_ZSwfWa9pGHCIRJru4_Rcs5tNwr_YGXacBh7y8pKKi3EQXGBCw",
-  "size": 2865823,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.203.zip",
-  "version": "7.9.203"
+  "notes": "VNUT Auto Nuôi 7.9.204 · Sau khi app tự cập nhật và mở lại sẽ không hiện bảng \"Đang mở ứng dụng\" và giọng chào nữa. · Sửa một số lỗi nhỏ.",
+  "sha256": "5f960dd1d9a23b85527e8c269e25d2b7b6fe929d5cd199f81f2cbf77ff6e7a02",
+  "sig": "Lk4MvJp2hSWSTkDDKSDe7rpdFRW3b0qQuggTOyxay1zxU5ScYP7FRf39FnyJA6HQvXOl8d_QAdVyk8VY1gVbDw",
+  "size": 2866559,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.204.zip",
+  "version": "7.9.204"
 }
