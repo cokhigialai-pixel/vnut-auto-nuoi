@@ -1878,6 +1878,8 @@ export default {
     // khoá công khai bán hàng của Trạm (app nhúng để kiểm mã mua) — lần đầu gọi thì Trạm tự tạo khoá
     if (req.method === 'POST' && url.pathname === '/v1/discord/interactions') { try { return await dsInteract(env, req, ctx); } catch (e) { return new Response(JSON.stringify({ type: 4, data: { flags: 64, content: 'Trạm lỗi: ' + String(e && e.message || e).slice(0, 120) } }), { headers: { 'content-type': 'application/json' } }); } }
     if (req.method === 'GET' && url.pathname === '/v1/shop/pub') { try { const k = await shopKey(env, true); return out(k ? { ok: true, x: k.x, y: k.y } : { ok: false, message: 'Trạm chưa có KV.' }, 200, origin); } catch (e) { return out({ ok: false, message: String(e && e.message || e) }, 500, origin); } }
+    // 6/12: đăng nhập Steam KHÔNG cần website (dùng khi vietnamultra.com sập) — Steam OpenID trả về Trạm, Trạm kiểm với Steam
+    if (req.method === 'GET' && /^\/v1\/steam\/(login|cb|who)$/.test(url.pathname)) { try { return await steamRoute(env, req, url, origin); } catch (e) { return out({ ok: false, message: String(e && e.message || e) }, 500, origin); } }
     if (req.method === 'GET' && url.pathname === '/v1/mem/check') { try { const [r, st] = await memCheck(env); return out(r, st, origin); } catch (e) { return out({ ok: false, message: String(e && e.message || e) }, 500, origin); } }
     if (req.method === 'POST' && /^\/v1\/mem\/(new|info)$/.test(url.pathname)) {
       if (!ALLOW_ORIGINS.includes(origin)) return out({ ok: false, code: 'bad_origin', message: 'Nguồn gửi không được phép.' }, 403, origin);
@@ -2095,4 +2097,63 @@ async function dsPost(env, a) {
   for (const old of prev.slice(msgs.length)) { try { await fetch('https://discord.com/api/v10/channels/' + ch + '/messages/' + old, { method: 'DELETE', headers: { Authorization: 'Bot ' + env.DISCORD_BOT_TOKEN } }); } catch (e) {} } // bài thừa của bản cũ
   await env.KV.put('dshop:' + ch, JSON.stringify(ids));
   return [{ ok: true, posted: ids.length, ch, ready: !!env.DISCORD_PUBLIC_KEY }, 200];
+}
+
+/* ================= 6/12: ĐĂNG NHẬP STEAM QUA TRẠM (khi website sập) =================
+ * App (chế độ không có web) mở /v1/steam/login?r=<mã ngẫu nhiên> → trang đăng nhập Steam chính thức → Steam trả về /v1/steam/cb
+ * → Trạm hỏi lại Steam (check_authentication) cho chắc → nhớ Steam ID 10 phút theo mã → về vietnamultra.com/live#vnsl=<mã>
+ * → app hỏi /v1/steam/who?r=<mã> (1 lần) lấy Steam ID, tên, ảnh, Discord đã liên kết (nếu tra được). */
+const TRAM_URL = 'https://vnut-tram.pages.dev';
+function steamHtml(title, msg, ok) {
+  return new Response('<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>' + title + '</title><style>html,body{margin:0;height:100%;background:#07090b;color:#e9eef0;font-family:Inter,"Segoe UI",Arial,sans-serif;display:grid;place-items:center;text-align:center}b{color:' + (ok ? '#7be3a2' : '#ff8a7a') + ';font-size:22px}p{color:#9fb3ba}</style></head><body><div><b>' + title + '</b><p>' + msg + '</p></div></body></html>', { status: ok ? 200 : 400, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+}
+function steamFindDiscord(o, d) {
+  if (!o || typeof o !== 'object' || d > 5) return '';
+  for (const k of ['discord_id', 'discordId', 'discord_user_id']) if (o[k] && /^\d{15,21}$/.test(String(o[k]))) return String(o[k]);
+  if (o.discord && typeof o.discord === 'object' && /^\d{15,21}$/.test(String(o.discord.id || ''))) return String(o.discord.id);
+  for (const k of Object.keys(o)) { const v = o[k]; if (v && typeof v === 'object') { const x = steamFindDiscord(v, d + 1); if (x) return x; } }
+  return '';
+}
+async function steamProfile(env, sid) {
+  const me = { steam_id: sid, persona: '', avatar: '', discord_id: '' };
+  try { // tên + ảnh: hồ sơ Steam công khai
+    const r = await fetch('https://steamcommunity.com/profiles/' + sid + '/?xml=1', { headers: { 'user-agent': 'VNUT-Tram' } });
+    const t = await r.text();
+    const g = (tag) => { const m = t.match(new RegExp('<' + tag + '>(?:<!\\[CDATA\\[)?([\\s\\S]*?)(?:\\]\\]>)?</' + tag + '>')); return m ? m[1].trim() : ''; };
+    me.persona = g('steamID').slice(0, 64); me.avatar = /^https:\/\//.test(g('avatarMedium')) ? g('avatarMedium') : '';
+  } catch (e) {}
+  if (env.SQM_KEY) { try { const r = await api(env, 'GET', '/players/' + sid); if (r.status < 300) me.discord_id = steamFindDiscord(r.data, 0); } catch (e) {} }
+  if (!me.discord_id && env.KV) { // người đã từng mua gói: Trạm có ghi Discord của họ
+    try { const L = (await env.KV.get('memlist', 'json')) || []; const m = L.slice().reverse().find((x) => x.sid === sid && /^\d{15,21}$/.test(String(x.uid || ''))); if (m) me.discord_id = String(m.uid); } catch (e) {}
+  }
+  if (!me.persona) me.persona = 'Steam ' + sid.slice(-5);
+  return me;
+}
+async function steamRoute(env, req, url, origin) {
+  const r = String(url.searchParams.get('r') || '');
+  if (!/^[A-Za-z0-9]{16,48}$/.test(r)) return url.pathname.endsWith('/who') ? out({ ok: false, message: 'Mã đăng nhập sai.' }, 400, origin) : steamHtml('Mã đăng nhập sai', 'Mở lại app và bấm đăng nhập Steam lần nữa.', false);
+  if (!env.KV) return steamHtml('Trạm chưa sẵn sàng', 'Thiếu KV.', false);
+  if (url.pathname.endsWith('/login')) {
+    const ret = TRAM_URL + '/v1/steam/cb?r=' + r;
+    const q = new URLSearchParams({ 'openid.ns': 'http://specs.openid.net/auth/2.0', 'openid.mode': 'checkid_setup', 'openid.return_to': ret, 'openid.realm': TRAM_URL,
+      'openid.identity': 'http://specs.openid.net/auth/2.0/identifier_select', 'openid.claimed_id': 'http://specs.openid.net/auth/2.0/identifier_select' });
+    return Response.redirect('https://steamcommunity.com/openid/login?' + q.toString(), 302);
+  }
+  if (url.pathname.endsWith('/cb')) {
+    const P = url.searchParams;
+    const cid = String(P.get('openid.claimed_id') || ''), m = cid.match(/^https:\/\/steamcommunity\.com\/openid\/id\/(7656119\d{10})$/);
+    if (P.get('openid.mode') !== 'id_res' || !m || String(P.get('openid.return_to') || '') !== TRAM_URL + '/v1/steam/cb?r=' + r || String(P.get('openid.op_endpoint') || '') !== 'https://steamcommunity.com/openid/login')
+      return steamHtml('Đăng nhập không thành công', 'Steam không trả về đúng thông tin. Thử lại trong app.', false);
+    const body = new URLSearchParams(); for (const [k, v] of P) if (k.startsWith('openid.')) body.set(k, v); body.set('openid.mode', 'check_authentication');
+    const vr = await fetch('https://steamcommunity.com/openid/login', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: body.toString() });
+    if (!/is_valid\s*:\s*true/.test(await vr.text())) return steamHtml('Đăng nhập không thành công', 'Steam không xác nhận lần đăng nhập này. Thử lại trong app.', false);
+    const me = await steamProfile(env, m[1]);
+    await env.KV.put('sl:' + r, JSON.stringify(me), { expirationTtl: 600 });
+    return Response.redirect('https://vietnamultra.com/live#vnsl=' + r, 302);
+  }
+  // who: trả 1 lần rồi xoá
+  const v = await env.KV.get('sl:' + r, 'json');
+  if (!v) return out({ ok: false, message: 'Chưa đăng nhập xong hoặc mã đã hết hạn.' }, 404, origin);
+  try { await env.KV.delete('sl:' + r); } catch (e) {}
+  return out({ ok: true, me: v }, 200, origin);
 }
