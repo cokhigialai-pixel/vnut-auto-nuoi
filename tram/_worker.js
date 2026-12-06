@@ -1794,7 +1794,7 @@ const MEM_DEF = [
   { k: 'g17', name: 'Gói Mở Rộng Garage 17', vnd: 499000, days: 30, role: '1578818075849916626', rname: /garage\s*17/i, perks: ['+17 chỗ gara (tổng 20 chỗ)'] }, // vai trò tìm theo tên "Gói Garage 17"
   { k: 'skin', name: 'Skin Nâng Cao', vnd: 299000, days: 30, role: '1572474835345481850', perks: ['Mở khoá skin nâng cao'] },
   { k: 'bp', name: 'Battle Pass Premium', vnd: 500000, days: 30, role: '1572474748737159270', perks: ['Mở hàng thưởng Premium của Battle Pass'] },
-  { k: 'vip', name: 'Gói Cao Cấp + Battle Pass', vnd: 999000, days: 30, role: '1572475523026653304', perks: ['Battle Pass Premium', 'Thêm chỗ gara', 'Skin nâng cao', '+20% điểm kiếm được', 'Chỉnh đột biến miễn phí ở gara (1 lượt/ngày)', 'Cảnh báo nguy hiểm: Trợ lý AI nhắc ngay khi có khủng long lạ tới gần trong vòng 500 m (đồng đội đi cùng không bị báo mãi)', 'Thắng combat (hạ gục người chơi khác) → hồi ngay 20% máu + 20% thể lực (tối đa 1 lần/phút, 30 lần/ngày)', 'Khôi phục khủng long khi chết (giao tranh hay môi trường): spawn lại con non cùng loài → tự trả lại % trưởng thành + đột biến, 5 lần/ngày', 'Tự khoá tăng trưởng khi khủng long đạt 88% (tối đa 5 lần/ngày)'] }
+  { k: 'vip', name: 'Gói Cao Cấp + Battle Pass', vnd: 999000, days: 30, role: '1572475523026653304', perks: ['Battle Pass Premium', 'Thêm chỗ gara', 'Skin nâng cao', '+20% điểm kiếm được', 'Chỉnh đột biến miễn phí ở gara (1 lượt/ngày)', 'Cảnh báo nguy hiểm: Trợ lý AI nhắc ngay khi có khủng long lạ tới gần trong vòng 500 m (đồng đội đi cùng không bị báo mãi)', 'Thắng combat (hạ gục người chơi khác) → hồi ngay 20% máu + 20% thể lực (tối đa 1 lần/phút, 30 lần/ngày)', 'Khôi phục khủng long khi chết (giao tranh hay môi trường), áp dụng cho con có từ 8 đột biến trở lên: spawn lại con non cùng loài → tự trả lại % trưởng thành + đột biến, 5 lần/ngày', 'Tự khoá tăng trưởng khi khủng long đạt 88% (tối đa 5 lần/ngày)'] }
 ];
 // ===== 6/12: NẠP ULTRA — 1.000đ = 1 ULTRA (điểm Synstack 'points'), gói lớn có thưởng; tiền về Trạm tự cộng điểm vào ví theo Steam ID (không cần Discord)
 const ULTRA_DEF = [
@@ -2380,6 +2380,8 @@ async function winHeal(env, pl, b) {
 // Chết → spawn con non CÙNG LOÀI → app gửi /v1/refund → Trạm kéo % trưởng thành về đúng mức đã lưu + cài lại đột biến.
 // Chống nhân bản: con đã lưu mà đang nằm trong Kho (cất kho rồi spawn con mới) → không hoàn.
 const RF_DAY = 5, RF_TTL = 3 * 3600e3, RF_SNAP_GAP = 60e3;
+const RF_MUTS = 8; // 7/12: chỉ khôi phục con có từ 8 đột biến trở lên (tính cả ô chính, cha mẹ, tổ tiên)
+const rfMutN = (m) => !m ? 0 : [].concat(m.own || [], m.parent || [], m.elder || []).filter((x) => x && String(x).trim()).length;
 const rfMem = new Map();
 async function rfGet(env, sid) { const m = rfMem.get(sid); if (m) return m; if (!env.KV) return null; try { return await env.KV.get('rf:' + sid, 'json'); } catch (e) { return null; } }
 async function rfPut(env, sid, v, kv) {
@@ -2396,6 +2398,7 @@ async function rfSnap(env, pl) {
   const L = await liveDino(env, sid);
   if (!L || !isFinite(L.growth)) return [{ ok: true, code: 'no_dino' }, 200];
   const old = await rfGet(env, sid), now = Date.now();
+  if (rfMutN(L.muts) < RF_MUTS && !(old && spKeyT(old.species) === spKeyT(L.species) && L.growth < old.growth - 1)) return [{ ok: true, code: 'few_muts', n: rfMutN(L.muts) }, 200]; // dưới 8 đột biến → không lưu (đỡ ghi KV)
   const v = { species: L.species, growth: Math.round(L.growth * 10) / 10, muts: L.muts, at: now };
   if (old && spKeyT(old.species) === spKeyT(v.species) && v.growth < old.growth - 1 && now - old.at < RF_TTL) return [{ ok: true, code: 'keep', saved: old.growth }, 200]; // vừa chết / con mới nhỏ hơn → giữ bản lưu cũ để hoàn
   // ghi KV ít thôi (gói miễn phí giới hạn số lần ghi): đổi loài, lớn thêm ≥ 3%, hoặc bản cũ đã quá 30 phút
@@ -2413,6 +2416,7 @@ async function refund(env, pl) {
   if (used >= RF_DAY) return [{ ok: false, code: 'day_limit', message: 'Hôm nay đã khôi phục đủ ' + RF_DAY + ' lần — mai tiếp nhé.' }, 200];
   const s = await rfGet(env, sid);
   if (!s || Date.now() - s.at > RF_TTL) return [{ ok: true, code: 'none' }, 200];
+  if (rfMutN(s.muts) < RF_MUTS) return [{ ok: true, code: 'few_muts', n: rfMutN(s.muts), message: 'Chỉ khôi phục con có từ ' + RF_MUTS + ' đột biến trở lên.' }, 200];
   const L = await liveDino(env, sid);
   if (!L || !isFinite(L.growth)) return [{ ok: true, code: 'wait', why: 'no_dino' }, 200];
   if (spKeyT(L.species) !== spKeyT(s.species)) return [{ ok: true, code: 'other_species', want: s.species, species: L.species }, 200];
