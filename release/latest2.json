@@ -1,8 +1,8 @@
 {
-  "notes": "VNUT Auto Nuôi 7.9.209 · Gói Tự động nuôi giờ MIỄN PHÍ mọi dịch vụ — không trừ ULTRA: · Gọi tiếp tế thịt, làm đầy dinh dưỡng, hồi máu, Set Prime, tạm dừng / tiếp tục tăng trưởng, đổi giới tính, % trưởng thành. · Tối đa 40 lần/ngày (tính chung), mỗi lệnh cách nhau 10 phút. Làm đầy dinh dưỡng: riêng 60 lần/ngày. Sửa % trưởng thành: 1 lần/ngày. · Chức năng mới trong tab Tự động nuôi: · Cảnh báo ngạt nước: ô-xy tụt dưới mức đặt → app kêu cảnh báo để bạn ngoi lên kịp. · Thoát hiểm khi treo: treo máy mà bị tấn công, máu tụt nhanh → app tự cất con vào kho để cứu. · Báo về điện thoại: bot Discord nhắn riêng khi bị tấn công, máu thấp, ngạt nước, lớn xong, cất kho, chết (cần liên kết Discord trên vietnamultra.com và cho phép nhận tin nhắn riêng từ thành viên server). · Giao diện: · Tab Nhiệm vụ mở lên là hiện ngay, không phải chờ tải. · Popup các nút Công cụ gọn hơn, nằm giữa bảng điều khiển, chữ trắng dễ đọc. · Cửa sổ Dịch chuyển (tab Thông tin khủng long) gọn gàng hơn. · Danh sách chọn loài tự spawn giãn kín khung. · Bấm TAB mở app sẽ tự ẩn bảng F5 trong game. · Tab GÓI THÀNH VIÊN ULTRA lên đầu cột trái.",
-  "sha256": "b2a04104bca0e3767cf1f0c2ca484a41acbd473c2afd109aa9bcdc36c31c98cb",
-  "sig": "cdkDbnmIVmGFpjAkO1mDi-yKrD9U2HJo04xOsOe-t_LNMXyrkrICwL5szNza_LLi6iXfAcI__zAr2xePjcE6Aw",
-  "size": 2894261,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.209.zip",
-  "version": "7.9.209"
+  "notes": "VNUT Auto Nuôi 7.9.210 · Sửa lỗi: chuyển khoản thành công bị đọc 2 giọng thông báo chồng lên nhau — giờ chỉ báo 1 lần.",
+  "sha256": "503c3a56b055cffe3befa92c7b5a70655a4f694f9685da064adad5398f6912e8",
+  "sig": "idHlp1RFMPru7GInpStetmSu19bwsOPWGdvi139FyhQOoP1zBJMnZE9ooEOtbO9h87hZwAjgXAx0aykoyyn-BA",
+  "size": 2894454,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.210.zip",
+  "version": "7.9.210"
 }
