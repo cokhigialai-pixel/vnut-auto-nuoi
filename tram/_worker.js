@@ -62,7 +62,10 @@ const errMsg = (x) => (x && x.data && (x.data.error && (x.data.error.message || 
 
 /* ================= LỚP BẢO MẬT ================= */
 const ALLOW_ORIGINS = ['https://vietnamultra.com', 'https://www.vietnamultra.com'];
-const PAID_DAY_MAX = 40;        // mỗi Steam ID tối đa 40 lệnh trả phí / ngày (chống bị phá ví khi lộ mã)
+const PAID_DAY_MAX = 40;
+const waitTxt = (s) => s >= 60 ? Math.ceil(s / 60) + ' phút' : s + ' giây';
+const DIET_DAY = 60;          // 6/12: làm đầy dinh dưỡng — 60 lần / ngày
+const MEM_GAP = 600e3;        // 6/12: gói Tự động nuôi miễn phí — mỗi lệnh (cùng loại) cách nhau 10 phút        // mỗi Steam ID tối đa 40 lệnh trả phí / ngày (chống bị phá ví khi lộ mã)
 const IP_PER_MIN = 90;          // mỗi IP tối đa 90 yêu cầu / phút
 const ipHits = new Map();
 function ipLimited(ip) {
@@ -485,6 +488,7 @@ async function feed(env, pl, b) {
 
 // Sửa % trưởng thành, thu phí GROW_FEE điểm (Ultra) của chính người chơi. Game từ chối → tự hoàn điểm.
 const GROW_FEE = 15;
+const GROW_DAY = 1; // 6/12: sửa % trưởng thành — mỗi người 1 lần / ngày (trừ chủ server)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function actionResult(env, id) { // chờ game xử lý lệnh (tối đa ~20 giây)
   if (!id) return 'unknown';
@@ -523,6 +527,22 @@ async function paid0(env, sid, key, what, action, body, gap, fee) {
     await paidAdd(env, sid, { k: key, w: what + ' (chủ)', f: 0, r: res1, a: r1.data && r1.data.id });
     return [{ ok: true, fee: 0, free: true, owner: true, state: res1, action: r1.data && r1.data.id }, 200];
   }
+  gap = Math.max(gap, MEM_GAP); // 6/12: mỗi lệnh cách nhau tối thiểu 10 phút
+  { // 6/12: người dùng gói Tự động nuôi (có mã kích hoạt) → MIỄN PHÍ mọi dịch vụ, không trừ Ultra; vẫn giữ khoảng chờ + tối đa PAID_DAY_MAX lệnh/ngày chống phá
+    const kwm = await kvWait(env, key + ':' + sid, gap);
+    if (kwm) return [{ ok: false, code: 'too_soon', retry_in: kwm, message: 'Mỗi lệnh cách nhau 10 phút — thử lại sau ' + waitTxt(kwm) + '.' }, 429];
+    const own60 = key === 'diet'; // 6/12: làm đầy dinh dưỡng có hạn riêng 60 lần/ngày (không tính vào 40 lần chung)
+    if (own60 ? (await usedToday(env, 'diet60', sid)) >= DIET_DAY : (await paidCount(env, sid)) >= PAID_DAY_MAX) return [{ ok: false, code: 'day_limit', message: own60 ? 'Làm đầy dinh dưỡng tối đa ' + DIET_DAY + ' lần mỗi ngày — mai thử lại.' : 'Hôm nay bạn đã dùng hết ' + PAID_DAY_MAX + ' lần miễn phí — mai thử lại.' }, 429];
+    const wm = throttle(key + ':' + sid, gap);
+    if (wm) return [{ ok: false, code: 'too_soon', retry_in: wm, message: 'Mỗi lệnh cách nhau 10 phút — thử lại sau ' + waitTxt(wm) + '.' }, 429];
+    const rm = await api(env, 'POST', '/actions/' + action, Object.assign({ steam_id: sid, reason: 'VNUT Auto Nuôi · ' + what + ' (gói Tự động nuôi · miễn phí)' }, body));
+    if (rm.status >= 300) { last.delete(key + ':' + sid); return [{ ok: false, message: errMsg(rm) }, 502]; }
+    const resm = await actionResult(env, rm.data && rm.data.id);
+    if (resm.startsWith('fail')) { last.delete(key + ':' + sid); return [{ ok: false, message: resm.slice(5) }, 502]; }
+    await kvMark(env, key + ':' + sid, gap);
+    if (own60) await useAdd(env, 'diet60', sid); else await paidAdd(env, sid, { k: key, w: what + ' (gói)', f: 0, r: resm, a: rm.data && rm.data.id });
+    return [{ ok: true, fee: 0, free: true, member: true, state: resm, action: rm.data && rm.data.id }, 200];
+  }
   if (S.free) { // MIỄN PHÍ (Synstack chưa cho trừ điểm qua API) — giới hạn số lượt / người / ngày do chủ server đặt
     const kw0 = await kvWait(env, key + ':' + sid, gap);
     if (kw0) return [{ ok: false, code: 'too_soon', retry_in: kw0, message: 'Thử lại sau ' + kw0 + ' giây.' }, 429];
@@ -557,14 +577,19 @@ async function paid0(env, sid, key, what, action, body, gap, fee) {
 // Phí / lượt còn lại của các tính năng trả phí (cho app hiển thị)
 async function info(env, pl) {
   const S = await getSec(env), sid = String(pl.s), fees = { grow: GROW_FEE, sex: GROW_FEE, tp: TP_FEE }, out = { ok: true, free: S.free, owner: S.owners.includes(sid), f: {} };
-  for (const k of ['grow', 'sex', 'tp']) out.f[k] = out.owner ? { fee: 0, owner: true, max: 0, left: 9999 } : S.free ? { fee: 0, max: Number(S.lim[k]) || 0, left: Math.max(0, (Number(S.lim[k]) || 0) - (await usedToday(env, k, sid))) } : { fee: fees[k] };
+  const usedAll = out.owner ? 0 : await paidCount(env, sid); out.member = true;
+  for (const k of ['grow', 'sex', 'tp', 'supply', 'diet', 'prime', 'heal', 'pause']) out.f[k] = out.owner ? { fee: 0, owner: true, max: 0, left: 9999 } : true ? { fee: 0, member: true, max: PAID_DAY_MAX, left: Math.max(0, PAID_DAY_MAX - usedAll) } : S.free ? { fee: 0, max: Number(S.lim[k]) || 0, left: Math.max(0, (Number(S.lim[k]) || 0) - (await usedToday(env, k, sid))) } : { fee: fees[k] };
+  if (!out.owner) out.f.diet = { fee: 0, member: true, max: DIET_DAY, left: Math.max(0, DIET_DAY - (await usedToday(env, 'diet60', sid))) };
+  if (!out.owner) out.f.grow = { fee: 0, member: true, max: GROW_DAY, left: Math.max(0, GROW_DAY - (await usedToday(env, 'grow1', sid))), day1: true };
   return [out, 200];
 }
 async function grow(env, pl, b) {
   const g = Math.round(Number(b.growth));
   if (!isFinite(g) || g < 5 || g > 100) return [{ ok: false, message: '% trưởng thành phải từ 5 đến 100.' }, 400];
-  const [o, st] = await paid(env, String(pl.s), 'grow', 'sửa % trưởng thành → ' + g + '%', 'dino.growth', { growth: g });
-  if (o.ok) o.growth = g;
+  const sid = String(pl.s), own = (await getSec(env)).owners.includes(sid);
+  if (!own && (await usedToday(env, 'grow1', sid)) >= GROW_DAY) return [{ ok: false, code: 'day_limit', message: 'Sửa % trưởng thành chỉ được ' + GROW_DAY + ' lần mỗi ngày — bạn đã dùng hôm nay, mai thử lại.' }, 429];
+  const [o, st] = await paid(env, sid, 'grow', 'sửa % trưởng thành → ' + g + '%', 'dino.growth', { growth: g });
+  if (o.ok) { o.growth = g; if (!own) { await useAdd(env, 'grow1', sid); o.left = 0; o.max = GROW_DAY; } }
   return [o, st];
 }
 // Dịch chuyển: chỉ tới các khu vực chủ server cho phép (toạ độ nằm ở trạm, người chơi chỉ gửi TÊN khu vực)
@@ -602,6 +627,65 @@ async function teleportPoint(env, pl, b) {
   return [o, st];
 }
 
+// 6/12: dịch vụ trong tab Tự động nuôi cho người dùng gói — làm bằng lệnh quản trị Synstack nên KHÔNG trừ Ultra của người chơi
+const SVC = {
+  supply: ['gọi tiếp tế thịt', 'dino.food_pack', { mode: 'spawn' }, 120e3],
+  diet: ['làm đầy dinh dưỡng', 'dino.fill_diet', {}, 90e3],
+  prime: ['set Prime', 'dino.prime', { prime: true }, 600e3],
+  heal: ['hồi máu', 'dino.heal', {}, 60e3],
+  pause: ['tạm dừng tăng trưởng', 'dino.growth_freeze', { freeze: true }, 20e3],
+  resume: ['tiếp tục tăng trưởng', 'dino.growth_freeze', { freeze: false }, 20e3],
+  escape: ['thoát hiểm (cất kho khi treo máy)', 'garage.park', {}, 600e3],
+};
+async function svc(env, pl, b) {
+  const w = String(b.what || ''), d = SVC[w];
+  if (!d) return [{ ok: false, message: 'Dịch vụ không có.' }, 400];
+  let [o, st] = await paid(env, String(pl.s), w, d[0], d[1], Object.assign({}, d[2]), d[3]);
+  if (!o.ok && w === 'supply' && st === 502) { // không thả được gói thức ăn → làm đầy cơn đói thay thế
+    last.delete('supply:' + String(pl.s));
+    [o, st] = await paid(env, String(pl.s), 'supply', 'làm đầy cơn đói (thay tiếp tế)', 'dino.vitals', { hunger: 100 }, d[3]);
+  }
+  o.what = w;
+  return [o, st];
+}
+// 6/12: BÁO VỀ ĐIỆN THOẠI — bot Discord nhắn riêng cho người chơi (Discord lấy từ tài khoản web của chính Steam ID trong mã kích hoạt)
+const NOTE_KIND = {
+  hit: [300e3, (v, sp) => '⚠️ **' + sp + '** của bạn đang bị tấn công! Máu còn **' + v + '%**.'],
+  lowhp: [600e3, (v, sp) => '🩸 **' + sp + '** sắp chết — máu chỉ còn **' + v + '%**.'],
+  oxy: [300e3, (v, sp) => '🫧 **' + sp + '** sắp ngạt nước — ô-xy còn **' + v + '%**. Ngoi lên ngay!'],
+  grown: [60e3, (v, sp) => '🦖 **' + sp + '** đã lớn tới **' + v + '%**.'],
+  parked: [60e3, (v, sp) => '📦 Đã cất **' + sp + '** vào kho (' + v + '%).'],
+  escape: [60e3, (v, sp) => '🛟 Thoát hiểm: bạn treo máy mà **' + sp + '** bị tấn công (máu ' + v + '%) → app đã cất vào kho cứu con.'],
+  died: [60e3, (v, sp) => '💀 **' + sp + '** của bạn đã chết.'],
+  test: [30e3, () => '✅ Kết nối thành công — từ giờ VNUT Auto Nuôi sẽ báo về đây.'],
+};
+async function dcOf(env, sid) {
+  const k = 'dcid:' + sid;
+  try { const c = env.KV && (await env.KV.get(k)); if (c) return c === '-' ? '' : c; } catch (e) {}
+  let id = '';
+  try { const r = await api(env, 'GET', '/players/' + sid); if (r.status < 300) id = steamFindDiscord(r.data, 0); } catch (e) {}
+  try { if (env.KV) await env.KV.put(k, id || '-', { expirationTtl: id ? 86400 : 1800 }); } catch (e) {}
+  return id;
+}
+async function notify(env, pl, b) {
+  const sid = String(pl.s), kind = String(b.kind || ''), K = NOTE_KIND[kind];
+  if (!K) return [{ ok: false, message: 'Loại báo không có.' }, 400];
+  if (!env.DISCORD_BOT_TOKEN) return [{ ok: false, code: 'off', message: 'Trạm chưa bật bot Discord.' }, 503];
+  const w = throttle('nt:' + kind + ':' + sid, K[0]);
+  if (w) return [{ ok: false, code: 'too_soon', retry_in: w, message: 'Vừa báo xong.' }, 429];
+  if ((await usedToday(env, 'note', sid)) >= 80) return [{ ok: false, code: 'day_limit', message: 'Hôm nay đã báo đủ 80 lần.' }, 429];
+  const uid = await dcOf(env, sid);
+  if (!uid) { last.delete('nt:' + kind + ':' + sid); return [{ ok: false, code: 'no_discord', message: 'Tài khoản chưa liên kết Discord trên vietnamultra.com.' }, 409]; }
+  const v = Math.max(0, Math.min(100, Math.round(Number(b.v) || 0))), sp = String(b.sp || 'Khủng long').replace(/[^\p{L}\p{N} _-]/gu, '').slice(0, 32) || 'Khủng long';
+  const H = { Authorization: 'Bot ' + env.DISCORD_BOT_TOKEN, 'content-type': 'application/json' };
+  const ch = await fetch('https://discord.com/api/v10/users/@me/channels', { method: 'POST', headers: H, body: JSON.stringify({ recipient_id: uid }) });
+  const cj = await ch.json().catch(() => ({}));
+  if (!cj.id) { last.delete('nt:' + kind + ':' + sid); return [{ ok: false, code: 'dm_fail', message: 'Bot không nhắn riêng được (bạn cần ở trong server Discord Viet Nam Ultra và mở tin nhắn riêng).' }, 502]; }
+  const m = await fetch('https://discord.com/api/v10/channels/' + cj.id + '/messages', { method: 'POST', headers: H, body: JSON.stringify({ content: K[1](v, sp) + '\n-# VNUT Auto Nuôi · ' + new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 16), allowed_mentions: { parse: [] } }) });
+  if (m.status >= 300) { last.delete('nt:' + kind + ':' + sid); return [{ ok: false, code: 'dm_fail', message: 'Bot không nhắn riêng được (bạn cần mở tin nhắn riêng từ thành viên server).' }, 502]; }
+  await useAdd(env, 'note', sid);
+  return [{ ok: true }, 200];
+}
 async function sex(env, pl, b) {
   const x = String(b.sex || '').toLowerCase();
   if (x !== 'male' && x !== 'female') return [{ ok: false, message: 'Giới tính không hợp lệ.' }, 400];
@@ -1750,8 +1834,8 @@ const QST_CHAP = [
   { id: 'c1', ic: '🐣', t: 'Chào đời', d: 'Chơi đời khủng long đầu tiên', k: 'lives', n: 1, c: 'go' },
   { id: 'c2', ic: '🍖', t: 'Miếng mồi đầu', d: 'Hạ khủng long đầu tiên', k: 'kills', n: 1, c: 'go' },
   { id: 'c3', ic: '🧬', t: 'Đổi máu', d: 'Chơi 5 loài khác nhau', k: 'species', n: 5, c: 'tim' },
-  { id: 'c4', ic: '🔁', t: 'Bất diệt', d: 'Trùng sinh 3 lần', k: 'entombs', n: 3, c: 'tim' },
-  { id: 'c5', ic: '⚔️', t: 'Kẻ săn mồi', d: 'Tổng 50 lần hạ khi đã lớn', k: 'grown', n: 50, c: 'vang' },
+  { id: 'c4', ic: '🔥', t: 'Bất diệt', d: 'Trùng sinh 3 lần', k: 'entombs', n: 3, c: 'tim' },
+  { id: 'c5', ic: '⚔️', t: 'Kẻ săn mồi', d: 'Tổng 50 lần hạ khủng long lớn từ 50% trở lên', k: 'grown', n: 50, c: 'vang' },
   { id: 'c6', ic: '👑', t: 'Chúa tể đảo', d: 'Tổng 200 lần hạ và K/D trên 2', k: 'kills', n: 200, c: 'ht', kd: 2 },
 ];
 const qstVn = (t) => new Date((t || Date.now()) + 7 * 3600e3);
@@ -1846,9 +1930,9 @@ async function questApi(env, w, b) {
   if (w === 'claim') {
     const id = String(b.id || ''); let tier = '', src = '', mark = null;
     if (id === 'ci') { if (ciGot) return [{ ok: false, message: 'Hôm nay bạn đã điểm danh rồi.' }, 409]; tier = ciN === 7 ? 'vang' : 'go'; src = 'Điểm danh ngày ' + ciN; mark = () => { P.sk = { last: day, n: ciN }; }; }
-    else if (id === 'bonus') { if (!allDone) return [{ ok: false, message: 'Nhận đủ quà 3 truy nã hôm nay trước đã.' }, 409]; if ((P.c || []).includes('bonus')) return [{ ok: false, message: 'Đã nhận rồi.' }, 409]; tier = 'vang'; src = 'Xong cả 3 truy nã'; mark = () => { P.c.push('bonus'); }; }
+    else if (id === 'bonus') { if (!allDone) return [{ ok: false, message: 'Nhận đủ quà 3 nhiệm vụ trong ngày trước đã.' }, 409]; if ((P.c || []).includes('bonus')) return [{ ok: false, message: 'Đã nhận rồi.' }, 409]; tier = 'vang'; src = 'Xong cả 3 nhiệm vụ trong ngày'; mark = () => { P.c.push('bonus'); }; }
     else if (/^c\d$/.test(id)) { const q = chap.find((x) => x.id === id); if (!q) return [{ ok: false, message: 'Không có chương này.' }, 404]; if (q.got) return [{ ok: false, message: 'Đã nhận rồi.' }, 409]; if (q.lock) return [{ ok: false, message: 'Hoàn thành chương trước đã.' }, 409]; if (!q.done) return [{ ok: false, message: 'Chưa đạt điều kiện.' }, 409]; tier = q.c; src = 'Hành trình · ' + q.t; mark = () => { P.ch = (P.ch || []).concat(id); }; }
-    else { const q = daily.find((x) => x.id === id); if (!q) return [{ ok: false, message: 'Nhiệm vụ này không có trong truy nã hôm nay.' }, 404]; if (q.got) return [{ ok: false, message: 'Đã nhận rồi.' }, 409]; if (!q.done) return [{ ok: false, message: 'Chưa xong nhiệm vụ.' }, 409]; tier = q.c; src = 'Truy nã · ' + q.t; mark = () => { P.c.push(id); }; }
+    else { const q = daily.find((x) => x.id === id); if (!q) return [{ ok: false, message: 'Nhiệm vụ này không có trong nhiệm vụ hôm nay.' }, 404]; if (q.got) return [{ ok: false, message: 'Đã nhận rồi.' }, 409]; if (!q.done) return [{ ok: false, message: 'Chưa xong nhiệm vụ.' }, 409]; tier = q.c; src = 'Nhiệm vụ ngày · ' + q.t; mark = () => { P.c.push(id); }; }
     if (golden) tier = QST_UP[tier];
     const n = id !== 'ci' && !/^c/.test(id) && id !== 'bonus' ? (QST_POOL.find((x) => x.id === id) || {}).x || 1 : 1, got = [];
     for (let i = 0; i < n; i++) { const g = await qstGrant(env, P, sid, name, tier, src, now); if (g.err) { if (!got.length) { if (dirty) await qstSave(env, sid, P); return [{ ok: false, message: g.err }, 429]; } break; } got.push(g); }
@@ -2147,7 +2231,7 @@ export default {
     if (req.method === 'GET' && (url.pathname === '/v1/kills' || url.pathname === '/v1/kfraw')) {
       try { const [r, st] = await killsConsole(env, url.pathname === '/v1/kfraw'); return out(r, st, origin); } catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
     }
-    if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage|care|grow|sex|tp|tppt|pos|del|zones|info|me|snap|restore|psnap|pfix|guard|admin|pvp|entomb)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
+    if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage|care|grow|sex|svc|notify|tp|tppt|pos|del|zones|info|me|snap|restore|psnap|pfix|guard|admin|pvp|entomb)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
     // 1) Chỉ nhận yêu cầu gửi từ trang vietnamultra.com (app chạy trên trang này)
     if (!ALLOW_ORIGINS.includes(origin)) return out({ ok: false, code: 'bad_origin', message: 'Nguồn gửi không được phép.' }, 403, origin);
     // 2) Giới hạn tần suất theo IP
@@ -2167,7 +2251,7 @@ export default {
     if (S.rev.includes(String(pl.s) + ':' + Number(pl.i))) return out({ ok: false, code: 'bad_code', message: 'Mã kích hoạt này đã bị thu hồi.' }, 403, origin);
     if (S.paused) return out({ ok: false, code: 'paused', message: 'Trạm đang tạm dừng (chủ server bảo trì).' }, 503, origin);
     try {
-      const [res, st] = url.pathname === '/v1/pvp' ? await pvpNear(env, pl, b) : url.pathname === '/v1/entomb' ? await entomb(env, pl, b) : url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/tp' ? await teleport(env, pl, b) : url.pathname === '/v1/tppt' ? await teleportPoint(env, pl, b) : url.pathname === '/v1/pos' ? await position(env, pl) : url.pathname === '/v1/snap' ? await snap(env, pl, b) : url.pathname === '/v1/psnap' ? await psnap(env, pl) : url.pathname === '/v1/guard' ? await guard(env, pl) : url.pathname === '/v1/pfix' ? await pfix(env, pl) : url.pathname === '/v1/restore' ? await restore(env, pl) : url.pathname === '/v1/del' ? await delDino(env, pl, b) : url.pathname === '/v1/me' ? await meInfo(env, pl) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
+      const [res, st] = url.pathname === '/v1/pvp' ? await pvpNear(env, pl, b) : url.pathname === '/v1/entomb' ? await entomb(env, pl, b) : url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/svc' ? await svc(env, pl, b) : url.pathname === '/v1/notify' ? await notify(env, pl, b) : url.pathname === '/v1/tp' ? await teleport(env, pl, b) : url.pathname === '/v1/tppt' ? await teleportPoint(env, pl, b) : url.pathname === '/v1/pos' ? await position(env, pl) : url.pathname === '/v1/snap' ? await snap(env, pl, b) : url.pathname === '/v1/psnap' ? await psnap(env, pl) : url.pathname === '/v1/guard' ? await guard(env, pl) : url.pathname === '/v1/pfix' ? await pfix(env, pl) : url.pathname === '/v1/restore' ? await restore(env, pl) : url.pathname === '/v1/del' ? await delDino(env, pl, b) : url.pathname === '/v1/me' ? await meInfo(env, pl) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
       return out(res, st, origin);
     } catch (e) {
       return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin);
