@@ -1,8 +1,8 @@
 {
-  "notes": "VNUT Auto Nuôi 7.9.207 · Sửa lỗi cứ vài phút lại hiện thông báo \"Đăng nhập thành công\" — giờ chỉ báo một lần khi mở app.",
-  "sha256": "2f6ef9347f0ff71a9b7cb8507fd0f4f2c7999f267efe35161deabfc708df352c",
-  "sig": "MdFW3WLYjat7FPv8NlBATbYyb4WPT0uD7ORRpZYWY37W6lCAvAtpfc-tigC83PIsoi_LwLI7-3vseMR3I-7-AQ",
-  "size": 2868530,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.207.zip",
-  "version": "7.9.207"
+  "notes": "VNUT Auto Nuôi 7.9.208 · Thêm tab NHIỆM VỤ: nhiệm vụ trong ngày, điểm danh 7 ngày, hành trình huyền thoại và đấu trường tuần. Làm nhiệm vụ để mở rương nhận ULTRA, mỗi nhiệm vụ có nút ? giải thích cách làm. · Battle Pass chuyển vào tab Nhiệm vụ, bỏ tab Cộng đồng. · Sửa phím TAB sau khi mở bảng TAB trong game: bấm TAB là đóng hết cả app lẫn bảng của game.",
+  "sha256": "641d5f52a99ee2cd5f2119934156cd0651a8393023e9755c306846da7c0cab13",
+  "sig": "RoJDdvsUWAMOTVe_NNBVGJ9Lf4E4e-YMvfKutPQ5RFKeOoMXxrsScQk7W4jFo9SouHmqtXOYLI8MTUrMqDVEAw",
+  "size": 2885275,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.208.zip",
+  "version": "7.9.208"
 }
