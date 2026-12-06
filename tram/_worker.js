@@ -288,6 +288,7 @@ async function admin(env, b) {
     } catch (e) { return [{ ok: false, message: 'Synstack: ' + String(e && e.message || e).slice(0, 120) }, 502]; }
   }
   if (cmd === 'dshop') return dsPost(env, a);
+  if (cmd === 'payord') return payOrdList(env, a); // 6/12: danh sách đơn bấm mua (ai, gói nào, lúc nào, đã trả chưa) cho tab KẾ TOÁN
   if (cmd === 'cfuse') return cfUse(env, a); // 6/12: mức dùng Cloudflare trong kỳ (gói Workers Paid 5 USD) — cảnh báo đỏ khi gần / vượt phần có sẵn
   if (cmd === 'payalt') return payAltCmd(env, a); // 6/12: tài khoản ngân hàng dự phòng (xác nhận tay)
   if (cmd === 'payexp') { // 6/12: khoản ĐÃ CHI do chủ tự ghi (tab KẾ TOÁN)
@@ -2362,5 +2363,36 @@ async function cfUse(env, a) {
   const level = extra > 0 || maxPct >= 90 ? 'red' : 'ok'; // chỉ báo đỏ khi đã dùng từ 90% phần có sẵn hoặc đã vượt gói
   const res = { ok: true, from: iso(s), to: iso(e), items, extra, projExtra, maxPct, maxProj: Math.round(maxProj), level, base: 5, at: Date.now() };
   cfMem = { at: Date.now(), r: res };
+  return [res, 200];
+}
+
+
+// ===== 6/12: ĐƠN BẤM MUA — mỗi lần người chơi bấm mua, Trạm có 1 đơn ord:VNUTxxxxxxxx (tự xoá sau 7 ngày nếu chưa trả) =====
+let payOrdMem = null;
+async function payOrdList(env, a) {
+  if (!env.KV) return [{ ok: false, message: 'Trạm chưa có KV.' }, 503];
+  if (payOrdMem && !(a && a.force) && Date.now() - payOrdMem.at < 60e3) return [payOrdMem.r, 200];
+  const keys = []; let cur;
+  for (let i = 0; i < 10; i++) { const L = await env.KV.list({ prefix: 'ord:', cursor: cur, limit: 1000 }); for (const k of L.keys) keys.push(k.name); if (L.list_complete || !L.cursor) break; cur = L.cursor; }
+  const vals = new Map();
+  for (let i = 0; i < keys.length; i += 100) {
+    const part = keys.slice(i, i + 100);
+    let m = null; try { m = await env.KV.get(part, 'json'); } catch (e) { m = null; } // đọc gộp 100 khoá / lần
+    if (m && typeof m.get === 'function') { for (const k of part) vals.set(k, m.get(k)); continue; }
+    for (let j = 0; j < part.length; j += 20) await Promise.all(part.slice(j, j + 20).map(async (k) => { try { vals.set(k, await env.KV.get(k, 'json')); } catch (e) {} }));
+  }
+  const since = Date.now() - Math.min(30, Math.max(1, Number(a && a.days) || 8)) * 86400e3, rows = [];
+  for (const [k, o] of vals) {
+    if (!o || o.test || !(o.at >= since)) continue;
+    const tx = (o.tx || []).join(' ');
+    const via = /pp-/.test(tx) ? 'pp' : /alt-manual/.test(tx) ? 'nh2' : o.st === 'paid' || o.st === 'short' ? 'nh1' : o.alt ? 'nh2' : o.pp ? 'pp' : '';
+    const kind = o.kind === 'mem' ? 'mem' : o.kind === 'ultra' ? 'ultra' : 'auto';
+    const pkg = kind === 'auto' ? 'Tự Động Nuôi · ' + (o.days === 1 ? '24 giờ' : o.days + ' ngày') : kind === 'ultra' ? 'Nạp ' + (o.pts || '') + ' ULTRA' : (o.pname || o.k || 'Gói thành viên');
+    const st = o.st === 'paid' ? 'paid' : o.st === 'short' ? 'short' : o.alt ? 'alt' : 'wait';
+    rows.push({ code: k.slice(4), at: o.at, sid: String(o.sid || ''), name: String(o.name || ''), kind, pkg, vnd: o.vnd || 0, paid: o.paid || 0, st, via, paidAt: o.paidAt || 0, src: o.via === 'discord' ? 'discord' : 'app' });
+  }
+  rows.sort((x, y) => y.at - x.at);
+  const res = { ok: true, rows, n: rows.length, at: Date.now() };
+  payOrdMem = { at: Date.now(), r: res };
   return [res, 200];
 }
