@@ -1,8 +1,8 @@
 {
-  "notes": "VNUT Auto Nuôi 7.9.199 · MỚI · Thanh toán bằng thẻ quốc tế: Visa, Mastercard, PayPal. Không cần tài khoản PayPal, nhập thẻ là trả được, trả xong gói tự kích hoạt. · Chọn ngân hàng khi thanh toán: · · Ngân hàng 1: tự kích hoạt ngay khi tiền về. · · Ngân hàng 2: admin duyệt ngay khi nhận được tiền. · Bảng thanh toán mới: các gói cùng một kích thước, gọn trong màn hình, không phải cuộn chuột. · Bảng Tự Động Nuôi ghi đủ các tính năng bạn nhận được. · Hiệu ứng và lời nhắc bằng giọng nói khi mở bảng thanh toán. · Khi website vietnamultra.com bảo trì, app vẫn mở và vẫn dùng được: · · Đăng nhập bằng Steam vẫn được. · · Các mục cần dữ liệu web sẽ báo \"Website đang bảo trì\". · Tab Gói Thành Viên mở ra hiện ngay, không phải chờ tải. · SỬA LỖI · Sửa lỗi bấm phím TAB lúc mở bảng TAB của game. · Sửa lỗi không chụp được màn hình khi đang mở app. · Sửa lỗi app đè lên cửa sổ khác khi kéo cửa sổ từ màn hình bên kia sang. · Sửa lỗi nút \"Mở trang thanh toán\" không mở trình duyệt. · Sửa lỗi bấm chọn ngân hàng thì có bảng khác hiện ra phía sau. · App kiểm tra đơn thanh toán thưa hơn sau khi đóng bảng, chạy nhẹ và ổn định hơn.",
-  "sha256": "c662aae3cb6e602f093f718b73807cad64705eb9508220ee63dce9b2cb99d68a",
-  "sig": "U4rZDMeYoF3FdbQ_ybl2q_7-fpKFZeB_P3f5asp6L9Tzu6qNY3mQhD440ahZ1bAaTaKu5v7BCDRBua72Z-xRBQ",
-  "size": 2755102,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.199.zip",
-  "version": "7.9.199"
+  "notes": "VNUT Auto Nuôi 7.9.200 · App chạy nhẹ và ổn định hơn. · Sửa một số lỗi nhỏ.",
+  "sha256": "5605908a6ce06897a11f5b38de8d75eaba40f90761092618a1e5761cd5cec5f4",
+  "sig": "a6M0fIw9b3xnEPt8PFv8f8l7y_j5n7JDLIktSyr1IwtbIb2MLwdq7GC_64PTKnw17tb7Z0mf2PyZ-SG2LXPVDg",
+  "size": 2757293,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.200.zip",
+  "version": "7.9.200"
 }
