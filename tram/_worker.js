@@ -1643,10 +1643,10 @@ const MEM_GUILD = '1550346707252936728';
 const MEM_DEF = [
   { k: 'g2', name: 'Gói Mở Rộng Garage 2', vnd: 99000, days: 15, role: '1572474229486780546', perks: ['+2 chỗ gara (tổng 5 chỗ)'] },
   { k: 'g7', name: 'Gói Mở Rộng Garage 7', vnd: 299000, days: 30, role: '1572474378359279627', perks: ['+7 chỗ gara (tổng 10 chỗ)'] },
-  { k: 'g17', name: 'Gói Mở Rộng Garage 17', vnd: 499000, days: 30, role: '', rname: /garage\s*17/i, perks: ['+17 chỗ gara (tổng 20 chỗ)'] }, // vai trò tìm theo tên "Gói Garage 17"
+  { k: 'g17', name: 'Gói Mở Rộng Garage 17', vnd: 499000, days: 30, role: '1578818075849916626', rname: /garage\s*17/i, perks: ['+17 chỗ gara (tổng 20 chỗ)'] }, // vai trò tìm theo tên "Gói Garage 17"
   { k: 'skin', name: 'Skin Nâng Cao', vnd: 299000, days: 30, role: '1572474835345481850', perks: ['Mở khoá skin nâng cao'] },
   { k: 'bp', name: 'Battle Pass Premium', vnd: 500000, days: 30, role: '1572474748737159270', perks: ['Mở hàng thưởng Premium của Battle Pass'] },
-  { k: 'vip', name: 'Gói Cao Cấp + Battle Pass', vnd: 999000, days: 30, role: '1572475523026653304', perks: ['Battle Pass Premium', 'Thêm chỗ gara', 'Skin nâng cao', '+20% điểm kiếm được'] }
+  { k: 'vip', name: 'Gói Cao Cấp + Battle Pass', vnd: 999000, days: 30, role: '1572475523026653304', perks: ['Battle Pass Premium', 'Thêm chỗ gara', 'Skin nâng cao', '+20% điểm kiếm được', 'Chỉnh đột biến miễn phí ở gara (1 lượt/ngày)'] }
 ];
 // ===== 6/12: NẠP ULTRA — 1.000đ = 1 ULTRA (điểm Synstack 'points'), gói lớn có thưởng; tiền về Trạm tự cộng điểm vào ví theo Steam ID (không cần Discord)
 const ULTRA_DEF = [
@@ -2039,7 +2039,7 @@ async function dsPost(env, a) {
   const M = memCfg(env), C = payCfg(env); await memRoles(env, M);
   const pk = {}; M.pkgs.forEach((p) => { pk[p.k] = p; });
   // 6/12 (2): thiết kế chốt đơn — mỗi gói 1 ảnh lớn, lợi ích ngắn, giá + mức tiết kiệm TÍNH TỪ GIÁ THẬT, nút MUA nổi bật. Không bịa "phổ biến nhất"/giảm giá ảo.
-  const IMG = (n) => 'https://vnut-tram.pages.dev/ds/' + n + '.jpg?v=2';
+  const IMG = (n) => 'https://vnut-tram.pages.dev/ds/' + n + '.jpg?v=3';
   const perks = (p) => (p && p.perks || []).map((x) => '✅ ' + String(Array.isArray(x) ? x[0] : x).replace(/chỗ/g, 'slot')).join('\n');
   const btn = (k, label, style, emoji, on) => ({ type: 2, style: style || 2, label, custom_id: 'b:' + k, emoji: emoji ? { name: emoji } : undefined, disabled: on === false });
   const link = (label, url, emoji) => ({ type: 2, style: 5, label, url, emoji: emoji ? { name: emoji } : undefined });
@@ -2061,7 +2061,7 @@ async function dsPost(env, a) {
   if (pk.vip) {
     const lone = pk.skin && pk.bp && pk.skin.days === pk.vip.days && pk.bp.days === pk.vip.days ? pk.skin.vnd + pk.bp.vnd : 0;
     msgs.push({ embeds: [{ color: 0xb45cff, image: { url: IMG('c-vip') }, title: '👑 GÓI CAO CẤP + BATTLE PASS — ĐẦY ĐỦ NHẤT',
-      description: perks(pk.vip) + '\n\n# ' + dsVnd(pk.vip.vnd) + '\n**' + pk.vip.days + ' ngày** · chỉ ' + day(pk.vip.vnd, pk.vip.days) + (lone ? '\n\n💡 Mua lẻ Skin + Battle Pass đã **' + dsVnd(lone) + '**. Thêm ' + dsVnd(pk.vip.vnd - lone) + ' là có thêm **slot gara** và **+20% điểm**.' : ''),
+      description: perks(pk.vip) + '\n\n# ' + dsVnd(pk.vip.vnd) + '\n**' + pk.vip.days + ' ngày** · chỉ ' + day(pk.vip.vnd, pk.vip.days) + (lone ? '\n\n💡 Mua lẻ Skin + Battle Pass đã **' + dsVnd(lone) + '**. Thêm ' + dsVnd(pk.vip.vnd - lone) + ' là có thêm **slot gara**, **+20% điểm** và **chỉnh đột biến miễn phí**.' : ''),
       footer: { text: TRUST } }],
       components: [{ type: 1, components: [btn('vip', 'MUA GÓI CAO CẤP · ' + dsVnd(pk.vip.vnd), 1, '👑', !!pk.vip.role)] }] });
   }
