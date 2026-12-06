@@ -1,8 +1,8 @@
 {
-  "notes": "VNUT Auto Nuôi 7.9.197 · Sửa lỗi sau khi bấm BẢNG TAB TRONG GAME: giờ bấm TAB một lần là bảng của game tự đóng và app hiện lại ngay. · Có thể mua gói thành viên, Tự Động Nuôi và NẠP ULTRA ngay trong kênh #cửa-hàng trên Discord: bấm nút, quét QR là xong.",
-  "sha256": "30cb41626702876e20ae42474940784e68f634dcc033b5ad7d4184ac76a103a0",
-  "sig": "gZsfY9oCheQTYO6bcEFjM67kq4dQOQwkNE5Uw_Optokqy0UfmAuFMLcwefEX8tz7R5xQ8R53W6n0BJsg44HPAw",
-  "size": 2715406,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.197.zip",
-  "version": "7.9.197"
+  "notes": "VNUT Auto Nuôi 7.9.198 · Gói Cao Cấp + Battle Pass có thêm ưu đãi chỉnh đột biến miễn phí ở gara: 1 lượt mỗi ngày, ô nào trong 16 ô cũng được. · Gói Cao Cấp đổi sang màu tím, mỗi quyền lợi có icon dễ nhìn. · Sau khi xem BẢNG TAB TRONG GAME, bấm TAB là bảng của game đóng lại và bạn ở lại trong game. · Sửa lỗi máy 2 màn hình không kéo chọn vùng chụp màn hình được khi đang mở app.",
+  "sha256": "46c6fce2fe5b7a1f749a24bbc70291ae4f35c0a3d7d7aeda28eab9c7cc19dfba",
+  "sig": "Z6nP1duFY-pvsfyfejgwdcrbwTpbhUsPcOJlbp3UdbaObFCgBoKO2YArrH16N5aJZUnDSsFYesqWMnICe4BJDA",
+  "size": 2716212,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.198.zip",
+  "version": "7.9.198"
 }
