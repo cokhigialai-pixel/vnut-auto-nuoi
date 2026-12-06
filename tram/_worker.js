@@ -1828,8 +1828,11 @@ async function questApi(env, w, b) {
   const sid = String(b.sid || ''); if (!/^7656119\d{10}$/.test(sid)) return [{ ok: false, message: 'Chưa đăng nhập Steam trên trang.' }, 400];
   const now = Date.now(), day = qstDay(now), S = qstStats(b), name = String(b.name || '');
   const P = await qstLoad(env, sid); let dirty = qstRoll7(P, day);
-  if (!P.b) { P.b = S; dirty = true; } // mốc đầu ngày = lần báo đầu tiên trong ngày
-  if (!P.wb) { P.wb = { kills: S.kills, km: S.km }; dirty = true; }
+  const okS = !!(b.st && isFinite(Number(b.st.kills)) && isFinite(Number(b.st.lives)) && Number(b.st.lives) > 0); // web trả thống kê đầy đủ chưa
+  if (okS && P.b && !(P.b.lives > 0)) { P.b = null; P.wb = null; } // mốc cũ lấy lúc web lỗi (toàn số 0) → lấy lại
+  if (okS && !P.b) { P.b = S; dirty = true; } // mốc đầu ngày = lần báo đầy đủ đầu tiên trong ngày
+  if (okS && !P.wb) { P.wb = { kills: S.kills, km: S.km }; dirty = true; }
+  if (!okS) { const z = P.b || {}; for (const k of ['kills', 'wild', 'km', 'nests', 'lives', 'entombs', 'grown', 'deaths', 'species']) S[k] = z[k] || 0; } // không có số liệu → không tính tiến độ
   if (S.mig && !P.mg) { P.mg = 1; dirty = true; }
   try { const pw = qstWeek(now - 7 * 86400e3); if (qstFinMem !== pw) { await qstFinal(env, now); qstFinMem = pw; } } catch (e) {}
   const picks = qstPicks(day), golden = qstGolden(now);
