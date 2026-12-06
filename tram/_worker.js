@@ -2323,8 +2323,8 @@ async function aiAsk(env, b, ip) {
   return [{ ok: true, a: text.slice(0, 2000), left: Math.max(0, AI_USER_DAY - used - 1) }, 200];
 }
 // 7/12: ĐỌC CÂU TRẢ LỜI bằng giọng của chủ server (EverAI TTS). Cần biến EVERAI_KEY (bí mật) + EVERAI_VOICE (mã giọng) trong Cloudflare.
-// Chỉ đọc khi người chơi bấm 🔊; câu giống hệt dùng lại file đã lưu (không tốn credit lần 2). Mỗi người 10 lần nghe/ngày.
-const TTS_USER_DAY = 10, TTS_MAXC = 600;
+// Chỉ đọc khi người chơi bấm 🔊; câu giống hệt dùng lại file đã lưu (không tốn credit lần 2). Mỗi người 3 lần nghe/ngày.
+const TTS_USER_DAY = 3, TTS_MAXC = 600;
 async function aiTts(env, b) {
   if (!env.EVERAI_KEY || !env.EVERAI_VOICE) return [{ ok: false, code: 'off', message: 'Giọng đọc chưa được bật.' }, 503];
   const sid = String(b.sid || ''), text = String(b.text || '').replace(/[*_#`>]/g, '').replace(/\s+/g, ' ').trim().slice(0, TTS_MAXC);
