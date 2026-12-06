@@ -659,11 +659,15 @@ const NOTE_KIND = {
   died: [60e3, (v, sp) => '💀 **' + sp + '** của bạn đã chết.'],
   test: [30e3, () => '✅ Kết nối thành công — từ giờ VNUT Auto Nuôi sẽ báo về đây.'],
 };
-async function dcOf(env, sid) {
+async function dcOf(env, sid, hint) {
   const k = 'dcid:' + sid;
-  try { const c = env.KV && (await env.KV.get(k)); if (c) return c === '-' ? '' : c; } catch (e) {}
+  try { const c = env.KV && (await env.KV.get(k)); if (c && c !== '-') return c; if (c === '-' && !hint) return ''; } catch (e) {}
   let id = '';
   try { const r = await api(env, 'GET', '/players/' + sid); if (r.status < 300) id = steamFindDiscord(r.data, 0); } catch (e) {}
+  if (!id && env.KV) { try { const L = (await env.KV.get('memlist', 'json')) || []; const m = L.slice().reverse().find((x) => x.sid === sid && /^\d{15,21}$/.test(String(x.uid || ''))); if (m) id = String(m.uid); } catch (e) {} }
+  if (!id && /^\d{15,21}$/.test(String(hint || ''))) { // app gửi Discord ID của tài khoản web → hỏi Synstack Discord đó thuộc Steam ID nào, đúng người mới nhận
+    try { const r = await api(env, 'GET', '/players/by-discord/' + hint); if (r.status < 300 && JSON.stringify(r.data || {}).indexOf(sid) >= 0) id = String(hint); } catch (e) {}
+  }
   try { if (env.KV) await env.KV.put(k, id || '-', { expirationTtl: id ? 86400 : 1800 }); } catch (e) {}
   return id;
 }
@@ -674,7 +678,7 @@ async function notify(env, pl, b) {
   const w = throttle('nt:' + kind + ':' + sid, K[0]);
   if (w) return [{ ok: false, code: 'too_soon', retry_in: w, message: 'Vừa báo xong.' }, 429];
   if ((await usedToday(env, 'note', sid)) >= 80) return [{ ok: false, code: 'day_limit', message: 'Hôm nay đã báo đủ 80 lần.' }, 429];
-  const uid = await dcOf(env, sid);
+  const uid = await dcOf(env, sid, String(b.dc || ''));
   if (!uid) { last.delete('nt:' + kind + ':' + sid); return [{ ok: false, code: 'no_discord', message: 'Tài khoản chưa liên kết Discord trên vietnamultra.com.' }, 409]; }
   const v = Math.max(0, Math.min(100, Math.round(Number(b.v) || 0))), sp = String(b.sp || 'Khủng long').replace(/[^\p{L}\p{N} _-]/gu, '').slice(0, 32) || 'Khủng long';
   const H = { Authorization: 'Bot ' + env.DISCORD_BOT_TOKEN, 'content-type': 'application/json' };
