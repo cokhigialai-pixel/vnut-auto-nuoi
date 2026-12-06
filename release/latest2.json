@@ -1,8 +1,8 @@
 {
-  "notes": "VNUT Auto Nuôi 7.9.206 · Gói Skin Nâng Cao ghi thêm skin Cầu vồng và skin Glitch. · Sắp xếp lại vị trí các gói.",
-  "sha256": "dd3b1b8e40b4500b1275d37967433d25dc4b3cc5024e2ca7525be690bd77d1cb",
-  "sig": "kUWvN7xl5ulmtwduP1MQunTep6y4URazQt5HrvjVDOuPr1RF06Ql5yLLNJuchD2hpgRPVF8LDouHi1ObJvtHAw",
-  "size": 2868018,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.206.zip",
-  "version": "7.9.206"
+  "notes": "VNUT Auto Nuôi 7.9.207 · Sửa lỗi cứ vài phút lại hiện thông báo \"Đăng nhập thành công\" — giờ chỉ báo một lần khi mở app.",
+  "sha256": "2f6ef9347f0ff71a9b7cb8507fd0f4f2c7999f267efe35161deabfc708df352c",
+  "sig": "MdFW3WLYjat7FPv8NlBATbYyb4WPT0uD7ORRpZYWY37W6lCAvAtpfc-tigC83PIsoi_LwLI7-3vseMR3I-7-AQ",
+  "size": 2868530,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.207.zip",
+  "version": "7.9.207"
 }
