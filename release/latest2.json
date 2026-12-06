@@ -1,8 +1,8 @@
 {
-  "notes": "VNUT Auto Nuôi 7.9.201 · App chạy ổn định hơn. · Sửa một số lỗi nhỏ.",
-  "sha256": "015415ca8567d3c48993375638ea6cbfa7d59d4244eadcc235460f258e885dd4",
-  "sig": "vkERVW_pcjWLLgYm6D5Yzq2ayIDDj0by_Na3xDCv9h1SD5cjym8uEdqwSAzyKt-g1iHz8tsA37KC5-RxX1C4Bw",
-  "size": 2763428,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.201.zip",
-  "version": "7.9.201"
+  "notes": "VNUT Auto Nuôi 7.9.202 · Khi mở app: hiện thông báo \"Đang mở ứng dụng\" giữa màn hình. · Tab Tự Động Nuôi: nếu bạn chưa có quyền dùng, app hiện thông báo và nút chuyển sang Gói Thành Viên ULTRA để xem các gói. · Tab Gói Thành Viên và bảng thanh toán chạy mượt hơn, bấm chọn gói phản hồi nhanh hơn. · Sửa một số lỗi nhỏ.",
+  "sha256": "abb1a61542710869ebcc10c806923edb77514e2e6c8f09a96b73801601aaf2ab",
+  "sig": "GETb7ZpY6XhIFbEmXZOVbzEMOZg4Cw7Anrx7w_hcBmEHh5LYzier_MBQNKYMv1IEEVSuOwCZz14gMmcZ9RPxAA",
+  "size": 2865774,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.202.zip",
+  "version": "7.9.202"
 }
