@@ -287,6 +287,7 @@ async function admin(env, b) {
       return [{ ok: r.status < 300, status: r.status, data: r.data, message: r.status < 300 ? undefined : errMsg(r) }, 200];
     } catch (e) { return [{ ok: false, message: 'Synstack: ' + String(e && e.message || e).slice(0, 120) }, 502]; }
   }
+  if (cmd === 'dshop') return dsPost(env, a);
   if (cmd === 'payexp') { // 6/12: khoản ĐÃ CHI do chủ tự ghi (tab KẾ TOÁN)
     if (!env.KV) return [{ ok: false, message: 'Trạm chưa có KV.' }, 503];
     const L = (await env.KV.get('payexp', 'json')) || [], op = String(a.op || 'list');
@@ -1620,9 +1621,9 @@ async function paySepay(env, req) {
   if (!o) { await payLog(env, { k: 'no_order', tx: txid, amt, code }); return R({ success: true }); }
   if (o.st === 'paid') { await payLog(env, { k: 'extra', tx: txid, amt, code, sid: o.sid }); return R({ success: true }); }
   o.paid = (o.paid || 0) + amt; o.tx = (o.tx || []).concat(txid).slice(-5);
-  if (o.paid < o.vnd) { o.st = 'short'; await env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 30 * 86400 }); await payLog(env, { k: 'short', tx: txid, amt, code, sid: o.sid, name: o.name, need: o.vnd }); return R({ success: true }); }
-  if (o.kind === 'mem') { await memPaid(env, o, code, txid, amt); return R({ success: true }); }
-  if (o.kind === 'ultra') { await ultraPaid(env, o, code, txid, amt); return R({ success: true }); }
+  if (o.paid < o.vnd) { o.st = 'short'; await env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 30 * 86400 }); await payLog(env, { k: 'short', tx: txid, amt, code, sid: o.sid, name: o.name, need: o.vnd }); await dsNotify(env, o, code); return R({ success: true }); }
+  if (o.kind === 'mem') { await memPaid(env, o, code, txid, amt); await dsNotify(env, o, code); return R({ success: true }); }
+  if (o.kind === 'ultra') { await ultraPaid(env, o, code, txid, amt); await dsNotify(env, o, code); return R({ success: true }); }
   const now = Math.floor(Date.now() / 1000);
   const lastE = Number((await env.KV.get('lice:' + o.sid)) || 0) || 0;
   const base = Math.max(now, Number(o.curE) || 0, lastE);
@@ -1631,6 +1632,7 @@ async function paySepay(env, req) {
   try { o.lic = await shopIssue(env, o.sid, o.name, o.e); await env.KV.put('licc:' + o.sid, o.lic); } catch (e) { o.lic = null; o.err = String(e && e.message || e); }
   await env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 30 * 86400 });
   await payLog(env, { k: 'paid', tx: txid, amt, code, sid: o.sid, name: o.name, days: o.days, e: o.e, test: o.test || undefined });
+  await dsNotify(env, o, code);
   return R({ success: true });
 }
 
@@ -1777,7 +1779,7 @@ async function memRoles(env, M) {
   const need = M.pkgs.filter((p) => !p.role && p.rname); if (!need.length || !env.DISCORD_BOT_TOKEN || Date.now() - memRolesAt < 600e3) return;
   memRolesAt = Date.now();
   const r = await dc(env, 'GET', '/guilds/' + M.guild + '/roles'); if (!r.ok) { memRolesAt = 0; return; }
-  for (const p of need) { const x = (r.j || []).find((y) => p.rname.test(String(y.name || ''))); if (x) p.role = x.id; }
+  for (const p of need) { const x = (Array.isArray(r.j) ? r.j : []).find((y) => p.rname.test(String(y.name || ''))); if (x) p.role = x.id; }
 }
 async function memRole(env, uid, rid, add) { const M = memCfg(env); return dc(env, add ? 'PUT' : 'DELETE', '/guilds/' + M.guild + '/members/' + uid + '/roles/' + rid); }
 async function memListGet(env) { try { return (await env.KV.get('memlist', 'json')) || []; } catch (e) { return []; } }
@@ -1873,6 +1875,7 @@ export default {
     // Thanh toán tự động: SePay gọi thẳng (không có Origin, xác thực bằng khoá API trong header)
     if (req.method === 'POST' && url.pathname === '/v1/pay/sepay') { try { return await paySepay(env, req); } catch (e) { return new Response(JSON.stringify({ success: false, message: String(e && e.message || e) }), { status: 500, headers: { 'Content-Type': 'application/json' } }); } }
     // khoá công khai bán hàng của Trạm (app nhúng để kiểm mã mua) — lần đầu gọi thì Trạm tự tạo khoá
+    if (req.method === 'POST' && url.pathname === '/v1/discord/interactions') { try { return await dsInteract(env, req, ctx); } catch (e) { return new Response(JSON.stringify({ type: 4, data: { flags: 64, content: 'Trạm lỗi: ' + String(e && e.message || e).slice(0, 120) } }), { headers: { 'content-type': 'application/json' } }); } }
     if (req.method === 'GET' && url.pathname === '/v1/shop/pub') { try { const k = await shopKey(env, true); return out(k ? { ok: true, x: k.x, y: k.y } : { ok: false, message: 'Trạm chưa có KV.' }, 200, origin); } catch (e) { return out({ ok: false, message: String(e && e.message || e) }, 500, origin); } }
     if (req.method === 'GET' && url.pathname === '/v1/mem/check') { try { const [r, st] = await memCheck(env); return out(r, st, origin); } catch (e) { return out({ ok: false, message: String(e && e.message || e) }, 500, origin); } }
     if (req.method === 'POST' && /^\/v1\/mem\/(new|info)$/.test(url.pathname)) {
@@ -1895,6 +1898,7 @@ export default {
       } catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
     }
     // Thông tin bản cập nhật app (tệp tĩnh đẩy cùng mỗi lần phát hành, đã ký bằng khoá chủ) — app đọc ở đây trước GitHub (GitHub hay giới hạn lượt)
+    if (req.method === 'GET' && /^\/ds\/[a-z0-9-]+\.jpg$/.test(url.pathname) && env.ASSETS) { const r = await env.ASSETS.fetch(new Request(new URL(url.pathname, url.origin))); return new Response(r.body, { status: r.status, headers: { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=86400' } }); } // 6/12: ảnh cho cửa hàng Discord
     if (req.method === 'GET' && url.pathname === '/latest.json' && env.ASSETS) {
       const r = await env.ASSETS.fetch(new Request(new URL('/latest.json', url.origin)));
       return new Response(r.body, { status: r.status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
@@ -1948,3 +1952,146 @@ export default {
     }
   },
 };
+
+
+// ===== 6/12: CỬA HÀNG TRÊN DISCORD — kênh #cửa-hàng có nút MUA; bấm → tin nhắn chỉ người bấm thấy kèm QR; tiền về → tự kích hoạt + báo =====
+// Cần: DISCORD_PUBLIC_KEY (Developer Portal → General Information → Public Key) và Interactions Endpoint URL = https://vnut-tram.pages.dev/v1/discord/interactions
+const DS_SITE = 'https://vietnamultra.com';
+const DS_AUTO = [{ i: 0, k: 'a1', label: '1 ngày' }, { i: 1, k: 'a7', label: '7 ngày' }, { i: 2, k: 'a30', label: '30 ngày' }];
+const dsHex = (h) => new Uint8Array(String(h || '').match(/.{1,2}/g).map((x) => parseInt(x, 16)));
+async function dsVerify(env, req, body) {
+  const sig = req.headers.get('X-Signature-Ed25519') || '', ts = req.headers.get('X-Signature-Timestamp') || '';
+  if (!env.DISCORD_PUBLIC_KEY || !/^[0-9a-f]{128}$/i.test(sig) || !ts) return false;
+  const data = new TextEncoder().encode(ts + body);
+  for (const alg of [{ name: 'Ed25519' }, { name: 'NODE-ED25519', namedCurve: 'NODE-ED25519' }]) {
+    try { const key = await crypto.subtle.importKey('raw', dsHex(env.DISCORD_PUBLIC_KEY), alg, false, ['verify']); return await crypto.subtle.verify(alg.name === 'Ed25519' ? 'Ed25519' : alg, key, dsHex(sig), data); } catch (e) {}
+  }
+  return false;
+}
+const dsJson = (o) => new Response(JSON.stringify(o), { headers: { 'content-type': 'application/json' } });
+async function dsEdit(appId, token, data) {
+  try { await fetch('https://discord.com/api/v10/webhooks/' + appId + '/' + token + '/messages/@original', { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(Object.assign({ allowed_mentions: { parse: [] } }, data)) }); } catch (e) {}
+}
+const DS_GSLOT = { g2: 'Gara 5 slot', g7: 'Gara 10 slot', g17: 'Gara 20 slot' };
+const dsVnd = (n) => (Number(n) || 0).toLocaleString('vi-VN') + 'đ';
+function dsFindSid(o, d) { if (!o || d > 5) return ''; if (typeof o === 'string') return /^7656119\d{10}$/.test(o) ? o : ''; if (typeof o !== 'object') return ''; for (const k of ['steam_id', 'steamId', 'steam', 'sid']) if (o[k] && /^7656119\d{10}$/.test(String(o[k]))) return String(o[k]); for (const k in o) { const v = dsFindSid(o[k], d + 1); if (v) return v; } return ''; }
+async function dsSid(env, uid) {
+  const ck = 'dsid:' + uid; try { const c = await env.KV.get(ck); if (c) return c; } catch (e) {}
+  let r = null; try { r = await api(env, 'GET', '/players/by-discord/' + uid); } catch (e) { return ''; }
+  const sid = r && r.status < 300 ? dsFindSid(r.data, 0) : '';
+  if (sid) try { await env.KV.put(ck, sid, { expirationTtl: 3600 }); } catch (e) {}
+  return sid;
+}
+function dsPayMsg(r, title, code, extra) {
+  return { flags: 64, embeds: [{ color: 0xf5b82e, title: '🧾 ' + title, description: 'Mở app ngân hàng → **quét mã QR** (số tiền và nội dung đã điền sẵn).\nChuyển tay thì ghi **đúng nội dung** bên dưới.' + (extra ? '\n' + extra : ''),
+    fields: [{ name: 'Số tiền', value: '**' + dsVnd(r.vnd) + '**', inline: true }, { name: 'Ngân hàng', value: String(r.bank || '—'), inline: true }, { name: 'Số tài khoản', value: '`' + String(r.acc || '—') + '`', inline: true }, { name: 'Chủ tài khoản', value: String(r.holder || '—'), inline: true }, { name: 'Nội dung CK', value: '`' + String(r.des || code) + '`', inline: true }, { name: 'Mã đơn', value: '`' + code + '`', inline: true }],
+    image: { url: r.qr }, footer: { text: 'Tiền về là tự kích hoạt — tin nhắn này sẽ tự báo. Chỉ bạn thấy tin nhắn này.' } }],
+    components: [{ type: 1, components: [{ type: 2, style: 2, label: 'Kiểm tra thanh toán', custom_id: 'c:' + code, emoji: { name: '🔄' } }] }] };
+}
+async function dsBuy(env, it, k) {
+  const appId = it.application_id, tok = it.token, u = (it.member && it.member.user) || it.user || {}, uid = String(u.id || ''), name = String((it.member && it.member.nick) || u.global_name || u.username || '').slice(0, 32);
+  const fail = (msg, link) => dsEdit(appId, tok, { content: '⚠️ ' + msg, components: link ? [{ type: 1, components: [{ type: 2, style: 5, label: 'Liên kết Steam + Discord', url: DS_SITE + '/auth/discord/login?next=/live' }] }] : [] });
+  const sid = await dsSid(env, uid);
+  if (!sid) return fail('Bạn chưa liên kết **Steam** với **Discord** trên vietnamultra.com nên mình chưa biết giao gói cho tài khoản game nào. Bấm nút dưới để liên kết (đăng nhập Steam rồi Discord), xong bấm **MUA** lại.', true);
+  let res, title;
+  const au = DS_AUTO.find((x) => x.k === k);
+  if (au) { [res] = await payNew(env, { sid, pkg: au.i, name }); title = 'Tự Động Nuôi · ' + (res && res.days === 1 ? '24 giờ' : (res && res.days) + ' ngày'); }
+  else if (/^u\d+$/.test(k)) { [res] = await memNew(env, { sid, pkg: k, name }); title = 'Nạp ' + (res && res.pts) + ' ULTRA'; }
+  else { [res] = await memNew(env, { sid, discord: uid, pkg: k, name }); title = res && res.pname || 'Gói thành viên'; }
+  if (!res || !res.ok) return fail((res && res.message) || 'Chưa tạo được đơn — thử lại sau.');
+  const code = res.order;
+  try { const o = await env.KV.get('ord:' + code, 'json'); if (o) { o.dapp = appId; o.dtok = tok; o.dts = Date.now(); o.via = 'discord'; await env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 7 * 86400 }); } } catch (e) {}
+  const extra = au ? 'Tài khoản game: `' + sid + '` — mở app **VNUT Auto Nuôi** bằng tài khoản Steam này là tự nhận quyền (vài phút).' : /^u\d+$/.test(k) ? 'ULTRA cộng vào ví của Steam `' + sid + '`.' : 'Quyền lợi gắn vào Discord của bạn + Steam `' + sid + '`.';
+  await dsEdit(appId, tok, dsPayMsg(res, title, code, extra));
+}
+function dsDoneText(o, code) {
+  if (o.st === 'short') return '⚠️ Đơn `' + code + '`: mới nhận **' + dsVnd(o.paid) + '** / ' + dsVnd(o.vnd) + ' — chuyển thêm phần còn thiếu với cùng nội dung, hoặc báo admin ở Room Hỗ Trợ.';
+  if (o.st !== 'paid') return '⏳ Đơn `' + code + '` chưa nhận được tiền. Chuyển khoản xong chờ vài giây rồi bấm kiểm tra lại.';
+  if (o.kind === 'ultra') return o.given ? '✅ Đã nhận ' + dsVnd(o.vnd) + ' — **+' + o.pts + ' ULTRA** đã vào ví. Cảm ơn bạn đã ủng hộ server!' : '✅ Đã nhận ' + dsVnd(o.vnd) + ' — **+' + o.pts + ' ULTRA** sẽ vào ví trong ít phút.';
+  if (o.kind === 'mem') return o.err ? '✅ Đã nhận tiền — đang gắn quyền lợi, nếu sau 10 phút chưa có hãy báo admin ở Room Hỗ Trợ (mã đơn `' + code + '`).' : '✅ Đã nhận tiền — **' + (o.pname || 'gói') + '** đã kích hoạt. Cảm ơn bạn đã ủng hộ server!';
+  return '✅ Đã nhận tiền — **Tự Động Nuôi** đã kích hoạt cho Steam `' + o.sid + '`. Mở app VNUT Auto Nuôi là dùng được (app tự nhận trong vài phút).';
+}
+async function dsNotify(env, o, code) {
+  try { if (!o || !o.dtok || !o.dapp || Date.now() - (o.dts || 0) > 14 * 60e3) return; await dsEdit(o.dapp, o.dtok, { content: dsDoneText(o, code), embeds: [], components: [] }); } catch (e) {}
+}
+async function dsInteract(env, req, ctx) {
+  const body = await req.text();
+  if (!(await dsVerify(env, req, body))) return new Response('bad signature', { status: 401 });
+  let it; try { it = JSON.parse(body); } catch (e) { return new Response('bad json', { status: 400 }); }
+  if (it.type === 1) return dsJson({ type: 1 });
+  if (it.type === 3) {
+    const id = String((it.data && it.data.custom_id) || '');
+    if (id.startsWith('b:')) { const k = id.slice(2); const job = dsBuy(env, it, k).catch((e) => dsEdit(it.application_id, it.token, { content: '⚠️ Lỗi: ' + String(e && e.message || e).slice(0, 120) })); if (ctx && ctx.waitUntil) ctx.waitUntil(job); return dsJson({ type: 5, data: { flags: 64 } }); }
+    if (id.startsWith('c:')) {
+      const code = id.slice(2); const o = /^VNUT\d{8}$/.test(code) ? await env.KV.get('ord:' + code, 'json') : null;
+      if (!o) return dsJson({ type: 4, data: { flags: 64, content: 'Không còn đơn này.' } });
+      if (o.kind === 'ultra' && o.st === 'paid' && !o.given) { try { await ultraGive(env, o, code); await env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 30 * 86400 }); } catch (e) {} }
+      return dsJson({ type: 4, data: { flags: 64, content: dsDoneText(o, code) } });
+    }
+  }
+  return dsJson({ type: 4, data: { flags: 64, content: 'Lệnh này chưa hỗ trợ.' } });
+}
+// chủ server (app, ký khoá chủ): đăng / cập nhật bài cửa hàng vào kênh { ch }
+async function dsPost(env, a) {
+  if (!env.DISCORD_BOT_TOKEN) return [{ ok: false, message: 'Trạm chưa có DISCORD_BOT_TOKEN.' }, 503];
+  const ch = String(a.ch || ''); if (!/^\d{15,21}$/.test(ch)) return [{ ok: false, message: 'ID kênh không hợp lệ.' }, 400];
+  const M = memCfg(env), C = payCfg(env); await memRoles(env, M);
+  const pk = {}; M.pkgs.forEach((p) => { pk[p.k] = p; });
+  // 6/12 (2): thiết kế chốt đơn — mỗi gói 1 ảnh lớn, lợi ích ngắn, giá + mức tiết kiệm TÍNH TỪ GIÁ THẬT, nút MUA nổi bật. Không bịa "phổ biến nhất"/giảm giá ảo.
+  const IMG = (n) => 'https://vnut-tram.pages.dev/ds/' + n + '.jpg?v=2';
+  const perks = (p) => (p && p.perks || []).map((x) => '✅ ' + String(Array.isArray(x) ? x[0] : x).replace(/chỗ/g, 'slot')).join('\n');
+  const btn = (k, label, style, emoji, on) => ({ type: 2, style: style || 2, label, custom_id: 'b:' + k, emoji: emoji ? { name: emoji } : undefined, disabled: on === false });
+  const link = (label, url, emoji) => ({ type: 2, style: 5, label, url, emoji: emoji ? { name: emoji } : undefined });
+  const day = (v, d) => dsVnd(Math.round(v / d / 100) * 100) + '/ngày';
+  const TRUST = '🔒 Thanh toán bằng QR ngân hàng · tiền về là tự kích hoạt · mua thêm thì cộng dồn hạn';
+  const msgs = [];
+  msgs.push({ embeds: [{ color: 0xf5b82e, image: { url: IMG('c-hero') }, title: '🛒 CỬA HÀNG VIET NAM ULTRA',
+    description: '✅ Không cần nhắn admin, không cần gửi ảnh chuyển khoản\n✅ Mã QR hiện riêng cho bạn, người khác không thấy\n✅ Tiền về là tự kích hoạt, bot báo ngay\n\n-# Lần đầu mua: liên kết Steam + Discord trên vietnamultra.com (1 lần là xong).' }],
+    components: [{ type: 1, components: [link('Liên kết Steam + Discord', DS_SITE, '🔗')] }] });
+  if (C.ready) {
+    const P = C.pkgs.slice(0, 3), d1 = P.find((p) => p.days === 1), last = P[P.length - 1];
+    const save = d1 && last.days > 1 ? Math.round((1 - last.vnd / (d1.vnd * last.days)) * 100) : 0;
+    msgs.push({ embeds: [{ color: 0x3ee86a, image: { url: IMG('c-auto') }, title: '🦖 TỰ ĐỘNG NUÔI KHỦNG LONG',
+      description: 'Bạn ngủ, đi học, đi làm — **khủng long vẫn ăn, uống, hồi máu và lớn lên.**\n✅ Tự ăn uống, đủ dinh dưỡng\n✅ Tự hồi máu, chữa gãy xương\n✅ Tự cất kho, cộng đột biến\n✅ Chết thì tự spawn lại\n\n🎁 **Chưa chắc? Dùng thử 1 giờ miễn phí trong app.**',
+      fields: P.map((p, i) => ({ name: p === last && P.length > 1 ? '💚 ' + p.days + ' NGÀY · RẺ NHẤT' : (p.days === 1 ? '24 GIỜ' : p.days + ' NGÀY'), value: '## ' + dsVnd(p.vnd) + '\n' + (p.days > 1 ? 'chỉ ' + day(p.vnd, p.days) : 'mua theo ngày') + (p === last && save > 0 ? '\n**rẻ hơn ' + save + '%** so với mua lẻ từng ngày' : ''), inline: true })),
+      footer: { text: TRUST } }],
+      components: [{ type: 1, components: P.slice().reverse().map((p) => btn(DS_AUTO[P.indexOf(p)].k, 'MUA ' + (p.days === 1 ? '24 GIỜ' : p.days + ' NGÀY') + ' · ' + dsVnd(p.vnd), p === last ? 3 : 2, p === last ? '🛒' : null)) }] });
+  }
+  if (pk.vip) {
+    const lone = pk.skin && pk.bp && pk.skin.days === pk.vip.days && pk.bp.days === pk.vip.days ? pk.skin.vnd + pk.bp.vnd : 0;
+    msgs.push({ embeds: [{ color: 0xb45cff, image: { url: IMG('c-vip') }, title: '👑 GÓI CAO CẤP + BATTLE PASS — ĐẦY ĐỦ NHẤT',
+      description: perks(pk.vip) + '\n\n# ' + dsVnd(pk.vip.vnd) + '\n**' + pk.vip.days + ' ngày** · chỉ ' + day(pk.vip.vnd, pk.vip.days) + (lone ? '\n\n💡 Mua lẻ Skin + Battle Pass đã **' + dsVnd(lone) + '**. Thêm ' + dsVnd(pk.vip.vnd - lone) + ' là có thêm **slot gara** và **+20% điểm**.' : ''),
+      footer: { text: TRUST } }],
+      components: [{ type: 1, components: [btn('vip', 'MUA GÓI CAO CẤP · ' + dsVnd(pk.vip.vnd), 1, '👑', !!pk.vip.role)] }] });
+  }
+  const S = ['skin', 'bp'].filter((k) => pk[k]);
+  if (S.length) msgs.push({ embeds: [{ color: 0xe8453c, image: { url: IMG('c-skin') }, title: '🎨 SKIN NÂNG CAO  ·  🏆 BATTLE PASS PREMIUM', description: 'Mua riêng từng gói, mỗi gói ' + pk[S[0]].days + ' ngày.',
+      fields: S.map((k) => ({ name: (k === 'bp' ? '🏆 BATTLE PASS PREMIUM' : '🎨 SKIN NÂNG CAO'), value: perks(pk[k]) + '\n## ' + dsVnd(pk[k].vnd) + '\nchỉ ' + day(pk[k].vnd, pk[k].days), inline: true })), footer: { text: TRUST } }],
+    components: [{ type: 1, components: S.map((k) => btn(k, 'MUA ' + (k === 'bp' ? 'BATTLE PASS' : 'SKIN') + ' · ' + dsVnd(pk[k].vnd), 2, k === 'bp' ? '🏆' : '🎨', !!pk[k].role)) }] });
+  const G = ['g2', 'g7', 'g17'].filter((k) => pk[k]);
+  if (G.length) msgs.push({ embeds: [{ color: 0xf5b82e, image: { url: IMG('c-gara') }, title: '🏠 MỞ RỘNG GARA', description: 'Gara mặc định chỉ **3 slot**. Thêm slot để giữ nhiều khủng long, nuôi nhiều loài cùng lúc.',
+      fields: G.map((g) => ({ name: DS_GSLOT[g].toUpperCase(), value: '## ' + dsVnd(pk[g].vnd) + '\n+' + g.slice(1) + ' slot · ' + pk[g].days + ' ngày' + (pk[g].role ? '' : '\n🔒 *sắp mở bán*'), inline: true })), footer: { text: TRUST } }],
+    components: [{ type: 1, components: G.map((g) => btn(g, 'MUA ' + DS_GSLOT[g].toUpperCase() + ' · ' + dsVnd(pk[g].vnd), 2, '🏠', !!pk[g].role)) }] });
+  if (M.C.ready && env.SQM_KEY) {
+    const top = ULTRA_DEF[ULTRA_DEF.length - 1];
+    msgs.push({ embeds: [{ color: 0xf5b82e, image: { url: IMG('c-ultra') }, title: '🪙 NẠP ULTRA — NẠP NHIỀU, THƯỞNG NHIỀU', description: 'ULTRA tự vào ví khi tiền về. Gói càng lớn, thưởng thêm càng nhiều.',
+      fields: ULTRA_DEF.map((p) => ({ name: (p === top ? '💎 ' : '') + dsVnd(p.vnd), value: '## ' + p.pts + ' ULTRA' + (p.bonus ? '\n🎁 **+' + p.bonus + '% thưởng**' : '\n​'), inline: true })).concat(ULTRA_DEF.length % 3 ? [{ name: '​', value: '​', inline: true }] : []), footer: { text: TRUST } }],
+      components: [{ type: 1, components: ULTRA_DEF.slice(0, 5).map((p) => btn(p.k, p.pts + ' ULTRA · ' + dsVnd(p.vnd), p === top ? 3 : 2, p === top ? '💎' : '🪙')) }] });
+  }
+  // ảnh lớn của Discord luôn nằm dưới đáy embed → tách ra 1 embed riêng đặt TRÊN cùng cho bắt mắt
+  for (const m of msgs) { const e = m.embeds[0]; if (e && e.image) { m.embeds.unshift({ color: e.color, image: e.image }); delete e.image; } }
+  if (!msgs.length) return [{ ok: false, message: 'Chưa có gói nào đang bán.' }, 400];
+  const prev = (await env.KV.get('dshop:' + ch, 'json')) || [], ids = [];
+  for (let i = 0; i < msgs.length; i++) {
+    const body = JSON.stringify(Object.assign({ allowed_mentions: { parse: [] }, components: [] }, msgs[i]));
+    let r = null;
+    if (prev[i]) r = await fetch('https://discord.com/api/v10/channels/' + ch + '/messages/' + prev[i], { method: 'PATCH', headers: { Authorization: 'Bot ' + env.DISCORD_BOT_TOKEN, 'content-type': 'application/json' }, body });
+    if (!r || r.status === 404) r = await fetch('https://discord.com/api/v10/channels/' + ch + '/messages', { method: 'POST', headers: { Authorization: 'Bot ' + env.DISCORD_BOT_TOKEN, 'content-type': 'application/json' }, body });
+    let j = null; try { j = await r.json(); } catch (e) {}
+    if (r.status >= 300) return [{ ok: false, message: 'Discord từ chối (' + r.status + '): ' + String(j && j.message || '').slice(0, 100) + (r.status === 403 ? ' — cho bot quyền Xem kênh + Gửi tin nhắn + Nhúng liên kết trong kênh này.' : '') }, 502];
+    ids.push(j.id);
+  }
+  for (const old of prev.slice(msgs.length)) { try { await fetch('https://discord.com/api/v10/channels/' + ch + '/messages/' + old, { method: 'DELETE', headers: { Authorization: 'Bot ' + env.DISCORD_BOT_TOKEN } }); } catch (e) {} } // bài thừa của bản cũ
+  await env.KV.put('dshop:' + ch, JSON.stringify(ids));
+  return [{ ok: true, posted: ids.length, ch, ready: !!env.DISCORD_PUBLIC_KEY }, 200];
+}
