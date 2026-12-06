@@ -288,6 +288,7 @@ async function admin(env, b) {
     } catch (e) { return [{ ok: false, message: 'Synstack: ' + String(e && e.message || e).slice(0, 120) }, 502]; }
   }
   if (cmd === 'dshop') return dsPost(env, a);
+  if (cmd === 'cfuse') return cfUse(env, a); // 6/12: mức dùng Cloudflare trong kỳ (gói Workers Paid 5 USD) — cảnh báo đỏ khi gần / vượt phần có sẵn
   if (cmd === 'payalt') return payAltCmd(env, a); // 6/12: tài khoản ngân hàng dự phòng (xác nhận tay)
   if (cmd === 'payexp') { // 6/12: khoản ĐÃ CHI do chủ tự ghi (tab KẾ TOÁN)
     if (!env.KV) return [{ ok: false, message: 'Trạm chưa có KV.' }, 503];
@@ -1281,7 +1282,7 @@ async function gameClock(env) {
   const withIsl = (v) => Object.assign({}, v, { island: isl && Date.now() - isl.at < 12 * 3600e3 ? Object.assign({ got: Math.floor(isl.at / 1000), lock_minute: isl.lockMinute }, isl.f) : null });
   if (clkMem.v && Date.now() - clkMem.at < 60e3) return [withIsl(clkMem.v), 200];
   const pick = (o) => { const f = {}; if (o && typeof o === 'object') for (const [k, x] of Object.entries(o)) { if (/pass/i.test(k)) continue; if (/time|day|night|hour|clock|cycle|minute/i.test(k) && (typeof x !== 'object' || x === null)) f[k] = x; } return f; };
-  const [R, C, S] = await Promise.all([api(env, 'GET', '/rcon/details').catch(() => null), api(env, 'GET', '/species/calendar').catch(() => null), api(env, 'GET', '/server/status').catch(() => null)]);
+  const [R, C, S] = await Promise.all([(SYN_RCON_OFF ? Promise.resolve(null) : api(env, 'GET', '/rcon/details').catch(() => null)), api(env, 'GET', '/species/calendar').catch(() => null), api(env, 'GET', '/server/status').catch(() => null)]);
   const rd = R && R.data && (R.data.data || R.data), cd = C && C.data && (C.data.data || C.data), sd = S && S.data && (S.data.data || S.data);
   const dn = (cd && cd.day_night) || {};
   const num = (x) => { const n = Number(x); return isFinite(n) ? n : null; };
@@ -1388,7 +1389,10 @@ function rcFields(txt) {
   return f;
 }
 // 5/12 18:05: dữ liệu sống của con đang chơi lấy từ Synstack (không hỏi thẳng máy chủ game nữa), giữ 30 giây
+// 6/12 16:45: THỬ NGHIỆM — Evrima lag dần khi có nhiều kết nối RCON mới → tắt mọi lệnh hỏi máy chủ qua Synstack /rcon/* (dữ liệu khủng long lấy từ /dino/ của web)
+const SYN_RCON_OFF = true;
 async function rconLive(env, sid) {
+  if (SYN_RCON_OFF) return null;
   const c = rcCache.get(sid); if (c && Date.now() - c.at < 30e3) return c.v;
   if (RCON_AUTO_OFF) {
     let v = null;
@@ -1944,6 +1948,7 @@ export default {
     // chẩn đoán (không trả dữ liệu người chơi): khoá Synstack của Trạm có đọc được RCON không
     if (req.method === 'GET' && url.pathname === '/v1/rconok') {
       if (env.RCON_PASS) { try { const t = await rconQuery(env, 0x40, ''); return out({ ok: true, direct: true, bytes: t.length, n: (t.match(/7656119\d{10}/g) || []).length }, 200, origin); } catch (e) { return out({ ok: false, direct: true, message: String(e && e.message || e).slice(0, 120) }, 200, origin); } }
+      if (SYN_RCON_OFF) return out({ ok: false, off: true, message: 'Tạm tắt hỏi máy chủ qua RCON (thử nghiệm giảm lag).' }, 200, origin);
       try { const r = await api(env, 'GET', '/rcon/players'), d = r.data || {}, L = d.players || d.data || d; return out({ ok: r.status < 300, status: r.status, n: Array.isArray(L) ? L.length : null, err: r.status >= 300 ? errMsg(r) : undefined }, 200, origin); } catch (e) { return out({ ok: false, message: String(e && e.message || e) }, 200, origin); }
     }
     // Cột mốc dịch chuyển đang mở (tên khu vực + mã dịch chuyển trên web, hết hạn sau vài phút) — GET, không cần mã
@@ -2325,4 +2330,37 @@ async function ppReturn(env, url) {
   await payApply(env, code, 'pp-' + cap.id, Math.max(0, o.vnd - (o.paid || 0)));
   const o2 = await env.KV.get('ord:' + code, 'json');
   return ppHtml(o2 && o2.st === 'paid' ? 'Thanh toán thành công' : 'Đã thu tiền', o2 && o2.st === 'paid' ? 'Đã nhận $' + usdPaid.toFixed(2) + '. Gói đã được kích hoạt — quay lại game / app là thấy.' : 'Đã nhận $' + usdPaid.toFixed(2) + ' nhưng kích hoạt gặp lỗi — báo admin kèm mã ' + code + '.', true);
+}
+
+
+// ===== 6/12: MỨC DÙNG CLOUDFLARE (gói Workers Paid 5 USD/tháng) — cho tab KẾ TOÁN =====
+// Cần biến CF_API_TOKEN (Secret): token có quyền "Account Analytics: Read". Kỳ tính tiền bắt đầu ngày CF_BILL_DAY (mặc định 6) mỗi tháng.
+const CF_ACC = '10c42844b1a7c7a9c676a6085af46d62';
+const CF_INC = { req: [10e6, 0.30 / 1e6], cpu: [30e6, 0.02 / 1e6], read: [10e6, 0.50 / 1e6], write: [1e6, 5 / 1e6], list: [1e6, 5 / 1e6], delete: [1e6, 5 / 1e6] }; // [phần có sẵn mỗi tháng, giá mỗi đơn vị vượt]
+let cfMem = null;
+async function cfUse(env, a) {
+  if (!env.CF_API_TOKEN) return [{ ok: false, code: 'no_token', message: 'Chưa có CF_API_TOKEN trong Cloudflare (token quyền Account Analytics: Read).' }, 200];
+  if (cfMem && !(a && a.force) && Date.now() - cfMem.at < 10 * 60e3) return [cfMem.r, 200];
+  const day = Math.min(28, Math.max(1, Number(env.CF_BILL_DAY) || 6));
+  const vn = new Date(Date.now() + 7 * 3600e3); let y = vn.getUTCFullYear(), m = vn.getUTCMonth();
+  if (vn.getUTCDate() < day) { m--; if (m < 0) { m = 11; y--; } }
+  const s = new Date(Date.UTC(y, m, day)), e = new Date(Date.UTC(y, m + 1, day)), iso = (d) => d.toISOString().slice(0, 10);
+  const q = 'query($a:String!,$s:Date!,$e:Date!){viewer{accounts(filter:{accountTag:$a}){kv:kvOperationsAdaptiveGroups(limit:50,filter:{date_geq:$s,date_leq:$e}){sum{requests} dimensions{actionType}} pf:pagesFunctionsInvocationsAdaptiveGroups(limit:50,filter:{date_geq:$s,date_leq:$e}){sum{requests} quantiles{cpuTimeP50}}}}}';
+  const r = await fetch('https://api.cloudflare.com/client/v4/graphql', { method: 'POST', headers: { Authorization: 'Bearer ' + env.CF_API_TOKEN, 'content-type': 'application/json' }, body: JSON.stringify({ query: q, variables: { a: env.CF_ACCOUNT_ID || CF_ACC, s: iso(s), e: iso(new Date(Math.min(Date.now(), e.getTime() - 86400e3))) } }) });
+  const j = await r.json().catch(() => null);
+  const A = j && j.data && j.data.viewer && j.data.viewer.accounts && j.data.viewer.accounts[0];
+  if (!A) return [{ ok: false, code: 'api', message: 'Cloudflare chưa trả số liệu (' + r.status + (j && j.errors && j.errors[0] ? ' · ' + String(j.errors[0].message).slice(0, 80) : '') + ').' }, 200];
+  const u = { req: 0, cpu: 0, read: 0, write: 0, list: 0, delete: 0 };
+  for (const g of A.kv || []) { const k = g.dimensions && g.dimensions.actionType; if (k in u) u[k] += Number(g.sum && g.sum.requests) || 0; }
+  for (const g of A.pf || []) { const n = Number(g.sum && g.sum.requests) || 0; u.req += n; u.cpu += n * ((Number(g.quantiles && g.quantiles.cpuTimeP50) || 0) / 1000) * 1.5; } // CPU: ước tính từ trung vị × 1,5
+  const items = Object.keys(CF_INC).map((k) => { const [inc, price] = CF_INC[k]; const used = Math.round(u[k]); return { k, used, inc, pct: Math.round(used / inc * 1000) / 10, extra: Math.max(0, used - inc) * price }; });
+  const elapsed = Math.max(1, (Date.now() - s.getTime()) / 86400e3), total = (e.getTime() - s.getTime()) / 86400e3;
+  for (const it of items) it.proj = Math.round(it.used / elapsed * total); // dự đoán cuối kỳ theo tốc độ hiện tại
+  const extra = Math.round(items.reduce((t, x) => t + x.extra, 0) * 100) / 100;
+  const projExtra = Math.round(items.reduce((t, x) => t + Math.max(0, x.proj - x.inc) * CF_INC[x.k][1], 0) * 100) / 100;
+  const maxPct = Math.max(...items.map((x) => x.pct)), maxProj = Math.max(...items.map((x) => x.proj / x.inc * 100));
+  const level = extra > 0 || maxPct >= 90 ? 'red' : 'ok'; // chỉ báo đỏ khi đã dùng từ 90% phần có sẵn hoặc đã vượt gói
+  const res = { ok: true, from: iso(s), to: iso(e), items, extra, projExtra, maxPct, maxProj: Math.round(maxProj), level, base: 5, at: Date.now() };
+  cfMem = { at: Date.now(), r: res };
+  return [res, 200];
 }
