@@ -1,8 +1,8 @@
 {
-  "notes": "VNUT Auto Nuôi 7.9.204 · Sau khi app tự cập nhật và mở lại sẽ không hiện bảng \"Đang mở ứng dụng\" và giọng chào nữa. · Sửa một số lỗi nhỏ.",
-  "sha256": "5f960dd1d9a23b85527e8c269e25d2b7b6fe929d5cd199f81f2cbf77ff6e7a02",
-  "sig": "Lk4MvJp2hSWSTkDDKSDe7rpdFRW3b0qQuggTOyxay1zxU5ScYP7FRf39FnyJA6HQvXOl8d_QAdVyk8VY1gVbDw",
-  "size": 2866559,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.204.zip",
-  "version": "7.9.204"
+  "notes": "VNUT Auto Nuôi 7.9.205 · Tab Gói thành viên ghi rõ hơn quyền lợi từng gói: đủ 12 chức năng của Tự Động Nuôi, chi tiết Skin Nâng Cao, phần thưởng Battle Pass Premium của mùa hiện tại. · Thêm icon cho từng quyền lợi, sắp xếp lại các gói. · Sửa nhãn trên thẻ gói bị che mất.",
+  "sha256": "c1e33d1f3bbd48eff7ccd4940842e23b0894a1d40fe027f5aaa21c48e50bac04",
+  "sig": "kATAqmaJwS7NY1rkpO9iE_gdPyROYqO0DRMgi7Krgb2vsDr_jkUvtul3bbJutBCtpJqsPA0q-in0uzpadKGLDw",
+  "size": 2868005,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.205.zip",
+  "version": "7.9.205"
 }
