@@ -1,8 +1,8 @@
 {
-  "notes": "VNUT Auto Nuôi 7.9.196 · Sửa lỗi giữ Alt+Tab chọn cửa sổ khác bị trả về cửa sổ cũ khi đang mở app. · Bảng thanh toán Tự Động Nuôi mới, cùng kiểu với các gói thành viên. · Gói Mở Rộng Gara hiển thị dạng vé, ghi rõ số slot. · Gói Siêu Khủng trong NẠP ULTRA nổi bật màu tím. · Tab Cộng đồng gọn hơn: mua gói ở tab GÓI THÀNH VIÊN ULTRA.",
-  "sha256": "3c9e4b04187c340eca0471783cab17da70532f9ae187fb981c5d9fdf15073ca2",
-  "sig": "rALI_rbYezlw2i-RMV3DVq8001-h3nzYmoGuxUqj1tJ6YfZaTJ8hykFebpWgrBzi26_x62UeH_6cHoPhAdKhAg",
-  "size": 2714840,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.196.zip",
-  "version": "7.9.196"
+  "notes": "VNUT Auto Nuôi 7.9.197 · Sửa lỗi sau khi bấm BẢNG TAB TRONG GAME: giờ bấm TAB một lần là bảng của game tự đóng và app hiện lại ngay. · Có thể mua gói thành viên, Tự Động Nuôi và NẠP ULTRA ngay trong kênh #cửa-hàng trên Discord: bấm nút, quét QR là xong.",
+  "sha256": "30cb41626702876e20ae42474940784e68f634dcc033b5ad7d4184ac76a103a0",
+  "sig": "gZsfY9oCheQTYO6bcEFjM67kq4dQOQwkNE5Uw_Optokqy0UfmAuFMLcwefEX8tz7R5xQ8R53W6n0BJsg44HPAw",
+  "size": 2715406,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.197.zip",
+  "version": "7.9.197"
 }
