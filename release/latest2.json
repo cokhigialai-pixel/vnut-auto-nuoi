@@ -1,8 +1,8 @@
 {
-  "notes": "VNUT Auto Nuôi 7.9.210 · Sửa lỗi: chuyển khoản thành công bị đọc 2 giọng thông báo chồng lên nhau — giờ chỉ báo 1 lần.",
-  "sha256": "503c3a56b055cffe3befa92c7b5a70655a4f694f9685da064adad5398f6912e8",
-  "sig": "idHlp1RFMPru7GInpStetmSu19bwsOPWGdvi139FyhQOoP1zBJMnZE9ooEOtbO9h87hZwAjgXAx0aykoyyn-BA",
-  "size": 2894454,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.210.zip",
-  "version": "7.9.210"
+  "notes": "VNUT Auto Nuôi 7.9.211 · TRỢ LÝ AI · Bấm F4 trong game là mở ngay khung chat Trợ lý AI ở bên phải màn hình (không mở cả app). Bấm F4 / ESC / nút ✕ để đóng. · Gõ tiếng Việt có dấu ngay trong khung chat (bộ gõ Telex có sẵn, bật/tắt ở dưới khung chat). · Trợ lý có hình đại diện mới; lúc đang suy nghĩ có hình cô trợ lý và dấu hỏi. · Góc dưới trái màn hình game có nhãn \"F4 · TRỢ LÝ AI\" phát sáng. 8 phút một lần trợ lý hỏi thăm bạn trong bong bóng lời nói: · hỏi về khủng long đang chơi (đói, khát, gãy xương, chảy máu...), động viên khi thua trận, chào con non mới, · nhắc trước giờ máy chủ khởi động lại 5 phút để nhấn H ngủ hoặc cất vào kho. · KHUNG DƯỚI ĐÁY MÀN HÌNH GAME · Hiện số người đang chơi trong máy chủ. · GÓI CAO CẤP 999.000đ — QUYỀN LỢI MỚI · Cảnh báo nguy hiểm: Trợ lý AI nhắc khi có khủng long lạ tới gần trong vòng 500 m (đồng đội đi cùng không bị báo mãi). · Thắng combat hồi máu: hạ gục người chơi khác → hồi ngay 20% máu + 20% thể lực (1 lần/phút, 30 lần/ngày). · Khôi phục khủng long khi chết: con từ 8 đột biến trở lên chết vì giao tranh hay môi trường → spawn lại con non cùng loài là được trả lại % trưởng thành + đột biến (5 lần/ngày). · Tự khoá tăng trưởng khi khủng long đạt 88% (5 lần/ngày). · SỬA LỖI · Chữ trong ô Hướng dẫn sử dụng (tab Tự động nuôi) không còn phóng to rồi thu nhỏ khi mở tab.",
+  "sha256": "7d77f206be8f5f123a9f2de52ef0e8a12fbfa029aced45a221e544f6a49d4d38",
+  "sig": "k4LLv-sYnIfONOq6d1As1ti0ijLwWdBvpOGl4aU9KDdzPKkv_jtDq3xU55OgLU4yYFy58enlQ2AYNBjxc5UGCA",
+  "size": 4246281,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.211.zip",
+  "version": "7.9.211"
 }
