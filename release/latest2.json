@@ -1,8 +1,8 @@
 {
-  "notes": "VNUT Auto Nuôi 7.9.205 · Tab Gói thành viên ghi rõ hơn quyền lợi từng gói: đủ 12 chức năng của Tự Động Nuôi, chi tiết Skin Nâng Cao, phần thưởng Battle Pass Premium của mùa hiện tại. · Thêm icon cho từng quyền lợi, sắp xếp lại các gói. · Sửa nhãn trên thẻ gói bị che mất.",
-  "sha256": "c1e33d1f3bbd48eff7ccd4940842e23b0894a1d40fe027f5aaa21c48e50bac04",
-  "sig": "kATAqmaJwS7NY1rkpO9iE_gdPyROYqO0DRMgi7Krgb2vsDr_jkUvtul3bbJutBCtpJqsPA0q-in0uzpadKGLDw",
-  "size": 2868005,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.205.zip",
-  "version": "7.9.205"
+  "notes": "VNUT Auto Nuôi 7.9.206 · Gói Skin Nâng Cao ghi thêm skin Cầu vồng và skin Glitch. · Sắp xếp lại vị trí các gói.",
+  "sha256": "dd3b1b8e40b4500b1275d37967433d25dc4b3cc5024e2ca7525be690bd77d1cb",
+  "sig": "kUWvN7xl5ulmtwduP1MQunTep6y4URazQt5HrvjVDOuPr1RF06Ql5yLLNJuchD2hpgRPVF8LDouHi1ObJvtHAw",
+  "size": 2868018,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.206.zip",
+  "version": "7.9.206"
 }
