@@ -288,6 +288,7 @@ async function admin(env, b) {
     } catch (e) { return [{ ok: false, message: 'Synstack: ' + String(e && e.message || e).slice(0, 120) }, 502]; }
   }
   if (cmd === 'dshop') return dsPost(env, a);
+  if (cmd === 'payalt') return payAltCmd(env, a); // 6/12: tài khoản ngân hàng dự phòng (xác nhận tay)
   if (cmd === 'payexp') { // 6/12: khoản ĐÃ CHI do chủ tự ghi (tab KẾ TOÁN)
     if (!env.KV) return [{ ok: false, message: 'Trạm chưa có KV.' }, 503];
     const L = (await env.KV.get('payexp', 'json')) || [], op = String(a.op || 'list');
@@ -1499,7 +1500,7 @@ async function payLog(env, row) {
   // 6/12: sổ thanh toán riêng (chỉ tiền vào + giao quyền lợi) cho tab NHẬT KÝ THANH TOÁN của chủ — giữ 2.000 dòng
   if (PAYHIST_K.has(row.k)) { try { let H = await env.KV.get('payhist', 'json'); if (H) H.unshift(Object.assign({ at: Date.now() }, row)); else H = await payHistGet(env); /* lần đầu: nhật ký cũ đã có dòng này */ await env.KV.put('payhist', JSON.stringify(H.slice(0, 2000))); } catch (e) {} }
 }
-const PAYHIST_K = new Set(['paid', 'mem_paid', 'ultra_paid', 'short', 'extra', 'no_code', 'no_order', 'other_acc', 'trial', 'ultra_owner_give', 'ultra_regive', 'ultra_hold_amb', 'ultra_owner_fail', 'ultra_regive_fail', 'ultra_api_down', 'ultra_api_back', 'ultra_auto_on']);
+const PAYHIST_K = new Set(['pp_fail', 'alt_on', 'alt_off', 'paid', 'mem_paid', 'ultra_paid', 'short', 'extra', 'no_code', 'no_order', 'other_acc', 'trial', 'ultra_owner_give', 'ultra_regive', 'ultra_hold_amb', 'ultra_owner_fail', 'ultra_regive_fail', 'ultra_api_down', 'ultra_api_back', 'ultra_auto_on']);
 async function payHistGet(env) {
   let H = await env.KV.get('payhist', 'json');
   if (!H) { H = ((await env.KV.get('paylog', 'json')) || []).filter((r) => r && PAYHIST_K.has(r.k)); } // lần đầu: lấy từ nhật ký cũ (300 dòng gần nhất)
@@ -1530,8 +1531,11 @@ async function payHistView(env) {
     else if (r.k === 'ultra_regive_fail') rows.push(Object.assign(b, { kind: 'err', pkg: 'Nạp ' + (r.pts || '?') + ' ULTRA', st: 'Cộng qua API Synstack lỗi: ' + String(r.err || '').replace(/^Chưa cộng được ULTRA\s*/, '').slice(0, 70), ok: 0 }));
     else if (r.k === 'ultra_api_down') rows.push(Object.assign(b, { kind: 'err', pkg: 'API Synstack lỗi / bảo trì', st: 'Chuyển sang cộng qua app (web quản trị) · ' + String(r.why || '').slice(0, 50), ok: 0 }));
     else if (r.k === 'ultra_api_back' || r.k === 'ultra_auto_on') rows.push(Object.assign(b, { kind: 'sys', pkg: 'API Synstack hoạt động lại', st: 'Cộng ULTRA lại qua API Synstack', ok: 1 }));
+    else if (r.k === 'pp_fail') rows.push(Object.assign(b, { kind: 'err', pkg: 'PayPal / thẻ quốc tế', st: 'Chưa thu được tiền · ' + String(r.why || r.st || '').slice(0, 60), ok: 0 }));
+    else if (r.k === 'alt_on' || r.k === 'alt_off') rows.push(Object.assign(b, { kind: 'sys', pkg: r.k === 'alt_on' ? 'Ngân hàng 1 bảo trì' : 'Ngân hàng 1 hoạt động lại', st: r.k === 'alt_on' ? 'Đơn mới mặc định ngân hàng 2 · admin duyệt' : 'Người chơi chọn được cả 2 ngân hàng', ok: 1 }));
     else if (r.k === 'ultra_hold_amb') rows.push(Object.assign(b, { kind: 'bad', pkg: 'Nạp ' + (r.pts || '?') + ' ULTRA', st: 'Giữ lại — kiểm tra ví rồi cộng tay', ok: 0 }));
   }
+  for (const x of rows) if (String(x.tx || '').startsWith('alt-manual')) { x.st += ' · ngân hàng 2 (admin duyệt)'; x.tx = ''; } else if (String(x.tx || '').startsWith('pp-')) { x.st += ' · PayPal / thẻ quốc tế'; }
   return [{ ok: true, now: Date.now(), rows: rows.slice(0, 1500).concat(payBookRows()) }, 200];
 }
 // tạo đơn: { sid, name, pkg, cur } — không cần mã kích hoạt (người chưa có mã vẫn mua được); mã cấp ra gắn đúng Steam ID trong đơn
@@ -1551,7 +1555,7 @@ async function payNew(env, b) {
   const name = String(b.name || '').replace(/[\x00-\x1f<>]/g, '').slice(0, 32);
   const ord = { code, sid, name, days: pk.days, vnd: pk.vnd, test: !!pk.test, curE, at: Date.now(), st: 'pending', paid: 0 };
   await env.KV.put('ord:' + code, JSON.stringify(ord), { expirationTtl: 7 * 86400 });
-  return [{ ok: true, order: code, vnd: pk.vnd, days: pk.days, test: !!pk.test, bank: C.bank, acc: C.acc, holder: C.name, des: code, qr: payQr(C, pk.vnd, code), ttl: 7 * 86400 }, 200];
+  return await payAlt(env, [{ ok: true, order: code, vnd: pk.vnd, days: pk.days, test: !!pk.test, bank: C.bank, acc: C.acc, holder: C.name, des: code, qr: payQr(C, pk.vnd, code), ttl: 7 * 86400 }, 200], code);
 }
 async function payInfo(env, b) {
   const C = payCfg(env);
@@ -1617,13 +1621,19 @@ async function paySepay(env, req) {
   const accs = [d.accountNumber, d.subAccount].filter(Boolean).map((x) => String(x).replace(/\s+/g, '').toUpperCase()); // BIDV qua SePay: tiền vào tài khoản ảo (subAccount, vd 96247TUNGLAM)
   if (C.acc && accs.length && !accs.includes(C.acc.toUpperCase())) { await payLog(env, { k: 'other_acc', tx: txid, amt, code }); return R({ success: true }); }
   if (!code) { await payLog(env, { k: 'no_code', tx: txid, amt, content: String(d.content || '').slice(0, 120) }); return R({ success: true }); }
+  await payApply(env, code, txid, amt);
+  return R({ success: true });
+}
+
+// 6/12: xử lý 1 khoản tiền vào cho đơn `code` (dùng chung cho SePay tự báo và chủ bấm "Đã nhận tiền" ở tài khoản dự phòng)
+async function payApply(env, code, txid, amt) {
   const o = await env.KV.get('ord:' + code, 'json');
-  if (!o) { await payLog(env, { k: 'no_order', tx: txid, amt, code }); return R({ success: true }); }
-  if (o.st === 'paid') { await payLog(env, { k: 'extra', tx: txid, amt, code, sid: o.sid }); return R({ success: true }); }
+  if (!o) { await payLog(env, { k: 'no_order', tx: txid, amt, code }); return; }
+  if (o.st === 'paid') { await payLog(env, { k: 'extra', tx: txid, amt, code, sid: o.sid }); return; }
   o.paid = (o.paid || 0) + amt; o.tx = (o.tx || []).concat(txid).slice(-5);
-  if (o.paid < o.vnd) { o.st = 'short'; await env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 30 * 86400 }); await payLog(env, { k: 'short', tx: txid, amt, code, sid: o.sid, name: o.name, need: o.vnd }); await dsNotify(env, o, code); return R({ success: true }); }
-  if (o.kind === 'mem') { await memPaid(env, o, code, txid, amt); await dsNotify(env, o, code); return R({ success: true }); }
-  if (o.kind === 'ultra') { await ultraPaid(env, o, code, txid, amt); await dsNotify(env, o, code); return R({ success: true }); }
+  if (o.paid < o.vnd) { o.st = 'short'; await env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 30 * 86400 }); await payLog(env, { k: 'short', tx: txid, amt, code, sid: o.sid, name: o.name, need: o.vnd }); await dsNotify(env, o, code); return; }
+  if (o.kind === 'mem') { await memPaid(env, o, code, txid, amt); await dsNotify(env, o, code); return; }
+  if (o.kind === 'ultra') { await ultraPaid(env, o, code, txid, amt); await dsNotify(env, o, code); return; }
   const now = Math.floor(Date.now() / 1000);
   const lastE = Number((await env.KV.get('lice:' + o.sid)) || 0) || 0;
   const base = Math.max(now, Number(o.curE) || 0, lastE);
@@ -1633,7 +1643,6 @@ async function paySepay(env, req) {
   await env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 30 * 86400 });
   await payLog(env, { k: 'paid', tx: txid, amt, code, sid: o.sid, name: o.name, days: o.days, e: o.e, test: o.test || undefined });
   await dsNotify(env, o, code);
-  return R({ success: true });
 }
 
 // ===== 5/12: GÓI THÀNH VIÊN — Trạm tự bán (QR SePay như gói Tự động nuôi), trao quyền lợi bằng vai trò Discord (bot VNUT Tram) =====
@@ -1815,7 +1824,7 @@ async function memNew(env, b) {
     const code = 'VNUT' + String(10000000 + (rn[0] % 90000000)), name = String(b.name || '').replace(/[\x00-\x1f<>]/g, '').slice(0, 32);
     await env.KV.put('ord:' + code, JSON.stringify({ kind: 'ultra', code, sid, name, k: up.k, pname: up.name, pts: up.pts, vnd: up.vnd, at: Date.now(), st: 'pending', paid: 0 }), { expirationTtl: 7 * 86400 });
     const des = 'TIENSINHHOAT2027 ' + code.slice(4);
-    return [{ ok: true, order: code, vnd: up.vnd, pts: up.pts, pkg: up.k, pname: up.name, bank: M.C.bank, acc: M.C.acc, holder: M.C.name, des, qr: payQr(M.C, up.vnd, des), ttl: 7 * 86400 }, 200];
+    return await payAlt(env, [{ ok: true, order: code, vnd: up.vnd, pts: up.pts, pkg: up.k, pname: up.name, bank: M.C.bank, acc: M.C.acc, holder: M.C.name, des, qr: payQr(M.C, up.vnd, des), ttl: 7 * 86400 }, 200], code);
   }
   if (!/^\d{15,21}$/.test(uid)) return [{ ok: false, code: 'no_discord', message: 'Tài khoản chưa liên kết Discord trên vietnamultra.com — liên kết trước rồi mua.' }, 400];
   const S = await getSec(env);
@@ -1833,7 +1842,7 @@ async function memNew(env, b) {
   const ord = { kind: 'mem', code, sid, uid, name, k: pk.k, pname: pk.name, rid: pk.role, days: pk.days, vnd: pk.vnd, at: Date.now(), st: 'pending', paid: 0 };
   await env.KV.put('ord:' + code, JSON.stringify(ord), { expirationTtl: 7 * 86400 });
   const des = 'TIENSINHHOAT2027 ' + code.slice(4);
-  return [{ ok: true, order: code, vnd: pk.vnd, days: pk.days, pkg: pk.k, pname: pk.name, bank: M.C.bank, acc: M.C.acc, holder: M.C.name, des, qr: payQr(M.C, pk.vnd, des), ttl: 7 * 86400 }, 200];
+  return await payAlt(env, [{ ok: true, order: code, vnd: pk.vnd, days: pk.days, pkg: pk.k, pname: pk.name, bank: M.C.bank, acc: M.C.acc, holder: M.C.name, des, qr: payQr(M.C, pk.vnd, des), ttl: 7 * 86400 }, 200], code);
 }
 async function memGrant(env, o) {
   const r = await memRole(env, o.uid, o.rid, true);
@@ -1880,6 +1889,17 @@ export default {
     if (req.method === 'GET' && url.pathname === '/v1/shop/pub') { try { const k = await shopKey(env, true); return out(k ? { ok: true, x: k.x, y: k.y } : { ok: false, message: 'Trạm chưa có KV.' }, 200, origin); } catch (e) { return out({ ok: false, message: String(e && e.message || e) }, 500, origin); } }
     // 6/12: đăng nhập Steam KHÔNG cần website (dùng khi vietnamultra.com sập) — Steam OpenID trả về Trạm, Trạm kiểm với Steam
     if (req.method === 'GET' && /^\/v1\/steam\/(login|cb|who)$/.test(url.pathname)) { try { return await steamRoute(env, req, url, origin); } catch (e) { return out({ ok: false, message: String(e && e.message || e) }, 500, origin); } }
+    if (req.method === 'POST' && url.pathname === '/v1/pay/paypal') {
+      if (!ALLOW_ORIGINS.includes(origin)) return out({ ok: false, code: 'bad_origin', message: 'Nguồn gửi không được phép.' }, 403, origin);
+      if (ipLimited(req.headers.get('CF-Connecting-IP') || 'x')) return out({ ok: false, code: 'rate', message: 'Gửi quá nhanh — thử lại sau 1 phút.' }, 429, origin);
+      try { const [r, st] = await ppCreate(env, await req.json()); return out(r, st, origin); } catch (e) { return out({ ok: false, message: 'PayPal lỗi: ' + String(e && e.message || e).slice(0, 120) }, 502, origin); }
+    }
+    if (req.method === 'GET' && /^\/v1\/paypal\/(return|cancel)$/.test(url.pathname)) { try { return await ppReturn(env, url); } catch (e) { return ppHtml('Có lỗi khi xác nhận PayPal', 'Tiền chưa bị trừ nếu PayPal chưa báo thành công. Thử lại trong app hoặc báo admin. (' + String(e && e.message || e).slice(0, 80) + ')', false); } }
+    if (req.method === 'POST' && url.pathname === '/v1/pay/alt') {
+      if (!ALLOW_ORIGINS.includes(origin)) return out({ ok: false, code: 'bad_origin', message: 'Nguồn gửi không được phép.' }, 403, origin);
+      if (ipLimited(req.headers.get('CF-Connecting-IP') || 'x')) return out({ ok: false, code: 'rate', message: 'Gửi quá nhanh — thử lại sau 1 phút.' }, 429, origin);
+      try { const [r, st] = await payAltPick(env, await req.json()); return out(r, st, origin); } catch (e) { return out({ ok: false, message: String(e && e.message || e) }, 500, origin); }
+    }
     if (req.method === 'GET' && url.pathname === '/v1/mem/check') { try { const [r, st] = await memCheck(env); return out(r, st, origin); } catch (e) { return out({ ok: false, message: String(e && e.message || e) }, 500, origin); } }
     if (req.method === 'POST' && /^\/v1\/mem\/(new|info)$/.test(url.pathname)) {
       if (!ALLOW_ORIGINS.includes(origin)) return out({ ok: false, code: 'bad_origin', message: 'Nguồn gửi không được phép.' }, 403, origin);
@@ -1988,7 +2008,7 @@ async function dsSid(env, uid) {
 function dsPayMsg(r, title, code, extra) {
   return { flags: 64, embeds: [{ color: 0xf5b82e, title: '🧾 ' + title, description: 'Mở app ngân hàng → **quét mã QR** (số tiền và nội dung đã điền sẵn).\nChuyển tay thì ghi **đúng nội dung** bên dưới.' + (extra ? '\n' + extra : ''),
     fields: [{ name: 'Số tiền', value: '**' + dsVnd(r.vnd) + '**', inline: true }, { name: 'Ngân hàng', value: String(r.bank || '—'), inline: true }, { name: 'Số tài khoản', value: '`' + String(r.acc || '—') + '`', inline: true }, { name: 'Chủ tài khoản', value: String(r.holder || '—'), inline: true }, { name: 'Nội dung CK', value: '`' + String(r.des || code) + '`', inline: true }, { name: 'Mã đơn', value: '`' + code + '`', inline: true }],
-    image: { url: r.qr }, footer: { text: 'Tiền về là tự kích hoạt — tin nhắn này sẽ tự báo. Chỉ bạn thấy tin nhắn này.' } }],
+    image: { url: r.qr }, footer: { text: r.alt ? 'Tài khoản dự phòng: gói kích hoạt khi chủ server xác nhận đã nhận tiền (vài phút đến vài giờ) — tin nhắn này sẽ tự báo. Chỉ bạn thấy tin nhắn này.' : 'Tiền về là tự kích hoạt — tin nhắn này sẽ tự báo. Chỉ bạn thấy tin nhắn này.' } }],
     components: [{ type: 1, components: [{ type: 2, style: 2, label: 'Kiểm tra thanh toán', custom_id: 'c:' + code, emoji: { name: '🔄' } }] }] };
 }
 async function dsBuy(env, it, k) {
@@ -2156,4 +2176,138 @@ async function steamRoute(env, req, url, origin) {
   if (!v) return out({ ok: false, message: 'Chưa đăng nhập xong hoặc mã đã hết hạn.' }, 404, origin);
   try { await env.KV.delete('sl:' + r); } catch (e) {}
   return out({ ok: true, me: v }, 200, origin);
+}
+
+/* ================= 6/12: TÀI KHOẢN NGÂN HÀNG DỰ PHÒNG (không qua trung gian) =================
+ * Biến Cloudflare: PAY2_BANK (mã ngân hàng VietQR, vd VCB) · PAY2_ACC (số tài khoản) · PAY2_NAME (tên chủ tài khoản).
+ * Chủ bật "dùng tài khoản dự phòng" ở tab KẾ TOÁN (lúc tài khoản chính bảo trì) → đơn mới hiện QR tài khoản dự phòng.
+ * Không có SePay báo tiền về → chủ thấy tiền trong app ngân hàng thì bấm "ĐÃ NHẬN TIỀN" → Trạm kích hoạt như thường. */
+function payCfg2(env) {
+  const bank = String(env.PAY2_BANK || '').trim(), acc = String(env.PAY2_ACC || '').replace(/\s+/g, ''), name = String(env.PAY2_NAME || '').trim();
+  return { bank, acc, name, ready: !!(bank && /^\d{6,20}$/.test(acc)) };
+}
+const payQr2 = (C, vnd, des) => 'https://img.vietqr.io/image/' + encodeURIComponent(C.bank) + '-' + encodeURIComponent(C.acc) + '-compact2.png?amount=' + vnd + '&addInfo=' + encodeURIComponent(des) + '&accountName=' + encodeURIComponent(C.name);
+async function payAltOn(env) { try { return !!env.KV && payCfg2(env).ready && (await env.KV.get('pay_alt')) === '1'; } catch (e) { return false; } }
+async function payAltMark(env, code) {
+  const o = await env.KV.get('ord:' + code, 'json'); if (!o) return null;
+  if (!o.alt) { o.alt = 1; await env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 7 * 86400 }); const L = (await env.KV.get('pay_alt_list', 'json')) || []; if (!L.includes(code)) { L.push(code); await env.KV.put('pay_alt_list', JSON.stringify(L.slice(-150))); } }
+  return o;
+}
+const PAY_ALT_NOTE = 'Ngân hàng 2: gói được kích hoạt khi admin xác nhận đã nhận tiền (chờ duyệt, thường vài phút đến vài giờ).';
+// mọi đơn: gửi kèm thông tin ngân hàng 2 để người chơi tự chọn. Chủ bật "ngân hàng 1 bảo trì" → mặc định ngân hàng 2.
+async function payAlt(env, res, code) {
+  const r = res && res[0];
+  if (!r || !r.ok || !env.KV) return res;
+  if (ppReady(env)) { const o0 = await env.KV.get('ord:' + code, 'json'); const usd = o0 && ppUsd(o0); if (usd) r.pp = { usd }; }
+  const C2 = payCfg2(env); if (!C2.ready) return res;
+  if (r.des === code) r.des = 'TIENSINHHOAT2027 ' + code.slice(4); // cùng kiểu nội dung app hiện cho người chơi
+  r.alt2 = { bank: C2.bank, acc: C2.acc, holder: C2.name, qr: payQr2(C2, r.vnd, r.des), note: PAY_ALT_NOTE };
+  if (await payAltOn(env)) { // ngân hàng 1 đang bảo trì
+    r.b1off = 1; r.alt = 1; r.note = PAY_ALT_NOTE;
+    r.bank = C2.bank; r.acc = C2.acc; r.holder = C2.name; r.qr = r.alt2.qr;
+    try { await payAltMark(env, code); } catch (e) {}
+  }
+  return res;
+}
+// người chơi chọn ngân hàng 2 trong bảng thanh toán → đơn vào danh sách chờ admin duyệt
+async function payAltPick(env, b) {
+  const code = String(b.order || '').toUpperCase(); if (!/^VNUT\d{8}$/.test(code)) return [{ ok: false, message: 'Mã đơn sai.' }, 400];
+  if (!payCfg2(env).ready) return [{ ok: false, message: 'Chưa có ngân hàng 2.' }, 409];
+  const o = await payAltMark(env, code); if (!o) return [{ ok: false, code: 'gone', message: 'Đơn đã hết hạn — tạo đơn mới.' }, 404];
+  return [{ ok: true }, 200];
+}
+async function payAltCmd(env, a) {
+  if (!env.KV) return [{ ok: false, message: 'Trạm chưa có KV.' }, 503];
+  const op = String(a.op || 'get'), C2 = payCfg2(env);
+  if (op === 'set') {
+    if (a.on && !C2.ready) return [{ ok: false, message: 'Chưa có ngân hàng 2: thêm biến PAY2_BANK, PAY2_ACC, PAY2_NAME trong Cloudflare rồi Retry deployment.' }, 400];
+    await env.KV.put('pay_alt', a.on ? '1' : '0'); await payLog(env, { k: a.on ? 'alt_on' : 'alt_off' });
+  }
+  if (op === 'ok') { // chủ xác nhận đã nhận tiền cho đơn dùng tài khoản dự phòng
+    const code = String(a.code || '').toUpperCase(); if (!/^VNUT\d{8}$/.test(code)) return [{ ok: false, message: 'Mã đơn sai.' }, 400];
+    const o = await env.KV.get('ord:' + code, 'json'); if (!o) return [{ ok: false, message: 'Không thấy đơn ' + code + ' (đơn quá 7 ngày đã tự xoá).' }, 404];
+    if (o.st === 'paid') return [{ ok: false, message: 'Đơn này đã kích hoạt rồi.' }, 409];
+    await payApply(env, code, 'alt-manual-' + Date.now(), Math.max(0, o.vnd - (o.paid || 0)));
+    const o2 = await env.KV.get('ord:' + code, 'json');
+    await payLog(env, { k: 'alt_ok', code, sid: o.sid, name: o.name, amt: o.vnd });
+    return [{ ok: true, message: o2 && o2.st === 'paid' ? '✓ Đã kích hoạt đơn ' + code + ' (' + (o.pname || (o.days ? 'Tự động nuôi ' + o.days + ' ngày' : '')) + ').' : 'Đã ghi nhận, nhưng đơn chưa kích hoạt — xem Nhật ký.', st: o2 && o2.st }, 200];
+  }
+  if (op === 'drop') { const code = String(a.code || '').toUpperCase(); const L = ((await env.KV.get('pay_alt_list', 'json')) || []).filter((c) => c !== code); await env.KV.put('pay_alt_list', JSON.stringify(L)); }
+  const L = (await env.KV.get('pay_alt_list', 'json')) || [], pend = [];
+  for (const c of L.slice().reverse()) {
+    const o = await env.KV.get('ord:' + c, 'json'); if (!o || o.st === 'paid') continue;
+    pend.push({ code: c, sid: o.sid, name: o.name || '', what: o.kind === 'ultra' ? 'Nạp ' + o.pts + ' ULTRA' : o.pname || (o.days === 1 ? 'Tự động nuôi 24 giờ' : 'Tự động nuôi ' + o.days + ' ngày'), vnd: o.vnd, paid: o.paid || 0, at: o.at, des: 'TIENSINHHOAT2027 ' + c.slice(4) });
+    if (pend.length >= 40) break;
+  }
+  return [{ ok: true, on: (await env.KV.get('pay_alt')) === '1', ready: C2.ready, bank: C2.bank, acc: C2.acc ? C2.acc.slice(0, 3) + '…' + C2.acc.slice(-3) : '', name: C2.name, pend }, 200];
+}
+
+/* ================= 6/12: THANH TOÁN THẺ QUỐC TẾ QUA PAYPAL (Visa / Mastercard / tài khoản PayPal) =================
+ * Biến Cloudflare: PAYPAL_CLIENT_ID (Text) · PAYPAL_SECRET (Secret) — app REST "Live" ở developer.paypal.com.
+ * Người chơi chọn "Visa / PayPal" → Trạm tạo đơn PayPal (USD) → trình duyệt mở trang PayPal → trả xong PayPal đưa về
+ * /v1/paypal/return → Trạm "capture" (thu tiền) → kiểm đúng số tiền → kích hoạt gói như tiền về ngân hàng 1. */
+const PP_API = 'https://api-m.paypal.com';
+// Giá USD đã cộng phí PayPal (~4,4% + phí cố định, chênh tỷ giá ~4%) để tiền về ngân hàng không thấp hơn giá VND
+const PP_USD = { auto: { 1: '2.99', 7: '6.99', 30: '17.49' }, mem: { g2: '4.99', g7: '12.99', g17: '21.49', skin: '12.99', bp: '21.49', vip: '41.99' }, ultra: { u20: '1.49', u50: '2.99', u100: '4.99', u200: '8.99', u500: '21.49' } };
+const ppReady = (env) => !!(env.PAYPAL_CLIENT_ID && env.PAYPAL_SECRET && env.KV);
+function ppUsd(o) {
+  let v = o.kind === 'mem' ? PP_USD.mem[o.k] : o.kind === 'ultra' ? PP_USD.ultra[o.k] : o.test ? '' : PP_USD.auto[o.days];
+  if (!v && o.vnd >= 20000) v = (Math.ceil(((o.vnd / 25250 + 0.49) / 0.956 + 0.01) * 2) / 2 - 0.01).toFixed(2); // gói chưa có giá USD: tự cộng phí PayPal
+  return v || '';
+}
+let ppTok = null;
+async function ppToken(env) {
+  if (ppTok && ppTok.exp > Date.now() + 60e3) return ppTok.t;
+  const r = await fetch(PP_API + '/v1/oauth2/token', { method: 'POST', headers: { Authorization: 'Basic ' + btoa(env.PAYPAL_CLIENT_ID + ':' + env.PAYPAL_SECRET), 'content-type': 'application/x-www-form-urlencoded' }, body: 'grant_type=client_credentials' });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.access_token) throw new Error('không lấy được khoá PayPal (' + r.status + (j.error ? ' ' + j.error : '') + ')');
+  ppTok = { t: j.access_token, exp: Date.now() + (Number(j.expires_in) || 3000) * 1000 };
+  return ppTok.t;
+}
+async function ppCall(env, method, path, body, idem) {
+  const h = { Authorization: 'Bearer ' + (await ppToken(env)), 'content-type': 'application/json' }; if (idem) h['PayPal-Request-Id'] = idem;
+  const r = await fetch(PP_API + path, { method, headers: h, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  return { st: r.status, ok: r.status >= 200 && r.status < 300, j };
+}
+async function ppCreate(env, b) {
+  if (!ppReady(env)) return [{ ok: false, code: 'off', message: 'Chưa mở thanh toán thẻ quốc tế.' }, 503];
+  const code = String(b.order || '').toUpperCase(); if (!/^VNUT\d{8}$/.test(code)) return [{ ok: false, message: 'Mã đơn sai.' }, 400];
+  const o = await env.KV.get('ord:' + code, 'json'); if (!o) return [{ ok: false, code: 'gone', message: 'Đơn đã hết hạn — tạo đơn mới.' }, 404];
+  if (o.st === 'paid') return [{ ok: false, code: 'paid', message: 'Đơn này đã thanh toán.' }, 409];
+  const usd = ppUsd(o); if (!usd) return [{ ok: false, message: 'Gói này chưa bán qua PayPal.' }, 400];
+  if (o.pp && o.pp.id && o.pp.usd === usd && o.pp.url && Date.now() - o.pp.at < 2.5 * 3600e3) return [{ ok: true, url: o.pp.url, usd }, 200]; // đơn PayPal cũ còn dùng được
+  const what = o.kind === 'ultra' ? 'Nạp ' + o.pts + ' ULTRA' : o.pname || ('Tự động nuôi ' + (o.days === 1 ? '24 giờ' : o.days + ' ngày'));
+  const r = await ppCall(env, 'POST', '/v2/checkout/orders', {
+    intent: 'CAPTURE',
+    purchase_units: [{ reference_id: code, custom_id: code, invoice_id: code + '-' + Date.now().toString(36), description: ('Viet Nam Ultra · ' + what).slice(0, 120), amount: { currency_code: 'USD', value: usd } }],
+    payment_source: { paypal: { experience_context: { brand_name: 'Viet Nam Ultra', user_action: 'PAY_NOW', shipping_preference: 'NO_SHIPPING', landing_page: 'GUEST_CHECKOUT', return_url: TRAM_URL + '/v1/paypal/return?o=' + code, cancel_url: TRAM_URL + '/v1/paypal/cancel?o=' + code } } }
+  }, 'vnut-pp-' + code + '-' + usd + '-' + Math.floor(Date.now() / 3600e3));
+  const link = r.ok && (r.j.links || []).find((x) => x.rel === 'payer-action' || x.rel === 'approve');
+  if (!link) return [{ ok: false, message: 'PayPal không tạo được đơn (' + r.st + (r.j && r.j.name ? ' ' + r.j.name : '') + ').' }, 502];
+  o.pp = { id: r.j.id, usd, url: link.href, at: Date.now() };
+  await env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 7 * 86400 });
+  return [{ ok: true, url: link.href, usd }, 200];
+}
+function ppHtml(title, msg, ok) {
+  return new Response('<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + title + '</title><style>html,body{margin:0;height:100%;background:#07090b;color:#e9eef0;font-family:Inter,"Segoe UI",Arial,sans-serif;display:grid;place-items:center;text-align:center}.b{max-width:520px;padding:34px;border:1px solid ' + (ok ? 'rgba(95,211,138,.5)' : 'rgba(255,138,122,.5)') + ';border-radius:16px;background:#0d1114}.i{font-size:52px}h1{margin:10px 0;font-size:24px;color:' + (ok ? '#7be3a2' : '#ffb19f') + '}p{color:#9fb3ba;line-height:1.6}</style></head><body><div class="b"><div class="i">' + (ok ? '✅' : '⚠️') + '</div><h1>' + title + '</h1><p>' + msg + '</p></div></body></html>', { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+}
+async function ppReturn(env, url) {
+  const code = String(url.searchParams.get('o') || '').toUpperCase(), tok = String(url.searchParams.get('token') || '');
+  if (!/^VNUT\d{8}$/.test(code)) return ppHtml('Đơn không hợp lệ', 'Quay lại app và thử lại.', false);
+  if (url.pathname.endsWith('/cancel')) return ppHtml('Đã huỷ thanh toán', 'Bạn chưa bị trừ tiền. Quay lại app để chọn cách thanh toán khác.', false);
+  const o = await env.KV.get('ord:' + code, 'json'); if (!o) return ppHtml('Đơn đã hết hạn', 'Quay lại app tạo đơn mới. Nếu PayPal đã trừ tiền, báo admin kèm mã ' + code + '.', false);
+  if (o.st === 'paid') return ppHtml('Thanh toán thành công', 'Gói đã được kích hoạt. Bạn có thể đóng trang này và quay lại game / app.', true);
+  if (!o.pp || !o.pp.id || (tok && tok !== o.pp.id)) return ppHtml('Không khớp đơn PayPal', 'Quay lại app và bấm thanh toán lại.', false);
+  const c = await ppCall(env, 'POST', '/v2/checkout/orders/' + o.pp.id + '/capture', {}, 'vnut-cap-' + o.pp.id);
+  let j = c.j;
+  if (!c.ok && c.j && c.j.details && c.j.details.some((d) => d.issue === 'ORDER_ALREADY_CAPTURED')) j = (await ppCall(env, 'GET', '/v2/checkout/orders/' + o.pp.id)).j;
+  const cap = j && j.purchase_units && j.purchase_units[0] && j.purchase_units[0].payments && (j.purchase_units[0].payments.captures || [])[0];
+  if (!cap || j.status !== 'COMPLETED' || !['COMPLETED', 'PENDING'].includes(cap.status)) { await payLog(env, { k: 'pp_fail', code, sid: o.sid, st: c.st, why: String((j && (j.name || j.status)) || '').slice(0, 40) }); return ppHtml('Chưa thu được tiền', 'PayPal chưa xác nhận thanh toán (' + String((j && (j.name || j.status)) || c.st) + '). Bạn chưa bị trừ tiền nếu PayPal không báo thành công.', false); }
+  const usdPaid = Number(cap.amount && cap.amount.value) || 0;
+  if (cap.amount.currency_code !== 'USD' || usdPaid + 0.001 < Number(o.pp.usd)) { await payLog(env, { k: 'pp_fail', code, sid: o.sid, why: 'sai số tiền ' + usdPaid }); return ppHtml('Số tiền không khớp', 'Báo admin kèm mã ' + code + '.', false); }
+  if (cap.status === 'PENDING') { await payLog(env, { k: 'pp_fail', code, sid: o.sid, why: 'PayPal đang xét duyệt' }); return ppHtml('PayPal đang xét duyệt', 'Thanh toán đang được PayPal kiểm tra. Gói sẽ được kích hoạt khi admin thấy tiền về — báo admin kèm mã ' + code + '.', false); }
+  await payApply(env, code, 'pp-' + cap.id, Math.max(0, o.vnd - (o.paid || 0)));
+  const o2 = await env.KV.get('ord:' + code, 'json');
+  return ppHtml(o2 && o2.st === 'paid' ? 'Thanh toán thành công' : 'Đã thu tiền', o2 && o2.st === 'paid' ? 'Đã nhận $' + usdPaid.toFixed(2) + '. Gói đã được kích hoạt — quay lại game / app là thấy.' : 'Đã nhận $' + usdPaid.toFixed(2) + ' nhưng kích hoạt gặp lỗi — báo admin kèm mã ' + code + '.', true);
 }
