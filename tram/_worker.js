@@ -1794,7 +1794,7 @@ const MEM_DEF = [
   { k: 'g17', name: 'Gói Mở Rộng Garage 17', vnd: 499000, days: 30, role: '1578818075849916626', rname: /garage\s*17/i, perks: ['+17 chỗ gara (tổng 20 chỗ)'] }, // vai trò tìm theo tên "Gói Garage 17"
   { k: 'skin', name: 'Skin Nâng Cao', vnd: 299000, days: 30, role: '1572474835345481850', perks: ['Mở khoá skin nâng cao'] },
   { k: 'bp', name: 'Battle Pass Premium', vnd: 500000, days: 30, role: '1572474748737159270', perks: ['Mở hàng thưởng Premium của Battle Pass'] },
-  { k: 'vip', name: 'Gói Cao Cấp + Battle Pass', vnd: 999000, days: 30, role: '1572475523026653304', perks: ['Battle Pass Premium', 'Thêm chỗ gara', 'Skin nâng cao', '+20% điểm kiếm được', 'Chỉnh đột biến miễn phí ở gara (1 lượt/ngày)'] }
+  { k: 'vip', name: 'Gói Cao Cấp + Battle Pass', vnd: 999000, days: 30, role: '1572475523026653304', perks: ['Battle Pass Premium', 'Thêm chỗ gara', 'Skin nâng cao', '+20% điểm kiếm được', 'Chỉnh đột biến miễn phí ở gara (1 lượt/ngày)', 'Cảnh báo nguy hiểm: Trợ lý AI nhắc ngay khi có khủng long lạ tới gần trong vòng 500 m (đồng đội đi cùng không bị báo mãi)', 'Thắng combat (hạ gục người chơi khác) → hồi ngay 20% máu + 20% thể lực (tối đa 1 lần/phút, 30 lần/ngày)', 'Khôi phục khủng long khi chết (giao tranh hay môi trường): spawn lại con non cùng loài → tự trả lại % trưởng thành + đột biến, 5 lần/ngày', 'Tự khoá tăng trưởng khi khủng long đạt 88% (tối đa 5 lần/ngày)'] }
 ];
 // ===== 6/12: NẠP ULTRA — 1.000đ = 1 ULTRA (điểm Synstack 'points'), gói lớn có thưởng; tiền về Trạm tự cộng điểm vào ví theo Steam ID (không cần Discord)
 const ULTRA_DEF = [
@@ -2245,7 +2245,7 @@ export default {
     if (req.method === 'GET' && (url.pathname === '/v1/kills' || url.pathname === '/v1/kfraw')) {
       try { const [r, st] = await killsConsole(env, url.pathname === '/v1/kfraw'); return out(r, st, origin); } catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
     }
-    if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage|care|grow|sex|svc|notify|tp|tppt|pos|del|zones|info|me|snap|restore|psnap|pfix|guard|admin|pvp|entomb)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
+    if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage|care|grow|sex|svc|notify|tp|tppt|pos|del|zones|info|me|snap|restore|psnap|pfix|guard|admin|pvp|entomb|danger|winheal|rfsnap|refund|autofreeze)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
     // 1) Chỉ nhận yêu cầu gửi từ trang vietnamultra.com (app chạy trên trang này)
     if (!ALLOW_ORIGINS.includes(origin)) return out({ ok: false, code: 'bad_origin', message: 'Nguồn gửi không được phép.' }, 403, origin);
     // 2) Giới hạn tần suất theo IP
@@ -2265,7 +2265,7 @@ export default {
     if (S.rev.includes(String(pl.s) + ':' + Number(pl.i))) return out({ ok: false, code: 'bad_code', message: 'Mã kích hoạt này đã bị thu hồi.' }, 403, origin);
     if (S.paused) return out({ ok: false, code: 'paused', message: 'Trạm đang tạm dừng (chủ server bảo trì).' }, 503, origin);
     try {
-      const [res, st] = url.pathname === '/v1/pvp' ? await pvpNear(env, pl, b) : url.pathname === '/v1/entomb' ? await entomb(env, pl, b) : url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/svc' ? await svc(env, pl, b) : url.pathname === '/v1/notify' ? await notify(env, pl, b) : url.pathname === '/v1/tp' ? await teleport(env, pl, b) : url.pathname === '/v1/tppt' ? await teleportPoint(env, pl, b) : url.pathname === '/v1/pos' ? await position(env, pl) : url.pathname === '/v1/snap' ? await snap(env, pl, b) : url.pathname === '/v1/psnap' ? await psnap(env, pl) : url.pathname === '/v1/guard' ? await guard(env, pl) : url.pathname === '/v1/pfix' ? await pfix(env, pl) : url.pathname === '/v1/restore' ? await restore(env, pl) : url.pathname === '/v1/del' ? await delDino(env, pl, b) : url.pathname === '/v1/me' ? await meInfo(env, pl) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
+      const [res, st] = url.pathname === '/v1/danger' ? await dangerNear(env, pl) : url.pathname === '/v1/winheal' ? await winHeal(env, pl, b) : url.pathname === '/v1/rfsnap' ? await rfSnap(env, pl) : url.pathname === '/v1/refund' ? await refund(env, pl) : url.pathname === '/v1/autofreeze' ? await autoFreeze(env, pl) : url.pathname === '/v1/pvp' ? await pvpNear(env, pl, b) : url.pathname === '/v1/entomb' ? await entomb(env, pl, b) : url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/svc' ? await svc(env, pl, b) : url.pathname === '/v1/notify' ? await notify(env, pl, b) : url.pathname === '/v1/tp' ? await teleport(env, pl, b) : url.pathname === '/v1/tppt' ? await teleportPoint(env, pl, b) : url.pathname === '/v1/pos' ? await position(env, pl) : url.pathname === '/v1/snap' ? await snap(env, pl, b) : url.pathname === '/v1/psnap' ? await psnap(env, pl) : url.pathname === '/v1/guard' ? await guard(env, pl) : url.pathname === '/v1/pfix' ? await pfix(env, pl) : url.pathname === '/v1/restore' ? await restore(env, pl) : url.pathname === '/v1/del' ? await delDino(env, pl, b) : url.pathname === '/v1/me' ? await meInfo(env, pl) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
       return out(res, st, origin);
     } catch (e) {
       return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin);
@@ -2274,6 +2274,193 @@ export default {
 };
 
 
+
+// ===== 7/12: CẢNH BÁO NGUY HIỂM — có khủng long khác trong 500 m (chỉ người có gói Tự động nuôi).
+// Chỉ trả "có / không" — KHÔNG trả toạ độ, tên, loài của ai. Vị trí cả server lấy từ Synstack /map/positions,
+// giữ lại 15 giây (Synstack bị hỏi tối đa ~4 lần/phút mỗi máy Cloudflare). Mỗi người hỏi tối đa 1 lần / 20 giây.
+// Tự TẮT khi cả server đã hỏi quá DG_DAY lượt trong ngày (giữ suất miễn phí Cloudflare cho các tính năng khác) → mai bật lại.
+const DG_R = 500, DG_CACHE = 15e3, DG_GAP = 18e3, DG_DAY = 30000, DG_NEW = 150e3;
+const dgSeen = new Map(); // sid → (sid con ở gần → lần đầu / lần cuối thấy trong 500 m)
+let dgPos = { at: 0, L: null, busy: null }, dgCnt = { day: '', n: 0, flushed: 0, off: false };
+async function dgList(env) {
+  if (dgPos.L && Date.now() - dgPos.at < DG_CACHE) return dgPos.L;
+  if (dgPos.busy) return dgPos.busy;
+  dgPos.busy = (async () => {
+    const r = await api(env, 'GET', '/map/positions');
+    if (r.status >= 300) throw new Error(errMsg(r));
+    const d = r.data, arr = Array.isArray(d) ? d : (d && (Array.isArray(d.data) ? d.data : Array.isArray(d.positions) ? d.positions : Array.isArray(d.players) ? d.players : Array.isArray(d.items) ? d.items : null));
+    if (!arr) throw new Error('Synstack không trả danh sách vị trí');
+    const L = [];
+    for (const x of arr) {
+      if (!x || typeof x !== 'object') continue;
+      const sid = String(x.steam_id || x.steamId || x.sid || x.player_id || (x.player && (x.player.steam_id || x.player.sid)) || '');
+      const p = findPos(x);
+      const grp = x.group_id || x.groupId || x.pack_id || x.party_id || (x.group && (x.group.id || x.group)) || '';
+      if (/^7656119\d{10}$/.test(sid) && p) L.push({ sid, x: p.x, y: p.y, g: typeof grp === 'object' ? '' : String(grp) });
+    }
+    // đơn vị: toạ độ Unreal (cm) thì rất lớn → đổi ra mét; nhỏ (đã là mét) thì giữ
+    const big = L.some((q) => Math.abs(q.x) > 30000 || Math.abs(q.y) > 30000), k = big ? 0.01 : 1;
+    for (const q of L) { q.x *= k; q.y *= k; }
+    dgPos = { at: Date.now(), L, busy: null };
+    return L;
+  })().finally(() => { dgPos.busy = null; });
+  return dgPos.busy;
+}
+let dgVip = { at: 0, L: null };
+async function dgIsVip(env, sid) { // 7/12: chỉ gói Cao Cấp 999.000đ (k 'vip') còn hạn, hoặc chủ server
+  if ((await getSec(env)).owners.includes(sid)) return true;
+  if (!dgVip.L || Date.now() - dgVip.at > 60e3) dgVip = { at: Date.now(), L: env.KV ? await memListGet(env) : [] };
+  const now = Math.floor(Date.now() / 1000);
+  return dgVip.L.some((m) => m.sid === sid && m.k === 'vip' && Number(m.e) > now && !m.off);
+}
+async function dangerNear(env, pl) {
+  if (!(await dgIsVip(env, String(pl.s)))) return [{ ok: false, code: 'not_vip', message: 'Cảnh báo nguy hiểm chỉ dành cho Gói Cao Cấp 999.000đ.' }, 200];
+  const day = dayKey();
+  if (dgCnt.day !== day) { dgCnt = { day, n: 0, flushed: 0, off: false }; try { if (env.KV) dgCnt.n = dgCnt.flushed = Number(await env.KV.get('dg:' + day)) || 0; } catch (e) {} }
+  if (dgCnt.off || dgCnt.n >= DG_DAY) { dgCnt.off = true; return [{ ok: false, code: 'off_today', message: 'Cảnh báo nguy hiểm đã tạm tắt tới hết hôm nay (quá giới hạn lượt hỏi).' }, 200]; }
+  const w = throttle('dg:' + pl.s, DG_GAP);
+  if (w) return [{ ok: false, code: 'too_soon', retry_in: w }, 429];
+  dgCnt.n++;
+  if (env.KV && dgCnt.n - dgCnt.flushed >= 100) { // gom 100 lượt mới ghi KV 1 lần (KV miễn phí giới hạn số lần ghi)
+    try { const cur = Number(await env.KV.get('dg:' + day)) || 0; const n = cur + (dgCnt.n - dgCnt.flushed); await env.KV.put('dg:' + day, String(n), { expirationTtl: 2 * 86400 }); dgCnt.n = dgCnt.flushed = n; } catch (e) {}
+  }
+  let L; try { L = await dgList(env); } catch (e) { return [{ ok: false, code: 'syn', message: String(e && e.message || e).slice(0, 80) }, 502]; }
+  const me = L.find((q) => q.sid === String(pl.s));
+  if (!me) return [{ ok: true, me: false, danger: false }, 200];
+  // 7/12: không báo đồng đội: cùng nhóm trong game → bỏ qua; con nào đã đi cùng bạn trong 500 m quá 2,5 phút (đồng đội
+  // không vào nhóm, bạn đi chung) → coi là đi cùng, thôi báo. Chỉ báo con MỚI tới gần (hoặc rời xa > 1 phút rồi quay lại).
+  const now = Date.now(), seen = dgSeen.get(me.sid) || new Map();
+  let danger = false;
+  for (const q of L) {
+    if (q.sid === me.sid || (me.g && q.g && me.g === q.g)) continue;
+    if (Math.hypot(q.x - me.x, q.y - me.y) > DG_R) continue;
+    const o = seen.get(q.sid);
+    if (!o || now - o.last > 60e3) { seen.set(q.sid, { first: now, last: now }); danger = true; }
+    else { o.last = now; if (now - o.first < DG_NEW) danger = true; }
+  }
+  for (const [k, o] of seen) if (now - o.last > 10 * 60e3) seen.delete(k);
+  dgSeen.set(me.sid, seen); if (dgSeen.size > 3000) dgSeen.clear();
+  return [{ ok: true, me: true, danger }, 200];
+}
+
+// ===== 7/12: HỒI MÁU KHI THẮNG (Gói Cao Cấp 999.000đ) — hạ gục được người chơi khác → +20% máu + 20% thể lực.
+// Tối đa 1 lần / phút, 30 lần / ngày mỗi người. Mức hiện tại đọc từ Synstack (không tin số app gửi; đọc không được mới dùng số app).
+const WH_GAP = 60e3, WH_DAY = 30, WH_ADD = 20;
+function whPct(d, k) { // % máu / thể lực trong dữ liệu khủng long của Synstack (nhiều kiểu trả về)
+  if (!d || typeof d !== 'object') return null;
+  const num = (v) => (typeof v === 'number' && isFinite(v)) ? v : (typeof v === 'string' && v.trim() !== '' && isFinite(Number(v)) ? Number(v) : null);
+  const vs = Array.isArray(d.vitals) ? d.vitals : null;
+  if (vs) { const r = vs.find((v) => v && v.key === k); if (r) { const p = num(r.percent); if (p != null) return p; const c = num(r.current), m = num(r.max); if (c != null && m) return c / m * 100; } }
+  const src = (d.vitals && !vs && typeof d.vitals === 'object') ? d.vitals : d;
+  const v = num(src[k]), mx = num(src[k + '_max'] != null ? src[k + '_max'] : src['max_' + k]);
+  if (v == null) return null;
+  if (mx) return v / mx * 100;
+  return v <= 1 ? v * 100 : v;
+}
+async function winHeal(env, pl, b) {
+  const sid = String(pl.s);
+  if (!(await dgIsVip(env, sid))) return [{ ok: false, code: 'not_vip', message: 'Hồi máu khi thắng chỉ dành cho Gói Cao Cấp 999.000đ.' }, 200];
+  const kw = await kvWait(env, 'wh:' + sid, WH_GAP) || throttle('wh:' + sid, WH_GAP);
+  if (kw) return [{ ok: false, code: 'too_soon', retry_in: kw, message: 'Mỗi phút hồi tối đa 1 lần.' }, 429];
+  if ((await usedToday(env, 'winheal', sid)) >= WH_DAY) return [{ ok: false, code: 'day_limit', message: 'Hôm nay đã hồi đủ ' + WH_DAY + ' lần — mai tiếp nhé.' }, 429];
+  const raw = await dinoRaw(env, sid).catch(() => null);
+  const cl = (v) => { const n = Number(v); return isFinite(n) ? Math.max(0, Math.min(100, n)) : null; };
+  let hp = whPct(raw, 'health'), sta = whPct(raw, 'stamina');
+  if (hp == null) hp = cl(b.hp); if (sta == null) sta = cl(b.sta);
+  if (hp == null || sta == null) { last.delete('wh:' + sid); return [{ ok: false, code: 'no_dino', message: 'Không đọc được máu / thể lực.' }, 502]; }
+  const body = { steam_id: sid, health: Math.min(100, Math.round(hp + WH_ADD)), stamina: Math.min(100, Math.round(sta + WH_ADD)), reason: 'VNUT Auto Nuôi · thắng combat +' + WH_ADD + '% (Gói Cao Cấp)' };
+  const r = await api(env, 'POST', '/actions/dino.vitals', body);
+  if (r.status >= 300) { last.delete('wh:' + sid); return [{ ok: false, message: errMsg(r) }, 502]; }
+  await kvMark(env, 'wh:' + sid, WH_GAP); await useAdd(env, 'winheal', sid);
+  return [{ ok: true, hp: body.health, sta: body.stamina, left: Math.max(0, WH_DAY - (await usedToday(env, 'winheal', sid))) }, 200];
+}
+
+// ===== 7/12: HOÀN KHỦNG LONG KHI CHẾT (Gói Cao Cấp 999.000đ) — chết vì giao tranh hay môi trường đều được, 5 lần / ngày.
+// Trong lúc chơi app gửi /v1/rfsnap mỗi 3 phút → Trạm TỰ ĐỌC con đang chơi từ Synstack (loài, %, đột biến) và lưu lại.
+// Chết → spawn con non CÙNG LOÀI → app gửi /v1/refund → Trạm kéo % trưởng thành về đúng mức đã lưu + cài lại đột biến.
+// Chống nhân bản: con đã lưu mà đang nằm trong Kho (cất kho rồi spawn con mới) → không hoàn.
+const RF_DAY = 5, RF_TTL = 3 * 3600e3, RF_SNAP_GAP = 60e3;
+const rfMem = new Map();
+async function rfGet(env, sid) { const m = rfMem.get(sid); if (m) return m; if (!env.KV) return null; try { return await env.KV.get('rf:' + sid, 'json'); } catch (e) { return null; } }
+async function rfPut(env, sid, v, kv) {
+  if (v) rfMem.set(sid, v); else rfMem.delete(sid);
+  if (rfMem.size > 2000) rfMem.clear();
+  if (!env.KV || !kv) return;
+  try { if (v) await env.KV.put('rf:' + sid, JSON.stringify(v), { expirationTtl: Math.ceil(RF_TTL / 1000) }); else await env.KV.delete('rf:' + sid); } catch (e) {}
+}
+async function rfSnap(env, pl) {
+  const sid = String(pl.s);
+  if (!(await dgIsVip(env, sid))) return [{ ok: false, code: 'not_vip' }, 200];
+  const w = throttle('rfs:' + sid, RF_SNAP_GAP);
+  if (w) return [{ ok: false, code: 'too_soon', retry_in: w }, 429];
+  const L = await liveDino(env, sid);
+  if (!L || !isFinite(L.growth)) return [{ ok: true, code: 'no_dino' }, 200];
+  const old = await rfGet(env, sid), now = Date.now();
+  const v = { species: L.species, growth: Math.round(L.growth * 10) / 10, muts: L.muts, at: now };
+  if (old && spKeyT(old.species) === spKeyT(v.species) && v.growth < old.growth - 1 && now - old.at < RF_TTL) return [{ ok: true, code: 'keep', saved: old.growth }, 200]; // vừa chết / con mới nhỏ hơn → giữ bản lưu cũ để hoàn
+  // ghi KV ít thôi (gói miễn phí giới hạn số lần ghi): đổi loài, lớn thêm ≥ 3%, hoặc bản cũ đã quá 30 phút
+  const kv = !old || spKeyT(old.species) !== spKeyT(v.species) || v.growth >= old.growth + 3 || now - (old.kvAt || 0) > 30 * 60e3;
+  if (kv) v.kvAt = now; else v.kvAt = old.kvAt;
+  await rfPut(env, sid, v, kv);
+  return [{ ok: true, code: 'saved', species: v.species, growth: v.growth }, 200];
+}
+async function refund(env, pl) {
+  const sid = String(pl.s);
+  if (!(await dgIsVip(env, sid))) return [{ ok: false, code: 'not_vip', message: 'Khôi phục khủng long khi chết chỉ dành cho Gói Cao Cấp 999.000đ.' }, 200];
+  const w = throttle('rf:' + sid, 10e3);
+  if (w) return [{ ok: true, code: 'wait', retry_in: w }, 200];
+  const used = await usedToday(env, 'refund', sid);
+  if (used >= RF_DAY) return [{ ok: false, code: 'day_limit', message: 'Hôm nay đã khôi phục đủ ' + RF_DAY + ' lần — mai tiếp nhé.' }, 200];
+  const s = await rfGet(env, sid);
+  if (!s || Date.now() - s.at > RF_TTL) return [{ ok: true, code: 'none' }, 200];
+  const L = await liveDino(env, sid);
+  if (!L || !isFinite(L.growth)) return [{ ok: true, code: 'wait', why: 'no_dino' }, 200];
+  if (spKeyT(L.species) !== spKeyT(s.species)) return [{ ok: true, code: 'other_species', want: s.species, species: L.species }, 200];
+  if (L.growth >= s.growth - 1) return [{ ok: true, code: 'nothing' }, 200];
+  const rows = await garageAll(env, sid);
+  if (rows && rows.some((x) => x && spKeyT(x.species) === spKeyT(s.species) && Math.abs(pctOf(x.growth_percent) - s.growth) < 1.5)) { await rfPut(env, sid, null, true); return [{ ok: true, code: 'in_vault', message: 'Con cũ đang nằm trong Kho — không khôi phục.' }, 200]; }
+  const fixed = {};
+  const g = Math.min(100, Math.max(5, Math.round(s.growth)));
+  const a = await api(env, 'POST', '/actions/dino.growth', { steam_id: sid, growth: g, reason: 'VNUT Auto Nuôi · khôi phục khủng long khi chết (Gói Cao Cấp)' });
+  if (a.status >= 300) { last.delete('rf:' + sid); return [{ ok: false, message: errMsg(a) }, 502]; }
+  fixed.growth = { from: Math.round(L.growth * 10) / 10, to: g };
+  const want = s.muts && s.muts.own.filter(Boolean);
+  if (want && want.length) {
+    const have = L.muts ? L.muts.own.map((x) => x.toLowerCase()) : null;
+    const lost = have ? want.filter((x) => !have.includes(x.toLowerCase())) : want;
+    if (lost.length) {
+      const pad = (x, n) => { x = (x || []).slice(0, n); while (x.length < n) x.push(null); return x.map((y) => y || null); };
+      const body = { steam_id: sid, own: pad(s.muts.own, 4), reason: 'VNUT Auto Nuôi · khôi phục đột biến khi chết (Gói Cao Cấp)' };
+      if (s.muts.full) { body.parent = pad(s.muts.parent, 4); body.elder = pad(s.muts.elder, 8); }
+      const m = await api(env, 'POST', '/actions/dino.mutations', body);
+      fixed.muts = m.status < 300 ? { lost } : { lost, error: errMsg(m) };
+    }
+  }
+  await rfPut(env, sid, null, true); await useAdd(env, 'refund', sid);
+  await paidAdd(env, sid, { k: 'refund', w: 'khôi phục khi chết: ' + s.species + ' ' + g + '%', f: 0, r: JSON.stringify(fixed).slice(0, 180) });
+  return [{ ok: true, code: 'done', species: s.species, growth: g, left: Math.max(0, RF_DAY - used - 1), fixed }, 200];
+}
+
+// ===== 7/12: TỰ KHOÁ TĂNG TRƯỞNG Ở 88% (Gói Cao Cấp 999.000đ) — 5 lần / ngày. Trạm tự đọc % từ Synstack (không tin số app gửi).
+const AF_PCT = 88, AF_DAY = 5;
+async function autoFreeze(env, pl) {
+  const sid = String(pl.s);
+  if (!(await dgIsVip(env, sid))) return [{ ok: false, code: 'not_vip', message: 'Tự khoá tăng trưởng ở 88% chỉ dành cho Gói Cao Cấp 999.000đ.' }, 200];
+  const w = throttle('af:' + sid, 60e3);
+  if (w) return [{ ok: false, code: 'too_soon', retry_in: w }, 429];
+  const used = await usedToday(env, 'afreeze', sid);
+  if (used >= AF_DAY) return [{ ok: false, code: 'day_limit', message: 'Hôm nay đã tự khoá đủ ' + AF_DAY + ' lần — mai tiếp nhé.' }, 200];
+  const L = await liveDino(env, sid);
+  if (!L || !isFinite(L.growth)) { last.delete('af:' + sid); return [{ ok: true, code: 'no_dino' }, 200]; }
+  if (L.growth < AF_PCT - 0.5) { last.delete('af:' + sid); return [{ ok: true, code: 'not_yet', growth: L.growth }, 200]; }
+  const r = await api(env, 'POST', '/actions/dino.growth_freeze', { steam_id: sid, freeze: true, reason: 'VNUT Auto Nuôi · tự khoá tăng trưởng ở ' + AF_PCT + '% (Gói Cao Cấp)' });
+  if (r.status >= 300) { last.delete('af:' + sid); return [{ ok: false, message: errMsg(r) }, 502]; }
+  const res = await actionResult(env, r.data && r.data.id);
+  if (res.startsWith('fail')) { last.delete('af:' + sid); return [{ ok: false, message: res.slice(5) }, 502]; }
+  await useAdd(env, 'afreeze', sid);
+  await paidAdd(env, sid, { k: 'afreeze', w: 'tự khoá tăng trưởng ở ' + AF_PCT + '%: ' + L.species, f: 0, r: res, a: r.data && r.data.id });
+  return [{ ok: true, code: 'done', species: L.species, growth: Math.round(L.growth * 10) / 10, left: Math.max(0, AF_DAY - used - 1) }, 200];
+}
 
 // ===== 7/12: TRỢ LÝ AI (Cloudflare Workers AI — gói miễn phí 10.000 Neurons/ngày). Ai dùng app cũng hỏi được.
 // Cần binding Workers AI tên "AI" trong Cloudflare Pages (vnut-tram → Settings → Bindings). Không có → báo "chưa bật".
