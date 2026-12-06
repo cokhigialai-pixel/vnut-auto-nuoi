@@ -1474,8 +1474,11 @@ let shopMem = null;
 async function shopKey(env, create) {
   if (shopMem) return shopMem;
   if (!env.KV) return null;
-  let j = null; try { j = await env.KV.get('shopkey', 'json'); } catch (e) {}
-  if (!j && create) {
+  let j = null, kvErr = false; try { j = await env.KV.get('shopkey', 'json'); } catch (e) { kvErr = true; }
+  const CK = 'https://vnut-tram.internal/shopkey-pub'; // 6/12: KV hết lượt đọc → vẫn kiểm được mã do Trạm cấp nhờ khoá công khai lưu ở bộ nhớ đệm của Cloudflare
+  if (j && j.x) { try { await caches.default.put(CK, new Response(JSON.stringify({ x: j.x, y: j.y }), { headers: { 'cache-control': 'max-age=2592000' } })); } catch (e) {} }
+  else if (!create) { try { const m = await caches.default.match(CK); const pj = m && (await m.json()); if (pj && pj.x) { const pubk = await crypto.subtle.importKey('jwk', { kty: 'EC', crv: 'P-256', x: pj.x, y: pj.y, ext: true }, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']); return { pub: pubk, x: pj.x, y: pj.y, priv: null }; } } catch (e) {} }
+  if (!j && create && !kvErr) {
     const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
     const k = await crypto.subtle.exportKey('jwk', kp.privateKey);
     j = { x: k.x, y: k.y, d: k.d, at: Date.now() };
@@ -1488,7 +1491,7 @@ async function shopKey(env, create) {
   shopMem = { priv, pub: pubk, x: j.x, y: j.y }; return shopMem;
 }
 async function shopIssue(env, sid, name, e, kind) {
-  const k = await shopKey(env, false); if (!k) throw new Error('Trạm chưa có khoá bán hàng.');
+  const k = await shopKey(env, false); if (!k || !k.priv) throw new Error('Trạm chưa có khoá bán hàng.');
   const pl = { s: sid, e, i: Math.floor(Date.now() / 1000), t: kind || 'shop' }; if (name) pl.n = String(name).slice(0, 32);
   const body = new TextEncoder().encode(JSON.stringify(pl));
   const sig = await crypto.subtle.sign(ECDSA, k.priv, body);
@@ -1584,7 +1587,16 @@ async function payTrial(env, b, ip) {
   await payLog(env, { k: 'trial', sid, name });
   return [{ ok: true, license: lic, e }, 200];
 }
+// 6/12: app hỏi trạng thái đơn mỗi vài giây — nhớ kết quả 'chưa trả' 15 giây trong bộ nhớ để Trạm không hết lượt đọc KV trong ngày (100k/ngày)
+const payStMem = new Map();
 async function payStatus(env, b) {
+  const code = String(b.order || '').toUpperCase(), c = payStMem.get(code);
+  if (c && Date.now() - c.at < 15e3) return c.r;
+  const r = await payStatus0(env, b);
+  if (r && r[0] && r[0].ok && r[0].st !== 'paid') { if (payStMem.size > 3000) payStMem.clear(); payStMem.set(code, { at: Date.now(), r }); } else payStMem.delete(code);
+  return r;
+}
+async function payStatus0(env, b) {
   const code = String(b.order || '').toUpperCase();
   if (!/^VNUT\d{8}$/.test(code) || !env.KV) return [{ ok: false, message: 'Mã đơn không hợp lệ.' }, 400];
   const o = await env.KV.get('ord:' + code, 'json');
@@ -1597,9 +1609,12 @@ async function payStatus(env, b) {
   return [{ ok: true, order: code, st: o.st, vnd: o.vnd, paid: o.paid || 0, days: o.days, e: o.e || null, license: o.st === 'paid' ? (o.lic || null) : null, err: o.err || undefined }, 200];
 }
 // mã mua gần nhất của 1 Steam ID (cài lại app / máy khác)
+const payMineMem = new Map();
 async function payMine(env, b) {
   const sid = String(b.sid || ''); if (!/^7656119\d{10}$/.test(sid) || !env.KV) return [{ ok: false, message: 'Steam ID không hợp lệ.' }, 400];
+  const c = payMineMem.get(sid); if (c && Date.now() - c.at < 300e3) return [{ ok: true, license: c.lic }, 200]; // 6/12: nhớ 5 phút, đỡ tốn lượt đọc KV
   const lic = await env.KV.get('licc:' + sid);
+  if (payMineMem.size > 3000) payMineMem.clear(); payMineMem.set(sid, { at: Date.now(), lic: lic || null });
   return [{ ok: true, license: lic || null }, 200];
 }
 function payEq(a, b) { a = String(a); b = String(b); if (a.length !== b.length) return false; let r = 0; for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i); return r === 0; }
@@ -2008,7 +2023,7 @@ async function dsSid(env, uid) {
 function dsPayMsg(r, title, code, extra) {
   return { flags: 64, embeds: [{ color: 0xf5b82e, title: '🧾 ' + title, description: 'Mở app ngân hàng → **quét mã QR** (số tiền và nội dung đã điền sẵn).\nChuyển tay thì ghi **đúng nội dung** bên dưới.' + (extra ? '\n' + extra : ''),
     fields: [{ name: 'Số tiền', value: '**' + dsVnd(r.vnd) + '**', inline: true }, { name: 'Ngân hàng', value: String(r.bank || '—'), inline: true }, { name: 'Số tài khoản', value: '`' + String(r.acc || '—') + '`', inline: true }, { name: 'Chủ tài khoản', value: String(r.holder || '—'), inline: true }, { name: 'Nội dung CK', value: '`' + String(r.des || code) + '`', inline: true }, { name: 'Mã đơn', value: '`' + code + '`', inline: true }],
-    image: { url: r.qr }, footer: { text: r.alt ? 'Tài khoản dự phòng: gói kích hoạt khi chủ server xác nhận đã nhận tiền (vài phút đến vài giờ) — tin nhắn này sẽ tự báo. Chỉ bạn thấy tin nhắn này.' : 'Tiền về là tự kích hoạt — tin nhắn này sẽ tự báo. Chỉ bạn thấy tin nhắn này.' } }],
+    image: { url: r.qr }, footer: { text: r.alt ? 'Tài khoản dự phòng: gói kích hoạt khi chủ server xác nhận đã nhận tiền — tin nhắn này sẽ tự báo. Chỉ bạn thấy tin nhắn này.' : 'Tiền về là tự kích hoạt — tin nhắn này sẽ tự báo. Chỉ bạn thấy tin nhắn này.' } }],
     components: [{ type: 1, components: [{ type: 2, style: 2, label: 'Kiểm tra thanh toán', custom_id: 'c:' + code, emoji: { name: '🔄' } }] }] };
 }
 async function dsBuy(env, it, k) {
@@ -2186,14 +2201,14 @@ function payCfg2(env) {
   const bank = String(env.PAY2_BANK || '').trim(), acc = String(env.PAY2_ACC || '').replace(/\s+/g, ''), name = String(env.PAY2_NAME || '').trim();
   return { bank, acc, name, ready: !!(bank && /^\d{6,20}$/.test(acc)) };
 }
-const payQr2 = (C, vnd, des) => 'https://img.vietqr.io/image/' + encodeURIComponent(C.bank) + '-' + encodeURIComponent(C.acc) + '-compact2.png?amount=' + vnd + '&addInfo=' + encodeURIComponent(des) + '&accountName=' + encodeURIComponent(C.name);
+const payQr2 = (C, vnd, des) => 'https://img.vietqr.io/image/' + encodeURIComponent(C.bank) + '-' + encodeURIComponent(C.acc) + '-qr_only.png?amount=' + vnd + '&addInfo=' + encodeURIComponent(des) + '&accountName=' + encodeURIComponent(C.name);
 async function payAltOn(env) { try { return !!env.KV && payCfg2(env).ready && (await env.KV.get('pay_alt')) === '1'; } catch (e) { return false; } }
 async function payAltMark(env, code) {
   const o = await env.KV.get('ord:' + code, 'json'); if (!o) return null;
   if (!o.alt) { o.alt = 1; await env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 7 * 86400 }); const L = (await env.KV.get('pay_alt_list', 'json')) || []; if (!L.includes(code)) { L.push(code); await env.KV.put('pay_alt_list', JSON.stringify(L.slice(-150))); } }
   return o;
 }
-const PAY_ALT_NOTE = 'Ngân hàng 2: gói được kích hoạt khi admin xác nhận đã nhận tiền (chờ duyệt, thường vài phút đến vài giờ).';
+const PAY_ALT_NOTE = 'Ngân hàng 2: admin duyệt ngay khi nhận được tiền vào tài khoản.';
 // mọi đơn: gửi kèm thông tin ngân hàng 2 để người chơi tự chọn. Chủ bật "ngân hàng 1 bảo trì" → mặc định ngân hàng 2.
 async function payAlt(env, res, code) {
   const r = res && res[0];
