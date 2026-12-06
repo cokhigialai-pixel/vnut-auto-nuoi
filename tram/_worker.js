@@ -677,7 +677,7 @@ async function notify(env, pl, b) {
   if (!env.DISCORD_BOT_TOKEN) return [{ ok: false, code: 'off', message: 'Trạm chưa bật bot Discord.' }, 503];
   const w = throttle('nt:' + kind + ':' + sid, K[0]);
   if (w) return [{ ok: false, code: 'too_soon', retry_in: w, message: 'Vừa báo xong.' }, 429];
-  if ((await usedToday(env, 'note', sid)) >= 80) return [{ ok: false, code: 'day_limit', message: 'Hôm nay đã báo đủ 80 lần.' }, 429];
+  if ((await usedToday(env, 'note', sid)) >= 100) return [{ ok: false, code: 'day_limit', message: 'Hôm nay đã báo đủ 100 tin.' }, 429];
   const uid = await dcOf(env, sid, String(b.dc || ''));
   if (!uid) { last.delete('nt:' + kind + ':' + sid); return [{ ok: false, code: 'no_discord', message: 'Tài khoản chưa liên kết Discord trên vietnamultra.com.' }, 409]; }
   const v = Math.max(0, Math.min(100, Math.round(Number(b.v) || 0))), sp = String(b.sp || 'Khủng long').replace(/[^\p{L}\p{N} _-]/gu, '').slice(0, 32) || 'Khủng long';
