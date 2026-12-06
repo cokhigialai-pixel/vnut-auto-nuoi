@@ -1773,10 +1773,11 @@ async function dc(env, method, path) {
   let j = null; if (r.status !== 204) { try { j = await r.json(); } catch (e) {} }
   return { st: r.status, ok: r.status >= 200 && r.status < 300, j };
 }
-// gói chưa ghi sẵn id vai trò (rname) → tìm vai trò theo tên trong server Discord, nhớ 10 phút
+// gói chưa ghi sẵn id vai trò (rname) → tìm vai trò theo tên trong server Discord (tìm lại mỗi 1 phút nếu còn thiếu)
 let memRolesAt = 0;
 async function memRoles(env, M) {
-  const need = M.pkgs.filter((p) => !p.role && p.rname); if (!need.length || !env.DISCORD_BOT_TOKEN || Date.now() - memRolesAt < 600e3) return;
+  // 6/12: còn gói chưa thấy vai trò → tìm lại sau 1 phút (trước là 10 phút: chủ vừa tạo vai trò mà phải chờ lâu mới bán được)
+  const need = M.pkgs.filter((p) => !p.role && p.rname); if (!need.length || !env.DISCORD_BOT_TOKEN || Date.now() - memRolesAt < 60e3) return;
   memRolesAt = Date.now();
   const r = await dc(env, 'GET', '/guilds/' + M.guild + '/roles'); if (!r.ok) { memRolesAt = 0; return; }
   for (const p of need) { const x = (Array.isArray(r.j) ? r.j : []).find((y) => p.rname.test(String(y.name || ''))); if (x) p.role = x.id; }
