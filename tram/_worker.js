@@ -2186,6 +2186,14 @@ export default {
       if (!qb || typeof qb !== 'object' || Array.isArray(qb)) return out({ ok: false, message: 'Sai dữ liệu.' }, 400, origin);
       try { const [r, st] = await questApi(env, url.pathname.slice(10), qb); return out(r, st, origin); } catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
     }
+    if (req.method === 'POST' && /^\/v1\/ai\/(ask|info|tts)$/.test(url.pathname)) { // 7/12: trợ lý AI
+      if (!ALLOW_ORIGINS.includes(origin)) return out({ ok: false, code: 'bad_origin', message: 'Nguồn gửi không được phép.' }, 403, origin);
+      const aip = req.headers.get('CF-Connecting-IP') || 'x';
+      if (ipLimited(aip)) return out({ ok: false, code: 'rate', message: 'Gửi quá nhanh — thử lại sau 1 phút.' }, 429, origin);
+      let ab = {}; try { ab = await req.json(); } catch (e) { return out({ ok: false, message: 'Sai dữ liệu.' }, 400, origin); }
+      if (!ab || typeof ab !== 'object' || Array.isArray(ab)) return out({ ok: false, message: 'Sai dữ liệu.' }, 400, origin);
+      try { const [r, st] = url.pathname.endsWith('/ask') ? await aiAsk(env, ab, aip) : url.pathname.endsWith('/tts') ? await aiTts(env, ab) : await aiInfo(env, ab); return out(r, st, origin); } catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
+    }
     if (req.method === 'GET' && url.pathname === '/v1/mem/check') { try { const [r, st] = await memCheck(env); return out(r, st, origin); } catch (e) { return out({ ok: false, message: String(e && e.message || e) }, 500, origin); } }
     if (req.method === 'POST' && /^\/v1\/mem\/(new|info)$/.test(url.pathname)) {
       if (!ALLOW_ORIGINS.includes(origin)) return out({ ok: false, code: 'bad_origin', message: 'Nguồn gửi không được phép.' }, 403, origin);
@@ -2263,6 +2271,96 @@ export default {
   },
 };
 
+
+
+// ===== 7/12: TRỢ LÝ AI (Cloudflare Workers AI — gói miễn phí 10.000 Neurons/ngày). Ai dùng app cũng hỏi được.
+// Cần binding Workers AI tên "AI" trong Cloudflare Pages (vnut-tram → Settings → Bindings). Không có → báo "chưa bật".
+// Chỉ trả lời, không làm gì trong game / ví. Trạm tự đếm Neuron ước tính để không vượt suất miễn phí (không tốn tiền).
+const AI_MODEL = '@cf/google/gemma-4-26b-a4b-it', AI_MODEL2 = '@cf/meta/llama-3.1-8b-instruct-fp8-fast';
+const AI_COST = { [AI_MODEL]: [9091, 27273], [AI_MODEL2]: [4119, 34868] }; // Neuron / 1 triệu token (vào, ra)
+const AI_USER_DAY = 20, AI_SRV_NEURON = 8500, AI_MAXQ = 400;
+const AI_KB = `Bạn là "Trợ lý VNUT", trợ lý của app VNUT Auto Nuôi cho server The Isle Evrima "Viet Nam Ultra" (website vietnamultra.com).
+Luôn trả lời bằng tiếng Việt, xưng "mình", gọi người chơi là "bạn". Ngắn gọn (tối đa khoảng 120 chữ), dùng gạch đầu dòng khi liệt kê.
+Chỉ trả lời về The Isle Evrima, server Viet Nam Ultra và app VNUT Auto Nuôi. Câu hỏi ngoài lề: lịch sự từ chối và gợi ý hỏi về game/app.
+Không biết chắc thì nói không chắc và gợi ý hỏi admin trên Discord Viet Nam Ultra. Không bịa luật, giá, tỉ lệ.
+Bạn KHÔNG làm được việc gì trong game, ví ULTRA hay tài khoản — chỉ hướng dẫn. Không bao giờ hỏi mật khẩu, mã kích hoạt, số tài khoản.
+
+KIẾN THỨC VỀ APP:
+- Mở/ẩn app: bấm TAB trong game. App chỉ chạy khi bạn đang ở trong server Viet Nam Ultra.
+- Tab TỰ ĐỘNG NUÔI (cần mã kích hoạt; mua trong app bằng chuyển khoản QR: 49.000đ/1 ngày, 149.000đ/7 ngày, 399.000đ/30 ngày, có dùng thử 1 giờ miễn phí 1 lần):
+  bấm vào từng ô để BẬT/TẮT, sửa số trong ô để đặt mức, rồi bấm "▶ BẬT TỰ ĐỘNG" ở góc dưới phải. Các ô: làm đầy khát, cho ăn no, làm đầy dinh dưỡng, gọi tiếp tế thịt, cảnh báo ngạt nước (ô-xy thấp thì kêu), hồi máu (tối đa 50%), hồi thể lực, chữa gãy xương, tự Set Prime, thoát hiểm khi treo máy (treo máy mà bị cắn thì tự cất kho cứu con), tự gửi kho khi lớn tới % đặt, tự cộng đột biến khi cất kho (bộ 4 ô chọn bằng nút CHỌN), tự ngủ khi đầy kho, tự spawn con non (chọn loài ở bảng bên phải, bấm GHI THAO TÁC 1 lần), báo về điện thoại (bot Discord nhắn riêng; bấm GỬI THỬ; cần liên kết Discord trên vietnamultra.com).
+  Dịch vụ cho người có gói là MIỄN PHÍ, không trừ ULTRA: tối đa 40 lần/ngày tính chung, mỗi lệnh cách nhau 10 phút; làm đầy dinh dưỡng riêng 60 lần/ngày; sửa % trưởng thành 1 lần/ngày.
+  Dính đánh nhau với người chơi khác thì Tự động nuôi tạm khoá 15 phút (các tab khác vẫn dùng được). Đứng yên trong game khi app cất kho hoặc sửa %.
+  Dịch chuyển tới khu vực trên bản đồ hiện đang BẢO TRÌ.
+- Tab NHIỆM VỤ: 3 nhiệm vụ trong ngày (đổi đề lúc 0h) + thưởng thêm khi xong 3 cái; Hành trình huyền thoại 6 chương làm 1 lần; điểm danh 7 ngày (bỏ 1 ngày là tính lại); đấu trường tuần (chốt 0h thứ Hai). Phần thưởng là rương Gỗ/Tím/Vàng/Huyền Thoại mở ra ULTRA vào ví; giờ vàng 20h–22h rương lên 1 bậc; mỗi người tối đa 100 ULTRA/ngày từ nhiệm vụ. Bấm nút "?" trên mỗi nhiệm vụ để xem cách làm.
+- Tab GÓI THÀNH VIÊN ULTRA: mua ô kho (garage), skin nâng cao, Battle Pass Premium, nạp ULTRA (1.000đ = 1 ULTRA) bằng chuyển khoản QR, tiền về tự kích hoạt.
+- Các tab khác: Thông tin khủng long, Kho khủng long, Ngoại hình (skin), Nhật ký chiến đấu, Đột biến (chọn bộ 4 đột biến yêu thích theo loài và đời F0–F3), Bản đồ, Trò chơi, Bảng TAB trong game.
+- Lỗi thường gặp: app không mở → kiểm tra đang trong server Viet Nam Ultra; Báo về điện thoại không có tin → liên kết Discord trên vietnamultra.com và cho phép tin nhắn riêng từ thành viên server; hết lượt miễn phí → chờ hôm sau.`;
+async function aiAsk(env, b, ip) {
+  if (!env.AI || typeof env.AI.run !== 'function') return [{ ok: false, code: 'off', message: 'Trợ lý AI chưa được bật — chờ chủ server bật nhé.' }, 503];
+  const sid = String(b.sid || ''), q = String(b.q || '').replace(/\s+/g, ' ').trim().slice(0, AI_MAXQ);
+  if (!/^7656119\d{10}$/.test(sid)) return [{ ok: false, message: 'Đăng nhập Steam trên app trước nhé.' }, 400];
+  if (q.length < 2) return [{ ok: false, message: 'Bạn hỏi gì nào?' }, 400];
+  const w = throttle('ai:' + sid, 4e3); if (w) return [{ ok: false, code: 'too_soon', message: 'Chờ ' + w + ' giây rồi hỏi tiếp nhé.' }, 429];
+  const used = await usedToday(env, 'ai', sid), ipk = 'aiip:' + String(ip || 'x').slice(0, 64), ipUsed = await usedToday(env, ipk, '');
+  if (used >= AI_USER_DAY || ipUsed >= AI_USER_DAY * 2) return [{ ok: false, code: 'day_limit', left: 0, message: 'Hôm nay bạn đã hỏi đủ ' + AI_USER_DAY + ' câu — mai hỏi tiếp nhé.' }, 429];
+  const nk = 'aineu:' + dayKey(); let neu = 0; try { neu = Number(await env.KV.get(nk)) || 0; } catch (e) {}
+  if (neu >= AI_SRV_NEURON) return [{ ok: false, code: 'srv_limit', message: 'Trợ lý đã hết lượt miễn phí hôm nay của cả server — 7 giờ sáng mai hỏi tiếp nhé.' }, 429];
+  const ctxLine = b.ctx && typeof b.ctx === 'object' ? 'Thông tin người hỏi (chỉ để tham khảo): tên ' + String(b.name || '').slice(0, 32) + '; khủng long đang chơi: ' + String(b.ctx.sp || 'chưa rõ').slice(0, 40) + (b.ctx.g != null ? ' ' + Math.round(Number(b.ctx.g) || 0) + '%' : '') + '; có gói Tự động nuôi: ' + (b.ctx.lic ? 'có' : 'không') + '.' : '';
+  const msgs = [{ role: 'system', content: AI_KB + (env.AI_RULES ? '\n\nLUẬT SERVER:\n' + String(env.AI_RULES).slice(0, 3000) : '') + (ctxLine ? '\n\n' + ctxLine : '') }];
+  (Array.isArray(b.h) ? b.h.slice(-4) : []).forEach((m) => { if (m && (m.r === 'u' || m.r === 'a')) msgs.push({ role: m.r === 'u' ? 'user' : 'assistant', content: String(m.t || '').slice(0, 500) }); });
+  msgs.push({ role: 'user', content: q });
+  let out = null, model = AI_MODEL;
+  for (const m of [AI_MODEL, AI_MODEL2]) {
+    try { out = await env.AI.run(m, { messages: msgs, max_tokens: 380, temperature: 0.4 }); model = m; if (out) break; } catch (e) { out = null; }
+  }
+  const text = out && String(out.response || (out.choices && out.choices[0] && out.choices[0].message && out.choices[0].message.content) || '').trim();
+  if (!text) return [{ ok: false, message: 'Trợ lý đang bận, bạn thử lại sau ít phút nhé.' }, 502];
+  const u = (out && out.usage) || {}, inT = Number(u.prompt_tokens) || Math.ceil(JSON.stringify(msgs).length / 3), outT = Number(u.completion_tokens) || Math.ceil(text.length / 3), C = AI_COST[model] || AI_COST[AI_MODEL];
+  const cost = Math.ceil((inT * C[0] + outT * C[1]) / 1e6) + 1;
+  try { await env.KV.put(nk, String(neu + cost), { expirationTtl: 2 * 86400 }); } catch (e) {}
+  await useAdd(env, 'ai', sid); await useAdd(env, ipk, '');
+  return [{ ok: true, a: text.slice(0, 2000), left: Math.max(0, AI_USER_DAY - used - 1) }, 200];
+}
+// 7/12: ĐỌC CÂU TRẢ LỜI bằng giọng của chủ server (EverAI TTS). Cần biến EVERAI_KEY (bí mật) + EVERAI_VOICE (mã giọng) trong Cloudflare.
+// Chỉ đọc khi người chơi bấm 🔊; câu giống hệt dùng lại file đã lưu (không tốn credit lần 2). Mỗi người 10 lần nghe/ngày.
+const TTS_USER_DAY = 10, TTS_MAXC = 600;
+async function aiTts(env, b) {
+  if (!env.EVERAI_KEY || !env.EVERAI_VOICE) return [{ ok: false, code: 'off', message: 'Giọng đọc chưa được bật.' }, 503];
+  const sid = String(b.sid || ''), text = String(b.text || '').replace(/[*_#`>]/g, '').replace(/\s+/g, ' ').trim().slice(0, TTS_MAXC);
+  if (!/^7656119\d{10}$/.test(sid)) return [{ ok: false, message: 'Đăng nhập Steam trước nhé.' }, 400];
+  if (text.length < 2) return [{ ok: false, message: 'Không có gì để đọc.' }, 400];
+  const hb = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(env.EVERAI_VOICE + '|' + text)), hk = 'tts:' + [...new Uint8Array(hb)].slice(0, 12).map((x) => x.toString(16).padStart(2, '0')).join('');
+  try { const c = await env.KV.get(hk); if (c) return [{ ok: true, audio: c, cached: true }, 200]; } catch (e) {}
+  if ((await usedToday(env, 'tts', sid)) >= TTS_USER_DAY) return [{ ok: false, code: 'day_limit', message: 'Hôm nay bạn đã nghe đủ ' + TTS_USER_DAY + ' lần.' }, 429];
+  const w = throttle('tts:' + sid, 5e3); if (w) return [{ ok: false, code: 'too_soon', message: 'Chờ ' + w + ' giây nhé.' }, 429];
+  const H = { Authorization: 'Bearer ' + env.EVERAI_KEY, 'Content-Type': 'application/json' };
+  const r = await fetch('https://www.everai.vn/api/v1/tts', { method: 'POST', headers: H, body: JSON.stringify({ input_text: text, voice_code: env.EVERAI_VOICE, audio_type: 'mp3', bitrate: 64, response_type: 'indirect' }) });
+  const j = await r.json().catch(() => ({}));
+  const rid = j && j.result && j.result.request_id;
+  if (!rid) return [{ ok: false, message: 'Không tạo được giọng đọc' + (j && j.error_message ? ': ' + String(j.error_message).slice(0, 80) : '') + '.' }, 502];
+  let link = '';
+  for (let i = 0; i < 12 && !link; i++) {
+    await sleep(1500);
+    const q = await fetch('https://www.everai.vn/api/v1/tts/' + encodeURIComponent(rid), { headers: H }).then((x) => x.json()).catch(() => null);
+    const res = q && q.result; if (!res) continue;
+    if (res.audio_link && !res.audio_expired) link = res.audio_link;
+    else if (/fail|error/i.test(String(res.status || ''))) break;
+  }
+  if (!link) return [{ ok: false, message: 'Giọng đọc đang bận, thử lại sau nhé.' }, 504];
+  const ab = await fetch(link).then((x) => x.arrayBuffer()).catch(() => null);
+  if (!ab || ab.byteLength < 500 || ab.byteLength > 3e6) return [{ ok: false, message: 'Không tải được file giọng.' }, 502];
+  let bin = ''; const u8 = new Uint8Array(ab); for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  const audio = 'data:audio/mpeg;base64,' + btoa(bin);
+  try { await env.KV.put(hk, audio, { expirationTtl: 30 * 86400 }); } catch (e) {}
+  await useAdd(env, 'tts', sid);
+  return [{ ok: true, audio }, 200];
+}
+async function aiInfo(env, b) {
+  const sid = String(b.sid || ''), on = !!(env.AI && typeof env.AI.run === 'function');
+  const used = /^7656119\d{10}$/.test(sid) ? await usedToday(env, 'ai', sid) : 0;
+  return [{ ok: true, on, tts: !!(env.EVERAI_KEY && env.EVERAI_VOICE), left: Math.max(0, AI_USER_DAY - used), max: AI_USER_DAY }, 200];
+}
 
 // ===== 6/12: CỬA HÀNG TRÊN DISCORD — kênh #cửa-hàng có nút MUA; bấm → tin nhắn chỉ người bấm thấy kèm QR; tiền về → tự kích hoạt + báo =====
 // Cần: DISCORD_PUBLIC_KEY (Developer Portal → General Information → Public Key) và Interactions Endpoint URL = https://vnut-tram.pages.dev/v1/discord/interactions
