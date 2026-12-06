@@ -1833,6 +1833,7 @@ const QST_POOL = [
   { id: 'run', ic: '🏃', t: 'Chạy marathon', d: 'Đi được 15 km trong ngày', n: 15, c: 'go' },
   { id: 'live', ic: '💀', t: 'Bất tử', d: 'Một đời sống liền 3 giờ', n: 180, c: 'tim', u: 'phút' },
   { id: 'nest', ic: '🥚', t: 'Làm cha mẹ', d: 'Làm 1 tổ trong ngày', n: 1, c: 'tim' },
+  { id: 'ai', ic: '🤖', t: 'Hỏi trợ lý', d: 'Hỏi Trợ lý AI 1 câu trong ngày', n: 1, c: 'go' },
 ];
 const QST_CHAP = [
   { id: 'c1', ic: '🐣', t: 'Chào đời', d: 'Chơi đời khủng long đầu tiên', k: 'lives', n: 1, c: 'go' },
@@ -1846,7 +1847,7 @@ const qstVn = (t) => new Date((t || Date.now()) + 7 * 3600e3);
 const qstDay = (t) => qstVn(t).toISOString().slice(0, 10);
 function qstWeek(t) { const d = qstVn(t); const wd = (d.getUTCDay() + 6) % 7; d.setUTCDate(d.getUTCDate() - wd); return d.toISOString().slice(0, 10); } // thứ Hai đầu tuần
 function qstHash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
-function qstPicks(day) { const ids = QST_POOL.map((q) => q.id).sort((a, b) => qstHash(day + a) - qstHash(day + b)); return ids.slice(0, 3); }
+function qstPicks(day) { const ids = QST_POOL.filter((q) => q.id !== 'ai').map((q) => q.id).sort((a, b) => qstHash(day + a) - qstHash(day + b)); return String(day) >= '2026-12-08' ? ids.slice(0, 2).concat('ai') : ids.slice(0, 3); } // 7/12: từ 8/12 luôn có nhiệm vụ Hỏi trợ lý AI
 function qstGolden(t) { const h = qstVn(t).getUTCHours(); return h >= 20 && h < 22; }
 function qstNum(v, max) { const x = Number(v); return isFinite(x) && x >= 0 ? Math.min(x, max || 1e9) : 0; }
 function qstStats(b) { // số liệu app gửi (đọc từ web của chính người chơi) — chặn số vô lý
@@ -1861,7 +1862,7 @@ function qstProg(q, S, P) { // tiến độ nhiệm vụ ngày = số hiện t�
   const B = P.b || S, d = (k) => Math.max(0, S[k] - (B[k] || 0));
   switch (q.id) {
     case 'apex': return S.apex; case 'david': return S.david; case 'blood': return d('kills'); case 'wild': return d('wild');
-    case 'mig': return S.mig || (P.mg ? 1 : 0); case 'run': return Math.floor(d('km') * 10) / 10; case 'live': return Math.floor(S.cur / 60); case 'nest': return d('nests');
+    case 'mig': return S.mig || (P.mg ? 1 : 0); case 'run': return Math.floor(d('km') * 10) / 10; case 'live': return Math.floor(S.cur / 60); case 'nest': return d('nests'); case 'ai': return S.ai || 0;
   }
   return 0;
 }
@@ -1923,6 +1924,7 @@ async function questApi(env, w, b) {
   if (!okS) { const z = P.b || {}; for (const k of ['kills', 'wild', 'km', 'nests', 'lives', 'entombs', 'grown', 'deaths', 'species']) S[k] = z[k] || 0; } // không có số liệu → không tính tiến độ
   if (S.mig && !P.mg) { P.mg = 1; dirty = true; }
   try { const pw = qstWeek(now - 7 * 86400e3); if (qstFinMem !== pw) { await qstFinal(env, now); qstFinMem = pw; } } catch (e) {}
+  if (qstPicks(day).includes('ai')) { try { S.ai = await usedToday(env, 'ai', sid); } catch (e) { S.ai = 0; } }
   const picks = qstPicks(day), golden = qstGolden(now);
   const daily = picks.map((id) => { const q = QST_POOL.find((x) => x.id === id); const p = qstProg(q, S, P); return { id, ic: q.ic, t: q.t, d: q.d, n: q.n, u: q.u || '', p: Math.min(p, q.n), c: q.c, x: q.x || 1, done: p >= q.n, got: (P.c || []).includes(id) }; });
   const allDone = daily.every((q) => q.got);
@@ -2310,12 +2312,12 @@ async function aiAsk(env, b, ip) {
   const msgs = [{ role: 'system', content: AI_KB + (env.AI_RULES ? '\n\nLUẬT SERVER:\n' + String(env.AI_RULES).slice(0, 3000) : '') + (ctxLine ? '\n\n' + ctxLine : '') }];
   (Array.isArray(b.h) ? b.h.slice(-4) : []).forEach((m) => { if (m && (m.r === 'u' || m.r === 'a')) msgs.push({ role: m.r === 'u' ? 'user' : 'assistant', content: String(m.t || '').slice(0, 500) }); });
   msgs.push({ role: 'user', content: q });
-  let out = null, model = AI_MODEL;
+  let out = null, model = AI_MODEL, why = [], text = '';
+  const pick = (o) => { if (!o) return ''; if (typeof o === 'string') return o; const c = o.choices && o.choices[0]; return String(o.response || (c && c.message && (c.message.content || c.message.reasoning_content)) || (c && c.text) || o.result && o.result.response || '').trim(); };
   for (const m of [AI_MODEL, AI_MODEL2]) {
-    try { out = await env.AI.run(m, { messages: msgs, max_tokens: 380, temperature: 0.4 }); model = m; if (out) break; } catch (e) { out = null; }
+    try { out = await env.AI.run(m, { messages: msgs, max_tokens: 380, temperature: 0.4 }); model = m; text = pick(out); if (text) break; why.push(m.split('/').pop() + ': trống ' + JSON.stringify(out).slice(0, 160)); } catch (e) { why.push(m.split('/').pop() + ': ' + String(e && e.message || e).slice(0, 160)); }
   }
-  const text = out && String(out.response || (out.choices && out.choices[0] && out.choices[0].message && out.choices[0].message.content) || '').trim();
-  if (!text) return [{ ok: false, message: 'Trợ lý đang bận, bạn thử lại sau ít phút nhé.' }, 502];
+  if (!text) { try { await env.KV.put('ai_err', JSON.stringify({ t: Date.now(), why }), { expirationTtl: 86400 }); } catch (e) {} return [{ ok: false, message: 'Trợ lý đang bận, bạn thử lại sau ít phút nhé.', why: why.join(' | ').slice(0, 400) }, 502]; }
   const u = (out && out.usage) || {}, inT = Number(u.prompt_tokens) || Math.ceil(JSON.stringify(msgs).length / 3), outT = Number(u.completion_tokens) || Math.ceil(text.length / 3), C = AI_COST[model] || AI_COST[AI_MODEL];
   const cost = Math.ceil((inT * C[0] + outT * C[1]) / 1e6) + 1;
   try { await env.KV.put(nk, String(neu + cost), { expirationTtl: 2 * 86400 }); } catch (e) {}
