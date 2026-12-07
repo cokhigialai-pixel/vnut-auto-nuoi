@@ -1,8 +1,8 @@
 {
-  "notes": "VNUT Auto Nuôi 7.9.224 · MỚI · VOICE CHAT theo khoảng cách: nói chuyện với người chơi ở gần ngay trong app, không cần cài thêm gì. App tự đăng nhập bằng tên trong game. · · 3 cách nói: bấm bật/tắt, giữ phím để nói (mặc định phím V), hoặc micro luôn mở. Đổi được phím nói. · · Chỉnh âm lượng nghe và âm lượng nói (0–200%). · · Chống ồn micro và lọc ồn khi nghe (bật/tắt được). · Ô GIỌNG NÓI ở thanh bên trái: bấm vào để chỉnh âm lượng giọng Trợ lý AI và cài đặt VOICE CHAT trong cùng một bảng. · CẢI THIỆN · App mượt hơn rất nhiều: bấm đổi tab hiện ra gần như ngay lập tức, cuộn danh sách mượt, bớt giật khi đang chơi game. · Nền phía sau các tab đổi sang màu đặc, nhẹ máy hơn; bấm TAB mở app nhanh hơn. · Tab ĐỘT BIẾN: khung \"ĐÃ CHỌN 4/4\" chuyển xuống dưới nút SỬA BỘ / XOÁ, các ô đẩy sát lên trên cho gọn.",
-  "sha256": "31008591003c70946d28c15ce8981143f5c8510caafe953566be71176cb75864",
-  "sig": "F13N8NnkXMbdgNyAwD6IQ5leIKmqwOsXjJFBFHSRVQO5Ydq3x7QbmECOvs1vh2bPoWWxZzEw3Sk20f9nEyg6DA",
-  "size": 7029118,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.224.zip",
-  "version": "7.9.224"
+  "notes": "Overlay Vietnam Ultra 7.9.225 · ĐỔI TÊN · App đổi tên thành Overlay Vietnam Ultra (vẫn tự cập nhật như cũ, không cần cài lại). · MỚI · Lấy khủng long ra khỏi kho khi đang có người chơi khác trong vòng 50 mét → app báo \"CÓ NGƯỜI CHƠI Ở GẦN\" (số người, khoảng cách gần nhất) và không gửi lệnh. Đi xa hơn 50 mét rồi bấm LẤY RA lại.",
+  "sha256": "157b7917f1492d11719c0f84b923953940c2124593f7e2b73eea9d37d0dd4363",
+  "sig": "qoh1vuH1ZwkBpGV0qnh5iCBLjxagt8ia3noyH7nFrqrPuNvNCDSH0aSE3-kE78RC-Vx5SLis7yWwDJOtGaDUDg",
+  "size": 7029481,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.225.zip",
+  "version": "7.9.225"
 }
