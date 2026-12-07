@@ -1,8 +1,8 @@
 {
-  "notes": "VNUT Auto Nuôi 7.9.220 · MỚI · Lấy sai loài từ kho (đang chơi loài khác với con muốn lấy ra) → hiện thông báo \"LẤY SAI LOÀI\" và hướng dẫn vào game đúng loài trước, không phải chờ game từ chối. · SỬA LỖI · Nhắc cộng đột biến không còn báo sai khi lấy con lớn từ kho ra ngay sau khi spawn con non.",
-  "sha256": "65cb5ec791db66d6e028b6a96e6d269232edc68ceada7065af0395fea7abf7c3",
-  "sig": "ooLfd6saKbwscj3hkxvGDIKBn-_AkSPQ_VpzuWKNsFHzXRdzuykwDnirvZig29lU_cmkvIwPA5Elv3xm7-olBg",
-  "size": 7007634,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.220.zip",
-  "version": "7.9.220"
+  "notes": "VNUT Auto Nuôi 7.9.221 · SỬA LỖI · Sau khi app tự cập nhật và tự bật lại Tự động nuôi, cô Trợ lý AI không còn đọc lại câu \"đã kích hoạt tự động nuôi\" mỗi lần cập nhật. Câu này chỉ đọc khi bạn tự bấm bật.",
+  "sha256": "52731a43a0e1d72cab44c7ac33a35bda1c3d68a6289b006b2e2828b6ed7d0b64",
+  "sig": "Msbd13SefmEXbNBCW4IlL1zgxZA37FYPOyf-DH4RlUynfzfb_1DZRyi6lOlCf-IUacMVUF7PUDMRYhZwSCnJDQ",
+  "size": 7007655,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.221.zip",
+  "version": "7.9.221"
 }
