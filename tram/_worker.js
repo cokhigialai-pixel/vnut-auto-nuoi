@@ -1794,7 +1794,7 @@ const MEM_DEF = [
   { k: 'g17', name: 'Gói Mở Rộng Garage 17', vnd: 499000, days: 30, role: '1578818075849916626', rname: /garage\s*17/i, perks: ['+17 chỗ gara (tổng 20 chỗ)'] }, // vai trò tìm theo tên "Gói Garage 17"
   { k: 'skin', name: 'Skin Nâng Cao', vnd: 299000, days: 30, role: '1572474835345481850', perks: ['Mở khoá skin nâng cao'] },
   { k: 'bp', name: 'Battle Pass Premium', vnd: 500000, days: 30, role: '1572474748737159270', perks: ['Mở hàng thưởng Premium của Battle Pass'] },
-  { k: 'vip', name: 'Gói Cao Cấp + Battle Pass', vnd: 999000, days: 30, role: '1572475523026653304', perks: ['Battle Pass Premium', 'Thêm chỗ gara', 'Skin nâng cao', '+20% điểm kiếm được', 'Chỉnh đột biến miễn phí ở gara (1 lượt/ngày)', 'Cảnh báo nguy hiểm: Trợ lý AI nhắc ngay khi có khủng long lạ tới gần trong vòng 500 m (đồng đội đi cùng không bị báo mãi)', 'Thắng combat (hạ gục người chơi khác) → hồi ngay 20% máu + 20% thể lực (tối đa 1 lần/phút, 30 lần/ngày)', 'Khôi phục khủng long khi chết (giao tranh hay môi trường), áp dụng cho con có từ 8 đột biến trở lên: spawn lại con non cùng loài → tự trả lại % trưởng thành + đột biến, 5 lần/ngày', 'Tự khoá tăng trưởng khi khủng long đạt 88% (tối đa 5 lần/ngày)'] }
+  { k: 'vip', name: 'Gói Cao Cấp + Battle Pass', vnd: 999000, days: 30, role: '1572475523026653304', perks: ['Battle Pass Premium', 'Thêm chỗ gara', 'Skin nâng cao', '+20% điểm kiếm được', 'Chỉnh đột biến miễn phí ở gara (1 lượt/ngày)', 'Cảnh báo nguy hiểm: Trợ lý AI nhắc ngay khi có khủng long lạ tới gần trong vòng 500 m (đồng đội đi cùng không bị báo mãi)', 'Khôi phục khủng long khi chết (giao tranh hay môi trường), áp dụng cho con có từ 8 đột biến trở lên: spawn lại con non cùng loài → tự trả lại % trưởng thành + đột biến, 5 lần/ngày', 'Tự khoá tăng trưởng khi khủng long đạt 88% (tối đa 5 lần/ngày)'] }
 ];
 // ===== 6/12: NẠP ULTRA — 1.000đ = 1 ULTRA (điểm Synstack 'points'), gói lớn có thưởng; tiền về Trạm tự cộng điểm vào ví theo Steam ID (không cần Discord)
 const ULTRA_DEF = [
@@ -2430,6 +2430,7 @@ function whPct(d, k) { // % máu / thể lực trong dữ liệu khủng long c�
   return v <= 1 ? v * 100 : v;
 }
 async function winHeal(env, pl, b) {
+  return [{ ok: false, code: 'off', message: 'Hồi máu khi thắng đã ngừng.' }, 200]; // 7/12: bỏ khỏi Gói Cao Cấp (app cũ vẫn gọi → từ chối)
   const sid = String(pl.s);
   if (!(await dgIsVip(env, sid))) return [{ ok: false, code: 'not_vip', message: 'Hồi máu khi thắng chỉ dành cho Gói Cao Cấp 999.000đ.' }, 200];
   const kw = await kvWait(env, 'wh:' + sid, WH_GAP) || throttle('wh:' + sid, WH_GAP);
