@@ -1,8 +1,8 @@
 {
-  "notes": "VNUT Auto Nuôi 7.9.218 · THAY ĐỔI · Âm lượng giọng nói mặc định 50% (ai đã tự chỉnh thì giữ nguyên). Muốn to / nhỏ hơn thì kéo thanh GIỌNG NÓI AI ở cuối cột trái. · SỬA LỖI · Khoá combat không còn bị mở sớm khi đang đánh nhau với người chơi thật. · Cô Trợ lý AI chỉ báo hết khoá combat khi đã hết khoá thật.",
-  "sha256": "9ffcc9f45dee1c7b3bfbba9fb86cdce755bebc35015701737ada4ce39c27b923",
-  "sig": "9HzccxhrZNUFIPJnhlIUV40T86ghrki7oZUu25iwcDjC4hmm3V1WNKGJWUIRubdP9QuUlRJC3gMpheUumlekDg",
-  "size": 7007040,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.218.zip",
-  "version": "7.9.218"
+  "notes": "VNUT Auto Nuôi 7.9.219 · SỬA LỖI · Lấy khủng long ra khỏi kho: khung thông báo đổi ngay sang \"ĐÃ LẤY RA\" khi đã lấy xong, không còn đếm giờ chờ. · Cô Trợ lý AI không còn nhắc kiểm tra máu sau trận đánh khi bạn đã chết hoặc đã vào khủng long mới.",
+  "sha256": "8e679b29a31af19dc7d091b4787afe39094a72397184a99162fcd5bd03c5dcb5",
+  "sig": "rnyqkEJOKRFWYnq9v-vQDQ0Ui8DtK_5UBN-jD_TbRQAU4IodRUX3yJtd3H3LB7JyG9oSCOwV4jhxvqzoI4NzAQ",
+  "size": 7007310,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.219.zip",
+  "version": "7.9.219"
 }
