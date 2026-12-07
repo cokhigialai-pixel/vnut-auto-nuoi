@@ -2275,7 +2275,7 @@ export default {
     if (req.method === 'GET' && (url.pathname === '/v1/kills' || url.pathname === '/v1/kfraw')) {
       try { const [r, st] = await killsConsole(env, url.pathname === '/v1/kfraw'); return out(r, st, origin); } catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
     }
-    if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage|care|grow|sex|svc|notify|tp|tppt|pos|del|zones|info|me|snap|restore|psnap|pfix|guard|admin|pvp|entomb|danger|winheal|rfsnap|refund|autofreeze)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
+    if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage|care|grow|sex|svc|notify|tp|tppt|pos|del|zones|info|me|snap|restore|psnap|pfix|guard|admin|pvp|entomb|danger|near|winheal|rfsnap|refund|autofreeze)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
     // 1) Chỉ nhận yêu cầu gửi từ trang vietnamultra.com (app chạy trên trang này)
     if (!ALLOW_ORIGINS.includes(origin)) return out({ ok: false, code: 'bad_origin', message: 'Nguồn gửi không được phép.' }, 403, origin);
     // 2) Giới hạn tần suất theo IP
@@ -2295,7 +2295,7 @@ export default {
     if (S.rev.includes(String(pl.s) + ':' + Number(pl.i))) return out({ ok: false, code: 'bad_code', message: 'Mã kích hoạt này đã bị thu hồi.' }, 403, origin);
     if (S.paused) return out({ ok: false, code: 'paused', message: 'Trạm đang tạm dừng (chủ server bảo trì).' }, 503, origin);
     try {
-      const [res, st] = url.pathname === '/v1/danger' ? await dangerNear(env, pl) : url.pathname === '/v1/winheal' ? await winHeal(env, pl, b) : url.pathname === '/v1/rfsnap' ? await rfSnap(env, pl) : url.pathname === '/v1/refund' ? await refund(env, pl) : url.pathname === '/v1/autofreeze' ? await autoFreeze(env, pl) : url.pathname === '/v1/pvp' ? await pvpNear(env, pl, b) : url.pathname === '/v1/entomb' ? await entomb(env, pl, b) : url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/svc' ? await svc(env, pl, b) : url.pathname === '/v1/notify' ? await notify(env, pl, b) : url.pathname === '/v1/tp' ? await teleport(env, pl, b) : url.pathname === '/v1/tppt' ? await teleportPoint(env, pl, b) : url.pathname === '/v1/pos' ? await position(env, pl) : url.pathname === '/v1/snap' ? await snap(env, pl, b) : url.pathname === '/v1/psnap' ? await psnap(env, pl) : url.pathname === '/v1/guard' ? await guard(env, pl) : url.pathname === '/v1/pfix' ? await pfix(env, pl) : url.pathname === '/v1/restore' ? await restore(env, pl) : url.pathname === '/v1/del' ? await delDino(env, pl, b) : url.pathname === '/v1/me' ? await meInfo(env, pl) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
+      const [res, st] = url.pathname === '/v1/near' ? await nearCheck(env, pl, b) : url.pathname === '/v1/danger' ? await dangerNear(env, pl) : url.pathname === '/v1/winheal' ? await winHeal(env, pl, b) : url.pathname === '/v1/rfsnap' ? await rfSnap(env, pl) : url.pathname === '/v1/refund' ? await refund(env, pl) : url.pathname === '/v1/autofreeze' ? await autoFreeze(env, pl) : url.pathname === '/v1/pvp' ? await pvpNear(env, pl, b) : url.pathname === '/v1/entomb' ? await entomb(env, pl, b) : url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/svc' ? await svc(env, pl, b) : url.pathname === '/v1/notify' ? await notify(env, pl, b) : url.pathname === '/v1/tp' ? await teleport(env, pl, b) : url.pathname === '/v1/tppt' ? await teleportPoint(env, pl, b) : url.pathname === '/v1/pos' ? await position(env, pl) : url.pathname === '/v1/snap' ? await snap(env, pl, b) : url.pathname === '/v1/psnap' ? await psnap(env, pl) : url.pathname === '/v1/guard' ? await guard(env, pl) : url.pathname === '/v1/pfix' ? await pfix(env, pl) : url.pathname === '/v1/restore' ? await restore(env, pl) : url.pathname === '/v1/del' ? await delDino(env, pl, b) : url.pathname === '/v1/me' ? await meInfo(env, pl) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
       return out(res, st, origin);
     } catch (e) {
       return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin);
@@ -2374,8 +2374,8 @@ async function rexHeal(env, b) {
 const DG_R = 500, DG_CACHE = 15e3, DG_GAP = 18e3, DG_DAY = 30000, DG_NEW = 150e3;
 const dgSeen = new Map(); // sid → (sid con ở gần → lần đầu / lần cuối thấy trong 500 m)
 let dgPos = { at: 0, L: null, busy: null }, dgCnt = { day: '', n: 0, flushed: 0, off: false };
-async function dgList(env) {
-  if (dgPos.L && Date.now() - dgPos.at < DG_CACHE) return dgPos.L;
+async function dgList(env, maxAge) {
+  if (dgPos.L && Date.now() - dgPos.at < (maxAge || DG_CACHE)) return dgPos.L;
   if (dgPos.busy) return dgPos.busy;
   dgPos.busy = (async () => {
     const r = await api(env, 'GET', '/map/positions');
@@ -2405,6 +2405,19 @@ async function dgIsVip(env, sid) { // 7/12: chỉ gói Cao Cấp 999.000đ (k 'v
   if (!dgVip.L || Date.now() - dgVip.at > 60e3) dgVip = { at: Date.now(), L: env.KV ? await memListGet(env) : [] };
   const now = Math.floor(Date.now() / 1000);
   return dgVip.L.some((m) => m.sid === sid && m.k === 'vip' && Number(m.e) > now && !m.off);
+}
+// ===== 8/12: KIỂM TRA NGƯỜI CHƠI Ở GẦN trước khi LẤY KHỦNG LONG RA (server không cho lấy ra khi có người chơi khác trong 50 m).
+// Mọi người chơi dùng app (không cần gói). Vị trí lấy từ Synstack (/map/positions, dùng chung bộ nhớ đệm), tối đa 1 lần / 3 giây / người.
+async function nearCheck(env, pl, b) {
+  const w = throttle('nr:' + pl.s, 3e3);
+  if (w) return [{ ok: false, code: 'too_soon', retry_in: w }, 429];
+  const R = Math.max(10, Math.min(300, Number(b && b.r) || 50));
+  let L; try { L = await dgList(env, 4e3); } catch (e) { return [{ ok: false, code: 'syn', message: String(e && e.message || e).slice(0, 80) }, 502]; }
+  const me = L.find((q) => q.sid === String(pl.s));
+  if (!me) return [{ ok: true, me: false, near: 0 }, 200];
+  let n = 0, dmin = null;
+  for (const q of L) { if (q.sid === me.sid) continue; const d = Math.hypot(q.x - me.x, q.y - me.y); if (d <= R) n++; if (dmin === null || d < dmin) dmin = d; }
+  return [{ ok: true, me: true, near: n, r: R, d: dmin === null ? null : Math.round(dmin) }, 200];
 }
 async function dangerNear(env, pl) {
   if (!(await dgIsVip(env, String(pl.s)))) return [{ ok: false, code: 'not_vip', message: 'Cảnh báo nguy hiểm chỉ dành cho Gói Cao Cấp 999.000đ.' }, 200];
