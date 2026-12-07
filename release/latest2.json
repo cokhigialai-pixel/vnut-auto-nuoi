@@ -1,8 +1,8 @@
 {
-  "notes": "VNUT Auto Nuôi 7.9.221 · SỬA LỖI · Sau khi app tự cập nhật và tự bật lại Tự động nuôi, cô Trợ lý AI không còn đọc lại câu \"đã kích hoạt tự động nuôi\" mỗi lần cập nhật. Câu này chỉ đọc khi bạn tự bấm bật.",
-  "sha256": "52731a43a0e1d72cab44c7ac33a35bda1c3d68a6289b006b2e2828b6ed7d0b64",
-  "sig": "Msbd13SefmEXbNBCW4IlL1zgxZA37FYPOyf-DH4RlUynfzfb_1DZRyi6lOlCf-IUacMVUF7PUDMRYhZwSCnJDQ",
-  "size": 7007655,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.221.zip",
-  "version": "7.9.221"
+  "notes": "VNUT Auto Nuôi 7.9.222 · SỬA LỖI · Cô Trợ lý AI chỉ báo \"đã làm đầy\" dạ dày, cơn khát, dinh dưỡng hoặc thể lực khi chỉ số trong game thật sự đã đầy. Không còn báo đầy khi chỉ số chưa hồi xong.",
+  "sha256": "0d8c19f7dbf27af65e67fde6bac3fab75512b6bf3ce3ae90279addb730157ac8",
+  "sig": "usOvyv7RTKCm-MlYxNw81bAcibY6UbydrN3w8aYjRd-4SmGygf7GMjcAdv0DJBhMLX4eghEyaRzEA8r1hRYgBA",
+  "size": 7007938,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.222.zip",
+  "version": "7.9.222"
 }
