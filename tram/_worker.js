@@ -291,6 +291,7 @@ async function admin(env, b) {
     } catch (e) { return [{ ok: false, message: 'Synstack: ' + String(e && e.message || e).slice(0, 120) }, 502]; }
   }
   if (cmd === 'dshop') return dsPost(env, a);
+  if (cmd === 'ktpair') return ktPairCmd(env, a); // 8/12: ghép / xoá điện thoại xem KẾ TOÁN (/kt)
   if (cmd === 'payord') return payOrdList(env, a); // 6/12: danh sách đơn bấm mua (ai, gói nào, lúc nào, đã trả chưa) cho tab KẾ TOÁN
   if (cmd === 'cfuse') return cfUse(env, a); // 6/12: mức dùng Cloudflare trong kỳ (gói Workers Paid 5 USD) — cảnh báo đỏ khi gần / vượt phần có sẵn
   if (cmd === 'payalt') return payAltCmd(env, a); // 6/12: tài khoản ngân hàng dự phòng (xác nhận tay)
@@ -2175,6 +2176,82 @@ async function memCheck(env) {
   return [{ ok: true, bot: me.j.username, top, pkgs: M.pkgs.map((p) => ({ k: p.k, name: p.name, found: pos(p.role) >= 0, under_bot: pos(p.role) >= 0 && pos(p.role) < top })) }, 200];
 }
 
+// ===== 8/12: KẾ TOÁN TRÊN ĐIỆN THOẠI (/kt) — chỉ đọc. Điện thoại tự tạo khoá ECDSA (không xuất ra được), xin mã ghép;
+// chủ server nhập mã ghép trong app (lệnh 'ktpair' ký bằng khoá chủ) → Trạm nhớ khoá công khai của điện thoại. Tối đa 5 máy, xoá được.
+const KT_MAX = 5;
+const ktB64 = (s) => typeof s === 'string' && /^[A-Za-z0-9_-]{43}$/.test(s);
+const ktId = (x) => String(x).slice(0, 16);
+async function ktDevs(env) { try { return (await env.KV.get('ktdev', 'json')) || []; } catch (e) { return []; } }
+async function ktPairNew(env, b, ip) {
+  if (!env.KV) return [{ ok: false, message: 'Trạm chưa có KV.' }, 503];
+  if (!ktB64(b.x) || !ktB64(b.y)) return [{ ok: false, message: 'Khoá điện thoại không hợp lệ.' }, 400];
+  const w = throttle('ktpair:' + String(ip || 'x').slice(0, 64), 15e3); if (w) return [{ ok: false, code: 'rate', message: 'Chờ ' + w + ' giây rồi thử lại.' }, 429];
+  try { await crypto.subtle.importKey('jwk', { kty: 'EC', crv: 'P-256', x: b.x, y: b.y, ext: true }, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']); } catch (e) { return [{ ok: false, message: 'Khoá điện thoại không hợp lệ.' }, 400]; }
+  const rn = new Uint32Array(1); crypto.getRandomValues(rn);
+  const code = String(10000000 + (rn[0] % 90000000));
+  await env.KV.put('ktp:' + code, JSON.stringify({ x: b.x, y: b.y, at: Date.now(), ua: String(b.ua || '').replace(/[\x00-\x1f<>]/g, '').slice(0, 60) }), { expirationTtl: 600 });
+  return [{ ok: true, code, id: ktId(b.x), ttl: 600 }, 200];
+}
+async function ktPairCmd(env, a) { // lệnh của app chủ (đã kiểm chữ ký khoá chủ)
+  if (!env.KV) return [{ ok: false, message: 'Trạm chưa có KV.' }, 503];
+  const op = String(a.op || 'list'); let L = await ktDevs(env);
+  const view = () => L.map((d) => ({ id: d.id, name: d.name, at: d.at, seen: d.seen || 0 }));
+  if (op === 'add') {
+    const code = String(a.code || '').replace(/\D/g, '');
+    if (!/^\d{8}$/.test(code)) return [{ ok: false, message: 'Mã ghép gồm 8 chữ số (hiện trên điện thoại).' }, 400];
+    const p = await env.KV.get('ktp:' + code, 'json');
+    if (!p) return [{ ok: false, message: 'Mã ghép sai hoặc đã hết hạn (10 phút) — mở lại trang trên điện thoại để lấy mã mới.' }, 404];
+    const id = ktId(p.x), name = String(a.name || p.ua || 'Điện thoại').replace(/[\x00-\x1f<>]/g, '').slice(0, 40).trim() || 'Điện thoại';
+    L = L.filter((d) => d.id !== id);
+    if (L.length >= KT_MAX) return [{ ok: false, message: 'Đã ghép đủ ' + KT_MAX + ' máy — xoá bớt máy cũ rồi ghép lại.' }, 409];
+    L.push({ id, x: p.x, y: p.y, name, at: Date.now() });
+    await env.KV.put('ktdev', JSON.stringify(L)); try { await env.KV.delete('ktp:' + code); } catch (e) {}
+    ktKeyMem.clear(); ktDevMem = null;
+    return [{ ok: true, devs: view(), message: 'Đã ghép ' + name + '.' }, 200];
+  }
+  if (op === 'del') { L = L.filter((d) => d.id !== String(a.id || '')); await env.KV.put('ktdev', JSON.stringify(L)); ktKeyMem.clear(); ktDevMem = null; }
+  return [{ ok: true, devs: view() }, 200];
+}
+const ktKeyMem = new Map(); let ktDevMem = null;
+async function ktVerify(env, b) {
+  const t = Number(b.t), n = String(b.n || ''), id = String(b.id || '');
+  if (!isFinite(t) || Math.abs(Date.now() / 1000 - t) > 300 || !/^[A-Za-z0-9_-]{8,64}$/.test(n) || !/^[A-Za-z0-9_-]{16}$/.test(id)) return 'Yêu cầu quá hạn hoặc sai định dạng — kiểm tra giờ trên điện thoại.';
+  if (usedN.has('kt' + n)) return 'Yêu cầu đã được dùng.';
+  if (!ktDevMem || Date.now() - ktDevMem.at > 30e3) ktDevMem = { at: Date.now(), L: await ktDevs(env) };
+  let d = ktDevMem.L.find((x) => x.id === id);
+  if (!d && Date.now() - ktDevMem.at > 3e3) { ktDevMem = { at: Date.now(), L: await ktDevs(env) }; d = ktDevMem.L.find((x) => x.id === id); } // vừa ghép xong ở máy Cloudflare khác
+  if (!d) return 'not_paired';
+  let k = ktKeyMem.get(id);
+  if (!k) { k = await crypto.subtle.importKey('jwk', { kty: 'EC', crv: 'P-256', x: d.x, y: d.y, ext: true }, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']); ktKeyMem.set(id, k); }
+  const msg = new TextEncoder().encode('VNUTKT1|' + id + '|' + t + '|' + n + '|' + String(b.cmd || '') + '|' + JSON.stringify(b.a || {}));
+  let ok = false; try { ok = await crypto.subtle.verify(ECDSA, k, unb64u(String(b.sig || '')), msg); } catch (e) {}
+  if (!ok) return 'Chữ ký điện thoại không hợp lệ.';
+  usedN.set('kt' + n, 1); if (usedN.size > 5000) usedN.clear();
+  if (!d.seen || Date.now() - d.seen > 6 * 3600e3) { d.seen = Date.now(); try { const L = await ktDevs(env), x = L.find((y) => y.id === id); if (x) { x.seen = d.seen; await env.KV.put('ktdev', JSON.stringify(L)); } } catch (e) {} }
+  return '';
+}
+async function ktApi(env, b) {
+  if (!env.KV) return [{ ok: false, message: 'Trạm chưa có KV.' }, 503];
+  const bad = await ktVerify(env, b);
+  if (bad === 'not_paired') return [{ ok: false, code: 'not_paired', message: 'Điện thoại này chưa được ghép (hoặc đã bị xoá).' }, 403];
+  if (bad) return [{ ok: false, code: 'bad_sig', message: bad }, 403];
+  const cmd = String(b.cmd || ''), a = b.a || {};
+  if (cmd === 'ping') return [{ ok: true, now: Date.now() }, 200];
+  if (cmd !== 'data') return [{ ok: false, message: 'Không có lệnh này.' }, 400];
+  const [h] = await payHistView(env), exp = (await env.KV.get('payexp', 'json')) || [];
+  let ord = []; try { const [o] = await payOrdList(env, { days: 30, force: !!a.force }); ord = o.rows || []; } catch (e) {}
+  const M = memCfg(env), pn = {}; MEM_DEF.forEach((p) => { pn[p.k] = p.name; }); M.pkgs.forEach((p) => { pn[p.k] = p.name; });
+  const now = Math.floor(Date.now() / 1000), mem = (await memListGet(env)).filter((m) => !m.off).map((m) => ({ sid: m.sid, k: m.k, pkg: pn[m.k] || m.k, e: m.e, live: m.e > now }));
+  return [{ ok: true, now: Date.now(), rows: h.rows || [], exp, ord, mem, pkgs: M.pkgs.map((p) => ({ k: p.k, name: p.name, vnd: p.vnd, days: p.days })) }, 200];
+}
+const KT_FILES = { '/kt': ['app.htm', 'text/html; charset=utf-8', 'no-cache'], '/kt/': ['app.htm', 'text/html; charset=utf-8', 'no-cache'], '/kt/manifest.webmanifest': ['manifest.webmanifest', 'application/manifest+json', 'no-cache'], '/kt/sw.js': ['sw.js', 'text/javascript; charset=utf-8', 'no-cache'], '/kt/i192.png': ['i192.png', 'image/png', 'public, max-age=86400'], '/kt/i512.png': ['i512.png', 'image/png', 'public, max-age=86400'] };
+async function ktFile(env, url) {
+  const f = KT_FILES[url.pathname]; if (!f || !env.ASSETS) return null;
+  let r = await env.ASSETS.fetch(new Request(new URL('/kt/' + f[0], url.origin)));
+  if (r.status >= 300 && r.status < 400 && r.headers.get('location')) r = await env.ASSETS.fetch(new Request(new URL(r.headers.get('location'), url.origin)));
+  return new Response(r.body, { status: r.status, headers: { 'content-type': f[1], 'cache-control': f[2], 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY' } });
+}
+
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url), origin = req.headers.get('Origin') || '';
@@ -2274,6 +2351,16 @@ export default {
     // Bảng tin hạ gục trực tiếp (thông tin công khai như bảng hạ gục trên web) — GET, không cần mã
     if (req.method === 'GET' && (url.pathname === '/v1/kills' || url.pathname === '/v1/kfraw')) {
       try { const [r, st] = await killsConsole(env, url.pathname === '/v1/kfraw'); return out(r, st, origin); } catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
+    }
+    // 8/12: KẾ TOÁN trên điện thoại — trang tĩnh /kt + lệnh /v1/kt (chỉ nhận từ chính trang Trạm)
+    if (req.method === 'GET' && (url.pathname === '/kt' || url.pathname.startsWith('/kt/'))) { const r = await ktFile(env, url); if (r) return r; }
+    if (req.method === 'POST' && (url.pathname === '/v1/kt' || url.pathname === '/v1/kt/pair')) {
+      if (origin !== url.origin) return out({ ok: false, code: 'bad_origin', message: 'Nguồn gửi không được phép.' }, 403, origin);
+      if (ipLimited(req.headers.get('CF-Connecting-IP') || 'x')) return out({ ok: false, code: 'rate', message: 'Gửi quá nhanh — thử lại sau 1 phút.' }, 429, origin);
+      if (Number(req.headers.get('Content-Length') || 0) > 4096) return out({ ok: false, message: 'Dữ liệu quá lớn.' }, 413, origin);
+      let kb = null; try { kb = await req.json(); } catch (e) {} if (!kb || typeof kb !== 'object' || Array.isArray(kb)) return out({ ok: false, message: 'Sai dữ liệu.' }, 400, origin);
+      try { const [r, st] = url.pathname === '/v1/kt/pair' ? await ktPairNew(env, kb, req.headers.get('CF-Connecting-IP')) : await ktApi(env, kb); return new Response(JSON.stringify(r), { status: st, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } }); }
+      catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
     }
     if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage|care|grow|sex|svc|notify|tp|tppt|pos|del|zones|info|me|snap|restore|psnap|pfix|guard|admin|pvp|entomb|danger|near|winheal|rfsnap|refund|autofreeze)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
     // 1) Chỉ nhận yêu cầu gửi từ trang vietnamultra.com (app chạy trên trang này)
