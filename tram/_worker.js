@@ -1474,10 +1474,10 @@ const RCON_HOST = '51.79.187.72', RCON_PORT = 2456;
 const rcCache = new Map(); // sid → { at, v }
 // 5/12 18:00: TẮT mọi lệnh RCON tự động (getplayerdata của /v1/guard 30 giây/người, /v1/me, /v1/pvp, trùng sinh) — nghi gây ping cao cho máy chủ.
 // Chỉ còn lệnh RCON chủ server tự bấm trong bảng MÁY CHỦ (owner = true).
-const RCON_AUTO_OFF = false; // 7/12: bật lại lệnh RCON tự động (nhanh hơn, hết chậm)
+const RCON_AUTO_OFF = true; // 7/12 23:30: chủ server yêu cầu NGƯNG TOÀN BỘ lệnh RCON → mọi thứ lấy qua Synstack / web
 async function rconQuery(env, op, arg, owner) {
   if (!env.RCON_PASS) throw new Error('no_pass');
-  if (RCON_AUTO_OFF && !owner) throw new Error('rcon_off');
+  if (RCON_AUTO_OFF) throw new Error('rcon_off'); // 7/12 23:30: tắt cả lệnh chủ server tự bấm
   const sock = connect({ hostname: RCON_HOST, port: RCON_PORT });
   const w = sock.writable.getWriter(), r = sock.readable.getReader(), te = new TextEncoder(), td = new TextDecoder();
   const pkt = (head, body) => { const b = te.encode(body || ''); const o = new Uint8Array(head.length + b.length + 1); o.set(head, 0); o.set(b, head.length); return o; };
@@ -1542,10 +1542,13 @@ let onMem = null, onBusy = null;
 async function onlineNow(env) {
   if (onMem && Date.now() - onMem.at < 8000) return onMem.v;
   if (!onBusy) onBusy = (async () => {
-    const t = await rconQuery(env, 0x40, '');
-    const n = new Set(t.match(/7656119\d{10}/g) || []).size;
+    // 7/12 23:30: đếm người online qua Synstack (/rcon/players của Synstack), không hỏi thẳng RCON
+    const r = await api(env, 'GET', '/rcon/players'), d = r.data || {}, L = d.players || d.data || d;
+    if (r.status >= 300 || !Array.isArray(L)) throw new Error('syn ' + r.status);
+    const n = L.length;
     let max = onMem ? onMem.v.max : null, maxAt = onMem ? onMem.maxAt : 0;
-    if (!max || Date.now() - maxAt > 600e3) { maxAt = Date.now(); try { const d = await rconQuery(env, 0x12, ''); const m = d.match(/max\s*players?\D{0,6}(\d{1,4})/i); if (m) { max = Number(m[1]); maxAt = Date.now(); } } catch (e) {} }
+    if (!max || Date.now() - maxAt > 600e3) { maxAt = Date.now(); try { const S = await api(env, 'GET', '/server/status'), sd = S.data && (S.data.data || S.data) || {}; const mx = Number(sd.max_players ?? sd.maxPlayers ?? sd.max_player_count ?? sd.slots); if (isFinite(mx) && mx > 0) { max = mx; maxAt = Date.now(); } } catch (e) {} }
+    if (false) { try { const d = await rconQuery(env, 0x12, ''); const m = d.match(/max\s*players?\D{0,6}(\d{1,4})/i); if (m) { max = Number(m[1]); maxAt = Date.now(); } } catch (e) {} }
     const v = { ok: true, n, max, at: Math.floor(Date.now() / 1000) };
     onMem = { at: Date.now(), v, maxAt };
     return v;
