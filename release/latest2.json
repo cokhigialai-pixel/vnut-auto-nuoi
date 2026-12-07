@@ -1,8 +1,8 @@
 {
-  "notes": "VNUT Auto Nuôi 7.9.223 · SỬA LỖI · Bấm TAB mở app không còn làm mất cửa sổ Chrome (hoặc trình duyệt khác) đang mở trang Viet Nam Ultra. · Cửa sổ trình duyệt đã bị ẩn mất ở bản trước sẽ tự hiện lại khi mở app.",
-  "sha256": "15f3e88360fe6b5335d28cab41b598ce7e613cefc4f69218b254f5a3c71f46d1",
-  "sig": "ZRjne8EFnv6fMvkp5L6RP5uX5O_lR6-aaK0lGo4oQH-JJm0ZF0f_8F1-ENIYwVPAgtAHExaIAyyOmp7nBii_BA",
-  "size": 7013499,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.223.zip",
-  "version": "7.9.223"
+  "notes": "VNUT Auto Nuôi 7.9.224 · MỚI · VOICE CHAT theo khoảng cách: nói chuyện với người chơi ở gần ngay trong app, không cần cài thêm gì. App tự đăng nhập bằng tên trong game. · · 3 cách nói: bấm bật/tắt, giữ phím để nói (mặc định phím V), hoặc micro luôn mở. Đổi được phím nói. · · Chỉnh âm lượng nghe và âm lượng nói (0–200%). · · Chống ồn micro và lọc ồn khi nghe (bật/tắt được). · Ô GIỌNG NÓI ở thanh bên trái: bấm vào để chỉnh âm lượng giọng Trợ lý AI và cài đặt VOICE CHAT trong cùng một bảng. · CẢI THIỆN · App mượt hơn rất nhiều: bấm đổi tab hiện ra gần như ngay lập tức, cuộn danh sách mượt, bớt giật khi đang chơi game. · Nền phía sau các tab đổi sang màu đặc, nhẹ máy hơn; bấm TAB mở app nhanh hơn. · Tab ĐỘT BIẾN: khung \"ĐÃ CHỌN 4/4\" chuyển xuống dưới nút SỬA BỘ / XOÁ, các ô đẩy sát lên trên cho gọn.",
+  "sha256": "31008591003c70946d28c15ce8981143f5c8510caafe953566be71176cb75864",
+  "sig": "F13N8NnkXMbdgNyAwD6IQ5leIKmqwOsXjJFBFHSRVQO5Ydq3x7QbmECOvs1vh2bPoWWxZzEw3Sk20f9nEyg6DA",
+  "size": 7029118,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.224.zip",
+  "version": "7.9.224"
 }
