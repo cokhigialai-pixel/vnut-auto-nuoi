@@ -2195,7 +2195,7 @@ async function ktPairNew(env, b, ip) {
 async function ktPairCmd(env, a) { // lệnh của app chủ (đã kiểm chữ ký khoá chủ)
   if (!env.KV) return [{ ok: false, message: 'Trạm chưa có KV.' }, 503];
   const op = String(a.op || 'list'); let L = await ktDevs(env);
-  const view = () => L.map((d) => ({ id: d.id, name: d.name, at: d.at, seen: d.seen || 0 }));
+  const view = () => L.map((d) => ({ id: d.id, name: d.name, at: d.at, seen: d.seen || 0, exp: d.exp || 0 }));
   if (op === 'add') {
     const code = String(a.code || '').replace(/\D/g, '');
     if (!/^\d{8}$/.test(code)) return [{ ok: false, message: 'Mã ghép gồm 8 chữ số (hiện trên điện thoại).' }, 400];
@@ -2221,6 +2221,7 @@ async function ktVerify(env, b) {
   let d = ktDevMem.L.find((x) => x.id === id);
   if (!d && Date.now() - ktDevMem.at > 3e3) { ktDevMem = { at: Date.now(), L: await ktDevs(env) }; d = ktDevMem.L.find((x) => x.id === id); } // vừa ghép xong ở máy Cloudflare khác
   if (!d) return 'not_paired';
+  if (d.exp && Date.now() > d.exp) return 'not_paired'; // đăng nhập Steam hết 30 ngày → đăng nhập lại
   let k = ktKeyMem.get(id);
   if (!k) { k = await crypto.subtle.importKey('jwk', { kty: 'EC', crv: 'P-256', x: d.x, y: d.y, ext: true }, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']); ktKeyMem.set(id, k); }
   const msg = new TextEncoder().encode('VNUTKT1|' + id + '|' + t + '|' + n + '|' + String(b.cmd || '') + '|' + JSON.stringify(b.a || {}));
@@ -2243,6 +2244,41 @@ async function ktApi(env, b) {
   const M = memCfg(env), pn = {}; MEM_DEF.forEach((p) => { pn[p.k] = p.name; }); M.pkgs.forEach((p) => { pn[p.k] = p.name; });
   const now = Math.floor(Date.now() / 1000), mem = (await memListGet(env)).filter((m) => !m.off).map((m) => ({ sid: m.sid, k: m.k, pkg: pn[m.k] || m.k, e: m.e, live: m.e > now }));
   return [{ ok: true, now: Date.now(), rows: h.rows || [], exp, ord, mem, pkgs: M.pkgs.map((p) => ({ k: p.k, name: p.name, vnd: p.vnd, days: p.days })) }, 200];
+}
+// 8/12: đăng nhập bằng Steam (OpenID 2.0 chính thức của Steam) — chỉ đúng Steam ID chủ server; giữ 30 ngày
+const KT_OWNER = '76561198878363504', KT_STEAM = 'https://steamcommunity.com/openid/login', KT_DAYS = 30;
+async function ktSteamStart(env, b, ip, origin) {
+  if (!env.KV) return [{ ok: false, message: 'Trạm chưa có KV.' }, 503];
+  if (!ktB64(b.x) || !ktB64(b.y)) return [{ ok: false, message: 'Khoá điện thoại không hợp lệ.' }, 400];
+  const w = throttle('ktst:' + String(ip || 'x').slice(0, 64), 5e3); if (w) return [{ ok: false, code: 'rate', message: 'Chờ ' + w + ' giây rồi thử lại.' }, 429];
+  try { await crypto.subtle.importKey('jwk', { kty: 'EC', crv: 'P-256', x: b.x, y: b.y, ext: true }, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']); } catch (e) { return [{ ok: false, message: 'Khoá điện thoại không hợp lệ.' }, 400]; }
+  const r = new Uint8Array(18); crypto.getRandomValues(r); let st = ''; for (const c of r) st += c.toString(16).padStart(2, '0');
+  await env.KV.put('kts:' + st, JSON.stringify({ x: b.x, y: b.y, ua: String(b.ua || '').replace(/[\x00-\x1f<>]/g, '').slice(0, 40), at: Date.now() }), { expirationTtl: 900 });
+  const ret = origin + '/kt/steam?st=' + st;
+  const q = new URLSearchParams({ 'openid.ns': 'http://specs.openid.net/auth/2.0', 'openid.mode': 'checkid_setup', 'openid.return_to': ret, 'openid.realm': origin + '/', 'openid.identity': 'http://specs.openid.net/auth/2.0/identifier_select', 'openid.claimed_id': 'http://specs.openid.net/auth/2.0/identifier_select' });
+  return [{ ok: true, url: KT_STEAM + '?' + q.toString() }, 200];
+}
+async function ktSteamBack(env, url) {
+  const back = (m) => Response.redirect(url.origin + '/kt/?' + (m ? 'err=' + encodeURIComponent(m) : 'ok=1'), 302);
+  const P = url.searchParams, st = String(P.get('st') || '');
+  if (!env.KV || !/^[0-9a-f]{36}$/.test(st)) return back('Phiên đăng nhập không hợp lệ — thử lại.');
+  if (P.get('openid.mode') !== 'id_res') return back('Đã huỷ đăng nhập Steam.');
+  const pend = await env.KV.get('kts:' + st, 'json'); if (!pend) return back('Phiên đăng nhập đã hết hạn (15 phút) — thử lại.');
+  try { await env.KV.delete('kts:' + st); } catch (e) {}
+  if (P.get('openid.op_endpoint') !== KT_STEAM || P.get('openid.return_to') !== url.origin + '/kt/steam?st=' + st) return back('Phản hồi đăng nhập không khớp — thử lại.');
+  const m = String(P.get('openid.claimed_id') || '').match(/^https:\/\/steamcommunity\.com\/openid\/id\/(7656119\d{10})$/);
+  if (!m || P.get('openid.identity') !== P.get('openid.claimed_id')) return back('Steam không trả về tài khoản hợp lệ.');
+  // hỏi lại Steam xem phản hồi này có đúng do Steam ký không
+  const chk = new URLSearchParams(); for (const [k, v] of P) if (k.startsWith('openid.')) chk.set(k, v); chk.set('openid.mode', 'check_authentication');
+  let txt = ''; try { const r = await fetch(KT_STEAM, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: chk.toString() }); txt = await r.text(); } catch (e) { return back('Không kết nối được Steam để xác minh — thử lại.'); }
+  if (!/(^|\n)is_valid\s*:\s*true(\n|$)/.test(txt)) return back('Steam không xác nhận lần đăng nhập này — thử lại.');
+  if (m[1] !== KT_OWNER) { try { await payLog(env, { k: 'kt_deny', sid: m[1] }); } catch (e) {} return back('Tài khoản Steam này không phải chủ server — không được xem kế toán.'); }
+  const id = ktId(pend.x); let L = (await ktDevs(env)).filter((d) => d.id !== id && !(d.exp && Date.now() > d.exp));
+  while (L.length >= KT_MAX) { const i = L.findIndex((d) => d.exp); if (i < 0) break; L.splice(i, 1); } // đầy → bỏ lần đăng nhập Steam cũ nhất
+  if (L.length >= KT_MAX) return back('Đã ghép đủ ' + KT_MAX + ' máy — xoá bớt trong app máy tính (KẾ TOÁN → Điện thoại).');
+  L.push({ id, x: pend.x, y: pend.y, name: 'Steam · ' + (pend.ua || 'Điện thoại'), at: Date.now(), exp: Date.now() + KT_DAYS * 86400e3, via: 'steam' });
+  await env.KV.put('ktdev', JSON.stringify(L)); ktKeyMem.clear(); ktDevMem = null;
+  return back('');
 }
 const KT_FILES = { '/kt': ['app.htm', 'text/html; charset=utf-8', 'no-cache'], '/kt/': ['app.htm', 'text/html; charset=utf-8', 'no-cache'], '/kt/manifest.webmanifest': ['manifest.webmanifest', 'application/manifest+json', 'no-cache'], '/kt/sw.js': ['sw.js', 'text/javascript; charset=utf-8', 'no-cache'], '/kt/i192.png': ['i192.png', 'image/png', 'public, max-age=86400'], '/kt/i512.png': ['i512.png', 'image/png', 'public, max-age=86400'] };
 async function ktFile(env, url) {
@@ -2353,13 +2389,14 @@ export default {
       try { const [r, st] = await killsConsole(env, url.pathname === '/v1/kfraw'); return out(r, st, origin); } catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
     }
     // 8/12: KẾ TOÁN trên điện thoại — trang tĩnh /kt + lệnh /v1/kt (chỉ nhận từ chính trang Trạm)
+    if (req.method === 'GET' && url.pathname === '/kt/steam') { try { return await ktSteamBack(env, url); } catch (e) { return Response.redirect(url.origin + '/kt/?err=' + encodeURIComponent('Lỗi trạm khi đăng nhập Steam.'), 302); } }
     if (req.method === 'GET' && (url.pathname === '/kt' || url.pathname.startsWith('/kt/'))) { const r = await ktFile(env, url); if (r) return r; }
-    if (req.method === 'POST' && (url.pathname === '/v1/kt' || url.pathname === '/v1/kt/pair')) {
+    if (req.method === 'POST' && (url.pathname === '/v1/kt' || url.pathname === '/v1/kt/pair' || url.pathname === '/v1/kt/steam')) {
       if (origin !== url.origin) return out({ ok: false, code: 'bad_origin', message: 'Nguồn gửi không được phép.' }, 403, origin);
       if (ipLimited(req.headers.get('CF-Connecting-IP') || 'x')) return out({ ok: false, code: 'rate', message: 'Gửi quá nhanh — thử lại sau 1 phút.' }, 429, origin);
       if (Number(req.headers.get('Content-Length') || 0) > 4096) return out({ ok: false, message: 'Dữ liệu quá lớn.' }, 413, origin);
       let kb = null; try { kb = await req.json(); } catch (e) {} if (!kb || typeof kb !== 'object' || Array.isArray(kb)) return out({ ok: false, message: 'Sai dữ liệu.' }, 400, origin);
-      try { const [r, st] = url.pathname === '/v1/kt/pair' ? await ktPairNew(env, kb, req.headers.get('CF-Connecting-IP')) : await ktApi(env, kb); return new Response(JSON.stringify(r), { status: st, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } }); }
+      try { const [r, st] = url.pathname === '/v1/kt/pair' ? await ktPairNew(env, kb, req.headers.get('CF-Connecting-IP')) : url.pathname === '/v1/kt/steam' ? await ktSteamStart(env, kb, req.headers.get('CF-Connecting-IP'), url.origin) : await ktApi(env, kb); return new Response(JSON.stringify(r), { status: st, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } }); }
       catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
     }
     if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage|care|grow|sex|svc|notify|tp|tppt|pos|del|zones|info|me|snap|restore|psnap|pfix|guard|admin|pvp|entomb|danger|near|winheal|rfsnap|refund|autofreeze)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
