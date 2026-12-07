@@ -1,8 +1,8 @@
 {
-  "notes": "VNUT Auto Nuôi 7.9.213 · MỚI · T-Rex đấu Triceratops xong (còn sống) → tự hồi +30% máu và thể lực, Trợ lý AI báo ngay trên màn hình game. · Áp dụng cho mọi người dùng app, 2 phút / lần. Người có Gói Cao Cấp vừa được hồi khi thắng thì T-Rex cộng thêm 10%. · SỬA LỖI · Popup \"ĐANG MỞ ỨNG DỤNG\" cứ hiện lại giữa lúc chơi (khi máy giật) → giờ chỉ hiện 1 lần lúc mở app. · Tên người chơi hiện \"[object Object]\" (do website đổi cách trả tên) → đã hiện lại đúng tên. · Hạ sát: không cần bấm 2–3 lần nữa — game chưa xác nhận thì app tự gửi lại; kết quả hiện ngay trong game. · Ô nhập câu hỏi của Trợ lý AI: góc vuông.",
-  "sha256": "c95d7d323f84330656b4f28690a8680d7ade75693982fe52ebe4d55ba7605914",
-  "sig": "0jpASDsTR94ZZej2mX79VBwSLYL61KduWxXhKfRLDQ7n6CgJUCQC8qk_VU_eg4kPhjNmfW6HZZeswxZMm8xkBg",
-  "size": 4248617,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.213.zip",
-  "version": "7.9.213"
+  "notes": "VNUT Auto Nuôi 7.9.214 · THAY ĐỔI · Gói Cao Cấp: bỏ ưu đãi \"Thắng combat hồi máu\". · T-Rex đấu Triceratops xong (còn sống) → luôn hồi +30% máu và thể lực cho mọi người dùng app (2 phút / lần).",
+  "sha256": "df35f83ad0d761366fb72f3c29ef1716e7461664943dd36b12a4f1696ce77691",
+  "sig": "ktq3FfO3QGnVhIDkRiZi9EVEwQAKOGF3HbG_3hdUUYxz2Ok_F9AQYEiehg1X3vwj4hvFjR8zqOGNZ1ovBVFXAA",
+  "size": 4248477,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.214.zip",
+  "version": "7.9.214"
 }
