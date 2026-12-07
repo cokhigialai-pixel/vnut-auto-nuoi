@@ -1,8 +1,8 @@
 {
-  "notes": "VNUT Auto Nuôi 7.9.219 · SỬA LỖI · Lấy khủng long ra khỏi kho: khung thông báo đổi ngay sang \"ĐÃ LẤY RA\" khi đã lấy xong, không còn đếm giờ chờ. · Cô Trợ lý AI không còn nhắc kiểm tra máu sau trận đánh khi bạn đã chết hoặc đã vào khủng long mới.",
-  "sha256": "8e679b29a31af19dc7d091b4787afe39094a72397184a99162fcd5bd03c5dcb5",
-  "sig": "rnyqkEJOKRFWYnq9v-vQDQ0Ui8DtK_5UBN-jD_TbRQAU4IodRUX3yJtd3H3LB7JyG9oSCOwV4jhxvqzoI4NzAQ",
-  "size": 7007310,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.219.zip",
-  "version": "7.9.219"
+  "notes": "VNUT Auto Nuôi 7.9.220 · MỚI · Lấy sai loài từ kho (đang chơi loài khác với con muốn lấy ra) → hiện thông báo \"LẤY SAI LOÀI\" và hướng dẫn vào game đúng loài trước, không phải chờ game từ chối. · SỬA LỖI · Nhắc cộng đột biến không còn báo sai khi lấy con lớn từ kho ra ngay sau khi spawn con non.",
+  "sha256": "65cb5ec791db66d6e028b6a96e6d269232edc68ceada7065af0395fea7abf7c3",
+  "sig": "ooLfd6saKbwscj3hkxvGDIKBn-_AkSPQ_VpzuWKNsFHzXRdzuykwDnirvZig29lU_cmkvIwPA5Elv3xm7-olBg",
+  "size": 7007634,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.220.zip",
+  "version": "7.9.220"
 }
