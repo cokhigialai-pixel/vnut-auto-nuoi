@@ -478,7 +478,7 @@ async function feed(env, pl, b) {
   if (!wantH && !wantT) return [{ ok: false, message: 'Không có gì để làm.' }, 400];
   const wait = throttle('feed:' + sid, 45e3);
   if (wait) return [{ ok: false, code: 'too_soon', retry_in: wait, message: 'Vừa làm đầy xong, thử lại sau ' + wait + ' giây.' }, 429];
-  const body = { steam_id: sid, reason: 'VNUT Auto Nuôi · tự ' + [wantH ? 'cho ăn' : '', wantT ? 'cho uống' : ''].filter(Boolean).join(', ') };
+  const body = { steam_id: sid, reason: 'Overlay Vietnam Ultra · tự ' + [wantH ? 'cho ăn' : '', wantT ? 'cho uống' : ''].filter(Boolean).join(', ') };
   if (wantH) body.hunger = 100;
   if (wantT) body.thirst = 100;
   const r = await api(env, 'POST', '/actions/dino.vitals', body);
@@ -520,7 +520,7 @@ async function paid0(env, sid, key, what, action, body, gap, fee) {
   fee = fee || GROW_FEE; gap = gap || 30e3;
   const S = await getSec(env);
   if (S.owners.includes(sid)) { // CHỦ SERVER: không chờ, không giới hạn lượt, không thu phí
-    const r1 = await api(env, 'POST', '/actions/' + action, Object.assign({ steam_id: sid, reason: 'VNUT Auto Nuôi · ' + what + ' (chủ server)' }, body));
+    const r1 = await api(env, 'POST', '/actions/' + action, Object.assign({ steam_id: sid, reason: 'Overlay Vietnam Ultra · ' + what + ' (chủ server)' }, body));
     if (r1.status >= 300) return [{ ok: false, message: errMsg(r1) }, 502];
     const res1 = await actionResult(env, r1.data && r1.data.id);
     if (res1.startsWith('fail')) return [{ ok: false, message: res1.slice(5) }, 502];
@@ -535,7 +535,7 @@ async function paid0(env, sid, key, what, action, body, gap, fee) {
     if (own60 ? (await usedToday(env, 'diet60', sid)) >= DIET_DAY : (await paidCount(env, sid)) >= PAID_DAY_MAX) return [{ ok: false, code: 'day_limit', message: own60 ? 'Làm đầy dinh dưỡng tối đa ' + DIET_DAY + ' lần mỗi ngày — mai thử lại.' : 'Hôm nay bạn đã dùng hết ' + PAID_DAY_MAX + ' lần miễn phí — mai thử lại.' }, 429];
     const wm = throttle(key + ':' + sid, gap);
     if (wm) return [{ ok: false, code: 'too_soon', retry_in: wm, message: 'Mỗi lệnh cách nhau 10 phút — thử lại sau ' + waitTxt(wm) + '.' }, 429];
-    const rm = await api(env, 'POST', '/actions/' + action, Object.assign({ steam_id: sid, reason: 'VNUT Auto Nuôi · ' + what + ' (gói Tự động nuôi · miễn phí)' }, body));
+    const rm = await api(env, 'POST', '/actions/' + action, Object.assign({ steam_id: sid, reason: 'Overlay Vietnam Ultra · ' + what + ' (gói Tự động nuôi · miễn phí)' }, body));
     if (rm.status >= 300) { last.delete(key + ':' + sid); return [{ ok: false, message: errMsg(rm) }, 502]; }
     const resm = await actionResult(env, rm.data && rm.data.id);
     if (resm.startsWith('fail')) { last.delete(key + ':' + sid); return [{ ok: false, message: resm.slice(5) }, 502]; }
@@ -550,7 +550,7 @@ async function paid0(env, sid, key, what, action, body, gap, fee) {
     if (used >= max) return [{ ok: false, code: 'day_limit', message: max ? 'Hôm nay bạn đã dùng hết ' + max + ' lượt — mai thử lại.' : 'Chủ server đang tắt tính năng này.' }, 429];
     const w0 = throttle(key + ':' + sid, gap);
     if (w0) return [{ ok: false, code: 'too_soon', retry_in: w0, message: 'Thử lại sau ' + w0 + ' giây.' }, 429];
-    const r0 = await api(env, 'POST', '/actions/' + action, Object.assign({ steam_id: sid, reason: 'VNUT Auto Nuôi · ' + what + ' (miễn phí)' }, body));
+    const r0 = await api(env, 'POST', '/actions/' + action, Object.assign({ steam_id: sid, reason: 'Overlay Vietnam Ultra · ' + what + ' (miễn phí)' }, body));
     if (r0.status >= 300) { last.delete(key + ':' + sid); return [{ ok: false, message: errMsg(r0) }, 502]; }
     const res0 = await actionResult(env, r0.data && r0.data.id);
     if (res0.startsWith('fail')) { last.delete(key + ':' + sid); return [{ ok: false, message: res0.slice(5) }, 502]; }
@@ -563,10 +563,10 @@ async function paid0(env, sid, key, what, action, body, gap, fee) {
   if ((await paidCount(env, sid)) >= PAID_DAY_MAX) return [{ ok: false, code: 'day_limit', message: 'Hôm nay bạn đã dùng đủ ' + PAID_DAY_MAX + ' lệnh trả phí — mai thử lại.' }, 429];
   const wait = throttle(key + ':' + sid, gap);
   if (wait) return [{ ok: false, code: 'too_soon', retry_in: wait, message: 'Thử lại sau ' + wait + ' giây.' }, 429];
-  const take = await api(env, 'POST', '/actions/economy.points_take', { steam_id: sid, amount: fee, reason: 'VNUT Auto Nuôi · ' + what });
+  const take = await api(env, 'POST', '/actions/economy.points_take', { steam_id: sid, amount: fee, reason: 'Overlay Vietnam Ultra · ' + what });
   if (take.status >= 300) { last.delete(key + ':' + sid); return [{ ok: false, code: 'pay_failed', message: 'Không trừ được ' + fee + ' Ultra: ' + errMsg(take) }, 402]; }
-  const refund = (why) => api(env, 'POST', '/actions/economy.points_give', { steam_id: sid, amount: fee, reason: 'VNUT Auto Nuôi · hoàn phí ' + what + ' (' + why + ')' });
-  const r = await api(env, 'POST', '/actions/' + action, Object.assign({ steam_id: sid, reason: 'VNUT Auto Nuôi · ' + what + ' (phí ' + fee + ' Ultra)' }, body));
+  const refund = (why) => api(env, 'POST', '/actions/economy.points_give', { steam_id: sid, amount: fee, reason: 'Overlay Vietnam Ultra · hoàn phí ' + what + ' (' + why + ')' });
+  const r = await api(env, 'POST', '/actions/' + action, Object.assign({ steam_id: sid, reason: 'Overlay Vietnam Ultra · ' + what + ' (phí ' + fee + ' Ultra)' }, body));
   if (r.status >= 300) { await refund('lệnh bị từ chối'); last.delete(key + ':' + sid); return [{ ok: false, refunded: true, message: errMsg(r) + ' (đã hoàn ' + fee + ' Ultra)' }, 502]; }
   const res = await actionResult(env, r.data && r.data.id);
   if (res.startsWith('fail')) { await refund('game từ chối'); last.delete(key + ':' + sid); return [{ ok: false, refunded: true, message: res.slice(5) + ' (đã hoàn ' + fee + ' Ultra)' }, 502]; }
@@ -657,7 +657,7 @@ const NOTE_KIND = {
   parked: [60e3, (v, sp) => '📦 Đã cất **' + sp + '** vào kho (' + v + '%).'],
   escape: [60e3, (v, sp) => '🛟 Thoát hiểm: bạn treo máy mà **' + sp + '** bị tấn công (máu ' + v + '%) → app đã cất vào kho cứu con.'],
   died: [60e3, (v, sp) => '💀 **' + sp + '** của bạn đã chết.'],
-  test: [30e3, () => '✅ Kết nối thành công — từ giờ VNUT Auto Nuôi sẽ báo về đây.'],
+  test: [30e3, () => '✅ Kết nối thành công — từ giờ Overlay Vietnam Ultra sẽ báo về đây.'],
 };
 async function dcOf(env, sid, hint) {
   const k = 'dcid:' + sid;
@@ -685,7 +685,7 @@ async function notify(env, pl, b) {
   const ch = await fetch('https://discord.com/api/v10/users/@me/channels', { method: 'POST', headers: H, body: JSON.stringify({ recipient_id: uid }) });
   const cj = await ch.json().catch(() => ({}));
   if (!cj.id) { last.delete('nt:' + kind + ':' + sid); return [{ ok: false, code: 'dm_fail', message: 'Bot không nhắn riêng được (bạn cần ở trong server Discord Viet Nam Ultra và mở tin nhắn riêng).' }, 502]; }
-  const m = await fetch('https://discord.com/api/v10/channels/' + cj.id + '/messages', { method: 'POST', headers: H, body: JSON.stringify({ content: K[1](v, sp) + '\n-# VNUT Auto Nuôi · ' + new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 16), allowed_mentions: { parse: [] } }) });
+  const m = await fetch('https://discord.com/api/v10/channels/' + cj.id + '/messages', { method: 'POST', headers: H, body: JSON.stringify({ content: K[1](v, sp) + '\n-# Overlay Vietnam Ultra · ' + new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 16), allowed_mentions: { parse: [] } }) });
   if (m.status >= 300) { last.delete('nt:' + kind + ':' + sid); return [{ ok: false, code: 'dm_fail', message: 'Bot không nhắn riêng được (bạn cần mở tin nhắn riêng từ thành viên server).' }, 502]; }
   await useAdd(env, 'note', sid);
   return [{ ok: true }, 200];
@@ -705,8 +705,8 @@ async function care(env, pl, b) {
   const wait = throttle(what + ':' + sid, what === 'heal' ? 60e3 : 30e3);
   if (wait) return [{ ok: false, code: 'too_soon', retry_in: wait, message: 'Thử lại sau ' + wait + ' giây.' }, 429];
   const r = what === 'heal'
-    ? await api(env, 'POST', '/actions/dino.heal', { steam_id: sid, reason: 'VNUT Auto Nuôi · chữa lành' })
-    : await api(env, 'POST', '/actions/dino.vitals', { steam_id: sid, stamina: 100, reason: 'VNUT Auto Nuôi · hồi thể lực' });
+    ? await api(env, 'POST', '/actions/dino.heal', { steam_id: sid, reason: 'Overlay Vietnam Ultra · chữa lành' })
+    : await api(env, 'POST', '/actions/dino.vitals', { steam_id: sid, stamina: 100, reason: 'Overlay Vietnam Ultra · hồi thể lực' });
   if (r.status >= 300) { last.delete(what + ':' + sid); return [{ ok: false, message: errMsg(r) }, 502]; }
   return [{ ok: true, state: r.data && r.data.state, action: r.data && r.data.id }, 200];
 }
@@ -739,10 +739,10 @@ async function mutLive(env, pl, b) {
       }
     } catch (e) {}
   }
-  let r = await api(env, 'POST', '/actions/dino.mutations', { steam_id: sid, own: sent, parent, elder, reason: 'VNUT Auto Nuôi · cộng đột biến' });
+  let r = await api(env, 'POST', '/actions/dino.mutations', { steam_id: sid, own: sent, parent, elder, reason: 'Overlay Vietnam Ultra · cộng đột biến' });
   if (mode === 'full' && r.status >= 400 && own.some((x) => x === '')) { // máy chủ không nhận '' → gửi lại, ô trống để null (giữ nguyên)
     sent = own.map((x) => (x === '' ? null : x)); mode = 'full-null'; final = null;
-    r = await api(env, 'POST', '/actions/dino.mutations', { steam_id: sid, own: sent, parent, elder, reason: 'VNUT Auto Nuôi · cộng đột biến' });
+    r = await api(env, 'POST', '/actions/dino.mutations', { steam_id: sid, own: sent, parent, elder, reason: 'Overlay Vietnam Ultra · cộng đột biến' });
   }
   if (r.status >= 300) { last.delete('mutl:' + sid); return [{ ok: false, v: 3, message: errMsg(r) }, 502]; }
   const id = r.data && (r.data.id || (r.data.data && r.data.data.id));
@@ -805,7 +805,7 @@ async function entSet(env, sid, n) {
   const tried = [];
   for (const i of order) {
     const [act, f] = ENT_TRY[i];
-    const r = await api(env, 'POST', '/actions/' + act, Object.assign({ steam_id: sid, reason: 'VNUT Auto Nuôi · trùng sinh' }, f(n)));
+    const r = await api(env, 'POST', '/actions/' + act, Object.assign({ steam_id: sid, reason: 'Overlay Vietnam Ultra · trùng sinh' }, f(n)));
     tried.push(act + ':' + r.status);
     if (r.status < 300) {
       const ok = await actWait(env, r);
@@ -837,11 +837,11 @@ async function entomb(env, pl, b) {
   const fit = (a, n) => { const x = (Array.isArray(a) ? a : []).slice(0, n).map(nm); while (x.length < n) x.push(''); return x; };
   const okName = (x) => !x || /^[A-Za-z][A-Za-z '\-]{1,39}$/.test(x);
   const mut = async (body, why) => {
-    let r = await api(env, 'POST', '/actions/dino.mutations', Object.assign({ steam_id: sid, reason: 'VNUT Auto Nuôi · trùng sinh · ' + why }, body));
+    let r = await api(env, 'POST', '/actions/dino.mutations', Object.assign({ steam_id: sid, reason: 'Overlay Vietnam Ultra · trùng sinh · ' + why }, body));
     if (r.status >= 400) { // máy chủ không nhận '' ở ô cha mẹ / trùng sinh → ô trống gửi null (giữ nguyên); ô chính cần xoá thì vẫn phải ''
       const nz = (a) => (Array.isArray(a) ? a.map((x) => x || null) : a), b2 = Object.assign({}, body);
       if (b2.parent) b2.parent = nz(b2.parent); if (b2.elder) b2.elder = nz(b2.elder);
-      if (JSON.stringify(b2) !== JSON.stringify(body)) r = await api(env, 'POST', '/actions/dino.mutations', Object.assign({ steam_id: sid, reason: 'VNUT Auto Nuôi · trùng sinh · ' + why }, b2));
+      if (JSON.stringify(b2) !== JSON.stringify(body)) r = await api(env, 'POST', '/actions/dino.mutations', Object.assign({ steam_id: sid, reason: 'Overlay Vietnam Ultra · trùng sinh · ' + why }, b2));
     }
     if (r.status >= 300) return { ok: false, message: errMsg(r) };
     if ((await actWait(env, r)) === false) return { ok: false, message: 'Game từ chối.' };
@@ -894,7 +894,7 @@ async function entomb(env, pl, b) {
   }
   if (op === 'finish') {
     const s = await entSet(env, sid, rec.e + 1);
-    const r3 = await api(env, 'POST', '/actions/dino.growth', { steam_id: sid, growth: ENT_GROW, reason: 'VNUT Auto Nuôi · trùng sinh (về ' + ENT_GROW + '%)' });
+    const r3 = await api(env, 'POST', '/actions/dino.growth', { steam_id: sid, growth: ENT_GROW, reason: 'Overlay Vietnam Ultra · trùng sinh (về ' + ENT_GROW + '%)' });
     const grown = r3.status < 300 ? await actWait(env, r3) : false;
     await entRec(env, sid, null);
     return [{ ok: true, op, from: rec.e, to: rec.e + 1, entomb_set: s.ok, act: s.ok ? s.act : null, growth: grown === false ? null : ENT_GROW, lost: rec.eld0.slice(4).filter(Boolean) }, 200];
@@ -936,7 +936,7 @@ async function delDino(env, pl, b) {
   if (g.status >= 300) return [{ ok: false, message: errMsg(g) }, 502];
   const row = ((g.data && g.data.data) || []).find((x) => x && String(x.dino_id) === id);
   if (!row) return [{ ok: false, code: 'not_found', message: 'Không thấy con này trong Kho của bạn.' }, 404];
-  const r = await api(env, 'POST', '/actions/garage.remove', { dino_id: id, reason: 'VNUT Auto Nuôi · người chơi tự xoá khỏi Kho' });
+  const r = await api(env, 'POST', '/actions/garage.remove', { dino_id: id, reason: 'Overlay Vietnam Ultra · người chơi tự xoá khỏi Kho' });
   if (r.status === 401 || r.status === 403) return [{ ok: false, code: 'no_scope', message: 'Khoá API của Trạm chưa có quyền xoá khủng long (garage:act).' }, 403];
   if (r.status >= 300) return [{ ok: false, message: errMsg(r) }, 502];
   return [{ ok: true, dino_id: id, state: (r.data && r.data.state) || 'queued' }, 200];
@@ -1028,7 +1028,7 @@ async function restore(env, pl) {
   // % trưởng thành: chỉ kéo LÊN lại đúng mức đã lưu (không bao giờ cao hơn lúc cất kho)
   if (isFinite(s.growth) && s.growth >= 5 && isFinite(gr) && gr < s.growth - 1) {
     const g = Math.min(100, Math.max(5, Math.round(s.growth)));
-    const a = await api(env, 'POST', '/actions/dino.growth', { steam_id: sid, growth: g, reason: 'VNUT Auto Nuôi · phục hồi % sau khi lấy khỏi Kho' });
+    const a = await api(env, 'POST', '/actions/dino.growth', { steam_id: sid, growth: g, reason: 'Overlay Vietnam Ultra · phục hồi % sau khi lấy khỏi Kho' });
     fixed.growth = a.status < 300 ? { from: Math.round(gr * 10) / 10, to: g } : { error: errMsg(a) };
   }
   // đột biến: con đang chơi thiếu đột biến đã lưu (hoặc không đọc được) → cài lại đúng bộ đã lưu
@@ -1038,7 +1038,7 @@ async function restore(env, pl) {
     const lost = have ? want.filter((x) => !have.includes(x.toLowerCase())) : want;
     if (lost.length) {
       const pad = (a, n) => { a = (a || []).slice(0, n); while (a.length < n) a.push(null); return a.map((x) => x || null); };
-      const body = { steam_id: sid, own: pad(s.muts.own, 4), reason: 'VNUT Auto Nuôi · phục hồi đột biến sau khi lấy khỏi Kho' };
+      const body = { steam_id: sid, own: pad(s.muts.own, 4), reason: 'Overlay Vietnam Ultra · phục hồi đột biến sau khi lấy khỏi Kho' };
       if (s.muts.full) { body.parent = pad(s.muts.parent, 4); body.elder = pad(s.muts.elder, 8); } // chỉ gửi nhóm đã biết, không xoá nhầm đột biến cha mẹ / tổ tiên
       const a = await api(env, 'POST', '/actions/dino.mutations', body);
       fixed.muts = a.status < 300 ? { lost } : { lost, error: errMsg(a) };
@@ -1104,7 +1104,7 @@ async function pfix(env, pl) {
   }
   await drop();
   if (!Object.keys(changes).length) return [{ ok: true, code: 'done', species: s.species, dino_id: id, fixed }, 200];
-  const a = await api(env, 'POST', '/actions/garage.edit', { dino_id: id, changes, reason: 'VNUT Auto Nuôi · phục hồi sau khi cất vào Kho' });
+  const a = await api(env, 'POST', '/actions/garage.edit', { dino_id: id, changes, reason: 'Overlay Vietnam Ultra · phục hồi sau khi cất vào Kho' });
   if (a.status >= 300) { fixed.error = errMsg(a); }
   else { const res = await actionResult(env, a.data && a.data.id); if (res.startsWith('fail')) fixed.error = res.slice(5); }
   await paidAdd(env, sid, { k: 'pfix', w: 'phục hồi sau khi cất Kho: ' + s.species, f: 0, r: JSON.stringify(fixed).slice(0, 180) });
@@ -1160,7 +1160,7 @@ async function guard(env, pl) {
         if (lost.length) { const own = lv.muts.own.slice(0, 4); while (own.length < 4) own.push(null); changes.mutations = own.map((x) => x || null); fixed.muts = { lost }; }
       }
       if (Object.keys(changes).length) {
-        const a = await api(env, 'POST', '/actions/garage.edit', { dino_id: id, changes, reason: 'VNUT Auto Nuôi · phục hồi sau khi cất vào Kho' });
+        const a = await api(env, 'POST', '/actions/garage.edit', { dino_id: id, changes, reason: 'Overlay Vietnam Ultra · phục hồi sau khi cất vào Kho' });
         if (a.status >= 300) fixed.error = errMsg(a);
         await paidAdd(env, sid, { k: 'gpark', w: 'canh Kho · cất: ' + r.species, f: 0, r: JSON.stringify(fixed).slice(0, 180) });
       }
@@ -1176,7 +1176,7 @@ async function guard(env, pl) {
     if (!died) {
       if (isFinite(p.growth) && p.growth >= 5 && isFinite(L.growth) && L.growth < p.growth - 1) {
         const g = Math.min(100, Math.max(5, Math.round(p.growth)));
-        const a = await api(env, 'POST', '/actions/dino.growth', { steam_id: sid, growth: g, reason: 'VNUT Auto Nuôi · phục hồi % sau khi lấy khỏi Kho' });
+        const a = await api(env, 'POST', '/actions/dino.growth', { steam_id: sid, growth: g, reason: 'Overlay Vietnam Ultra · phục hồi % sau khi lấy khỏi Kho' });
         fixed.growth = a.status < 300 ? { from: Math.round(L.growth * 10) / 10, to: g } : { error: errMsg(a) };
       }
       const want = p.muts && p.muts.own.filter(Boolean);
@@ -1185,7 +1185,7 @@ async function guard(env, pl) {
         const lost = have ? want.filter((x) => !have.includes(x.toLowerCase())) : want;
         if (lost.length) {
           const pad = (a, n) => { a = (a || []).slice(0, n); while (a.length < n) a.push(null); return a.map((x) => x || null); };
-          const body = { steam_id: sid, own: pad(p.muts.own, 4), reason: 'VNUT Auto Nuôi · phục hồi đột biến sau khi lấy khỏi Kho' };
+          const body = { steam_id: sid, own: pad(p.muts.own, 4), reason: 'Overlay Vietnam Ultra · phục hồi đột biến sau khi lấy khỏi Kho' };
           if (p.muts.full) { body.parent = pad(p.muts.parent, 4); body.elder = pad(p.muts.elder, 8); }
           const a = await api(env, 'POST', '/actions/dino.mutations', body);
           fixed.muts = a.status < 300 ? { lost } : { lost, error: errMsg(a) };
@@ -1259,7 +1259,7 @@ async function mut(env, pl, b) {
     own[i] = n; low[i] = n.toLowerCase(); added.push(n);
   }
   if (!added.length) return [{ ok: true, added: [], dino_id: row.dino_id, message: 'Không còn ô trống hoặc đã có đủ.' }, 200];
-  const r = await api(env, 'POST', '/actions/garage.edit', { dino_id: String(row.dino_id), changes: { mutations: own.map((x) => x || null) }, reason: 'VNUT Auto Nuôi · tự cộng đột biến' });
+  const r = await api(env, 'POST', '/actions/garage.edit', { dino_id: String(row.dino_id), changes: { mutations: own.map((x) => x || null) }, reason: 'Overlay Vietnam Ultra · tự cộng đột biến' });
   if (r.status >= 300) { last.delete('mut:' + sid); return [{ ok: false, message: errMsg(r) }, 502]; }
   return [{ ok: true, added, dino_id: row.dino_id, state: r.data && r.data.state }, 200];
 }
@@ -2359,7 +2359,7 @@ async function rexHeal(env, b) {
   if (hp >= 99.5 && sta >= 99.5) { last.delete('rx:' + sid); return [{ ok: true, code: 'full' }, 200]; }
   // 7/12: vừa được gói 999 hồi khi thắng (trong 5 phút) → T-Rex chỉ cộng thêm 10% (tổng 20% + 10% = 30%), không thì 30%
   const winAt = env.KV ? Number(await env.KV.get('cd:wh:' + sid)) || 0 : 0, add = Date.now() - winAt < 300e3 ? 10 : RX_ADD;
-  const body = { steam_id: sid, health: Math.min(100, Math.round(hp + add)), stamina: Math.min(100, Math.round(sta + add)), reason: 'VNUT Auto Nuôi · T-Rex đánh Triceratops xong hồi +' + add + '%' };
+  const body = { steam_id: sid, health: Math.min(100, Math.round(hp + add)), stamina: Math.min(100, Math.round(sta + add)), reason: 'Overlay Vietnam Ultra · T-Rex đánh Triceratops xong hồi +' + add + '%' };
   const r = await api(env, 'POST', '/actions/dino.vitals', body);
   if (r.status >= 300) { last.delete('rx:' + sid); return [{ ok: false, message: errMsg(r) }, 502]; }
   await kvMark(env, 'rx:' + sid, 300e3); // giữ 5 phút để gói 999 biết T-Rex vừa được hồi
@@ -2478,7 +2478,7 @@ async function winHeal(env, pl, b) {
   // 7/12: T-Rex vừa được hồi vì đấu Triceratops (trong 5 phút) → tổng 2 lần hồi tối đa 30%
   const rxa = env.KV ? Number(await env.KV.get('rxa:' + sid)) || 0 : 0, wadd = rxa ? Math.max(0, Math.min(WH_ADD, 30 - rxa)) : WH_ADD;
   if (wadd <= 0) { await kvMark(env, 'wh:' + sid, 300e3); return [{ ok: true, code: 'rex_done', message: 'T-Rex vừa được hồi khi đấu Triceratops.' }, 200]; }
-  const body = { steam_id: sid, health: Math.min(100, Math.round(hp + wadd)), stamina: Math.min(100, Math.round(sta + wadd)), reason: 'VNUT Auto Nuôi · thắng combat +' + wadd + '% (Gói Cao Cấp)' };
+  const body = { steam_id: sid, health: Math.min(100, Math.round(hp + wadd)), stamina: Math.min(100, Math.round(sta + wadd)), reason: 'Overlay Vietnam Ultra · thắng combat +' + wadd + '% (Gói Cao Cấp)' };
   const r = await api(env, 'POST', '/actions/dino.vitals', body);
   if (r.status >= 300) { last.delete('wh:' + sid); return [{ ok: false, message: errMsg(r) }, 502]; }
   await kvMark(env, 'wh:' + sid, 300e3); await useAdd(env, 'winheal', sid); // giữ 5 phút để T-Rex biết vừa được gói 999 hồi
@@ -2535,7 +2535,7 @@ async function refund(env, pl) {
   if (rows && rows.some((x) => x && spKeyT(x.species) === spKeyT(s.species) && Math.abs(pctOf(x.growth_percent) - s.growth) < 1.5)) { await rfPut(env, sid, null, true); return [{ ok: true, code: 'in_vault', message: 'Con cũ đang nằm trong Kho — không khôi phục.' }, 200]; }
   const fixed = {};
   const g = Math.min(100, Math.max(5, Math.round(s.growth)));
-  const a = await api(env, 'POST', '/actions/dino.growth', { steam_id: sid, growth: g, reason: 'VNUT Auto Nuôi · khôi phục khủng long khi chết (Gói Cao Cấp)' });
+  const a = await api(env, 'POST', '/actions/dino.growth', { steam_id: sid, growth: g, reason: 'Overlay Vietnam Ultra · khôi phục khủng long khi chết (Gói Cao Cấp)' });
   if (a.status >= 300) { last.delete('rf:' + sid); return [{ ok: false, message: errMsg(a) }, 502]; }
   fixed.growth = { from: Math.round(L.growth * 10) / 10, to: g };
   const want = s.muts && s.muts.own.filter(Boolean);
@@ -2544,7 +2544,7 @@ async function refund(env, pl) {
     const lost = have ? want.filter((x) => !have.includes(x.toLowerCase())) : want;
     if (lost.length) {
       const pad = (x, n) => { x = (x || []).slice(0, n); while (x.length < n) x.push(null); return x.map((y) => y || null); };
-      const body = { steam_id: sid, own: pad(s.muts.own, 4), reason: 'VNUT Auto Nuôi · khôi phục đột biến khi chết (Gói Cao Cấp)' };
+      const body = { steam_id: sid, own: pad(s.muts.own, 4), reason: 'Overlay Vietnam Ultra · khôi phục đột biến khi chết (Gói Cao Cấp)' };
       if (s.muts.full) { body.parent = pad(s.muts.parent, 4); body.elder = pad(s.muts.elder, 8); }
       const m = await api(env, 'POST', '/actions/dino.mutations', body);
       fixed.muts = m.status < 300 ? { lost } : { lost, error: errMsg(m) };
@@ -2567,7 +2567,7 @@ async function autoFreeze(env, pl) {
   const L = await liveDino(env, sid);
   if (!L || !isFinite(L.growth)) { last.delete('af:' + sid); return [{ ok: true, code: 'no_dino' }, 200]; }
   if (L.growth < AF_PCT - 0.5) { last.delete('af:' + sid); return [{ ok: true, code: 'not_yet', growth: L.growth }, 200]; }
-  const r = await api(env, 'POST', '/actions/dino.growth_freeze', { steam_id: sid, freeze: true, reason: 'VNUT Auto Nuôi · tự khoá tăng trưởng ở ' + AF_PCT + '% (Gói Cao Cấp)' });
+  const r = await api(env, 'POST', '/actions/dino.growth_freeze', { steam_id: sid, freeze: true, reason: 'Overlay Vietnam Ultra · tự khoá tăng trưởng ở ' + AF_PCT + '% (Gói Cao Cấp)' });
   if (r.status >= 300) { last.delete('af:' + sid); return [{ ok: false, message: errMsg(r) }, 502]; }
   const res = await actionResult(env, r.data && r.data.id);
   if (res.startsWith('fail')) { last.delete('af:' + sid); return [{ ok: false, message: res.slice(5) }, 502]; }
@@ -2611,9 +2611,9 @@ async function annTick(env) { // đăng các thông báo hẹn giờ (mỗi cái
 const AI_MODEL = '@cf/google/gemma-4-26b-a4b-it', AI_MODEL2 = '@cf/meta/llama-3.1-8b-instruct-fp8-fast';
 const AI_COST = { [AI_MODEL]: [9091, 27273], [AI_MODEL2]: [4119, 34868] }; // Neuron / 1 triệu token (vào, ra)
 const AI_USER_DAY = 20, AI_SRV_NEURON = 8500, AI_MAXQ = 400;
-const AI_KB = `Bạn là "Trợ lý VNUT", trợ lý của app VNUT Auto Nuôi cho server The Isle Evrima "Viet Nam Ultra" (website vietnamultra.com).
+const AI_KB = `Bạn là "Trợ lý VNUT", trợ lý của app Overlay Vietnam Ultra cho server The Isle Evrima "Viet Nam Ultra" (website vietnamultra.com).
 Luôn trả lời bằng tiếng Việt, xưng "mình", gọi người chơi là "bạn". Ngắn gọn (tối đa khoảng 120 chữ), dùng gạch đầu dòng khi liệt kê.
-Chỉ trả lời về The Isle Evrima, server Viet Nam Ultra và app VNUT Auto Nuôi. Câu hỏi ngoài lề: lịch sự từ chối và gợi ý hỏi về game/app.
+Chỉ trả lời về The Isle Evrima, server Viet Nam Ultra và app Overlay Vietnam Ultra. Câu hỏi ngoài lề: lịch sự từ chối và gợi ý hỏi về game/app.
 Không biết chắc thì nói không chắc và gợi ý hỏi admin trên Discord Viet Nam Ultra. Không bịa luật, giá, tỉ lệ.
 Bạn KHÔNG làm được việc gì trong game, ví ULTRA hay tài khoản — chỉ hướng dẫn. Không bao giờ hỏi mật khẩu, mã kích hoạt, số tài khoản.
 
@@ -2765,7 +2765,7 @@ async function dsBuy(env, it, k) {
   if (!res || !res.ok) return fail((res && res.message) || 'Chưa tạo được đơn — thử lại sau.');
   const code = res.order;
   try { const o = await env.KV.get('ord:' + code, 'json'); if (o) { o.dapp = appId; o.dtok = tok; o.dts = Date.now(); o.via = 'discord'; await env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 7 * 86400 }); } } catch (e) {}
-  const extra = au ? 'Tài khoản game: `' + sid + '` — mở app **VNUT Auto Nuôi** bằng tài khoản Steam này là tự nhận quyền (vài phút).' : /^u\d+$/.test(k) ? 'ULTRA cộng vào ví của Steam `' + sid + '`.' : 'Quyền lợi gắn vào Discord của bạn + Steam `' + sid + '`.';
+  const extra = au ? 'Tài khoản game: `' + sid + '` — mở app **Overlay Vietnam Ultra** bằng tài khoản Steam này là tự nhận quyền (vài phút).' : /^u\d+$/.test(k) ? 'ULTRA cộng vào ví của Steam `' + sid + '`.' : 'Quyền lợi gắn vào Discord của bạn + Steam `' + sid + '`.';
   await dsEdit(appId, tok, dsPayMsg(res, title, code, extra));
 }
 function dsDoneText(o, code) {
@@ -2773,7 +2773,7 @@ function dsDoneText(o, code) {
   if (o.st !== 'paid') return '⏳ Đơn `' + code + '` chưa nhận được tiền. Chuyển khoản xong chờ vài giây rồi bấm kiểm tra lại.';
   if (o.kind === 'ultra') return o.given ? '✅ Đã nhận ' + dsVnd(o.vnd) + ' — **+' + o.pts + ' ULTRA** đã vào ví. Cảm ơn bạn đã ủng hộ server!' : '✅ Đã nhận ' + dsVnd(o.vnd) + ' — **+' + o.pts + ' ULTRA** sẽ vào ví trong ít phút.';
   if (o.kind === 'mem') return o.err ? '✅ Đã nhận tiền — đang gắn quyền lợi, nếu sau 10 phút chưa có hãy báo admin ở Room Hỗ Trợ (mã đơn `' + code + '`).' : '✅ Đã nhận tiền — **' + (o.pname || 'gói') + '** đã kích hoạt. Cảm ơn bạn đã ủng hộ server!';
-  return '✅ Đã nhận tiền — **Tự Động Nuôi** đã kích hoạt cho Steam `' + o.sid + '`. Mở app VNUT Auto Nuôi là dùng được (app tự nhận trong vài phút).';
+  return '✅ Đã nhận tiền — **Tự Động Nuôi** đã kích hoạt cho Steam `' + o.sid + '`. Mở app Overlay Vietnam Ultra là dùng được (app tự nhận trong vài phút).';
 }
 async function dsNotify(env, o, code) {
   try { if (!o || !o.dtok || !o.dapp || Date.now() - (o.dts || 0) > 14 * 60e3) return; await dsEdit(o.dapp, o.dtok, { content: dsDoneText(o, code), embeds: [], components: [] }); } catch (e) {}
