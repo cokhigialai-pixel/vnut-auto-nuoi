@@ -1679,7 +1679,7 @@ async function payNew(env, b) {
   // 5/12: bỏ chờ 8 giây giữa 2 lần tạo đơn (chủ server yêu cầu) — vẫn còn giới hạn 90 yêu cầu/phút mỗi IP
   const rnd = new Uint32Array(1); crypto.getRandomValues(rnd);
   const code = 'VNUT' + String(10000000 + (rnd[0] % 90000000));
-  const name = String(b.name || '').replace(/[\x00-\x1f<>]/g, '').slice(0, 32);
+  const name = nmStr(b.name).replace(/[\x00-\x1f<>]/g, '').slice(0, 32);
   const ord = { code, sid, name, days: pk.days, vnd: pk.vnd, test: !!pk.test, curE, at: Date.now(), st: 'pending', paid: 0 };
   await env.KV.put('ord:' + code, JSON.stringify(ord), { expirationTtl: 7 * 86400 });
   return await payAlt(env, [{ ok: true, order: code, vnd: pk.vnd, days: pk.days, test: !!pk.test, bank: C.bank, acc: C.acc, holder: C.name, des: code, qr: payQr(C, pk.vnd, code), ttl: 7 * 86400 }, 200], code);
@@ -1704,7 +1704,7 @@ async function payTrial(env, b, ip) {
   const wait = throttle('trial:' + sid, 8e3);
   if (wait) return [{ ok: false, code: 'too_soon', retry_in: wait, message: 'Thử lại sau ' + wait + ' giây.' }, 429];
   const e = Math.floor((Date.now() + TRIAL_MS) / 1000);
-  const name = String(b.name || '').replace(/[\x00-\x1f<>]/g, '').slice(0, 32);
+  const name = nmStr(b.name).replace(/[\x00-\x1f<>]/g, '').slice(0, 32);
   let lic; try { lic = await shopIssue(env, sid, name, e, 'trial'); } catch (x) { return [{ ok: false, message: String(x && x.message || x) }, 503]; }
   await env.KV.put('trial:' + sid, JSON.stringify({ at: Date.now(), e, ip: ipk.slice(8) }));
   await env.KV.put(ipk, sid, { expirationTtl: 30 * 86400 });
@@ -1915,7 +1915,7 @@ async function qstFinal(env, now) { // chốt tuần trước (chạy 1 lần): 
 async function questApi(env, w, b) {
   if (!env.KV) return [{ ok: false, message: 'Trạm chưa có KV.' }, 503];
   const sid = String(b.sid || ''); if (!/^7656119\d{10}$/.test(sid)) return [{ ok: false, message: 'Chưa đăng nhập Steam trên trang.' }, 400];
-  const now = Date.now(), day = qstDay(now), S = qstStats(b), name = String(b.name || '');
+  const now = Date.now(), day = qstDay(now), S = qstStats(b), name = nmStr(b.name);
   const P = await qstLoad(env, sid); let dirty = qstRoll7(P, day);
   const okS = !!(b.st && isFinite(Number(b.st.kills)) && isFinite(Number(b.st.lives)) && Number(b.st.lives) > 0); // web trả thống kê đầy đủ chưa
   if (okS && P.b && !(P.b.lives > 0)) { P.b = null; P.wb = null; } // mốc cũ lấy lúc web lỗi (toàn số 0) → lấy lại
@@ -2102,7 +2102,7 @@ async function memNew(env, b) {
     if (!M.C.ready || !env.SQM_KEY || !(await ultraOn(env))) return [{ ok: false, code: 'off', message: 'Nạp ULTRA đang tạm đóng.' }, 503]; // 6/12: Synstack từ chối API cộng điểm (403) → đóng nạp cho tới khi bật ULTRA_ON=1
     const S0 = await getSec(env); if (S0.ban.includes(sid)) return [{ ok: false, code: 'banned', message: 'Steam ID này đã bị chủ server khoá.' }, 403];
     const rn = new Uint32Array(1); crypto.getRandomValues(rn);
-    const code = 'VNUT' + String(10000000 + (rn[0] % 90000000)), name = String(b.name || '').replace(/[\x00-\x1f<>]/g, '').slice(0, 32);
+    const code = 'VNUT' + String(10000000 + (rn[0] % 90000000)), name = nmStr(b.name).replace(/[\x00-\x1f<>]/g, '').slice(0, 32);
     await env.KV.put('ord:' + code, JSON.stringify({ kind: 'ultra', code, sid, name, k: up.k, pname: up.name, pts: up.pts, vnd: up.vnd, at: Date.now(), st: 'pending', paid: 0 }), { expirationTtl: 7 * 86400 });
     const des = 'TIENSINHHOAT2027 ' + code.slice(4);
     return await payAlt(env, [{ ok: true, order: code, vnd: up.vnd, pts: up.pts, pkg: up.k, pname: up.name, bank: M.C.bank, acc: M.C.acc, holder: M.C.name, des, qr: payQr(M.C, up.vnd, des), ttl: 7 * 86400 }, 200], code);
@@ -2119,7 +2119,7 @@ async function memNew(env, b) {
   if (!mem.ok) return [{ ok: false, code: 'bot', message: 'Trạm chưa kết nối được bot Discord (lỗi ' + mem.st + ') — báo chủ server.' }, 503];
   const rnd = new Uint32Array(1); crypto.getRandomValues(rnd);
   const code = 'VNUT' + String(10000000 + (rnd[0] % 90000000));
-  const name = String(b.name || '').replace(/[\x00-\x1f<>]/g, '').slice(0, 32);
+  const name = nmStr(b.name).replace(/[\x00-\x1f<>]/g, '').slice(0, 32);
   const ord = { kind: 'mem', code, sid, uid, name, k: pk.k, pname: pk.name, rid: pk.role, days: pk.days, vnd: pk.vnd, at: Date.now(), st: 'pending', paid: 0 };
   await env.KV.put('ord:' + code, JSON.stringify(ord), { expirationTtl: 7 * 86400 });
   const des = 'TIENSINHHOAT2027 ' + code.slice(4);
@@ -2163,6 +2163,7 @@ export default {
     const url = new URL(req.url), origin = req.headers.get('Origin') || '';
     if (req.method === 'OPTIONS') return new Response(null, { status: ALLOW_ORIGINS.includes(origin) ? 204 : 403, headers: cors(origin) });
     if (url.pathname === '/v1/ping') return out({ ok: true, v: V, ready: !!env.SQM_KEY }, 200, origin);
+    if (Date.now() - fixNmAt > 10 * 60e3) { try { ctx.waitUntil(fixBadNames(env).catch(() => {})); } catch (e) {} } // 7/12: sửa tên [object Object]
     if (Date.now() >= ANN.at && !annDone) { try { ctx.waitUntil(annTick(env).catch(() => {})); } catch (e) {} } // 7/12: thông báo hẹn giờ
     if (req.method === 'GET' && url.pathname === '/v1/ann') { let r = {}; try { r = await annTick(env); } catch (e) { r = { err: String(e && e.message || e).slice(0, 80) }; } return out(Object.assign({ ok: true, id: ANN.id, at: new Date(ANN.at).toISOString() }, r), 200, origin); }
     // Thanh toán tự động: SePay gọi thẳng (không có Origin, xác thực bằng khoá API trong header)
@@ -2197,6 +2198,12 @@ export default {
       let ab = {}; try { ab = await req.json(); } catch (e) { return out({ ok: false, message: 'Sai dữ liệu.' }, 400, origin); }
       if (!ab || typeof ab !== 'object' || Array.isArray(ab)) return out({ ok: false, message: 'Sai dữ liệu.' }, 400, origin);
       try { const [r, st] = url.pathname.endsWith('/ask') ? await aiAsk(env, ab, aip) : url.pathname.endsWith('/tts') ? await aiTts(env, ab) : await aiInfo(env, ab); return out(r, st, origin); } catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
+    }
+    if (req.method === 'POST' && url.pathname === '/v1/rexheal') { // 7/12: T-Rex đánh xong hồi máu (mọi người dùng app)
+      if (!ALLOW_ORIGINS.includes(origin)) return out({ ok: false, code: 'bad_origin', message: 'Nguồn gửi không được phép.' }, 403, origin);
+      if (ipLimited(req.headers.get('CF-Connecting-IP') || 'x')) return out({ ok: false, code: 'rate', message: 'Gửi quá nhanh — thử lại sau 1 phút.' }, 429, origin);
+      let rb = {}; try { rb = await req.json(); } catch (e) { return out({ ok: false, message: 'Sai dữ liệu.' }, 400, origin); }
+      try { const [r, st] = await rexHeal(env, rb); return out(r, st, origin); } catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
     }
     if (req.method === 'GET' && url.pathname === '/v1/mem/check') { try { const [r, st] = await memCheck(env); return out(r, st, origin); } catch (e) { return out({ ok: false, message: String(e && e.message || e) }, 500, origin); } }
     if (req.method === 'POST' && /^\/v1\/mem\/(new|info)$/.test(url.pathname)) {
@@ -2277,6 +2284,65 @@ export default {
 
 
 
+// 7/12: website đổi persona thành {name, avatar_url} → app cũ gửi tên dạng đối tượng → lấy đúng chuỗi tên
+function nmStr(v) { if (v && typeof v === 'object') v = v.name || v.persona_name || v.display_name || ''; v = String(v || ''); return v === '[object Object]' ? '' : v; }
+// 7/12: sửa tên "[object Object]" đã ghi vào đơn / sổ thanh toán (app 7.9.211 gửi sai tên) → lấy tên thật từ Synstack theo mã Steam.
+// Chạy lại tối đa 1 lần / 10 phút trên mỗi máy Cloudflare cho tới khi không còn đơn nào sai tên.
+const BADNM = (v) => (v && typeof v === 'object') || String(v) === '[object Object]';
+let fixNmAt = 0;
+async function nameOfSid(env, sid, cache) {
+  if (cache.has(sid)) return cache.get(sid);
+  let n = '';
+  try { const r = await api(env, 'GET', '/players/' + sid); const d = r.status < 300 && r.data ? (r.data.data || r.data) : null; const p = d && (d.player || d);
+    n = p ? String(p.name || p.persona_name || p.steam_name || p.display_name || p.player_name || '') : ''; } catch (e) {}
+  n = n.replace(/[\x00-\x1f<>]/g, '').slice(0, 32); cache.set(sid, n); return n;
+}
+async function fixBadNames(env) {
+  if (!env.KV || !env.SQM_KEY || Date.now() - fixNmAt < 10 * 60e3) return; fixNmAt = Date.now();
+  if ((await env.KV.get('fixnm_done')) === '2') return;
+  const cache = new Map(); let left = 0;
+  let cur; for (let n = 0; n < 5; n++) {
+    const L = await env.KV.list({ prefix: 'ord:', cursor: cur });
+    for (const k of L.keys) { const o = await env.KV.get(k.name, 'json'); if (!o || !('name' in o) || !BADNM(o.name) || !o.sid) continue;
+      const nm = await nameOfSid(env, String(o.sid), cache); if (!nm) { left++; continue; } o.name = nm; await env.KV.put(k.name, JSON.stringify(o), { expirationTtl: 30 * 86400 }); }
+    if (L.list_complete) break; cur = L.cursor;
+  }
+  for (const key of ['paylog', 'payhist', 'memlist']) {
+    const L = await env.KV.get(key, 'json'); if (!Array.isArray(L)) continue; let ch = false;
+    for (const r of L) { if (r && 'name' in r && BADNM(r.name) && r.sid && String(r.name) !== '') { const nm = await nameOfSid(env, String(r.sid), cache); if (nm) { r.name = nm; ch = true; } else left++; } }
+    if (ch) await env.KV.put(key, JSON.stringify(L));
+  }
+  const tries = (Number(await env.KV.get('fixnm_try')) || 0) + 1; await env.KV.put('fixnm_try', String(tries), { expirationTtl: 3 * 86400 });
+  if (!left || tries >= 6) await env.KV.put('fixnm_done', '2', { expirationTtl: 3 * 86400 }); // không lấy được tên sau 6 lần → thôi, đỡ tốn lượt đọc KV
+}
+
+// ===== 7/12: T-REX ĐÁNH XONG VỚI TRICERATOPS → HỒI MÁU — mọi người dùng app (không cần gói). Đánh nhau xong (app thấy hết trao đổi đòn,
+// còn sống) → +30% máu + 30% thể lực. Chỉ Tyrannosaurus (Trạm tự đọc loài + mức máu từ Synstack, không tin app). 1 lần / 2 phút.
+const RX_GAP = 120e3, RX_ADD = 30;
+async function rexHeal(env, b) {
+  const sid = String(b && b.sid || '');
+  if (!/^7656119\d{10}$/.test(sid)) return [{ ok: false, message: 'Sai mã Steam.' }, 400];
+  const w = await kvWait(env, 'rx:' + sid, RX_GAP) || throttle('rx:' + sid, RX_GAP);
+  if (w) return [{ ok: false, code: 'too_soon', retry_in: w }, 429];
+  const raw = await dinoRaw(env, sid).catch(() => null);
+  let sp = String((raw && (raw.species || raw.asset_species || raw.species_class || raw.class || raw.dino_class)) || '');
+  if (!sp) { const L = await liveDino(env, sid).catch(() => null); sp = String(L && L.species || ''); }
+  if (!/tyranno|t-?rex/i.test(sp)) { last.delete('rx:' + sid); return [{ ok: true, code: 'not_rex', species: sp }, 200]; }
+  // chỉ khi T-Rex vừa đánh với TRICERATOPS: Trạm xem vị trí cả server (dùng chung bản lưu 15 giây của Cảnh báo nguy hiểm) — có Triceratops trong 120 m mới hồi
+  let PL; try { PL = await dgList(env); } catch (e) { last.delete('rx:' + sid); return [{ ok: false, code: 'syn', message: 'Không đọc được vị trí.' }, 502]; }
+  const me = PL.find((q) => q.sid === sid);
+  if (!PL.some((q) => q.sp)) { last.delete('rx:' + sid); return [{ ok: true, code: 'no_species_info' }, 200]; }
+  if (!me || !PL.some((q) => q.sid !== sid && /tricera/i.test(q.sp) && Math.hypot(q.x - me.x, q.y - me.y) <= 120)) { last.delete('rx:' + sid); return [{ ok: true, code: 'no_trice' }, 200]; }
+  let hp = whPct(raw, 'health'), sta = whPct(raw, 'stamina');
+  if (hp == null || sta == null) { last.delete('rx:' + sid); return [{ ok: false, code: 'no_dino', message: 'Không đọc được máu / thể lực.' }, 502]; }
+  if (hp >= 99.5 && sta >= 99.5) { last.delete('rx:' + sid); return [{ ok: true, code: 'full' }, 200]; }
+  const body = { steam_id: sid, health: Math.min(100, Math.round(hp + RX_ADD)), stamina: Math.min(100, Math.round(sta + RX_ADD)), reason: 'VNUT Auto Nuôi · T-Rex đánh Triceratops xong hồi +' + RX_ADD + '%' };
+  const r = await api(env, 'POST', '/actions/dino.vitals', body);
+  if (r.status >= 300) { last.delete('rx:' + sid); return [{ ok: false, message: errMsg(r) }, 502]; }
+  await kvMark(env, 'rx:' + sid, RX_GAP);
+  return [{ ok: true, code: 'done', hp: body.health, sta: body.stamina, from: { hp: Math.round(hp), sta: Math.round(sta) } }, 200];
+}
+
 // ===== 7/12: CẢNH BÁO NGUY HIỂM — có khủng long khác trong 500 m (chỉ người có gói Tự động nuôi).
 // Chỉ trả "có / không" — KHÔNG trả toạ độ, tên, loài của ai. Vị trí cả server lấy từ Synstack /map/positions,
 // giữ lại 15 giây (Synstack bị hỏi tối đa ~4 lần/phút mỗi máy Cloudflare). Mỗi người hỏi tối đa 1 lần / 20 giây.
@@ -2298,7 +2364,8 @@ async function dgList(env) {
       const sid = String(x.steam_id || x.steamId || x.sid || x.player_id || (x.player && (x.player.steam_id || x.player.sid)) || '');
       const p = findPos(x);
       const grp = x.group_id || x.groupId || x.pack_id || x.party_id || (x.group && (x.group.id || x.group)) || '';
-      if (/^7656119\d{10}$/.test(sid) && p) L.push({ sid, x: p.x, y: p.y, g: typeof grp === 'object' ? '' : String(grp) });
+      const spc = x.species || x.dino_species || x.dino_class || x.class || x.character || (x.dino && (x.dino.species || x.dino.class)) || '';
+      if (/^7656119\d{10}$/.test(sid) && p) L.push({ sid, x: p.x, y: p.y, g: typeof grp === 'object' ? '' : String(grp), sp: typeof spc === 'string' ? spc : '' });
     }
     // đơn vị: toạ độ Unreal (cm) thì rất lớn → đổi ra mét; nhỏ (đã là mét) thì giữ
     const big = L.some((q) => Math.abs(q.x) > 30000 || Math.abs(q.y) > 30000), k = big ? 0.01 : 1;
@@ -2542,7 +2609,7 @@ async function aiAsk(env, b, ip) {
   if (!spHit.length && /ăn cỏ|thức ăn|món ăn/.test(ql) && !spCur) spHit.push('_herb');
   spHit.slice(0, 2).forEach((k) => { extraKb += '\nTHỨC ĂN ' + (k === '_herb' ? 'chung cho loài ăn cỏ' : k) + ': ' + AI_SPF[k]; });
   if (/đột biến|mutation|đb\b/.test(ql)) extraKb += '\nDANH SÁCH ĐỘT BIẾN (tên · tác dụng · độ mạnh theo đời):\n' + AI_MUT;
-  const ctxLine = b.ctx && typeof b.ctx === 'object' ? 'Thông tin người hỏi (chỉ để tham khảo): tên ' + String(b.name || '').slice(0, 32) + '; khủng long đang chơi: ' + String(b.ctx.sp || 'chưa rõ').slice(0, 40) + (b.ctx.g != null ? ' ' + Math.round(Number(b.ctx.g) || 0) + '%' : '') + '; có gói Tự động nuôi: ' + (b.ctx.lic ? 'có' : 'không') + '.' : '';
+  const ctxLine = b.ctx && typeof b.ctx === 'object' ? 'Thông tin người hỏi (chỉ để tham khảo): tên ' + nmStr(b.name).slice(0, 32) + '; khủng long đang chơi: ' + String(b.ctx.sp || 'chưa rõ').slice(0, 40) + (b.ctx.g != null ? ' ' + Math.round(Number(b.ctx.g) || 0) + '%' : '') + '; có gói Tự động nuôi: ' + (b.ctx.lic ? 'có' : 'không') + '.' : '';
   const msgs = [{ role: 'system', content: AI_KB + (extraKb ? '\n\nKIẾN THỨC THÊM CHO CÂU NÀY:' + extraKb : '') + (env.AI_RULES ? '\n\nLUẬT SERVER:\n' + String(env.AI_RULES).slice(0, 3000) : '') + (ctxLine ? '\n\n' + ctxLine : '') }];
   (Array.isArray(b.h) ? b.h.slice(-4) : []).forEach((m) => { if (m && (m.r === 'u' || m.r === 'a')) msgs.push({ role: m.r === 'u' ? 'user' : 'assistant', content: String(m.t || '').slice(0, 500) }); });
   msgs.push({ role: 'user', content: q });
