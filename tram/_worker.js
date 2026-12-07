@@ -1359,7 +1359,7 @@ async function kfRefresh(env) {
   kfMem.raw = kfMem.raw.slice(-30); kfMem.tail = lines.slice(-300); kfMem.at = Date.now(); kfMem.err = ''; kfMem.lines = lines.length;
 }
 // 5/12 18:05: NGỪNG đọc console máy chủ qua panel (yêu cầu chủ server — nghi gây ping cao). Bảng hạ gục dùng dữ liệu web Synstack (app tự đọc).
-const KF_OFF = true;
+const KF_OFF = false; // 7/12: chủ server tìm ra nguyên nhân ping cao không phải do đọc máy chủ → bật lại
 async function kfFresh(env) {
   if (KF_OFF) return false;
   if (!env.PTERO_KEY) return false;
@@ -1474,7 +1474,7 @@ const RCON_HOST = '51.79.187.72', RCON_PORT = 2456;
 const rcCache = new Map(); // sid → { at, v }
 // 5/12 18:00: TẮT mọi lệnh RCON tự động (getplayerdata của /v1/guard 30 giây/người, /v1/me, /v1/pvp, trùng sinh) — nghi gây ping cao cho máy chủ.
 // Chỉ còn lệnh RCON chủ server tự bấm trong bảng MÁY CHỦ (owner = true).
-const RCON_AUTO_OFF = true;
+const RCON_AUTO_OFF = false; // 7/12: bật lại lệnh RCON tự động (nhanh hơn, hết chậm)
 async function rconQuery(env, op, arg, owner) {
   if (!env.RCON_PASS) throw new Error('no_pass');
   if (RCON_AUTO_OFF && !owner) throw new Error('rcon_off');
@@ -1510,7 +1510,7 @@ function rcFields(txt) {
 }
 // 5/12 18:05: dữ liệu sống của con đang chơi lấy từ Synstack (không hỏi thẳng máy chủ game nữa), giữ 30 giây
 // 6/12 16:45: THỬ NGHIỆM — Evrima lag dần khi có nhiều kết nối RCON mới → tắt mọi lệnh hỏi máy chủ qua Synstack /rcon/* (dữ liệu khủng long lấy từ /dino/ của web)
-const SYN_RCON_OFF = true;
+const SYN_RCON_OFF = false; // 7/12: bật lại hỏi máy chủ qua Synstack /rcon/*
 async function rconLive(env, sid) {
   if (SYN_RCON_OFF) return null;
   const c = rcCache.get(sid); if (c && Date.now() - c.at < 30e3) return c.v;
