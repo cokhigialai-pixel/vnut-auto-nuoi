@@ -1538,6 +1538,20 @@ async function rconLive(env, sid) {
 // ---------- Khoá combat PvP nhanh: ai đang đứng sát người chơi (RCON getplayerdata, tất cả người chơi, ~0,8 giây) ----------
 let pdAll = { at: 0, v: null, p: null };
 const pdHist = new Map(); // sid → [{ at, hp }] (3 lần gần nhất) để biết máu có tụt không
+let onMem = null, onBusy = null;
+async function onlineNow(env) {
+  if (onMem && Date.now() - onMem.at < 8000) return onMem.v;
+  if (!onBusy) onBusy = (async () => {
+    const t = await rconQuery(env, 0x40, '');
+    const n = new Set(t.match(/7656119\d{10}/g) || []).size;
+    let max = onMem ? onMem.v.max : null, maxAt = onMem ? onMem.maxAt : 0;
+    if (!max || Date.now() - maxAt > 600e3) { maxAt = Date.now(); try { const d = await rconQuery(env, 0x12, ''); const m = d.match(/max\s*players?\D{0,6}(\d{1,4})/i); if (m) { max = Number(m[1]); maxAt = Date.now(); } } catch (e) {} }
+    const v = { ok: true, n, max, at: Math.floor(Date.now() / 1000) };
+    onMem = { at: Date.now(), v, maxAt };
+    return v;
+  })().finally(() => { onBusy = null; });
+  return onBusy;
+}
 function rconAll(env) {
   if (pdAll.v && Date.now() - pdAll.at < 1200) return Promise.resolve(pdAll.v);
   if (pdAll.p) return pdAll.p;
@@ -2232,6 +2246,10 @@ export default {
       return new Response(r.body, { status: r.status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
     }
     // chẩn đoán (không trả dữ liệu người chơi): khoá Synstack của Trạm có đọc được RCON không
+    // 7/12: số người đang chơi đọc thẳng từ máy chủ (RCON playerlist), giữ 8 giây dùng chung cho mọi người — app hiện "ĐANG CHƠI" nhanh hơn web
+    if (req.method === 'GET' && url.pathname === '/v1/online') {
+      try { return out(await onlineNow(env), 200, origin); } catch (e) { return out({ ok: false, message: String(e && e.message || e).slice(0, 80) }, 200, origin); }
+    }
     if (req.method === 'GET' && url.pathname === '/v1/rconok') {
       if (env.RCON_PASS) { try { const t = await rconQuery(env, 0x40, ''); return out({ ok: true, direct: true, bytes: t.length, n: (t.match(/7656119\d{10}/g) || []).length }, 200, origin); } catch (e) { return out({ ok: false, direct: true, message: String(e && e.message || e).slice(0, 120) }, 200, origin); } }
       if (SYN_RCON_OFF) return out({ ok: false, off: true, message: 'Tạm tắt hỏi máy chủ qua RCON (thử nghiệm giảm lag).' }, 200, origin);
