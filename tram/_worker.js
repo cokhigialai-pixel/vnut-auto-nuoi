@@ -2336,11 +2336,14 @@ async function rexHeal(env, b) {
   let hp = whPct(raw, 'health'), sta = whPct(raw, 'stamina');
   if (hp == null || sta == null) { last.delete('rx:' + sid); return [{ ok: false, code: 'no_dino', message: 'Không đọc được máu / thể lực.' }, 502]; }
   if (hp >= 99.5 && sta >= 99.5) { last.delete('rx:' + sid); return [{ ok: true, code: 'full' }, 200]; }
-  const body = { steam_id: sid, health: Math.min(100, Math.round(hp + RX_ADD)), stamina: Math.min(100, Math.round(sta + RX_ADD)), reason: 'VNUT Auto Nuôi · T-Rex đánh Triceratops xong hồi +' + RX_ADD + '%' };
+  // 7/12: vừa được gói 999 hồi khi thắng (trong 5 phút) → T-Rex chỉ cộng thêm 10% (tổng 20% + 10% = 30%), không thì 30%
+  const winAt = env.KV ? Number(await env.KV.get('cd:wh:' + sid)) || 0 : 0, add = Date.now() - winAt < 300e3 ? 10 : RX_ADD;
+  const body = { steam_id: sid, health: Math.min(100, Math.round(hp + add)), stamina: Math.min(100, Math.round(sta + add)), reason: 'VNUT Auto Nuôi · T-Rex đánh Triceratops xong hồi +' + add + '%' };
   const r = await api(env, 'POST', '/actions/dino.vitals', body);
   if (r.status >= 300) { last.delete('rx:' + sid); return [{ ok: false, message: errMsg(r) }, 502]; }
-  await kvMark(env, 'rx:' + sid, RX_GAP);
-  return [{ ok: true, code: 'done', hp: body.health, sta: body.stamina, from: { hp: Math.round(hp), sta: Math.round(sta) } }, 200];
+  await kvMark(env, 'rx:' + sid, 300e3); // giữ 5 phút để gói 999 biết T-Rex vừa được hồi
+  if (env.KV) { try { await env.KV.put('rxa:' + sid, String(add), { expirationTtl: 300 }); } catch (e) {} }
+  return [{ ok: true, code: 'done', add, hp: body.health, sta: body.stamina, from: { hp: Math.round(hp), sta: Math.round(sta) } }, 200];
 }
 
 // ===== 7/12: CẢNH BÁO NGUY HIỂM — có khủng long khác trong 500 m (chỉ người có gói Tự động nuôi).
@@ -2437,10 +2440,13 @@ async function winHeal(env, pl, b) {
   let hp = whPct(raw, 'health'), sta = whPct(raw, 'stamina');
   if (hp == null) hp = cl(b.hp); if (sta == null) sta = cl(b.sta);
   if (hp == null || sta == null) { last.delete('wh:' + sid); return [{ ok: false, code: 'no_dino', message: 'Không đọc được máu / thể lực.' }, 502]; }
-  const body = { steam_id: sid, health: Math.min(100, Math.round(hp + WH_ADD)), stamina: Math.min(100, Math.round(sta + WH_ADD)), reason: 'VNUT Auto Nuôi · thắng combat +' + WH_ADD + '% (Gói Cao Cấp)' };
+  // 7/12: T-Rex vừa được hồi vì đấu Triceratops (trong 5 phút) → tổng 2 lần hồi tối đa 30%
+  const rxa = env.KV ? Number(await env.KV.get('rxa:' + sid)) || 0 : 0, wadd = rxa ? Math.max(0, Math.min(WH_ADD, 30 - rxa)) : WH_ADD;
+  if (wadd <= 0) { await kvMark(env, 'wh:' + sid, 300e3); return [{ ok: true, code: 'rex_done', message: 'T-Rex vừa được hồi khi đấu Triceratops.' }, 200]; }
+  const body = { steam_id: sid, health: Math.min(100, Math.round(hp + wadd)), stamina: Math.min(100, Math.round(sta + wadd)), reason: 'VNUT Auto Nuôi · thắng combat +' + wadd + '% (Gói Cao Cấp)' };
   const r = await api(env, 'POST', '/actions/dino.vitals', body);
   if (r.status >= 300) { last.delete('wh:' + sid); return [{ ok: false, message: errMsg(r) }, 502]; }
-  await kvMark(env, 'wh:' + sid, WH_GAP); await useAdd(env, 'winheal', sid);
+  await kvMark(env, 'wh:' + sid, 300e3); await useAdd(env, 'winheal', sid); // giữ 5 phút để T-Rex biết vừa được gói 999 hồi
   return [{ ok: true, hp: body.health, sta: body.stamina, left: Math.max(0, WH_DAY - (await usedToday(env, 'winheal', sid))) }, 200];
 }
 
