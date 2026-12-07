@@ -1,8 +1,8 @@
 {
-  "notes": "VNUT Auto Nuôi 7.9.222 · SỬA LỖI · Cô Trợ lý AI chỉ báo \"đã làm đầy\" dạ dày, cơn khát, dinh dưỡng hoặc thể lực khi chỉ số trong game thật sự đã đầy. Không còn báo đầy khi chỉ số chưa hồi xong.",
-  "sha256": "0d8c19f7dbf27af65e67fde6bac3fab75512b6bf3ce3ae90279addb730157ac8",
-  "sig": "usOvyv7RTKCm-MlYxNw81bAcibY6UbydrN3w8aYjRd-4SmGygf7GMjcAdv0DJBhMLX4eghEyaRzEA8r1hRYgBA",
-  "size": 7007938,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.222.zip",
-  "version": "7.9.222"
+  "notes": "VNUT Auto Nuôi 7.9.223 · SỬA LỖI · Bấm TAB mở app không còn làm mất cửa sổ Chrome (hoặc trình duyệt khác) đang mở trang Viet Nam Ultra. · Cửa sổ trình duyệt đã bị ẩn mất ở bản trước sẽ tự hiện lại khi mở app.",
+  "sha256": "15f3e88360fe6b5335d28cab41b598ce7e613cefc4f69218b254f5a3c71f46d1",
+  "sig": "ZRjne8EFnv6fMvkp5L6RP5uX5O_lR6-aaK0lGo4oQH-JJm0ZF0f_8F1-ENIYwVPAgtAHExaIAyyOmp7nBii_BA",
+  "size": 7013499,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.223.zip",
+  "version": "7.9.223"
 }
