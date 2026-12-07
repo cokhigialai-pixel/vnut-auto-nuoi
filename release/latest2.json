@@ -1,8 +1,8 @@
 {
-  "notes": "VNUT Auto Nuôi 7.9.214 · THAY ĐỔI · Gói Cao Cấp: bỏ ưu đãi \"Thắng combat hồi máu\". · T-Rex đấu Triceratops xong (còn sống) → luôn hồi +30% máu và thể lực cho mọi người dùng app (2 phút / lần).",
-  "sha256": "df35f83ad0d761366fb72f3c29ef1716e7461664943dd36b12a4f1696ce77691",
-  "sig": "ktq3FfO3QGnVhIDkRiZi9EVEwQAKOGF3HbG_3hdUUYxz2Ok_F9AQYEiehg1X3vwj4hvFjR8zqOGNZ1ovBVFXAA",
-  "size": 4248477,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.214.zip",
-  "version": "7.9.214"
+  "notes": "VNUT Auto Nuôi 7.9.215 · MỚI · Trợ lý AI có giọng nói: mỗi bong bóng nhắc nhở trong game được đọc bằng giọng nữ miền Bắc. · Ô \"GIỌNG NÓI AI\" ở cuối thanh menu bên trái: kéo để chỉnh to nhỏ, bấm biểu tượng loa để tắt / bật tiếng. · Áp dụng cho mọi giọng nói trong app (Trợ lý AI, lời chào khi mở app, các thông báo bằng giọng nói). · THAY ĐỔI · Bớt một số câu hỏi thăm lặp lại của Trợ lý AI.",
+  "sha256": "3a795b5b7f0e22856724bd520c09690ce02d1548fd86f1e0a16e7faf7c47186d",
+  "sig": "QfWigYoOsFbQJsqFzg5t4_Z7WvPpyUtTbYKBkVGdf7c9gtFS9ec6vpxQg8Xu6dfMFYpXglx6TRwmd7iJXegICA",
+  "size": 5296216,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.215.zip",
+  "version": "7.9.215"
 }
