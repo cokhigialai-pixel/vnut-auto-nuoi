@@ -1,8 +1,8 @@
 {
-  "notes": "VNUT Auto Nuôi 7.9.217 · MỚI · Cất kho, lấy ra, hạ sát: bấm xác nhận xong app tự ẩn về game, khung dưới đáy màn hình đếm giây trong lúc chờ game và báo ngay kết quả (xong sau bao nhiêu giây, hoặc lý do chưa được). · Cất kho có đếm ngược thời gian phải đứng yên ngay trên màn hình game. · THAY ĐỔI · Sau trận đánh: máu dưới 30% thì cô Trợ lý AI nhắc kiểm tra máu, còn lại thì khen bạn sống sót.",
-  "sha256": "bddc7eb96b945481c83e60f10cbd14e397c45a5446e8f0680ba41ea2b70f77ca",
-  "sig": "ayCQomWwR4u48WCvnvBOxyVXNtrbM1l3mmvCUuxkct5YYge2O0CZj8uwN_4IAPNQMWxvyGq0ZBlrUIb5DIY2Ag",
-  "size": 7007136,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.217.zip",
-  "version": "7.9.217"
+  "notes": "VNUT Auto Nuôi 7.9.218 · THAY ĐỔI · Âm lượng giọng nói mặc định 50% (ai đã tự chỉnh thì giữ nguyên). Muốn to / nhỏ hơn thì kéo thanh GIỌNG NÓI AI ở cuối cột trái. · SỬA LỖI · Khoá combat không còn bị mở sớm khi đang đánh nhau với người chơi thật. · Cô Trợ lý AI chỉ báo hết khoá combat khi đã hết khoá thật.",
+  "sha256": "9ffcc9f45dee1c7b3bfbba9fb86cdce755bebc35015701737ada4ce39c27b923",
+  "sig": "9HzccxhrZNUFIPJnhlIUV40T86ghrki7oZUu25iwcDjC4hmm3V1WNKGJWUIRubdP9QuUlRJC3gMpheUumlekDg",
+  "size": 7007040,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.218.zip",
+  "version": "7.9.218"
 }
