@@ -1,8 +1,8 @@
 {
-  "notes": "VNUT Auto Nuôi 7.9.216 · MỚI · App tự chạy ngầm khi bật máy: vào game nhấn TAB là mọi thứ có sẵn, không còn thông báo hay màn chờ lúc khởi động. · Cô Trợ lý AI báo kết quả Tự động nuôi bằng giọng nói (bơm no, làm đầy cơn khát, hồi máu, dinh dưỡng, thể lực, chữa xương, Set Prime, cộng đột biến). Mỗi việc chỉ báo 1 lần, chỉ khi thành công. · Cô Trợ lý AI nhắc cộng đột biến khi khủng long tới mốc 25% / 50% / 75% mà ô đột biến còn trống. · Áp skin xong có thông báo: chờ 20 – 30 giây là skin có trong game. · Tab Nhiệm vụ: cách làm và mẹo ghi ngay trong từng ô nhiệm vụ. · THAY ĐỔI · Bấm tab nào cũng hiện ngay, các tab được chuẩn bị sẵn từ trước. · Giọng nói trong app rõ hơn. · Tab Gói thành viên mở là có ngay và tự cập nhật mỗi phút. Nạp Ultra giao diện mới, % thưởng nổi bật hơn. · Thứ tự tab mới: Gói thành viên → Tự động nuôi → Thông tin khủng long → Nhiệm vụ. · Kho khủng long màu mới, cuộn chuột mượt hơn. · Tự động nuôi: các chức năng không chạy cùng lúc nữa, mỗi việc cách nhau khoảng 15 giây. · Popup hạ gục hiện nhanh hơn; người chơi hạ nhau không còn bị ghi nhầm là AI. · App tự cập nhật xong thì Tự động nuôi tự bật lại nếu trước đó đang bật. · Hộp xác nhận HẠ SÁT ghi rõ thời gian chờ game xác nhận. · SỬA LỖI · Khung Tự nuôi và các thông báo ẩn ngay khi khủng long chết, đang chọn khủng long hoặc chỉnh màu. · Khung Tự nuôi hiện đúng loài ngay khi vừa vào khủng long mới. · Hết tiếng kêu lạ khi chuyển từ tab Trò chơi sang tab khác; tab Ngoại hình có tiếng bấm. · Tab Thông tin khủng long hiện chỉ số nhanh hơn khi vừa vào game. · Phím TAB không còn bị \"kẹt\" sau khi tắt app.",
-  "sha256": "fe812e2fc25f9687b4f7612196b74c8b0a66252ddabfd6e4eeadf84d42eefec3",
-  "sig": "shl-KXPJeiK6gpGMEWaMabx1ENNap5TypnGSLA44GLWghFxDMAe10bozxaSXxZ8v4NB0h7JMEjaqnbJkZccIDg",
-  "size": 7006849,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.216.zip",
-  "version": "7.9.216"
+  "notes": "VNUT Auto Nuôi 7.9.217 · MỚI · Cất kho, lấy ra, hạ sát: bấm xác nhận xong app tự ẩn về game, khung dưới đáy màn hình đếm giây trong lúc chờ game và báo ngay kết quả (xong sau bao nhiêu giây, hoặc lý do chưa được). · Cất kho có đếm ngược thời gian phải đứng yên ngay trên màn hình game. · THAY ĐỔI · Sau trận đánh: máu dưới 30% thì cô Trợ lý AI nhắc kiểm tra máu, còn lại thì khen bạn sống sót.",
+  "sha256": "bddc7eb96b945481c83e60f10cbd14e397c45a5446e8f0680ba41ea2b70f77ca",
+  "sig": "ayCQomWwR4u48WCvnvBOxyVXNtrbM1l3mmvCUuxkct5YYge2O0CZj8uwN_4IAPNQMWxvyGq0ZBlrUIb5DIY2Ag",
+  "size": 7007136,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.217.zip",
+  "version": "7.9.217"
 }
