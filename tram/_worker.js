@@ -78,6 +78,7 @@ const SHOP_DEF = [
   { id: 's_rainbow', cat: 'skin', name: 'Skin CẦU VỒNG', price: 20, on: true, g: { kind: 'skin', skin_id: 'staff-c-u-v-ng', uses: 1 }, sp: 'Tyrannosaurus' },
   { id: 's_yakuza', cat: 'skin', name: 'Skin YAKUZA', price: 20, on: true, g: { kind: 'skin', skin_id: 'staff-yakuza', uses: 1 }, sp: 'Tyrannosaurus' },
 ];
+const SHOP_MUTS = ['Cellular Regeneration', 'Hydroregenerative', 'Nocturnal', 'Photosynthetic Tissue', 'Photosynthetic Regeneration', 'Gastronomic Regeneration', 'Osteosclerosis', 'Osteophagic', 'Epidermal Fibrosis', 'Traumatic Thrombosis', 'Hemomania', 'Accelerated Prey Drive', 'Hypermetabolic Inanition', 'Congenital Hypoalgesia', 'Truculency', 'Tactile Endurance', 'Cannibalistic', 'Efficient Digestion', 'Enhanced Digestion', 'Sustained Hydration', 'Heightened Ghrelin', 'Hematophagy', 'Xerocole Adaptation', 'Reabsorption', 'Reniculate Kidneys', 'Featherweight', 'Wader', 'Hydrodynamic', 'Increased Inspiratory Capacity', 'Multichambered Lungs', 'Reinforced Tendons', 'Enlarged Meniscus', 'Submerged Optical Retention', 'Augmented Tapetum', 'Hypervigilance', 'Infrasound Communication', 'Barometric Sensitivity'];
 const SHOP_DAY = 60; // mỗi người tối đa 60 lần mua / ngày
 const SHOP_GAP = 600e3; // 8/12: món chăm sóc / thức ăn — mỗi món mua cách nhau 10 phút (chống spam)
 const shopGapOn = (it) => it.cat === 'care' || it.cat === 'food';
@@ -101,7 +102,7 @@ function shopClean(it) {
     const sp = String(g.species || ''); if (!/^BP_[A-Za-z0-9_]{2,60}_C$/.test(sp)) return null;
     o.cat = 'dino'; o.g = { kind: 'dino', species: sp, growth_pct: Math.max(1, Math.min(100, Math.round(Number(g.growth_pct) || 100))) };
     if (g.prime) o.g.prime = true;
-    o.pick = 'sex';
+    o.pick = 'muts'; // 8/12: người mua tự chọn tối đa 4 đột biến; giới tính ngẫu nhiên; không trùng sinh
     return o;
   }
   if (g.kind === 'skin') {
@@ -156,7 +157,7 @@ async function shopApi(env, pl, b) {
   if (op === 'list') {
     const L = await shopCfg(env);
     const vis = L.filter((x) => x.on || own), cds = own ? [] : await Promise.all(vis.map((x) => shopGapOn(x) ? kvWait(env, 'shop:' + x.id + ':' + sid, SHOP_GAP) : 0));
-    const o = { ok: true, owner: own, gap: SHOP_GAP / 1000, items: vis.map((x, i) => ({ id: x.id, cat: x.cat, name: x.name, price: own ? 0 : x.price, real: x.price, on: x.on, pick: x.pick || '', sp: x.sp || '', img: x.img || '', growth: x.g && x.g.growth_pct || 0, uses: x.g && x.g.uses || 0, cd: cds[i] || 0 })), left: Math.max(0, SHOP_DAY - (await usedToday(env, 'shop', sid))), bal: await gBal(env, sid) };
+    const o = { ok: true, owner: own, gap: SHOP_GAP / 1000, items: vis.map((x, i) => ({ id: x.id, cat: x.cat, name: x.name, price: own ? 0 : x.price, real: x.price, on: x.on, pick: x.pick || '', sp: x.sp || (x.g && x.g.kind === 'dino' ? String(x.g.species).replace(/^BP_|_C$/g, '') : ''), img: x.img || '', growth: x.g && x.g.growth_pct || 0, uses: x.g && x.g.uses || 0, cd: cds[i] || 0 })), left: Math.max(0, SHOP_DAY - (await usedToday(env, 'shop', sid))), bal: await gBal(env, sid) };
     if (L.some((x) => x.on && x.pick === 'species')) o.species = (await shopSpecies(env)).map((x) => ({ id: x.id, name: x.name }));
     return [o, 200];
   }
@@ -189,7 +190,13 @@ async function shopApi(env, pl, b) {
     }
   } else {
     const g = Object.assign({}, it.g);
-    if (it.pick === 'sex') { const x = String(b.sex || '').toLowerCase(); if (x !== 'male' && x !== 'female') { last.delete('shop:' + sid); return [{ ok: false, message: 'Chọn giới tính.' }, 400]; } g.sex = x; label += ' · ' + (x === 'male' ? 'đực' : 'cái'); }
+    if (it.cat === 'dino') {
+      const M = Array.isArray(b.muts) ? b.muts.slice(0, 4) : [], seen = new Set(), own4 = [null, null, null, null];
+      for (let i = 0; i < M.length; i++) { const n = String(M[i] || '').trim(); if (!n) continue; if (!SHOP_MUTS.includes(n) || seen.has(n)) { last.delete('shop:' + sid); return [{ ok: false, message: 'Đột biến không hợp lệ: ' + n.slice(0, 40) }, 400]; } seen.add(n); own4[i] = n; }
+      g.sex = Math.random() < 0.5 ? 'male' : 'female'; delete g.entomb;
+      if (seen.size) g.mutations = own4;
+      label += ' · ' + (g.sex === 'male' ? 'đực' : 'cái') + (seen.size ? ' · ' + seen.size + ' đột biến' : '');
+    } else if (it.pick === 'sex') { const x = String(b.sex || '').toLowerCase(); if (x !== 'male' && x !== 'female') { last.delete('shop:' + sid); return [{ ok: false, message: 'Chọn giới tính.' }, 400]; } g.sex = x; label += ' · ' + (x === 'male' ? 'đực' : 'cái'); }
     body = { steam_id: sid, grants: [g] };
   }
   const fee = own ? 0 : it.price, oid = sid + ':' + it.id + ':' + Date.now() + ':' + Math.random().toString(36).slice(2, 8);
