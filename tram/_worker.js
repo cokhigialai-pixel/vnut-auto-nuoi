@@ -3158,7 +3158,7 @@ export default {
     // 7/12: số người đang chơi đọc thẳng từ máy chủ (RCON playerlist), giữ 8 giây dùng chung cho mọi người — app hiện "ĐANG CHƠI" nhanh hơn web
     if (req.method === 'GET' && url.pathname === '/v1/dgdbg') { try { return out(await dgDebug(env), 200, origin); } catch (e) { return out({ ok: false, message: String(e && e.message || e).slice(0, 120) }, 200, origin); } }
     if (req.method === 'GET' && url.pathname === '/v1/dcinfo') { // 9/12: số thành viên/online của Discord (cho trang chủ), giữ 10 phút
-      try { if (!globalThis.__dci || Date.now() - globalThis.__dci.at > 600e3) { const r = await fetch('https://discord.com/api/v10/invites/auMvsVyMjf?with_counts=true'); const j = await r.json(); if (j && j.approximate_member_count) globalThis.__dci = { at: Date.now(), v: { ok: true, m: j.approximate_member_count, o: j.approximate_presence_count || 0 } }; }
+      try { if (!globalThis.__dci || Date.now() - globalThis.__dci.at > 600e3) { const r = await fetch('https://discord.com/api/v10/invites/auMvsVyMjf?with_counts=true', { headers: Object.assign({ 'User-Agent': 'DiscordBot (https://vietnamultra.cloud, 1.0)' }, env.DISCORD_BOT_TOKEN ? { Authorization: 'Bot ' + env.DISCORD_BOT_TOKEN } : {}) }); const j = await r.json(); if (j && j.approximate_member_count) globalThis.__dci = { at: Date.now(), v: { ok: true, m: j.approximate_member_count, o: j.approximate_presence_count || 0 } }; }
         return out(globalThis.__dci ? globalThis.__dci.v : { ok: false }, 200, origin); } catch (e) { return out({ ok: false }, 200, origin); }
     }
     if (req.method === 'GET' && url.pathname === '/v1/online') {
