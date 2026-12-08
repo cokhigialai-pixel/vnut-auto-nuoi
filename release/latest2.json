@@ -1,8 +1,8 @@
 {
-  "notes": "Overlay Vietnam Ultra 7.9.226 · MỚI · Lần đầu cài app: hiện khung \"CÀI ĐẶT LẦN ĐẦU\" giữa màn hình với thanh tiến trình và thời gian đếm ngược; cài xong báo \"Cài đặt thành công\" và hướng dẫn nhấn TAB trong game để mở app.",
-  "sha256": "cbfec65013f77d4b4696dd005ecbd987ad864679af00aa1c1d8c393663447808",
-  "sig": "G9-N1LLoALqmw-Ako9dKAZAe0SuWz4fHDFDm0uB9sTatgW_Lye3W4UKpmHkhh0cTiq_7oPFPdLNg92GC8FNeDw",
-  "size": 7030573,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.226.zip",
-  "version": "7.9.226"
+  "notes": "Overlay Vietnam Ultra 7.9.227 · SỬA · Giảm tải máy chủ: app chỉ hỏi dữ liệu web mỗi 30 giây (trước đây 1,5–2 giây). Các chức năng tự động phản ứng chậm hơn tối đa khoảng 30 giây. · Tab Bản đồ: mở ra luôn hiện toàn đảo; cột bên phải cao bằng khung bản đồ, đổi màu nền.",
+  "sha256": "1921fea6ef7ed4007386d5720c0f7a516267e15bd01301a4e131ab34e956927e",
+  "sig": "jrBfSVefpnlgdff7csbZVt-ONlfnxqUmRjb-hG0eI5cRmIccM2sCqUkWY5wsSh2LUIpcVkEjZuwyr_WGba3rAA",
+  "size": 7094751,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.227.zip",
+  "version": "7.9.227"
 }
