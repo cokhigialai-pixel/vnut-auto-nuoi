@@ -79,6 +79,8 @@ const SHOP_DEF = [
   { id: 's_yakuza', cat: 'skin', name: 'Skin YAKUZA', price: 20, on: true, g: { kind: 'skin', skin_id: 'staff-yakuza', uses: 1 }, sp: 'Tyrannosaurus' },
 ];
 const SHOP_DAY = 60; // mỗi người tối đa 60 lần mua / ngày
+const SHOP_GAP = 600e3; // 8/12: món chăm sóc / thức ăn — mỗi món mua cách nhau 10 phút (chống spam)
+const shopGapOn = (it) => it.cat === 'care' || it.cat === 'food';
 let shopCfgMem = null, shopCfgAt = 0;
 function shopClean(it) {
   if (!it || typeof it !== 'object') return null;
@@ -144,7 +146,8 @@ async function shopApi(env, pl, b) {
   const sid = String(pl.s), op = String(b.op || 'list'), S = await getSec(env), own = S.owners.includes(sid);
   if (op === 'list') {
     const L = await shopCfg(env);
-    const o = { ok: true, owner: own, items: L.filter((x) => x.on || own).map((x) => ({ id: x.id, cat: x.cat, name: x.name, price: own ? 0 : x.price, real: x.price, on: x.on, pick: x.pick || '', sp: x.sp || '', img: x.img || '', growth: x.g && x.g.growth_pct || 0, uses: x.g && x.g.uses || 0 })), left: Math.max(0, SHOP_DAY - (await usedToday(env, 'shop', sid))), bal: await gBal(env, sid) };
+    const vis = L.filter((x) => x.on || own), cds = own ? [] : await Promise.all(vis.map((x) => shopGapOn(x) ? kvWait(env, 'shop:' + x.id + ':' + sid, SHOP_GAP) : 0));
+    const o = { ok: true, owner: own, gap: SHOP_GAP / 1000, items: vis.map((x, i) => ({ id: x.id, cat: x.cat, name: x.name, price: own ? 0 : x.price, real: x.price, on: x.on, pick: x.pick || '', sp: x.sp || '', img: x.img || '', growth: x.g && x.g.growth_pct || 0, uses: x.g && x.g.uses || 0, cd: cds[i] || 0 })), left: Math.max(0, SHOP_DAY - (await usedToday(env, 'shop', sid))), bal: await gBal(env, sid) };
     if (L.some((x) => x.on && x.pick === 'species')) o.species = (await shopSpecies(env)).map((x) => ({ id: x.id, name: x.name }));
     return [o, 200];
   }
@@ -164,6 +167,7 @@ async function shopApi(env, pl, b) {
   const it = (await shopCfg(env)).find((x) => x.id === String(b.id || ''));
   if (!it || (!it.on && !own)) return [{ ok: false, code: 'gone', message: 'Món này hiện không bán.' }, 404];
   if (!own && (await usedToday(env, 'shop', sid)) >= SHOP_DAY) return [{ ok: false, code: 'day_limit', message: 'Hôm nay bạn đã mua đủ ' + SHOP_DAY + ' lần — mai quay lại nhé.' }, 429];
+  if (!own && shopGapOn(it)) { const cw = await kvWait(env, 'shop:' + it.id + ':' + sid, SHOP_GAP); if (cw) return [{ ok: false, code: 'too_soon', retry_in: cw, message: 'Món này mỗi 10 phút mua được 1 lần — thử lại sau ' + waitTxt(cw) + '.' }, 429]; }
   const w = throttle('shop:' + sid, 4000);
   if (w) return [{ ok: false, code: 'too_soon', retry_in: w, message: 'Chờ ' + w + ' giây rồi mua tiếp.' }, 429];
   let body = null, label = it.name;
@@ -199,9 +203,9 @@ async function shopApi(env, pl, b) {
     res = await deliveryResult(env, r);
   }
   if (res.startsWith('fail')) { await refund('game từ chối'); await shopLog(env, { s: sid, i: it.id, n: label, f: fee, r: res }); return [{ ok: false, refunded: fee > 0, message: res.slice(5) + (fee ? ' (đã hoàn ' + fee + ' ULTRA)' : '') }, 502]; }
-  if (!own) await useAdd(env, 'shop', sid);
+  if (!own) { await useAdd(env, 'shop', sid); if (shopGapOn(it)) await kvMark(env, 'shop:' + it.id + ':' + sid, SHOP_GAP); }
   await shopLog(env, { s: sid, i: it.id, n: label, f: fee, r: res });
-  return [{ ok: true, fee, state: res, item: it.id, name: label, bal: await gBal(env, sid), message: res === 'waiting' ? 'Đã mua ' + label + ' — hàng sẽ giao khi bạn vào game với khủng long đang sống.' : 'Đã mua ' + label + '.' }, 200];
+  return [{ ok: true, fee, state: res, item: it.id, name: label, cd: !own && shopGapOn(it) ? SHOP_GAP / 1000 : 0, bal: await gBal(env, sid), message: res === 'waiting' ? 'Đã mua ' + label + ' — hàng sẽ giao khi bạn vào game với khủng long đang sống.' : 'Đã mua ' + label + '.' }, 200];
 }
 
 /* ================= LỚP BẢO MẬT ================= */
