@@ -2662,14 +2662,20 @@ async function dgList(env, maxAge) {
     for (const x of arr) {
       if (!x || typeof x !== 'object') continue;
       const sid = String(x.steam_id || x.steamId || x.sid || x.player_id || (x.player && (x.player.steam_id || x.player.sid)) || '');
-      const p = findPos(x);
+      const ux = Number(x.ue_x != null ? x.ue_x : x.world_x), uy = Number(x.ue_y != null ? x.ue_y : x.world_y);
+      const p = isFinite(ux) && isFinite(uy) && (x.ue_x != null || x.world_x != null) ? { x: ux, y: uy, ue: 1 } : findPos(x);
       const grp = x.group_id || x.groupId || x.pack_id || x.party_id || (x.group && (x.group.id || x.group)) || '';
       const spc = x.species || x.dino_species || x.dino_class || x.class || x.character || (x.dino && (x.dino.species || x.dino.class)) || '';
-      if (/^7656119\d{10}$/.test(sid) && p) L.push({ sid, x: p.x, y: p.y, g: typeof grp === 'object' ? '' : String(grp), sp: typeof spc === 'string' ? spc : '' });
+      if (/^7656119\d{10}$/.test(sid) && p) L.push({ sid, x: p.x, y: p.y, ue: p.ue, g: typeof grp === 'object' ? '' : String(grp), sp: typeof spc === 'string' ? spc : '' });
     }
-    // đơn vị: toạ độ Unreal (cm) thì rất lớn → đổi ra mét; nhỏ (đã là mét) thì giữ
-    const big = L.some((q) => Math.abs(q.x) > 30000 || Math.abs(q.y) > 30000), k = big ? 0.01 : 1;
-    for (const q of L) { q.x *= k; q.y *= k; }
+    // 8/12: đổi mọi kiểu toạ độ ra MÉT. ue_x/ue_y = cm trong game. Không có thì đoán: số rất lớn = cm; số ≤ 1100 = toạ độ ẢNH BẢN ĐỒ
+    // 1024 px (1 px ≈ 11,4 m — trước đây coi nhầm là mét nên 300 m thật chỉ còn ~29 m, báo sai "có người trong 50 m").
+    const raw = L.filter((q) => !q.ue), mx = raw.reduce((m, q) => Math.max(m, Math.abs(q.x), Math.abs(q.y)), 0);
+    for (const q of L) {
+      if (q.ue || mx > 30000) { q.x *= 0.01; q.y *= 0.01; }
+      else if (mx > 0 && mx <= 1100) { q.x = (q.x * 8 - 3738.266) / 0.0070144 / 100; q.y = (q.y * 8 - 4438.72) / 0.0070045 / 100; }
+      delete q.ue;
+    }
     dgPos = { at: Date.now(), L, busy: null };
     return L;
   })().finally(() => { dgPos.busy = null; });
