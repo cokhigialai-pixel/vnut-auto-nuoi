@@ -2540,6 +2540,190 @@ async function gCrash(env, pl, b) {
   return [{ ok: false, message: 'Lệnh sai.' }, 400];
 }
 
+  var TL_R = ['3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A', '2'], TL_S = ['♠', '♣', '♦', '♥'];
+  function tlRank(v) { return v >> 2; } function tlSuit(v) { return v & 3; }
+  function tlKind(c) { // c: mảng giá trị đã sắp tăng → {t, n, hi} hoặc null
+    var n = c.length; if (!n) return null; var r = c.map(tlRank), same = r.every(function (x) { return x === r[0]; }), hi = c[n - 1];
+    if (n === 1) return { t: 'single', n: 1, hi: hi };
+    if (same) return n === 2 ? { t: 'pair', n: 2, hi: hi } : n === 3 ? { t: 'triple', n: 3, hi: hi } : n === 4 ? { t: 'quad', n: 4, hi: hi } : null;
+    if (n >= 3 && r[n - 1] < 12) { var ok = true; for (var i = 1; i < n; i++) if (r[i] !== r[i - 1] + 1) ok = false; if (ok) return { t: 'straight', n: n, hi: hi }; }
+    if (n >= 6 && n % 2 === 0 && r[n - 1] < 12) { var ok2 = true; for (var j = 0; j < n; j += 2) { if (r[j] !== r[j + 1]) ok2 = false; if (j && r[j] !== r[j - 2] + 1) ok2 = false; } if (ok2) return { t: 'dstraight', n: n / 2, hi: hi }; }
+    return null;
+  }
+  function tlBeats(a, b) { // a có chặn được b không
+    if (!a) return false; if (!b) return true;
+    if (a.t === b.t && a.n === b.n) return a.hi > b.hi;
+    var two = tlRank(b.hi) === 12;
+    if (b.t === 'single' && two) return a.t === 'quad' || (a.t === 'dstraight' && a.n >= 3);
+    if (b.t === 'pair' && two) return a.t === 'quad' || (a.t === 'dstraight' && a.n >= 4);
+    if (b.t === 'quad') return a.t === 'dstraight' && a.n >= 4;
+    if (b.t === 'dstraight' && b.n === 3) return a.t === 'quad' || (a.t === 'dstraight' && a.n >= 4);
+    if (b.t === 'dstraight') return a.t === 'dstraight' && a.n > b.n;
+    return false;
+  }
+  function tlCombos(h) { // mọi bộ có thể đánh từ bài h (đã sắp)
+    var out = [], by = {}; h.forEach(function (v) { (by[tlRank(v)] = by[tlRank(v)] || []).push(v); });
+    h.forEach(function (v) { out.push([v]); });
+    Object.keys(by).forEach(function (k) { var g = by[k]; for (var i = 0; i < g.length; i++) for (var j = i + 1; j < g.length; j++) out.push([g[i], g[j]]); if (g.length >= 3) { for (var a = 0; a < g.length; a++) out.push(g.filter(function (_, z) { return z !== a; }).slice(0, 3)); } if (g.length === 4) out.push(g.slice()); });
+    for (var s = 0; s < 12; s++) for (var e = s + 2; e < 12; e++) { var ok = true; for (var q = s; q <= e; q++) if (!by[q]) { ok = false; break; } if (!ok) break; by[e].forEach(function (top) { var c = []; for (var q2 = s; q2 < e; q2++) c.push(by[q2][0]); c.push(top); out.push(c); }); }
+    for (var s2 = 0; s2 < 12; s2++) for (var e2 = s2 + 2; e2 < 12; e2++) { var ok3 = true; for (var q3 = s2; q3 <= e2; q3++) if (!by[q3] || by[q3].length < 2) { ok3 = false; break; } if (!ok3) break; var c2 = []; for (var q4 = s2; q4 < e2; q4++) c2.push(by[q4][0], by[q4][1]); var tp = by[e2]; for (var u = 0; u < tp.length; u++) for (var w = u + 1; w < tp.length; w++) out.push(c2.concat([tp[u], tp[w]])); }
+    return out.map(function (c) { c = c.slice().sort(function (x, y) { return x - y; }); return { c: c, k: tlKind(c) }; }).filter(function (o) { return o.k; });
+  }
+  function tlWhite(h) { // tới trắng
+    var r = h.map(tlRank), cnt = {}; r.forEach(function (x) { cnt[x] = (cnt[x] || 0) + 1; });
+    if (cnt[12] === 4) return 'Tứ quý heo';
+    var dr = 0; for (var i = 0; i < 12; i++) if (cnt[i]) dr++; if (dr === 12) return 'Sảnh rồng';
+    var pairs = 0; Object.keys(cnt).forEach(function (k) { pairs += Math.floor(cnt[k] / 2); }); if (pairs >= 6) return '6 đôi';
+    return '';
+  }
+  function tlBot(h, cur, mustHave, danger) { // máy chọn bộ đánh
+    var all = tlCombos(h), val = function (o) { var big = o.k.t === 'quad' || o.k.t === 'dstraight' || tlRank(o.k.hi) === 12; return (big ? 1000 : 0) + o.k.hi - (o.k.t === 'straight' ? o.k.n * 3 : o.k.t === 'pair' || o.k.t === 'triple' ? 4 : 0); };
+    if (mustHave != null) all = all.filter(function (o) { return o.c.indexOf(mustHave) >= 0; });
+    if (!cur) { // dẫn vòng: đánh bộ có lá nhỏ nhất, ưu tiên sảnh dài / đôi; giữ heo và bom
+      var low = h[0]; if (mustHave != null) low = mustHave;
+      var c0 = all.filter(function (o) { return o.c.indexOf(low) >= 0 && o.k.t !== 'quad' && o.k.t !== 'dstraight'; });
+      if (!c0.length) c0 = all; c0.sort(function (a, b) { var sa = (a.k.t === 'straight' ? 30 + a.k.n : a.k.t === 'triple' ? 20 : a.k.t === 'pair' ? 10 : 0), sb = (b.k.t === 'straight' ? 30 + b.k.n : b.k.t === 'triple' ? 20 : b.k.t === 'pair' ? 10 : 0); return sb - sa || a.k.hi - b.k.hi; });
+      if (h.length <= 4 && all.some(function (o) { return o.c.length === h.length; })) return all.filter(function (o) { return o.c.length === h.length; })[0].c;
+      return c0[0].c;
+    }
+    var can = all.filter(function (o) { return tlBeats(o.k, cur); }); if (!can.length) return null;
+    can.sort(function (a, b) { return val(a) - val(b); });
+    var best = can[0], big = best.k.t === 'quad' || best.k.t === 'dstraight' || tlRank(best.k.hi) === 12;
+    if (big && !danger && h.length > 5 && tlRank(cur.hi) < 10) return null; // chưa cần ra heo / bom
+    return best.c;
+  }
+
+// ===== 8/12: TIẾN LÊN 4 NGƯỜI (online) — chơi vui, KHÔNG cược, KHÔNG thưởng điểm → không có đường chuyển Ultra.
+// Bàn lưu ở D1 (env.DB). Trạm chia bài + kiểm từng nước; người chơi chỉ thấy bài của mình. Ghế trống / rớt mạng / quá giờ → máy đánh thay.
+const TL_TURN = 30e3, TL_BOT = 900, TL_IDLE = 45e3;
+let tlReady = false;
+async function tlDb(env) {
+  if (!env.DB) throw new Error('Trạm chưa gắn cơ sở dữ liệu D1 (DB).');
+  if (!tlReady) { await env.DB.batch([
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS tl_room (id TEXT PRIMARY KEY, code TEXT, pub INTEGER, st TEXT, data TEXT, ver INTEGER, upd INTEGER)'),
+    env.DB.prepare('CREATE INDEX IF NOT EXISTS tl_room_code ON tl_room(code)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS tl_on (sid TEXT PRIMARY KEY, name TEXT, at INTEGER, room TEXT)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS tl_inv (id INTEGER PRIMARY KEY AUTOINCREMENT, to_sid TEXT, from_name TEXT, code TEXT, at INTEGER)')]); tlReady = true; }
+  return env.DB;
+}
+async function tlGet(db, id) { const r = await db.prepare('SELECT data, ver FROM tl_room WHERE id = ?').bind(id).first(); if (!r) return null; const R = JSON.parse(r.data); R.__v = r.ver; return R; }
+async function tlPut(db, R, isNew) {
+  const v = R.__v; delete R.__v; const data = JSON.stringify(R), now = Date.now();
+  if (isNew) { await db.prepare('INSERT INTO tl_room (id, code, pub, st, data, ver, upd) VALUES (?, ?, ?, ?, ?, 1, ?)').bind(R.id, R.code, R.pub ? 1 : 0, R.st, data, now).run(); R.__v = 1; return true; }
+  const res = await db.prepare('UPDATE tl_room SET data = ?, st = ?, ver = ver + 1, upd = ? WHERE id = ? AND ver = ?').bind(data, R.st, now, R.id, v).run();
+  R.__v = v + 1; return !!(res.meta && res.meta.changes === 1);
+}
+function tlNewRoom(pub, me, name) { const rn = () => Math.floor(gRnd() * 36 ** 6).toString(36).toUpperCase().padStart(6, '0'); return { id: Date.now().toString(36) + rn(), code: rn().replace(/[O0]/g, '8').slice(0, 6), pub: !!pub, host: me, st: 'wait', seats: [{ sid: me, name, at: Date.now() }, null, null, null], first: true, starter: -1, created: Date.now(), log: [] }; }
+function tlDeal(R) {
+  const D = [...Array(52).keys()]; for (let i = 51; i > 0; i--) { const j = Math.floor(gRnd() * (i + 1)); [D[i], D[j]] = [D[j], D[i]]; }
+  for (let k = 0; k < 4; k++) if (!R.seats[k]) R.seats[k] = { sid: null, name: 'Máy ' + (k + 1), bot: true };
+  R.hands = [0, 1, 2, 3].map((k) => D.slice(k * 13, k * 13 + 13).sort((a, b) => a - b));
+  Object.assign(R, { st: 'play', cur: null, last: -1, passed: {}, fin: [], log: [], round: (R.round || 0) + 1, white: '' });
+  for (let w = 0; w < 4; w++) { const t = tlWhite(R.hands[w]); if (t) { R.fin = [w]; R.white = R.seats[w].name + ' tới trắng (' + t + ')'; return tlEnd(R); } }
+  if (R.first || R.starter < 0) { R.turn = R.hands.findIndex((h) => h.includes(0)); R.must = 0; } else { R.turn = R.starter; R.must = null; }
+  R.first = false; tlArm(R);
+}
+function tlCtl(R, i) { const s = R.seats[i]; return !s || s.bot || s.auto || (s.sid && Date.now() - (s.at || 0) > TL_IDLE) ? 'bot' : 'human'; }
+function tlArm(R) { R.deadline = Date.now() + (tlCtl(R, R.turn) === 'bot' ? TL_BOT : TL_TURN); }
+const tlActive = (R) => [0, 1, 2, 3].filter((i) => !R.fin.includes(i));
+function tlNext(R, i) { for (let k = 1; k <= 4; k++) { const j = (i + k) % 4; if (!R.fin.includes(j)) return j; } return -1; }
+function tlEnd(R) { R.st = 'end'; for (const i of tlActive(R).sort((a, b) => R.hands[a].length - R.hands[b].length)) R.fin.push(i); R.starter = R.fin[0]; R.endAt = Date.now(); R.deadline = 0; R.stats = R.stats || {}; R.fin.forEach((i, r) => { const s = R.seats[i]; if (s && s.sid) { const o = R.stats[s.sid] = R.stats[s.sid] || [0, 0, 0, 0]; o[r]++; } }); }
+function tlAfter(R) { // chuyển lượt
+  let t = tlNext(R, R.turn);
+  while (true) {
+    if (t === R.last || (R.cur && tlActive(R).filter((x) => x !== R.last && !R.passed[x]).length === 0)) { const lead = R.fin.includes(R.last) ? tlNext(R, R.last) : R.last; R.cur = null; R.passed = {}; R.turn = lead; break; }
+    if (!R.passed[t]) { R.turn = t; break; }
+    t = tlNext(R, t);
+  }
+  tlArm(R);
+}
+function tlDo(R, i, c) { // c = null → bỏ lượt
+  if (c) { c = c.slice().sort((a, b) => a - b); R.hands[i] = R.hands[i].filter((v) => !c.includes(v)); R.cur = { c, k: tlKind(c) }; R.last = i; R.must = null; R.log.push({ i, c }); if (!R.hands[i].length) { R.fin.push(i); if (R.fin.length >= 3) return tlEnd(R); } }
+  else { R.passed[i] = true; R.log.push({ i, c: null }); }
+  if (R.log.length > 12) R.log = R.log.slice(-12);
+  tlAfter(R);
+}
+function tlTick(R) { // máy / quá giờ đánh thay (gọi mỗi lần có người hỏi trạng thái)
+  let n = 0, ch = false;
+  while (R.st === 'play' && Date.now() >= R.deadline && n++ < 12) {
+    const i = R.turn, danger = tlActive(R).some((x) => x !== i && R.hands[x].length <= 3);
+    if (tlCtl(R, i) === 'human') { const s = R.seats[i]; s.miss = (s.miss || 0) + 1; if (s.miss >= 2) s.auto = true; }
+    const c = tlBot(R.hands[i], R.cur ? R.cur.k : null, R.must, danger);
+    if (!c && !R.cur) { tlDo(R, i, [R.hands[i][0]]); } else tlDo(R, i, c);
+    ch = true; if (R.st === 'play' && tlCtl(R, R.turn) === 'bot') R.deadline = Math.max(R.deadline, Date.now() + TL_BOT); if (R.st === 'play' && tlCtl(R, R.turn) === 'human') break;
+  }
+  return ch;
+}
+function tlView(R, me) {
+  const my = R.seats.findIndex((s) => s && s.sid === me);
+  return { id: R.id, code: R.code, pub: R.pub, st: R.st, host: R.host === me, me: my, round: R.round || 0,
+    seats: R.seats.map((s, i) => s ? { name: s.name, bot: !!s.bot, auto: !!s.auto && !s.bot, off: !!(s.sid && Date.now() - (s.at || 0) > TL_IDLE), n: R.hands ? R.hands[i].length : 0, fin: R.fin ? R.fin.indexOf(i) : -1, passed: !!(R.passed && R.passed[i]) } : null),
+    hand: my >= 0 && R.hands ? R.hands[my] : [], cur: R.cur || null, last: R.last, turn: R.turn, must: R.must, left: R.deadline ? Math.max(0, R.deadline - Date.now()) : 0,
+    log: (R.log || []).slice(-6), white: R.white || '', stats: R.stats && R.stats[me] || [0, 0, 0, 0], now: Date.now() };
+}
+async function tlLoadMod(db, id, fn) { // đọc → sửa → ghi (thử lại khi đụng nhau)
+  for (let k = 0; k < 4; k++) { const R = await tlGet(db, id); if (!R) return null; const res = fn(R); if (res === false) return R; if (await tlPut(db, R)) return R; }
+  throw new Error('Bàn đang bận, thử lại.');
+}
+async function tlOn(db, sid, name, room) { await db.prepare('INSERT INTO tl_on (sid, name, at, room) VALUES (?, ?, ?, ?) ON CONFLICT(sid) DO UPDATE SET name = excluded.name, at = excluded.at, room = excluded.room').bind(sid, name, Date.now(), room || '').run(); }
+async function tlApi(env, pl, b) {
+  const db = await tlDb(env), sid = String(pl.s), op = String(b.op || 'state'), name = await gName(env, sid);
+  const seatOf = (R) => R.seats.findIndex((s) => s && s.sid === sid);
+  if (op === 'lobby') { // ai đang mở Tiến lên + lời mời gửi tới mình
+    const w = throttle('tlo:' + sid, 15e3); if (!w) await tlOn(db, sid, name, String(b.room || ''));
+    const on = await db.prepare('SELECT sid, name, room FROM tl_on WHERE at > ? ORDER BY at DESC LIMIT 40').bind(Date.now() - 90e3).all();
+    const inv = await db.prepare('SELECT id, from_name, code, at FROM tl_inv WHERE to_sid = ? AND at > ? ORDER BY id DESC LIMIT 5').bind(sid, Date.now() - 120e3).all();
+    return [{ ok: true, online: (on.results || []).filter((x) => x.sid !== sid).map((x) => ({ sid: x.sid, name: x.name, busy: !!x.room })), inv: inv.results || [] }, 200];
+  }
+  if (op === 'invite') {
+    const to = String(b.to || ''), id = String(b.id || ''); if (!/^7656119\d{10}$/.test(to)) return [{ ok: false, message: 'Người chơi không hợp lệ.' }, 400];
+    const w = throttle('tli:' + sid + to, 10e3); if (w) return [{ ok: false, message: 'Vừa mời rồi — chờ chút.' }, 429];
+    const R = await tlGet(db, id); if (!R || seatOf(R) < 0) return [{ ok: false, message: 'Bạn chưa ở trong bàn nào.' }, 400];
+    if (R.st !== 'wait') return [{ ok: false, message: 'Bàn đang chơi — mời ở ván sau.' }, 400];
+    await db.prepare('INSERT INTO tl_inv (to_sid, from_name, code, at) VALUES (?, ?, ?, ?)').bind(to, name, R.code, Date.now()).run();
+    return [{ ok: true, message: 'Đã gửi lời mời.' }, 200];
+  }
+  if (op === 'create' || op === 'quick') {
+    if (op === 'quick') { const rows = await db.prepare("SELECT id FROM tl_room WHERE pub = 1 AND st = 'wait' AND upd > ? ORDER BY upd DESC LIMIT 5").bind(Date.now() - 60e3).all();
+      for (const r of rows.results || []) { const R = await tlLoadMod(db, r.id, (R) => { if (R.st !== 'wait' || seatOf(R) >= 0) return false; const k = R.seats.findIndex((s) => !s); if (k < 0) return false; R.seats[k] = { sid, name, at: Date.now() }; }); if (R && seatOf(R) >= 0) { await tlOn(db, sid, name, R.id); return [{ ok: true, room: tlView(R, sid) }, 200]; } } }
+    const R = tlNewRoom(op === 'quick', sid, name); await tlPut(db, R, true); await tlOn(db, sid, name, R.id);
+    if (Math.random() < 0.05) { try { await db.prepare('DELETE FROM tl_room WHERE upd < ?').bind(Date.now() - 3 * 3600e3).run(); await db.prepare('DELETE FROM tl_inv WHERE at < ?').bind(Date.now() - 3600e3).run(); } catch (e) {} }
+    return [{ ok: true, room: tlView(R, sid) }, 200];
+  }
+  if (op === 'join') {
+    const code = String(b.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); const r = await db.prepare('SELECT id FROM tl_room WHERE code = ? ORDER BY upd DESC LIMIT 1').bind(code).first();
+    if (!r) return [{ ok: false, message: 'Không thấy bàn có mã ' + code + '.' }, 404];
+    let full = false; const R = await tlLoadMod(db, r.id, (R) => { if (seatOf(R) >= 0) return false; const k = R.seats.findIndex((s) => !s || (R.st !== 'play' && s.bot)); if (k < 0 || R.st === 'play') { full = true; return false; } R.seats[k] = { sid, name, at: Date.now() }; });
+    if (!R || (full && seatOf(R) < 0)) return [{ ok: false, message: R && R.st === 'play' ? 'Bàn đang chơi — chờ hết ván rồi vào.' : 'Bàn đã đủ 4 người.' }, 409];
+    await tlOn(db, sid, name, R.id); return [{ ok: true, room: tlView(R, sid) }, 200];
+  }
+  const id = String(b.id || ''); if (!id) return [{ ok: false, message: 'Thiếu mã bàn.' }, 400];
+  if (op === 'leave') { await tlLoadMod(db, id, (R) => { const k = seatOf(R); if (k < 0) return false; if (R.st === 'play') { R.seats[k] = Object.assign({}, R.seats[k], { sid: null, bot: true, name: R.seats[k].name + ' (máy)' }); } else R.seats[k] = null; if (R.host === sid) { const h = R.seats.find((s) => s && s.sid); R.host = h ? h.sid : ''; } }); await tlOn(db, sid, name, ''); return [{ ok: true }, 200]; }
+  let err = '';
+  const R = await tlLoadMod(db, id, (R) => {
+    const k = seatOf(R); if (k < 0) { err = 'Bạn không ở bàn này.'; return false; }
+    const s = R.seats[k]; const seen = Date.now() - (s.at || 0) > 5e3; s.at = Date.now();
+    if (op === 'start') { if (R.host !== sid) { err = 'Chỉ chủ bàn được bắt đầu.'; return false; } if (R.st === 'play') return false; tlDeal(R); return; }
+    if (op === 'play' || op === 'pass') {
+      if (R.st !== 'play' || R.turn !== k) { err = 'Chưa tới lượt bạn.'; return false; }
+      s.miss = 0; s.auto = false;
+      if (op === 'pass') { if (!R.cur) { err = 'Bạn đang được đánh tự do — phải đánh.'; return false; } tlDo(R, k, null); return; }
+      const c = (Array.isArray(b.cards) ? b.cards : []).map(Number).filter((v) => Number.isInteger(v) && v >= 0 && v < 52); const set = new Set(c);
+      if (!c.length || set.size !== c.length || !c.every((v) => R.hands[k].includes(v))) { err = 'Lá bài không hợp lệ.'; return false; }
+      const kd = tlKind(c.slice().sort((a, b) => a - b)); if (!kd) { err = 'Các lá đã chọn không thành bộ hợp lệ.'; return false; }
+      if (R.must === 0 && !c.includes(0)) { err = 'Ván đầu phải đánh kèm 3♠.'; return false; }
+      if (R.cur && !tlBeats(kd, R.cur.k)) { err = 'Bộ này không chặn được bài trên bàn.'; return false; }
+      tlDo(R, k, c); return;
+    }
+    if (op === 'auto') { s.auto = !!b.on; return; }
+    // state: cập nhật "còn online" ít nhất 5 giây/lần + cho máy / quá giờ đánh
+    const t = tlTick(R); if (!t && !seen) return false;
+  });
+  if (!R) return [{ ok: false, code: 'gone', message: 'Bàn không còn.' }, 404];
+  if (err) return [{ ok: false, message: err, room: tlView(R, sid) }, 200];
+  return [{ ok: true, room: tlView(R, sid) }, 200];
+}
+
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url), origin = req.headers.get('Origin') || '';
@@ -2651,7 +2835,7 @@ export default {
       try { const [r, st] = url.pathname === '/v1/kt/pair' ? await ktPairNew(env, kb, req.headers.get('CF-Connecting-IP')) : url.pathname === '/v1/kt/steam' ? await ktSteamStart(env, kb, req.headers.get('CF-Connecting-IP'), url.origin) : await ktApi(env, kb); return new Response(JSON.stringify(r), { status: st, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } }); }
       catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
     }
-    if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage|care|grow|sex|svc|notify|tp|tppt|pos|del|zones|info|me|snap|restore|psnap|pfix|guard|admin|pvp|entomb|danger|near|winheal|rfsnap|refund|autofreeze|gbet|gstart|gscore|gtop|gmis|gwal|gmine|gcrash)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
+    if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage|care|grow|sex|svc|notify|tp|tppt|pos|del|zones|info|me|snap|restore|psnap|pfix|guard|admin|pvp|entomb|danger|near|winheal|rfsnap|refund|autofreeze|gbet|gstart|gscore|gtop|gmis|gwal|gmine|gcrash|tl)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
     // 1) Chỉ nhận yêu cầu gửi từ trang vietnamultra.com (app chạy trên trang này)
     if (!ALLOW_ORIGINS.includes(origin)) return out({ ok: false, code: 'bad_origin', message: 'Nguồn gửi không được phép.' }, 403, origin);
     // 2) Giới hạn tần suất theo IP
@@ -2671,7 +2855,7 @@ export default {
     if (S.rev.includes(String(pl.s) + ':' + Number(pl.i))) return out({ ok: false, code: 'bad_code', message: 'Mã kích hoạt này đã bị thu hồi.' }, 403, origin);
     if (S.paused) return out({ ok: false, code: 'paused', message: 'Trạm đang tạm dừng (chủ server bảo trì).' }, 503, origin);
     try {
-      const [res, st] = url.pathname === '/v1/gbet' ? await gBet(env, pl, b) : url.pathname === '/v1/gmine' ? await gMine(env, pl, b) : url.pathname === '/v1/gcrash' ? await gCrash(env, pl, b) : url.pathname === '/v1/gstart' ? await gStart(env, pl, b) : url.pathname === '/v1/gscore' ? await gScore(env, pl, b) : url.pathname === '/v1/gtop' ? await gTop(env, pl, b, ctx) : url.pathname === '/v1/gmis' ? await gMis(env, pl, b) : url.pathname === '/v1/gwal' ? await gWal(env, pl, b) : url.pathname === '/v1/near' ? await nearCheck(env, pl, b) : url.pathname === '/v1/danger' ? await dangerNear(env, pl) : url.pathname === '/v1/winheal' ? await winHeal(env, pl, b) : url.pathname === '/v1/rfsnap' ? await rfSnap(env, pl) : url.pathname === '/v1/refund' ? await refund(env, pl) : url.pathname === '/v1/autofreeze' ? await autoFreeze(env, pl) : url.pathname === '/v1/pvp' ? await pvpNear(env, pl, b) : url.pathname === '/v1/entomb' ? await entomb(env, pl, b) : url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/svc' ? await svc(env, pl, b) : url.pathname === '/v1/notify' ? await notify(env, pl, b) : url.pathname === '/v1/tp' ? await teleport(env, pl, b) : url.pathname === '/v1/tppt' ? await teleportPoint(env, pl, b) : url.pathname === '/v1/pos' ? await position(env, pl) : url.pathname === '/v1/snap' ? await snap(env, pl, b) : url.pathname === '/v1/psnap' ? await psnap(env, pl) : url.pathname === '/v1/guard' ? await guard(env, pl) : url.pathname === '/v1/pfix' ? await pfix(env, pl) : url.pathname === '/v1/restore' ? await restore(env, pl) : url.pathname === '/v1/del' ? await delDino(env, pl, b) : url.pathname === '/v1/me' ? await meInfo(env, pl) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
+      const [res, st] = url.pathname === '/v1/tl' ? await tlApi(env, pl, b) : url.pathname === '/v1/gbet' ? await gBet(env, pl, b) : url.pathname === '/v1/gmine' ? await gMine(env, pl, b) : url.pathname === '/v1/gcrash' ? await gCrash(env, pl, b) : url.pathname === '/v1/gstart' ? await gStart(env, pl, b) : url.pathname === '/v1/gscore' ? await gScore(env, pl, b) : url.pathname === '/v1/gtop' ? await gTop(env, pl, b, ctx) : url.pathname === '/v1/gmis' ? await gMis(env, pl, b) : url.pathname === '/v1/gwal' ? await gWal(env, pl, b) : url.pathname === '/v1/near' ? await nearCheck(env, pl, b) : url.pathname === '/v1/danger' ? await dangerNear(env, pl) : url.pathname === '/v1/winheal' ? await winHeal(env, pl, b) : url.pathname === '/v1/rfsnap' ? await rfSnap(env, pl) : url.pathname === '/v1/refund' ? await refund(env, pl) : url.pathname === '/v1/autofreeze' ? await autoFreeze(env, pl) : url.pathname === '/v1/pvp' ? await pvpNear(env, pl, b) : url.pathname === '/v1/entomb' ? await entomb(env, pl, b) : url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/svc' ? await svc(env, pl, b) : url.pathname === '/v1/notify' ? await notify(env, pl, b) : url.pathname === '/v1/tp' ? await teleport(env, pl, b) : url.pathname === '/v1/tppt' ? await teleportPoint(env, pl, b) : url.pathname === '/v1/pos' ? await position(env, pl) : url.pathname === '/v1/snap' ? await snap(env, pl, b) : url.pathname === '/v1/psnap' ? await psnap(env, pl) : url.pathname === '/v1/guard' ? await guard(env, pl) : url.pathname === '/v1/pfix' ? await pfix(env, pl) : url.pathname === '/v1/restore' ? await restore(env, pl) : url.pathname === '/v1/del' ? await delDino(env, pl, b) : url.pathname === '/v1/me' ? await meInfo(env, pl) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
       return out(res, st, origin);
     } catch (e) {
       return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin);
