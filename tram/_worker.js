@@ -2946,10 +2946,18 @@ async function tlApi(env, pl, b) {
   return [{ ok: true, room: tlView(R, sid) }, 200];
 }
 
+let appDl = { u: '', at: 0 };
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url), origin = req.headers.get('Origin') || '';
     if (req.method === 'OPTIONS') return new Response(null, { status: ALLOW_ORIGINS.includes(origin) ? 204 : 403, headers: cors(origin) });
+    // 8/12: link tải app đẹp: app.vietnamultra.com (và /tai) → tải thẳng bản app mới nhất trên GitHub
+    if (req.method === 'GET' && (/^app\./i.test(url.hostname) && (url.pathname === '/' || /^\/(tai|download|app)?\/?$/i.test(url.pathname)) || /^\/tai\/?$/i.test(url.pathname))) {
+      try {
+        if (!appDl.u || Date.now() - appDl.at > 300e3) { const m = await fetch('https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/latest2.json', { cf: { cacheTtl: 120 } }).then((r) => r.json()); if (m && /^https:\/\/raw\.githubusercontent\.com\//.test(m.url)) appDl = { u: m.url, at: Date.now() }; }
+      } catch (e) {}
+      return Response.redirect(appDl.u || 'https://github.com/cokhigialai-pixel/vnut-auto-nuoi/tree/main/release', 302);
+    }
     if (url.pathname === '/v1/ping') return out({ ok: true, v: V, ready: !!env.SQM_KEY }, 200, origin);
     if (Date.now() - fixNmAt > 10 * 60e3) { try { ctx.waitUntil(fixBadNames(env).catch(() => {})); } catch (e) {} } // 7/12: sửa tên [object Object]
     if (!annDone) { try { ctx.waitUntil(annTick(env).catch(() => {})); } catch (e) {} } // 7/12: thông báo hẹn giờ
