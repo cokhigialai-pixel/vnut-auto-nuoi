@@ -2947,16 +2947,23 @@ async function tlApi(env, pl, b) {
 }
 
 let appDl = { u: '', at: 0 };
+const APP_LAUNCHER = 'https://vietnamultra.com/downloads/VietNamUltraLauncher-Setup-0.5.37-145.exe';
+const APP_PAGE = "<!DOCTYPE html><html lang=\"vi\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Tải Viet Nam Ultra</title>\n<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\"><link href=\"https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Montserrat:wght@400;600;700&display=swap\" rel=\"stylesheet\">\n<style>\n*{box-sizing:border-box;border-radius:0}\nbody{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0%,#12343a 0%,#0a1a1e 55%,#061012 100%);color:#d7eef0;font:400 15px/1.55 Montserrat,Segoe UI,sans-serif;display:flex;align-items:center;justify-content:center;padding:32px 16px}\n.w{width:min(960px,100%)}\nh1{margin:0 0 6px;text-align:center;font:700 44px/1.1 Oswald,sans-serif;letter-spacing:.06em;color:#c9f7fb;text-transform:uppercase}\n.sub{text-align:center;color:#8fb7bb;margin:0 0 34px;letter-spacing:.04em}\n.g{display:grid;grid-template-columns:1fr 1fr;gap:22px}\n@media(max-width:720px){.g{grid-template-columns:1fr}h1{font-size:34px}}\n.c{border:1px solid #2c6870;background:linear-gradient(180deg,rgba(14,40,45,.92),rgba(8,24,27,.92));padding:26px 26px 24px;display:flex;flex-direction:column}\n.k{font:600 12px Montserrat;letter-spacing:.22em;color:#6fd2dc;text-transform:uppercase;margin-bottom:8px}\n.c h2{margin:0 0 10px;font:700 28px/1.15 Oswald,sans-serif;letter-spacing:.05em;color:#eafcfd;text-transform:uppercase}\n.c p{margin:0 0 14px;color:#a9c9cc}\n.c ol{margin:0 0 20px;padding-left:20px;color:#c3dfe1}\n.c ol li{margin:3px 0}\n.b{margin-top:auto;display:block;text-align:center;text-decoration:none;padding:15px 18px;border:1px solid #8eecf5;background:#8eecf5;color:#06181b;font:700 17px Oswald,sans-serif;letter-spacing:.12em;text-transform:uppercase}\n.b:hover{background:#c9f7fb}\n.b.o{background:transparent;color:#c9f7fb}\n.b.o:hover{background:rgba(142,236,245,.12)}\n.n{margin-top:26px;text-align:center;color:#6f9599;font-size:13px}\n.n b{color:#c9f7fb}\n</style></head><body><div class=\"w\">\n<h1>Viet Nam Ultra</h1><p class=\"sub\">The Isle Evrima · tải công cụ để vào server</p>\n<div class=\"g\">\n<div class=\"c\"><div class=\"k\">Bước 1</div><h2>Launcher</h2><p>Trình khởi chạy chính thức để vào server Viet Nam Ultra.</p>\n<ol><li>Tải và cài đặt Launcher.</li><li>Đăng nhập bằng tài khoản Steam.</li><li>Bấm vào server Viet Nam Ultra để chơi.</li></ol>\n<a class=\"b\" href=\"https://vietnamultra.com/downloads/VietNamUltraLauncher-Setup-0.5.37-145.exe\">Tải Launcher</a></div>\n<div class=\"c\"><div class=\"k\">Bước 2</div><h2>Overlay Vietnam Ultra</h2><p>Ứng dụng đi kèm: kho khủng long, tự động nuôi, đột biến, trợ lý AI, trò chơi…</p>\n<ol><li>Tải về rồi giải nén file .zip.</li><li>Chạy <b>VNUT-AutoNuoi.exe</b> (app tự cập nhật bản mới).</li><li>Vào game, nhấn <b>TAB</b> để mở app.</li></ol>\n<a class=\"b\" href=\"/tai/overlay\">Tải Overlay</a></div>\n</div>\n<p class=\"n\">Gặp lỗi khi cài đặt? Nhắn trong Discord <b>Viet Nam Ultra</b> để được hỗ trợ.</p>\n</div></body></html>\n";
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url), origin = req.headers.get('Origin') || '';
     if (req.method === 'OPTIONS') return new Response(null, { status: ALLOW_ORIGINS.includes(origin) ? 204 : 403, headers: cors(origin) });
-    // 8/12: link tải app đẹp: app.vietnamultra.com (và /tai) → tải thẳng bản app mới nhất trên GitHub
-    if (req.method === 'GET' && (/^app\./i.test(url.hostname) && (url.pathname === '/' || /^\/(tai|download|app)?\/?$/i.test(url.pathname)) || /^\/tai\/?$/i.test(url.pathname))) {
-      try {
-        if (!appDl.u || Date.now() - appDl.at > 300e3) { const m = await fetch('https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/latest2.json', { cf: { cacheTtl: 120 } }).then((r) => r.json()); if (m && /^https:\/\/raw\.githubusercontent\.com\//.test(m.url)) appDl = { u: m.url, at: Date.now() }; }
-      } catch (e) {}
-      return Response.redirect(appDl.u || 'https://github.com/cokhigialai-pixel/vnut-auto-nuoi/tree/main/release', 302);
+    // 8/12: trang tải đẹp: app.vietnamultra.com (hoặc /tai) → trang 2 nút TẢI LAUNCHER + TẢI OVERLAY; /tai/overlay → bản app mới nhất trên GitHub
+    if (req.method === 'GET') {
+      const isApp = /^app\./i.test(url.hostname), pth = url.pathname.replace(/\/+$/, '').toLowerCase();
+      if ((isApp && (pth === '' || pth === '/tai')) || pth === '/tai') return new Response(APP_PAGE, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300' } });
+      if ((isApp && pth === '/overlay') || pth === '/tai/overlay') {
+        try {
+          if (!appDl.u || Date.now() - appDl.at > 300e3) { const m = await fetch('https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/latest2.json', { cf: { cacheTtl: 120 } }).then((r) => r.json()); if (m && /^https:\/\/raw\.githubusercontent\.com\//.test(m.url)) appDl = { u: m.url, at: Date.now() }; }
+        } catch (e) {}
+        return Response.redirect(appDl.u || 'https://github.com/cokhigialai-pixel/vnut-auto-nuoi/tree/main/release', 302);
+      }
+      if (isApp && pth === '/launcher') return Response.redirect(APP_LAUNCHER, 302);
     }
     if (url.pathname === '/v1/ping') return out({ ok: true, v: V, ready: !!env.SQM_KEY }, 200, origin);
     if (Date.now() - fixNmAt > 10 * 60e3) { try { ctx.waitUntil(fixBadNames(env).catch(() => {})); } catch (e) {} } // 7/12: sửa tên [object Object]
