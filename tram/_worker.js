@@ -153,8 +153,9 @@ async function shopLog(env, e) {
   if (!env.KV) return;
   try { const L = (await env.KV.get('shoplog', 'json')) || []; L.unshift(Object.assign({ t: Math.floor(Date.now() / 1000) }, e)); await env.KV.put('shoplog', JSON.stringify(L.slice(0, 300))); } catch (x) {}
 }
-async function shopApi(env, pl, b) {
-  const sid = String(pl.s), op = String(b.op || 'list'), S = await getSec(env), own = S.owners.includes(sid);
+async function shopApi(env, pl, b, web) {
+  const sid = String(pl.s), op = String(b.op || 'list'), S = await getSec(env), own = !web && S.owners.includes(sid); // 8/12: shop.vietnamultra.com (web) không bao giờ có quyền chủ
+  if (web && op !== 'list' && op !== 'buy') return [{ ok: false, message: 'Không có.' }, 400];
   if (op === 'list') {
     const L = await shopCfg(env);
     const vis = L.filter((x) => x.on || own), cds = own ? [] : await Promise.all(vis.map((x) => shopGapOn(x) ? kvWait(env, 'shop:' + x.id + ':' + sid, SHOP_GAP) : 0));
@@ -2949,9 +2950,66 @@ async function tlApi(env, pl, b) {
 let appDl = { u: '', at: 0 };
 const APP_LAUNCHER = 'https://vietnamultra.com/downloads/VietNamUltraLauncher-Setup-0.5.37-145.exe';
 const APP_PAGE = "<!DOCTYPE html><html lang=\"vi\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Tải Viet Nam Ultra</title>\n<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\"><link href=\"https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Montserrat:wght@400;600;700&display=swap\" rel=\"stylesheet\">\n<style>\n*{box-sizing:border-box;border-radius:0}\nbody{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0%,#12343a 0%,#0a1a1e 55%,#061012 100%);color:#d7eef0;font:400 15px/1.55 Montserrat,Segoe UI,sans-serif;display:flex;align-items:center;justify-content:center;padding:32px 16px}\n.w{width:min(960px,100%)}\nh1{margin:0 0 6px;text-align:center;font:700 44px/1.1 Oswald,sans-serif;letter-spacing:.06em;color:#c9f7fb;text-transform:uppercase}\n.sub{text-align:center;color:#8fb7bb;margin:0 0 34px;letter-spacing:.04em}\n.g{display:grid;grid-template-columns:1fr 1fr;gap:22px}\n@media(max-width:720px){.g{grid-template-columns:1fr}h1{font-size:34px}}\n.c{border:1px solid #2c6870;background:linear-gradient(180deg,rgba(14,40,45,.92),rgba(8,24,27,.92));padding:26px 26px 24px;display:flex;flex-direction:column}\n.k{font:600 12px Montserrat;letter-spacing:.22em;color:#6fd2dc;text-transform:uppercase;margin-bottom:8px}\n.c h2{margin:0 0 10px;font:700 28px/1.15 Oswald,sans-serif;letter-spacing:.05em;color:#eafcfd;text-transform:uppercase}\n.c p{margin:0 0 14px;color:#a9c9cc}\n.c ol{margin:0 0 20px;padding-left:20px;color:#c3dfe1}\n.c ol li{margin:3px 0}\n.b{margin-top:auto;display:block;text-align:center;text-decoration:none;padding:15px 18px;border:1px solid #8eecf5;background:#8eecf5;color:#06181b;font:700 17px Oswald,sans-serif;letter-spacing:.12em;text-transform:uppercase}\n.b:hover{background:#c9f7fb}\n.b.o{background:transparent;color:#c9f7fb}\n.b.o:hover{background:rgba(142,236,245,.12)}\n.n{margin-top:26px;text-align:center;color:#6f9599;font-size:13px}\n.n b{color:#c9f7fb}\n\n.h{margin-top:34px;border:1px solid #2c6870;background:rgba(8,24,27,.85);padding:26px 28px}\n.h>h3{margin:0 0 18px;font:700 26px Oswald,sans-serif;letter-spacing:.06em;color:#c9f7fb;text-transform:uppercase}\n.s{display:grid;grid-template-columns:48px 1fr;gap:4px 16px;padding:14px 0;border-top:1px solid #1d464c}\n.s:first-of-type{border-top:0}\n.s i{font-style:normal;grid-row:span 2;width:48px;height:48px;display:grid;place-items:center;border:1px solid #8eecf5;color:#8eecf5;font:700 20px Oswald,sans-serif}\n.s b{display:block;color:#eafcfd;font:700 16px Montserrat,sans-serif}\n.s span{color:#a9c9cc}\n.s em{font-style:normal;color:#ffd77a}\n.q{margin-top:22px;border-top:1px solid #2c6870;padding-top:16px}\n.q h4{margin:0 0 10px;font:700 18px Oswald,sans-serif;letter-spacing:.06em;color:#c9f7fb;text-transform:uppercase}\n.q p{margin:0 0 10px;color:#a9c9cc}.q p b{color:#eafcfd}\n</style></head><body><div class=\"w\">\n<h1>Viet Nam Ultra</h1><p class=\"sub\">The Isle Evrima · tải công cụ để vào server</p>\n<div class=\"g\">\n<div class=\"c\"><div class=\"k\">Bước 1</div><h2>Launcher</h2><p>Trình khởi chạy chính thức để vào server Viet Nam Ultra.</p>\n<ol><li>Tải và cài đặt Launcher.</li><li>Đăng nhập bằng tài khoản Steam.</li><li>Bấm vào server Viet Nam Ultra để chơi.</li></ol>\n<a class=\"b\" href=\"https://vietnamultra.com/downloads/VietNamUltraLauncher-Setup-0.5.37-145.exe\">Tải Launcher</a></div>\n<div class=\"c\"><div class=\"k\">Bước 2</div><h2>Overlay Vietnam Ultra</h2><p>Ứng dụng đi kèm: kho khủng long, tự động nuôi, đột biến, trợ lý AI, trò chơi…</p>\n<ol><li>Tải file <b>VNUT-AutoNuoi.exe</b>.</li><li>Mở file vừa tải (app tự cập nhật bản mới).</li><li>Vào game, nhấn <b>TAB</b> để mở app.</li></ol>\n<a class=\"b\" href=\"/tai/overlay\">Tải Overlay</a></div>\n</div>\n<div class=\"h\"><h3>Hướng dẫn chi tiết</h3>\n<div class=\"s\"><i>1</i><b>Tải và cài Launcher</b><span>Bấm <em>TẢI LAUNCHER</em>, mở file vừa tải (VietNamUltraLauncher-Setup…exe) rồi làm theo các bước cài đặt.</span></div>\n<div class=\"s\"><i>2</i><b>Đăng nhập Launcher</b><span>Mở Launcher, đăng nhập bằng tài khoản <em>Steam</em> (máy phải có sẵn game The Isle trên Steam).</span></div>\n<div class=\"s\"><i>3</i><b>Tải Overlay</b><span>Bấm <em>TẢI OVERLAY</em> để tải file <em>VNUT-AutoNuoi.exe</em>. Nếu trình duyệt hỏi có giữ file không, chọn <em>Giữ lại / Keep</em>.</span></div>\n<div class=\"s\"><i>4</i><b>Chạy Overlay lần đầu</b><span>Mở file <em>VNUT-AutoNuoi.exe</em> vừa tải (trong thư mục Downloads). Nếu Windows hiện \"Windows protected your PC\" thì bấm <em>More info → Run anyway</em>. App tự cài và từ đó chạy ngầm cùng máy tính.</span></div>\n<div class=\"s\"><i>5</i><b>Đăng nhập Steam trong app</b><span>Lần đầu, app sẽ mở cửa sổ đăng nhập Steam qua website Viet Nam Ultra. Đăng nhập một lần là xong.</span></div>\n<div class=\"s\"><i>6</i><b>Vào server và mở app</b><span>Vào server <em>Viet Nam Ultra</em> bằng Launcher. Trong game nhấn <em>TAB</em> để mở app, nhấn <em>TAB</em> hoặc <em>ESC</em> để quay lại game. Nhấn <em>F4</em> để hỏi Trợ lý AI.</span></div>\n<div class=\"q\"><h4>Câu hỏi thường gặp</h4>\n<p><b>App có tự cập nhật không?</b> Có. Mỗi lần mở, app tự tải và cài bản mới, không cần tải lại ở trang này.</p>\n<p><b>Nhấn TAB không thấy app?</b> App chỉ mở khi bạn đang ở trong server Viet Nam Ultra. Kiểm tra app đã chạy (biểu tượng ở góc phải thanh tác vụ), rồi vào lại server.</p>\n<p><b>Phần mềm diệt virus chặn app?</b> Cho phép (Allow) file VNUT-AutoNuoi.exe hoặc thêm thư mục app vào danh sách ngoại lệ, rồi chạy lại.</p>\n<p><b>Cất kho / lấy khủng long ở đâu?</b> Chỉ dùng tab <b>KHO KHỦNG LONG</b> trong app (nhấn TAB), không dùng trên website.</p></div>\n</div>\n<p class=\"n\">Gặp lỗi khi cài đặt? Nhắn trong Discord <b>Viet Nam Ultra</b> để được hỗ trợ.</p>\n</div></body></html>\n";
+/* ================= 8/12: CỬA HÀNG WEB — shop.vietnamultra.com =================
+ * Dùng chung shopApi với tab CỬA HÀNG trong app (cùng giá, cùng món, cùng giới hạn/ngày, trừ ULTRA như nhau).
+ * Đăng nhập Steam (OpenID) → phiên lưu KV 'wss:<tok>' 30 ngày, cookie HttpOnly. Web không có quyền chủ server. */
+const WS_DAYS = 30;
+const wsCookie = (req) => { const m = String(req.headers.get('Cookie') || '').match(/(?:^|;\s*)vnss=([A-Za-z0-9_-]{20,80})/); return m ? m[1] : ''; };
+const wsJson = (o, st, extra) => new Response(JSON.stringify(o), { status: st || 200, headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }, extra || {}) });
+const wsRand = () => { const b = new Uint8Array(24); crypto.getRandomValues(b); return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+async function wsSess(env, req) { const t = wsCookie(req); if (!t || !env.KV) return null; try { return await env.KV.get('wss:' + t, 'json'); } catch (e) { return null; } }
+async function webShop(env, req, url, ctx) {
+  const pth = url.pathname.replace(/\/+$/, '') || '/', ip = req.headers.get('CF-Connecting-IP') || 'x';
+  if (req.method === 'GET' && (pth === '/' || pth === '/s.js')) {
+    const r = await env.ASSETS.fetch(new Request(new URL(pth === '/' ? '/shop/s.htm' : '/shop/s.js', url.origin)));
+    if (!r.ok) return new Response('Không tải được cửa hàng.', { status: 502 });
+    return new Response(r.body, { headers: { 'Content-Type': pth === '/' ? 'text/html; charset=utf-8' : 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Frame-Options': 'DENY' } });
+  }
+  if (!env.KV) return wsJson({ ok: false, message: 'Trạm chưa có KV.' }, 503);
+  if (req.method === 'GET' && pth === '/login') {
+    if (ipLimited(ip)) return new Response('Thử lại sau 1 phút.', { status: 429 });
+    const st = wsRand(); await env.KV.put('wst:' + st, '1', { expirationTtl: 600 });
+    const q = new URLSearchParams({ 'openid.ns': 'http://specs.openid.net/auth/2.0', 'openid.mode': 'checkid_setup', 'openid.return_to': url.origin + '/cb?st=' + st, 'openid.realm': url.origin + '/', 'openid.identity': 'http://specs.openid.net/auth/2.0/identifier_select', 'openid.claimed_id': 'http://specs.openid.net/auth/2.0/identifier_select' });
+    return Response.redirect(KT_STEAM + '?' + q.toString(), 302);
+  }
+  if (req.method === 'GET' && pth === '/cb') {
+    const back = (m) => Response.redirect(url.origin + '/' + (m ? '?err=' + encodeURIComponent(m) : ''), 302);
+    const P = url.searchParams, st = String(P.get('st') || '');
+    if (P.get('openid.mode') !== 'id_res') return back('Đã huỷ đăng nhập Steam.');
+    if (!/^[A-Za-z0-9_-]{20,80}$/.test(st) || !(await env.KV.get('wst:' + st))) return back('Phiên đăng nhập hết hạn — bấm đăng nhập lại.');
+    if (P.get('openid.op_endpoint') !== KT_STEAM || P.get('openid.return_to') !== url.origin + '/cb?st=' + st) return back('Phản hồi đăng nhập không khớp — thử lại.');
+    const m = String(P.get('openid.claimed_id') || '').match(/^https:\/\/steamcommunity\.com\/openid\/id\/(7656119\d{10})$/);
+    if (!m || P.get('openid.identity') !== P.get('openid.claimed_id')) return back('Steam không trả về tài khoản hợp lệ.');
+    const chk = new URLSearchParams(); for (const [k, v] of P) if (k.startsWith('openid.')) chk.set(k, v); chk.set('openid.mode', 'check_authentication');
+    const vr = await fetch(KT_STEAM, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: chk.toString() });
+    if (!/is_valid\s*:\s*true/.test(await vr.text())) return back('Steam không xác nhận lần đăng nhập này — thử lại.');
+    try { await env.KV.delete('wst:' + st); } catch (e) {}
+    const S = await getSec(env); if (S.ban.includes(m[1])) return back('Tài khoản Steam này đã bị khoá.');
+    let me = { steam_id: m[1], persona: '', avatar: '' }; try { const p = await steamProfile(env, m[1]); me = { steam_id: m[1], persona: p.persona || '', avatar: p.avatar || '' }; } catch (e) {}
+    const tok = wsRand(); await env.KV.put('wss:' + tok, JSON.stringify({ s: m[1], n: me.persona, a: me.avatar, t: Date.now() }), { expirationTtl: WS_DAYS * 86400 });
+    return new Response(null, { status: 302, headers: { Location: url.origin + '/', 'Set-Cookie': 'vnss=' + tok + '; Path=/; Max-Age=' + WS_DAYS * 86400 + '; HttpOnly; Secure; SameSite=Lax' } });
+  }
+  if (req.method === 'GET' && pth === '/me') { const v = await wsSess(env, req); return wsJson(v ? { ok: true, s: v.s, n: v.n || ('Steam ' + v.s.slice(-5)), a: v.a || '' } : { ok: false }); }
+  if (req.method === 'POST' && (pth === '/logout' || pth === '/api')) {
+    if ((req.headers.get('Origin') || '') !== url.origin) return wsJson({ ok: false, message: 'Sai nguồn yêu cầu.' }, 403);
+    if (ipLimited(ip)) return wsJson({ ok: false, code: 'rate', message: 'Gửi quá nhanh — thử lại sau 1 phút.' }, 429);
+    const t = wsCookie(req);
+    if (pth === '/logout') { if (t) { try { await env.KV.delete('wss:' + t); } catch (e) {} } return wsJson({ ok: true }, 200, { 'Set-Cookie': 'vnss=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax' }); }
+    const v = await wsSess(env, req); if (!v) return wsJson({ ok: false, code: 'login', message: 'Phiên đăng nhập hết hạn — đăng nhập Steam lại.' }, 401);
+    const S = await getSec(env);
+    if (S.ban.includes(String(v.s))) return wsJson({ ok: false, code: 'banned', message: 'Tài khoản Steam này đã bị khoá.' }, 403);
+    if (S.paused) return wsJson({ ok: false, code: 'paused', message: 'Cửa hàng đang tạm dừng (bảo trì).' }, 503);
+    if (!env.SQM_KEY) return wsJson({ ok: false, message: 'Trạm chưa sẵn sàng.' }, 503);
+    let b; try { b = await req.json(); } catch (e) { return wsJson({ ok: false, message: 'Sai dữ liệu.' }, 400); }
+    if (!b || typeof b !== 'object' || Array.isArray(b)) return wsJson({ ok: false, message: 'Sai dữ liệu.' }, 400);
+    try { const [r, st] = await shopApi(env, { s: String(v.s) }, b, true); return wsJson(r, st); } catch (e) { return wsJson({ ok: false, message: 'Lỗi trạm: ' + String(e && e.message || e).slice(0, 120) }, 500); }
+  }
+  return new Response('Không tìm thấy.', { status: 404 });
+}
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url), origin = req.headers.get('Origin') || '';
+    if (/^shop\./i.test(url.hostname)) { try { return await webShop(env, req, url, ctx); } catch (e) { return new Response('Lỗi trạm.', { status: 500 }); } } // 8/12: shop.vietnamultra.com
     if (req.method === 'OPTIONS') return new Response(null, { status: ALLOW_ORIGINS.includes(origin) ? 204 : 403, headers: cors(origin) });
     // 8/12: trang tải đẹp: app.vietnamultra.com (hoặc /tai) → trang 2 nút TẢI LAUNCHER + TẢI OVERLAY; /tai/overlay → bản app mới nhất trên GitHub
     if (req.method === 'GET') {
