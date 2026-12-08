@@ -208,7 +208,15 @@ async function shopApi(env, pl, b) {
   }
   const refund = async (m) => { if (fee > 0) await api(env, 'POST', '/actions/economy.points_give', { steam_id: sid, amount: fee, reason: 'Overlay Vietnam Ultra · hoàn tiền Cửa hàng · ' + label + ' (' + m + ')' }, 'shopr:' + oid); };
   let res;
-  if (it.a) {
+  if (it.a === 'dino.body_drop') { // 8/12: lệnh thả xác báo "not available in standalone mode" → giao xác qua /deliveries; vẫn lỗi thì thả gói thịt tiếp tế
+    const r1 = await api(env, 'POST', '/deliveries', { steam_id: sid, grants: [{ kind: 'item', item: 'body_drop' }], note: 'Cửa hàng app · ' + label }, 'shopd:' + oid);
+    res = r1.status >= 300 ? 'fail:' + errMsg(r1) : await deliveryResult(env, r1);
+    if (res.startsWith('fail')) {
+      const r2 = await api(env, 'POST', '/actions/dino.food_pack', { steam_id: sid, mode: 'spawn', reason: why }, 'shopf:' + oid);
+      res = r2.status >= 300 ? 'fail:' + errMsg(r2) : await actionResult(env, r2.data && (r2.data.id || (r2.data.data && r2.data.data.id)));
+      if (!res.startsWith('fail')) label = 'Gói thịt (thay xác)';
+    }
+  } else if (it.a) {
     body.reason = why;
     const r = await api(env, 'POST', '/actions/' + it.a, body, 'shopa:' + oid);
     if (r.status >= 300) { await refund('lệnh bị từ chối'); last.delete('shop:' + sid); await shopLog(env, { s: sid, i: it.id, n: label, f: fee, r: 'fail ' + errMsg(r) }); return [{ ok: false, refunded: fee > 0, message: errMsg(r) + (fee ? ' (đã hoàn ' + fee + ' ULTRA)' : '') }, 502]; }
