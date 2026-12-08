@@ -3020,6 +3020,7 @@ export default {
     }
     // chẩn đoán (không trả dữ liệu người chơi): khoá Synstack của Trạm có đọc được RCON không
     // 7/12: số người đang chơi đọc thẳng từ máy chủ (RCON playerlist), giữ 8 giây dùng chung cho mọi người — app hiện "ĐANG CHƠI" nhanh hơn web
+    if (req.method === 'GET' && url.pathname === '/v1/dgdbg') { try { return out(await dgDebug(env), 200, origin); } catch (e) { return out({ ok: false, message: String(e && e.message || e).slice(0, 120) }, 200, origin); } }
     if (req.method === 'GET' && url.pathname === '/v1/online') {
       try { return out(await onlineNow(env), 200, origin); } catch (e) { return out({ ok: false, message: String(e && e.message || e).slice(0, 80) }, 200, origin); }
     }
@@ -3152,6 +3153,7 @@ async function rexHeal(env, b) {
 // Chỉ trả "có / không" — KHÔNG trả toạ độ, tên, loài của ai. Vị trí cả server lấy từ Synstack /map/positions,
 // giữ lại 15 giây (Synstack bị hỏi tối đa ~4 lần/phút mỗi máy Cloudflare). Mỗi người hỏi tối đa 1 lần / 20 giây.
 // Tự TẮT khi cả server đã hỏi quá DG_DAY lượt trong ngày (giữ suất miễn phí Cloudflare cho các tính năng khác) → mai bật lại.
+const DG_OFF = true; // 8/12: tạm tắt cảnh báo khủng long ở gần (báo sai) — kiểm tra toạ độ bằng /v1/dgdbg rồi sửa
 const DG_R = 500, DG_CACHE = 15e3, DG_GAP = 18e3, DG_DAY = 30000, DG_NEW = 150e3;
 const dgSeen = new Map(); // sid → (sid con ở gần → lần đầu / lần cuối thấy trong 500 m)
 let dgPos = { at: 0, L: null, busy: null }, dgCnt = { day: '', n: 0, flushed: 0, off: false };
@@ -3163,7 +3165,7 @@ async function dgList(env, maxAge) {
     if (r.status >= 300) throw new Error(errMsg(r));
     const d = r.data, arr = Array.isArray(d) ? d : (d && (Array.isArray(d.data) ? d.data : Array.isArray(d.positions) ? d.positions : Array.isArray(d.players) ? d.players : Array.isArray(d.items) ? d.items : null));
     if (!arr) throw new Error('Synstack không trả danh sách vị trí');
-    const L = [];
+    const L = []; dgRaw = arr.slice(0, 40);
     for (const x of arr) {
       if (!x || typeof x !== 'object') continue;
       const sid = String(x.steam_id || x.steamId || x.sid || x.player_id || (x.player && (x.player.steam_id || x.player.sid)) || '');
@@ -3186,7 +3188,16 @@ async function dgList(env, maxAge) {
   })().finally(() => { dgPos.busy = null; });
   return dgPos.busy;
 }
-let dgVip = { at: 0, L: null };
+let dgVip = { at: 0, L: null }, dgRaw = null;
+async function dgDebug(env) { // 8/12: chỉ để chủ server kiểm tra đơn vị toạ độ (tự tắt sau 9/12) — không lộ Steam ID người khác
+  if (Date.now() > Date.parse('2026-12-10T00:00:00+07:00')) return { ok: false, off: true };
+  const L = await dgList(env, 3e3), raw = dgRaw || [];
+  const pick = (x) => { const o = {}; for (const k of Object.keys(x || {})) { const v = x[k]; if (typeof v === 'number' || (typeof v === 'string' && v.length < 40 && !/7656119/.test(v))) o[k] = v; else if (v && typeof v === 'object') o[k] = '{' + Object.keys(v).slice(0, 12).join(',') + '}'; } return o; };
+  const meRaw = raw.find((x) => JSON.stringify(x).includes(KT_OWNER)), me = L.find((q) => q.sid === KT_OWNER);
+  const others = L.filter((q) => q.sid !== KT_OWNER).map((q) => ({ d_m: me ? Math.round(Math.hypot(q.x - me.x, q.y - me.y)) : null, same_group: !!(me && me.g && q.g && me.g === q.g) })).sort((a, b) => (a.d_m || 0) - (b.d_m || 0));
+  const otherRaw = raw.filter((x) => !JSON.stringify(x).includes(KT_OWNER)).slice(0, 3).map((x) => { const o = pick(x); for (const k of Object.keys(o)) if (/steam|sid|name|id$/i.test(k)) delete o[k]; return o; });
+  return { ok: true, n: L.length, keys: raw[0] ? Object.keys(raw[0]) : [], me_raw: meRaw ? pick(meRaw) : null, me_m: me ? { x: Math.round(me.x), y: Math.round(me.y) } : null, others, other_raw: otherRaw };
+}
 async function dgIsVip(env, sid) { // 7/12: chỉ gói Cao Cấp 999.000đ (k 'vip') còn hạn, hoặc chủ server
   if ((await getSec(env)).owners.includes(sid)) return true;
   if (!dgVip.L || Date.now() - dgVip.at > 60e3) dgVip = { at: Date.now(), L: env.KV ? await memListGet(env) : [] };
@@ -3207,6 +3218,7 @@ async function nearCheck(env, pl, b) {
   return [{ ok: true, me: true, near: n, r: R, d: dmin === null ? null : Math.round(dmin) }, 200];
 }
 async function dangerNear(env, pl) {
+  if (DG_OFF) return [{ ok: true, me: false, danger: false, off: true }, 200];
   if (!(await dgIsVip(env, String(pl.s)))) return [{ ok: false, code: 'not_vip', message: 'Cảnh báo nguy hiểm chỉ dành cho Gói Cao Cấp 999.000đ.' }, 200];
   const day = dayKey();
   if (dgCnt.day !== day) { dgCnt = { day, n: 0, flushed: 0, off: false }; try { if (env.KV) dgCnt.n = dgCnt.flushed = Number(await env.KV.get('dg:' + day)) || 0; } catch (e) {} }
