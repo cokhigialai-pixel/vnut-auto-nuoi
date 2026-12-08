@@ -2551,7 +2551,7 @@ async function gName(env, sid) { // tên Steam của người chơi (Synstack), 
   n = n || 'Người chơi ' + sid.slice(-4); gNames.set(sid, n); if (gNames.size > 2000) gNames.clear(); return n;
 }
 async function gTopPay(env) { // trả thưởng top 3 tuần trước (chạy 1 lần; mã chống trùng nên chạy lại cũng không cộng 2 lần)
-  if (!env.KV) return; const pw = gWeek(1), fk = 'gtoppaid:' + pw;
+  if (!env.KV || String(env.SKILL_PRIZE || 'off') === 'off') return; // 8/12: trò kỹ năng chơi miễn phí, không thưởng ULTRA const pw = gWeek(1), fk = 'gtoppaid:' + pw;
   try { if (await env.KV.get(fk)) return; await env.KV.put(fk, '1', { expirationTtl: 60 * 86400 }); } catch (e) { return; }
   const C = gCfg(env), T = await gTopGet(env, pw);
   for (const g in G_SKILL) (T[g] || []).slice(0, C.top.length).forEach((x, i) => { gGive(env, x.sid, C.top[i], 'thưởng top ' + (i + 1) + ' ' + G_SKILL[g].n + ' tuần ' + pw, 'vnut-gtop-' + pw + '-' + g + '-' + (i + 1)).catch(() => {}); });
@@ -2608,11 +2608,11 @@ async function gTop(env, pl, b, ctx) {
   return [o, 200];
 }
 // Nhiệm vụ ngày: 3 nhiệm vụ đổi theo ngày, xác nhận bằng biên nhận ký của Trạm
-function gMisList(day) {
-  const sk = Object.keys(G_SKILL), h = [...day].reduce((x, c) => (x * 31 + c.charCodeAt(0)) >>> 0, 7), A = sk[h % sk.length], B = sk[(sk.indexOf(A) + 1) % sk.length];
-  const goal = { run: 800, memo: 600 };
-  return [{ id: 'p3', t: 'Chơi 3 ván ' + G_SKILL[A].n + ' (mỗi ván từ ' + G_SKILL[A].minT + ' giây)', g: A, need: 3 },
-    { id: 'sc', t: 'Đạt ' + goal[B] + ' điểm ở ' + G_SKILL[B].n, g: B, score: goal[B], need: 1 },
+function gMisList(day) { // 8/12: trò kỹ năng thành trò giải trí miễn phí → nhiệm vụ chỉ còn trò may rủi
+  const L = G_LUCK.filter((g) => g !== 'wheel' && g !== 'plinko'), h = [...day].reduce((x, c) => (x * 31 + c.charCodeAt(0)) >>> 0, 7), A = L[h % L.length], B = L[(L.indexOf(A) + 2) % L.length];
+  const N = { baucua: 'Bầu cua', taixiu: 'Tài xỉu', coin: 'Tung đồng xu', slot: 'Slot', number: 'Đoán số' };
+  return [{ id: 'p3', t: 'Chơi 3 ván ' + (N[A] || A), g: A, need: 3 },
+    { id: 'sc', t: 'Chơi 3 ván ' + (N[B] || B), g: B, need: 3 },
     { id: 'lk', t: 'Chơi 5 ván trò may rủi bất kỳ', luck: 1, need: 5 }];
 }
 async function gMis(env, pl, b) {
