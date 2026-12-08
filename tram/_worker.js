@@ -3545,7 +3545,7 @@ const AI_MODEL = '@cf/google/gemma-4-26b-a4b-it', AI_MODEL2 = '@cf/meta/llama-3.
 const AI_COST = { [AI_MODEL]: [9091, 27273], [AI_MODEL2]: [4119, 34868] }; // Neuron / 1 triệu token (vào, ra)
 const AI_USER_DAY = 20, AI_SRV_NEURON = 8500, AI_MAXQ = 400;
 const AI_KB = `Bạn là "Trợ lý VNUT", trợ lý của app Overlay Vietnam Ultra cho server The Isle Evrima "Viet Nam Ultra" (website vietnamultra.com).
-Luôn trả lời bằng tiếng Việt, xưng "mình", gọi người chơi là "bạn". Ngắn gọn (tối đa khoảng 120 chữ), dùng gạch đầu dòng khi liệt kê.
+Luôn trả lời bằng tiếng Việt, xưng "mình", gọi người chơi là "bạn". RẤT NGẮN GỌN: 1–3 câu, tối đa khoảng 50 chữ. Vào thẳng câu trả lời, không chào hỏi, không xin lỗi dài dòng, không nhắc lại câu hỏi, không câu kết kiểu "Mình luôn ở đây hỗ trợ bạn". Chỉ liệt kê khi thật cần, tối đa 3 gạch đầu dòng ngắn.
 Chỉ trả lời về The Isle Evrima, server Viet Nam Ultra và app Overlay Vietnam Ultra. Câu hỏi ngoài lề: lịch sự từ chối và gợi ý hỏi về game/app.
 Không biết chắc thì nói không chắc và gợi ý hỏi admin trên Discord Viet Nam Ultra. Không bịa luật, giá, tỉ lệ.
 Bạn KHÔNG làm được việc gì trong game, ví ULTRA hay tài khoản — chỉ hướng dẫn. Không bao giờ hỏi mật khẩu, mã kích hoạt, số tài khoản.
@@ -3599,7 +3599,7 @@ async function aiAsk(env, b, ip) {
   let out = null, model = AI_MODEL, why = [], text = '';
   // chỉ lấy câu trả lời thật (không lấy phần "suy nghĩ" tiếng Anh của model); Gemma 4 thử tắt suy nghĩ trước, không được thì cho nhiều token hơn
   const pick = (o) => { if (!o) return ''; if (typeof o === 'string') return o; const c = o.choices && o.choices[0]; return String(o.response || (c && c.message && c.message.content) || (c && c.text) || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim(); };
-  const tries = [[AI_MODEL, { chat_template_kwargs: { enable_thinking: false }, max_tokens: 450 }], [AI_MODEL, { max_tokens: 1600 }], [AI_MODEL2, { max_tokens: 450 }]];
+  const tries = [[AI_MODEL, { chat_template_kwargs: { enable_thinking: false }, max_tokens: 220 }], [AI_MODEL, { max_tokens: 1600 }], [AI_MODEL2, { max_tokens: 220 }]] /* 8/12: trả lời ngắn → 220 token (trước 450) */;
   for (const [m, extra] of tries) {
     try { out = await env.AI.run(m, Object.assign({ messages: msgs, temperature: 0.4 }, extra)); model = m; text = pick(out); if (text && !/^\s*\*\s+User question|Constraint Checklist/i.test(text)) break; why.push(m.split('/').pop() + ': trống/suy nghĩ ' + JSON.stringify(out).slice(0, 120)); text = ''; } catch (e) { why.push(m.split('/').pop() + ': ' + String(e && e.message || e).slice(0, 160)); }
   }
@@ -3612,7 +3612,7 @@ async function aiAsk(env, b, ip) {
 }
 // 7/12: ĐỌC CÂU TRẢ LỜI bằng giọng của chủ server (EverAI TTS). Cần biến EVERAI_KEY (bí mật) + EVERAI_VOICE (mã giọng) trong Cloudflare.
 // Chỉ đọc khi người chơi bấm 🔊; câu giống hệt dùng lại file đã lưu (không tốn credit lần 2). Mỗi người 3 lần nghe/ngày.
-const TTS_USER_DAY = 20, TTS_MAXC = 1500;
+const TTS_USER_DAY = 20, TTS_MAXC = 600; // 8/12: câu trả lời ngắn lại → đọc tối đa 600 ký tự (trước 1500)
 async function aiTts(env, b) {
   if (!env.EVERAI_KEY || !env.EVERAI_VOICE) return [{ ok: false, code: 'off', message: 'Giọng đọc chưa được bật.' }, 503];
   const sid = String(b.sid || ''), text = String(b.text || '').replace(/[*_#`>]/g, '').replace(/\s+/g, ' ').trim().slice(0, TTS_MAXC);
