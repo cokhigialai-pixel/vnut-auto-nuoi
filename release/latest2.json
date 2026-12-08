@@ -1,8 +1,8 @@
 {
-  "notes": "Overlay Vietnam Ultra 7.9.229 · MỚI · Trò chơi: mỗi trò có hiệu ứng âm thanh riêng và giọng nói AI (nút micro để bật/tắt giọng). · Kho khủng long: bấm GỬI KHO / LẤY RA là thực hiện ngay; tự chờ và thử lại khi hệ thống chưa nhận ra khủng long mới; gửi kho cách nhau 3 phút. · Trợ lý AI tự đọc câu trả lời. · Giao diện góc vuông, dịch thêm thông báo sang tiếng Việt. · Giữ nhịp hỏi dữ liệu 30 giây để máy chủ nhẹ hơn.",
-  "sha256": "4c86b30f17b6ed7a0f23184e17cdb9e99abd6d537120263800ea0fac891b987e",
-  "sig": "POo0_BHXGfw2z0KhgilDE6WrJuScW2SQsgX1x26f5ykJ07tiAB3gQQUt-qYE2fwGHBNs7K-bS7j8C3Y5nkdUAw",
-  "size": 13378803,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.229.zip",
-  "version": "7.9.229"
+  "notes": "Gửi kho: thời gian chờ giữa hai lần gửi kho giảm còn 30 giây. · Lấy ra: sửa lỗi báo nhầm \"LẤY SAI LOÀI\" ngay sau khi vừa spawn con mới — app kiểm tra lại loài đang chơi và tự lấy ra nếu đúng loài.",
+  "sha256": "6235c1eecf43545f87c748ad456bd8e0c91f9bf1aecc123e7cfbea5ee3a20f41",
+  "sig": "3JU1x0eeSOfUredavwQfj_ni-mdjrxxrC7yClAfCLre42hSTMSISqJzR-wpHveV56B8zjru0coOxfbAk4Q_IDg",
+  "size": 13379064,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.230.zip",
+  "version": "7.9.230"
 }
