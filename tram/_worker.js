@@ -3392,9 +3392,24 @@ async function annOne(env, A) {
   try { await env.KV.put(k, JSON.stringify({ at: Date.now(), st: res }), { expirationTtl: 30 * 86400 }); } catch (e) {}
   return { id: A.id, posted: res };
 }
+async function annDedupe(env, A) { // 8/12: bài X8 bị đăng trùng 2 lần → bot tự xoá bài thừa (giữ bài đăng sớm nhất), chạy 1 lần
+  if (!env.DB || Date.now() > Date.parse('2026-12-09T00:00:00+07:00')) return;
+  try { await env.DB.prepare('CREATE TABLE IF NOT EXISTS ann_lock (id TEXT PRIMARY KEY, at INTEGER)').run(); const w = await env.DB.prepare('INSERT OR IGNORE INTO ann_lock (id, at) VALUES (?, ?)').bind('dedupe:' + A.id, Date.now()).run(); if (!w || !w.meta || w.meta.changes !== 1) return; } catch (e) { return; }
+  const H = { Authorization: 'Bot ' + env.DISCORD_BOT_TOKEN };
+  try {
+    let ch = A.ch;
+    if (!ch) { const L = await (await fetch('https://discord.com/api/v10/guilds/' + MEM_GUILD + '/channels', { headers: H })).json(); const c = (Array.isArray(L) ? L : []).filter(x => (x.type === 0 || x.type === 5) && String(x.name || '').includes(A.chName) && !/phụ/.test(x.name)).sort((a, b) => a.name.length - b.name.length)[0]; if (c) ch = c.id; }
+    if (!ch) return;
+    const me = await (await fetch('https://discord.com/api/v10/users/@me', { headers: H })).json();
+    const M = await (await fetch('https://discord.com/api/v10/channels/' + ch + '/messages?limit=50', { headers: H })).json();
+    const mine = (Array.isArray(M) ? M : []).filter(m => m.author && m.author.id === me.id && String(m.content || '').includes('MỞ VÙNG TĂNG TRƯỞNG X8 TỐI NAY')).sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1));
+    for (const m of mine.slice(1)) { await fetch('https://discord.com/api/v10/channels/' + ch + '/messages/' + m.id, { method: 'DELETE', headers: H }); }
+  } catch (e) {}
+}
 async function annTick(env) { // đăng các thông báo hẹn giờ (mỗi cái 1 lần)
   if (annDone || !env.KV || !env.DISCORD_BOT_TOKEN) return { done: annDone };
   if (Date.now() - annChk < 20e3) return { wait: true }; annChk = Date.now();
+  try { await annDedupe(env, ANN3); } catch (e) {}
   const out = []; let open = false;
   for (const A of ANNS) { const r = await annOne(env, A); out.push(r); if (!r.done && !r.posted && Date.now() - A.at <= 6 * 3600e3) open = true; }
   if (!open) annDone = true;
