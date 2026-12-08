@@ -3341,6 +3341,7 @@ async function autoFreeze(env, pl) {
   const L = await liveDino(env, sid);
   if (!L || !isFinite(L.growth)) { last.delete('af:' + sid); return [{ ok: true, code: 'no_dino' }, 200]; }
   if (L.growth < AF_PCT - 0.5) { last.delete('af:' + sid); return [{ ok: true, code: 'not_yet', growth: L.growth }, 200]; }
+  if (L.growth > AF_PCT + 2) { last.delete('af:' + sid); return [{ ok: true, code: 'over', growth: L.growth, message: 'Con đang chơi đã lớn quá 88% (có thể lấy từ kho / đã khoá trước) — không tự khoá.' }, 200]; } // 8/12: không khoá con 100%
   const r = await api(env, 'POST', '/actions/dino.growth_freeze', { steam_id: sid, freeze: true, reason: 'Overlay Vietnam Ultra · tự khoá tăng trưởng ở ' + AF_PCT + '% (Gói Cao Cấp)' });
   if (r.status >= 300) { last.delete('af:' + sid); return [{ ok: false, message: errMsg(r) }, 502]; }
   const res = await actionResult(env, r.data && r.data.id);
