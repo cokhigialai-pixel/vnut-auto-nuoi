@@ -1,39 +1,73 @@
 <!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Cửa hàng · Viet Nam Ultra</title>
+<title>Gói thành viên · Viet Nam Ultra</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 *,*::before,*::after{border-radius:0!important;box-sizing:border-box}
-html,body{margin:0;height:100%;background:#142428;color:#c9f7fb;font:15px/1.45 Montserrat,Segoe UI,sans-serif}
-#wb{position:fixed;left:0;right:0;top:0;height:64px;display:flex;align-items:center;gap:16px;padding:0 26px;background:#0b181b;border-bottom:1px solid rgba(142,236,245,.35);z-index:2147483645}
-#wb h1{margin:0;font:700 26px Oswald,Impact,sans-serif;letter-spacing:.08em;color:#8eecf5;text-transform:uppercase;white-space:nowrap}
+html,body{margin:0;min-height:100%;background:#101b1e;color:#d7eef0;font:15px/1.5 Montserrat,Segoe UI,sans-serif}
+a{color:#8eecf5}
+#wb{position:sticky;top:0;height:64px;display:flex;align-items:center;gap:14px;padding:0 26px;background:#0a1416;border-bottom:1px solid rgba(255,212,94,.35);z-index:50}
+#wb h1{margin:0;font:700 26px Oswald,Impact,sans-serif;letter-spacing:.08em;color:#8eecf5;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 #wb h1 span{color:#ffd45e}
-#wb .sp{flex:1}
-#wb-user{display:flex;align-items:center;gap:12px;min-width:0}
+#wb .sp{flex:1 1 0;min-width:0}
+#wb-user{display:flex;align-items:center;gap:12px;flex:none}
 #wb-user img{width:34px;height:34px;border:1px solid rgba(142,236,245,.5)}
 #wb-user b{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#eafcfd}
-#wb-bal{padding:7px 14px;border:1px solid rgba(142,236,245,.55);font-weight:700;font-size:17px;white-space:nowrap}
-#wb-bal small{font-size:11px;color:#8fd6de;font-weight:500}
-#wb button,.wb-login{height:38px;padding:0 16px;border:1px solid #8eecf5;background:transparent;color:#c9f7fb;font:700 14px Oswald,sans-serif;letter-spacing:.1em;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;white-space:nowrap}
-.wb-login{background:#8eecf5;color:#06181b}
-#wb button:hover{background:rgba(142,236,245,.14)}
-#wb-gate{position:fixed;inset:64px 0 0 0;display:none;align-items:center;justify-content:center;padding:20px}
-#wb-gate .c{width:min(520px,100%);border:1px solid #2c6870;background:rgba(8,24,27,.9);padding:30px;text-align:center}
-#wb-gate h2{margin:0 0 10px;font:700 32px Oswald,sans-serif;letter-spacing:.06em;color:#eafcfd;text-transform:uppercase}
-#wb-gate p{margin:0 0 20px;color:#a9c9cc}
-#wb-gate .wb-login{height:50px;font-size:18px;justify-content:center;width:100%}
-#wb-err{display:none;margin:0 0 16px;padding:10px;border:1px solid #ff6b6b;color:#ffb3b3}
-html body #vnut-sh#vnut-sh#vnut-sh{top:64px;left:0}
+.bt{height:38px;padding:0 16px;border:1px solid #8eecf5;background:transparent;color:#c9f7fb;font:700 14px Oswald,sans-serif;letter-spacing:.1em;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;text-transform:uppercase}
+.bt:hover{background:rgba(142,236,245,.14)}
+.bt.p{background:#ffd45e;border-color:#ffd45e;color:#1a1204}.bt.p:hover{background:#ffe38f}
+.bt.c{background:#8eecf5;color:#06181b}
+.bt:disabled{opacity:.5;cursor:default}
+main{width:min(1240px,100%);margin:0 auto;padding:26px 22px 60px}
+.hd{margin:0 0 22px}.hd h2{margin:0;font:700 40px/1.1 Oswald,sans-serif;letter-spacing:.06em;color:#ffd45e;text-transform:uppercase}.hd p{margin:6px 0 0;color:#9fc3c6}
+.note{margin:0 0 20px;padding:12px 16px;border:1px solid rgba(255,212,94,.5);background:rgba(255,212,94,.07);color:#ffe9a8}
+.gr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+.cd{display:flex;flex-direction:column;border:1px solid rgba(142,236,245,.25);background:#0b1517}
+.cd.w{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.cd.w>img{align-self:start;border-bottom:0;border-right:1px solid rgba(142,236,245,.2)}.cd.w .ops.u{grid-template-columns:repeat(3,minmax(0,1fr))}
+.cd>img{display:block;width:100%;aspect-ratio:3/1;object-fit:cover;border-bottom:1px solid rgba(142,236,245,.2)}
+.cb{padding:16px 18px 18px;display:flex;flex-direction:column;gap:10px;flex:1}
+.cb h3{margin:0;font:700 24px Oswald,sans-serif;letter-spacing:.05em;color:#eafcfd;text-transform:uppercase}
+.cb ul{margin:0;padding-left:18px;color:#a9c9cc}.cb li{margin:2px 0}
+.own{color:#7ef0b0;font-weight:600;font-size:13px}
+.ops{display:grid;gap:10px;margin-top:auto}
+.ops.u{grid-template-columns:repeat(5,minmax(0,1fr))}
+.op{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid rgba(255,212,94,.35);background:rgba(255,212,94,.04)}
+.op .t{flex:1;min-width:0}.op .t b{display:block;color:#fff1c2;font-size:15px}.op .t small{color:#a9c9cc}
+.op .pr{font:700 20px Oswald,sans-serif;color:#ffd45e;white-space:nowrap}
+.ops.u .op{flex-direction:column;align-items:stretch;text-align:center;gap:6px}
+.ops.u .op .bn{font:700 12px Montserrat;color:#1a1204;background:#7ef0b0;padding:2px 6px;align-self:center}
+.off{opacity:.55}
+#gate{display:none;min-height:calc(100vh - 64px);align-items:center;justify-content:center;padding:20px}
+#gate .c{width:min(560px,100%);border:1px solid rgba(255,212,94,.45);background:#0b1517;text-align:center}
+#gate .c img{display:block;width:100%}
+#gate .c div{padding:24px 28px 28px}
+#gate h2{margin:0 0 8px;font:700 30px Oswald,sans-serif;letter-spacing:.06em;color:#ffd45e;text-transform:uppercase}
+#gate p{margin:0 0 18px;color:#a9c9cc}
+#gate .bt{height:50px;font-size:18px;width:100%}
+#err{display:none;margin:0 0 14px;padding:10px;border:1px solid #ff6b6b;color:#ffb3b3}
+#pop{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(3,6,7,.8);z-index:100;padding:14px}
+#pop.on{display:flex}
+#dlg{width:min(520px,100%);max-height:100%;overflow:auto;border:1px solid #ffd45e;background:#081113;padding:22px 24px;display:flex;flex-direction:column;gap:12px}
+#dlg h3{margin:0;font:700 26px Oswald,sans-serif;letter-spacing:.05em;color:#ffd45e;text-transform:uppercase}
+#dlg p{margin:0;color:#a9c9cc}
+.tabs{display:flex;gap:0}.tabs button{flex:1;height:40px;border:1px solid rgba(142,236,245,.4);background:transparent;color:#a9c9cc;font:700 13px Montserrat;cursor:pointer}.tabs button.on{background:#8eecf5;color:#06181b;border-color:#8eecf5}
+.qr{display:flex;justify-content:center;background:#fff;padding:12px}.qr img{width:240px;height:240px;display:block}
+.kv{display:grid;grid-template-columns:auto 1fr auto;gap:6px 10px;align-items:center}
+.kv span{color:#7fa8ac;font-size:13px}.kv b{color:#eafcfd;word-break:break-all}.kv button{height:28px;padding:0 10px;border:1px solid rgba(142,236,245,.5);background:transparent;color:#8eecf5;font:600 11px Montserrat;cursor:pointer}
+.amt{font:700 30px Oswald,sans-serif;color:#ffd45e}
+.st{padding:10px 12px;border:1px solid rgba(142,236,245,.3);color:#c9f7fb}.st.ok{border-color:#7ef0b0;color:#7ef0b0}.st.bad{border-color:#ff6b6b;color:#ffb3b3}
+.row{display:flex;gap:10px}.row .bt{flex:1;height:44px}
+.alt{padding:8px 10px;border:1px solid rgba(255,212,94,.5);color:#ffe9a8;font-size:13px}
+.ld{padding:60px 0;text-align:center;color:#7fa8ac}
 @media(max-width:900px){
- #wb{padding:0 10px;gap:6px}#wb h1{font-size:16px;overflow:hidden;text-overflow:ellipsis;min-width:0}#wb h1 span{display:none}#wb .sp{flex:1 1 0;min-width:0}#wb-user{gap:6px;flex:none}#wb-user b,#wb-user img{display:none}#wb-bal{font-size:14px;padding:6px 8px}#wb button,.wb-login{padding:0 10px;font-size:12px}
- html body #vnut-sh#vnut-sh#vnut-sh{padding:12px;overflow-y:auto}
- html body #vnut-sh#vnut-sh#vnut-sh .sh-body{overflow:visible;flex:none}
- html body #vnut-sh#vnut-sh#vnut-sh .sh-cols{grid-template-columns:1fr;height:auto}
- html body #vnut-sh#vnut-sh#vnut-sh .sh-list{overflow:visible}
- html body #vnut-sh#vnut-sh#vnut-sh .sh-list .sh-art{width:96px}
- html body #vnut-sh#vnut-sh#vnut-sh .sh-pop{position:fixed;top:64px}
+ #wb{padding:0 10px;gap:6px}#wb h1{font-size:16px}#wb h1 span{display:none}#wb-user{gap:6px}#wb-user b,#wb-user img{display:none}.bt{padding:0 10px;font-size:12px}
+ main{padding:16px 12px 40px}.hd h2{font-size:28px}
+ .gr{grid-template-columns:1fr}.cd.w{display:flex}.cd.w>img{height:auto;border-right:0;border-bottom:1px solid rgba(142,236,245,.2)}.cd.w .ops.u{grid-template-columns:repeat(2,minmax(0,1fr))}.ops.u{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .qr img{width:210px;height:210px}
 }
 </style></head><body>
-<div id="wb"><h1>Viet Nam Ultra <span>· Cửa hàng</span></h1><div class="sp"></div><div id="wb-user"></div></div>
-<div id="wb-gate"><div class="c"><div id="wb-err"></div><h2>Cửa hàng Viet Nam Ultra</h2><p>Mua khủng long, chăm sóc, skin bằng ULTRA. Đăng nhập bằng tài khoản Steam để mua, hàng giao thẳng vào tài khoản trong game.</p><a class="wb-login" href="/login">ĐĂNG NHẬP BẰNG STEAM</a></div></div>
+<div id="wb"><h1>Viet Nam Ultra <span>· Gói thành viên</span></h1><div class="sp"></div><div id="wb-user"></div></div>
+<div id="gate"><div class="c"><img src="/ds/c-vip.jpg" alt=""><div><div id="err"></div><h2>Gói thành viên</h2><p>Tự động nuôi, mở rộng gara, skin nâng cao, Battle Pass, nạp ULTRA. Đăng nhập bằng tài khoản Steam để mua, quét QR là xong, tiền về tự kích hoạt.</p><a class="bt p" href="/login">Đăng nhập bằng Steam</a></div></div></div>
+<main id="main" style="display:none"></main>
+<div id="pop"><div id="dlg"></div></div>
 <script src="/s.js"></script>
 </body></html>
