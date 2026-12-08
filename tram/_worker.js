@@ -2293,8 +2293,8 @@ async function ktFile(env, url) {
 // Hạn chế ghi KV: ván cược không ghi KV; điểm trò kỹ năng chỉ ghi khi lọt top 10 tuần; nhiệm vụ dùng biên nhận ký HMAC.
 const G_DEF = { min: 10, max: 5000, gap: 1200, top: [50, 30, 20], mis: 5, free: 1 }; // cược 10–5.000 như các trò sẵn có của web; thưởng để thấp, chủ server chỉnh bằng biến GAME_JSON
 function gCfg(env) { let o = {}; try { o = env.GAME_JSON ? JSON.parse(env.GAME_JSON) : {}; } catch (e) {} return Object.assign({}, G_DEF, o); }
-const G_SKILL = { snake: { n: 'Rắn săn mồi', rate: 25, cap: 99999, minT: 15 }, tetris: { n: 'Xếp gạch', rate: 400, cap: 999999, minT: 20 }, flappy: { n: 'Ptera bay', rate: 1.2, cap: 9999, minT: 10 }, run: { n: 'Khủng long chạy', rate: 14, cap: 999999, minT: 10 }, memo: { n: 'Lật hình', rate: 400, cap: 5000, minT: 15 } };
-const G_LUCK = ['baucua', 'taixiu', 'plinko', 'wheel'];
+const G_SKILL = { run: { n: 'Khủng long chạy', rate: 14, cap: 999999, minT: 10 }, memo: { n: 'Lật hình', rate: 400, cap: 5000, minT: 15 } }; // 8/12: chủ server bỏ Rắn, Xếp gạch, Ptera bay
+const G_LUCK = ['baucua', 'taixiu']; // 8/12: bỏ Plinko, Vòng quay
 const G_BC = ['bau', 'cua', 'tom', 'ca', 'ga', 'nai'];
 const G_PLK = [22, 8, 3, 1.6, 1.2, 0.6, 0.4, 0.6, 1.2, 1.6, 3, 8, 22]; // 12 hàng — kỳ vọng trả lại ≈ 0,94
 const G_WHEEL = [[0, 34], [0.5, 22], [1, 20], [1.5, 12], [2, 8], [3, 4], [5, 2], [10, 1]]; // [nhân, trọng số] — kỳ vọng trả lại ≈ 0,94
@@ -2416,11 +2416,11 @@ async function gTop(env, pl, b, ctx) {
 }
 // Nhiệm vụ ngày: 3 nhiệm vụ đổi theo ngày, xác nhận bằng biên nhận ký của Trạm
 function gMisList(day) {
-  const sk = Object.keys(G_SKILL), h = [...day].reduce((x, c) => (x * 31 + c.charCodeAt(0)) >>> 0, 7), A = sk[h % sk.length], B = sk[(h >> 3) % sk.length] === A ? sk[(h % sk.length + 2) % sk.length] : sk[(h >> 3) % sk.length];
-  const goal = { snake: 150, tetris: 2000, flappy: 15, run: 800, memo: 600 };
+  const sk = Object.keys(G_SKILL), h = [...day].reduce((x, c) => (x * 31 + c.charCodeAt(0)) >>> 0, 7), A = sk[h % sk.length], B = sk[(sk.indexOf(A) + 1) % sk.length];
+  const goal = { run: 800, memo: 600 };
   return [{ id: 'p3', t: 'Chơi 3 ván ' + G_SKILL[A].n + ' (mỗi ván từ ' + G_SKILL[A].minT + ' giây)', g: A, need: 3 },
     { id: 'sc', t: 'Đạt ' + goal[B] + ' điểm ở ' + G_SKILL[B].n, g: B, score: goal[B], need: 1 },
-    { id: 'lk', t: 'Chơi 5 ván trò may rủi bất kỳ (kể cả quay miễn phí)', luck: 1, need: 5 }];
+    { id: 'lk', t: 'Chơi 5 ván Bầu cua hoặc Tài xỉu', luck: 1, need: 5 }];
 }
 async function gMis(env, pl, b) {
   const C = gCfg(env), sid = String(pl.s), day = gDay(), M = gMisList(day);
