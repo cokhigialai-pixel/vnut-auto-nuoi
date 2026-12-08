@@ -2288,6 +2288,158 @@ async function ktFile(env, url) {
   return new Response(r.body, { status: r.status, headers: { 'content-type': f[1], 'cache-control': f[2], 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY' } });
 }
 
+// ===== 8/12: TRÒ CHƠI MỚI trong tab trò chơi — cược / thưởng bằng điểm thật (points = ULTRA) của Synstack.
+// Trạm quyết định kết quả (số ngẫu nhiên của Trạm), trừ cược rồi mới cộng thưởng; mỗi lần cộng có mã chống trùng (Idempotency-Key).
+// Hạn chế ghi KV: ván cược không ghi KV; điểm trò kỹ năng chỉ ghi khi lọt top 10 tuần; nhiệm vụ dùng biên nhận ký HMAC.
+const G_DEF = { min: 10, max: 5000, gap: 1200, top: [50, 30, 20], mis: 5, free: 1 }; // cược 10–5.000 như các trò sẵn có của web; thưởng để thấp, chủ server chỉnh bằng biến GAME_JSON
+function gCfg(env) { let o = {}; try { o = env.GAME_JSON ? JSON.parse(env.GAME_JSON) : {}; } catch (e) {} return Object.assign({}, G_DEF, o); }
+const G_SKILL = { snake: { n: 'Rắn săn mồi', rate: 25, cap: 99999, minT: 15 }, tetris: { n: 'Xếp gạch', rate: 400, cap: 999999, minT: 20 }, flappy: { n: 'Ptera bay', rate: 1.2, cap: 9999, minT: 10 }, run: { n: 'Khủng long chạy', rate: 14, cap: 999999, minT: 10 }, memo: { n: 'Lật hình', rate: 400, cap: 5000, minT: 15 } };
+const G_LUCK = ['baucua', 'taixiu', 'plinko', 'wheel'];
+const G_BC = ['bau', 'cua', 'tom', 'ca', 'ga', 'nai'];
+const G_PLK = [22, 8, 3, 1.6, 1.2, 0.6, 0.4, 0.6, 1.2, 1.6, 3, 8, 22]; // 12 hàng — kỳ vọng trả lại ≈ 0,94
+const G_WHEEL = [[0, 34], [0.5, 22], [1, 20], [1.5, 12], [2, 8], [3, 4], [5, 2], [10, 1]]; // [nhân, trọng số] — kỳ vọng trả lại ≈ 0,94
+const G_FREE = [[1, 40], [2, 25], [3, 15], [5, 12], [10, 6], [20, 2]]; // quay miễn phí: điểm thưởng (trung bình ≈ 3), nhân với GAME_JSON.free
+let gKeyC = null;
+async function gKey(env) { if (!gKeyC) gKeyC = await crypto.subtle.importKey('raw', new TextEncoder().encode('vnut-game-v1|' + String(env.SQM_KEY || '')), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']); return gKeyC; }
+async function gSign(env, s) { const sg = await crypto.subtle.sign('HMAC', await gKey(env), new TextEncoder().encode(s)); let b = ''; for (const c of new Uint8Array(sg).slice(0, 18)) b += String.fromCharCode(c); return btoa(b).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+const gRnd = () => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] / 4294967296; };
+const gPick = (T) => { let s = 0; for (const x of T) s += x[1]; let r = gRnd() * s; for (let i = 0; i < T.length; i++) { r -= T[i][1]; if (r < 0) return i; } return T.length - 1; };
+const gDay = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+function gWeek(off) { const d = new Date(Date.now() + 7 * 3600e3 - (off || 0) * 7 * 86400e3); const wd = (d.getUTCDay() + 6) % 7; d.setUTCDate(d.getUTCDate() - wd); return d.toISOString().slice(0, 10); } // thứ Hai đầu tuần (giờ VN)
+async function gBal(env, sid) {
+  try { const w = await api(env, 'GET', '/economy/wallets/' + sid); if (w.status >= 300) return null; const d = w.data && (w.data.data || w.data);
+    const pick = (o) => { if (o == null) return null; if (typeof o === 'number') return o; if (Array.isArray(o)) { const p = o.find((x) => x && /^(points?|ultra|default)$/i.test(String(x.currency || x.key || x.name || ''))) || o[0]; return p ? pick(p.balance != null ? p.balance : p.amount != null ? p.amount : p.points) : null; }
+      if (typeof o === 'object') { for (const k of ['points', 'balance', 'amount']) if (o[k] != null) return pick(o[k]); if (o.wallets) return pick(o.wallets); if (o.balances) return pick(o.balances); } const n = Number(o); return isFinite(n) ? n : null; };
+    const n = pick(d); return n == null || !isFinite(Number(n)) ? null : Math.floor(Number(n));
+  } catch (e) { return null; }
+}
+async function gGive(env, sid, amt, why, idem) {
+  if (!(amt > 0)) return true;
+  for (let i = 0; i < 3; i++) { const r = await api(env, 'POST', '/actions/economy.points_give', { steam_id: sid, amount: Math.floor(amt), reason: 'Overlay Vietnam Ultra · trò chơi · ' + why }, idem); if (r.status < 300) return true; if (r.status < 500 && r.status !== 429) return false; await new Promise((ok) => setTimeout(ok, 400 * (i + 1))); }
+  return false;
+}
+const gStat = { day: '', bet: 0, win: 0, n: 0, fl: 0 };
+async function gStatAdd(env, bet, win) {
+  const d = gDay(); if (gStat.day !== d) Object.assign(gStat, { day: d, bet: 0, win: 0, n: 0, fl: 0 });
+  gStat.bet += bet; gStat.win += win; gStat.n++;
+  if (env.KV && gStat.n - gStat.fl >= 50) { gStat.fl = gStat.n; try { const k = 'gstat:' + d, o = (await env.KV.get(k, 'json')) || { bet: 0, win: 0, n: 0 }; o.bet += gStat.bet; o.win += gStat.win; o.n += gStat.n; gStat.bet = gStat.win = 0; gStat.n = gStat.fl = 0; await env.KV.put(k, JSON.stringify(o), { expirationTtl: 120 * 86400 }); } catch (e) {} }
+}
+// Ván cược: {g, bet, pick}
+async function gBet(env, pl, b) {
+  const C = gCfg(env), sid = String(pl.s), g = String(b.g || '');
+  if (!G_LUCK.includes(g)) return [{ ok: false, message: 'Không có trò này.' }, 400];
+  let bets = {}, tot = 0;
+  if (g === 'baucua') { const p = b.pick && typeof b.pick === 'object' ? b.pick : {}; for (const k of G_BC) { const v = Math.floor(Number(p[k]) || 0); if (v > 0) { bets[k] = v; tot += v; } } if (!tot) return [{ ok: false, message: 'Đặt cược vào ít nhất 1 ô.' }, 400]; }
+  else { tot = Math.floor(Number(b.bet) || 0); if (g === 'wheel' && b.free) tot = 0; }
+  if (!(b.free && g === 'wheel')) { if (tot < C.min) return [{ ok: false, message: 'Cược tối thiểu ' + C.min + ' điểm.' }, 400]; if (tot > C.max) return [{ ok: false, message: 'Cược tối đa ' + C.max + ' điểm mỗi ván.' }, 400]; }
+  if (g === 'taixiu' && !/^(tai|xiu)$/.test(String(b.pick))) return [{ ok: false, message: 'Chọn Tài hoặc Xỉu.' }, 400];
+  const w = throttle('gb:' + sid, C.gap); if (w) return [{ ok: false, code: 'too_soon', retry_in: w, message: 'Chậm lại chút — ' + w + ' giây nữa.' }, 429];
+  const rid = Date.now().toString(36) + Math.floor(gRnd() * 1e9).toString(36), day = gDay();
+  if (g === 'wheel' && b.free) { // quay miễn phí 1 lần / ngày
+    if (!env.KV) return [{ ok: false, message: 'Trạm chưa có KV.' }, 503];
+    const fk = 'gfree:' + day + ':' + sid; if (await env.KV.get(fk)) return [{ ok: false, code: 'used', message: 'Hôm nay bạn đã quay miễn phí — mai quay tiếp nhé.' }, 200];
+    await env.KV.put(fk, '1', { expirationTtl: 2 * 86400 });
+    const i = gPick(G_FREE), win = Math.floor(G_FREE[i][0] * (Number(C.free) || 1));
+    const paid = await gGive(env, sid, win, 'quay miễn phí ' + day, 'vnut-gfree-' + day + '-' + sid);
+    return [{ ok: true, free: true, seg: i, win, paid, bal: await gBal(env, sid), rc: await gRc(env, sid, 'wheel', 0, day, rid) }, 200];
+  }
+  const take = await api(env, 'POST', '/actions/economy.points_take', { steam_id: sid, amount: tot, reason: 'Overlay Vietnam Ultra · trò chơi · cược ' + g + ' ' + rid }, 'vnut-gbet-' + sid + '-' + rid);
+  if (take.status >= 300) return [{ ok: false, code: 'pay_failed', message: /insufficient|not enough|balance/i.test(errMsg(take)) ? 'Không đủ điểm để cược ' + tot + '.' : 'Không trừ được điểm: ' + errMsg(take) }, 402];
+  let win = 0, res = {};
+  if (g === 'baucua') { const d = [0, 0, 0].map(() => G_BC[Math.floor(gRnd() * 6)]); res.dice = d; for (const k in bets) { const m = d.filter((x) => x === k).length; if (m) win += bets[k] * (1 + m); } }
+  else if (g === 'taixiu') { const d = [0, 0, 0].map(() => 1 + Math.floor(gRnd() * 6)), s = d[0] + d[1] + d[2], tri = d[0] === d[1] && d[1] === d[2]; res.dice = d; res.sum = s; res.side = tri ? 'bao' : s >= 11 ? 'tai' : 'xiu'; if (!tri && res.side === b.pick) win = tot * 2; }
+  else if (g === 'plinko') { let x = 0; const path = []; for (let i = 0; i < 12; i++) { const r = gRnd() < 0.5 ? 0 : 1; path.push(r); x += r; } res.path = path; res.slot = x; res.mul = G_PLK[x]; win = Math.floor(tot * G_PLK[x]); }
+  else { const i = gPick(G_WHEEL); res.seg = i; res.mul = G_WHEEL[i][0]; win = Math.floor(tot * G_WHEEL[i][0]); }
+  const paid = await gGive(env, sid, win, 'thắng ' + g + ' ' + rid, 'vnut-gwin-' + sid + '-' + rid);
+  if (!paid) { try { await payLog(env, { k: 'game_owe', sid, amt: win, g, rid }); } catch (e) {} }
+  await gStatAdd(env, tot, win);
+  return [Object.assign({ ok: true, g, rid, bet: tot, win, net: win - tot, paid, bal: await gBal(env, sid), rc: await gRc(env, sid, g, 0, day, rid) }, res, paid ? {} : { message: 'Thắng ' + win + ' điểm nhưng cộng chưa được — Trạm đã ghi lại để chủ server cộng bù.' }), 200];
+}
+async function gRc(env, sid, g, s, day, n) { const p = [sid, g, s, day, n].join('|'); return p + '|' + (await gSign(env, p)); }
+async function gRcOk(env, sid, rc) { const a = String(rc || '').split('|'); if (a.length !== 6 || a[0] !== sid) return null; if ((await gSign(env, a.slice(0, 5).join('|'))) !== a[5]) return null; return { g: a[1], s: Number(a[2]) || 0, day: a[3], n: a[4] }; }
+// Trò kỹ năng: lấy vé bắt đầu, xong ván gửi điểm
+async function gStart(env, pl, b) {
+  const g = String(b.g || ''); if (!G_SKILL[g]) return [{ ok: false, message: 'Không có trò này.' }, 400];
+  const w = throttle('gs:' + pl.s, 1500); if (w) return [{ ok: false, code: 'too_soon', retry_in: w }, 429];
+  const t = Date.now(), n = Math.floor(gRnd() * 1e9).toString(36), p = [pl.s, g, t, n].join('|');
+  return [{ ok: true, tk: p + '|' + (await gSign(env, 'st|' + p)) }, 200];
+}
+let gTopMem = { wk: '', at: 0, d: null };
+async function gTopGet(env, wk, fresh) {
+  if (!fresh && gTopMem.wk === wk && Date.now() - gTopMem.at < 30e3 && gTopMem.d) return gTopMem.d;
+  let d = null; try { d = env.KV ? await env.KV.get('gtop:' + wk, 'json') : null; } catch (e) {} d = d || {};
+  for (const g in G_SKILL) if (!Array.isArray(d[g])) d[g] = [];
+  if (wk === gWeek(0)) gTopMem = { wk, at: Date.now(), d }; return d;
+}
+async function gScore(env, pl, b) {
+  const sid = String(pl.s), a = String(b.tk || '').split('|');
+  if (a.length !== 5 || a[0] !== sid || !G_SKILL[a[1]] || (await gSign(env, 'st|' + a.slice(0, 4).join('|'))) !== a[4]) return [{ ok: false, message: 'Vé chơi không hợp lệ.' }, 400];
+  const g = a[1], G = G_SKILL[g], t0 = Number(a[2]), dt = (Date.now() - t0) / 1000;
+  if (!(dt > 0) || dt > 3 * 3600) return [{ ok: false, message: 'Vé chơi đã hết hạn.' }, 400];
+  if (usedN.has('gs' + a[3])) return [{ ok: false, message: 'Ván này đã gửi điểm.' }, 409];
+  let s = Math.max(0, Math.floor(Number(b.s) || 0));
+  if (s > G.cap || s > 20 + G.rate * dt) return [{ ok: false, code: 'cheat', message: 'Điểm không hợp lệ so với thời gian chơi.' }, 400];
+  usedN.set('gs' + a[3], 1);
+  const day = gDay(), wk = gWeek(0);
+  let name = String(b.name || '').replace(/[\x00-\x1f<>]/g, '').slice(0, 32).trim();
+  const rc = dt >= G.minT ? await gRc(env, sid, g, s, day, a[3]) : '';
+  let rank = 0;
+  const T = await gTopGet(env, wk), L = T[g], me = L.find((x) => x.sid === sid);
+  if (s > 0 && (me ? s > me.s : (L.length < 10 || s > L[L.length - 1].s))) {
+    const T2 = await gTopGet(env, wk, true), L2 = T2[g].filter((x) => x.sid !== sid), old = T2[g].find((x) => x.sid === sid);
+    if (!name) name = await gName(env, sid);
+    if (!old || s > old.s) { L2.push({ sid, name, s, at: Date.now() }); L2.sort((x, y) => y.s - x.s || x.at - y.at); T2[g] = L2.slice(0, 10); if (env.KV) { try { await env.KV.put('gtop:' + wk, JSON.stringify(T2), { expirationTtl: 60 * 86400 }); } catch (e) {} } gTopMem = { wk, at: Date.now(), d: T2 }; }
+    rank = T2[g].findIndex((x) => x.sid === sid) + 1;
+  } else rank = L.findIndex((x) => x.sid === sid) + 1;
+  return [{ ok: true, s, rank, best: Math.max(s, me ? me.s : 0), rc }, 200];
+}
+const gNames = new Map();
+async function gName(env, sid) { // tên Steam của người chơi (Synstack), nhớ tạm trong máy
+  if (gNames.has(sid)) return gNames.get(sid); let n = '';
+  try { const r = await api(env, 'GET', '/players/' + sid); const d = r.data && (r.data.data || r.data); n = String(d && (d.name || d.persona_name || d.display_name || d.username || (d.player && d.player.name)) || '').replace(/[\x00-\x1f<>]/g, '').slice(0, 32).trim(); } catch (e) {}
+  n = n || 'Người chơi ' + sid.slice(-4); gNames.set(sid, n); if (gNames.size > 2000) gNames.clear(); return n;
+}
+async function gTopPay(env) { // trả thưởng top 3 tuần trước (chạy 1 lần; mã chống trùng nên chạy lại cũng không cộng 2 lần)
+  if (!env.KV) return; const pw = gWeek(1), fk = 'gtoppaid:' + pw;
+  try { if (await env.KV.get(fk)) return; await env.KV.put(fk, '1', { expirationTtl: 60 * 86400 }); } catch (e) { return; }
+  const C = gCfg(env), T = await gTopGet(env, pw);
+  for (const g in G_SKILL) (T[g] || []).slice(0, C.top.length).forEach((x, i) => { gGive(env, x.sid, C.top[i], 'thưởng top ' + (i + 1) + ' ' + G_SKILL[g].n + ' tuần ' + pw, 'vnut-gtop-' + pw + '-' + g + '-' + (i + 1)).catch(() => {}); });
+}
+async function gTop(env, pl, b, ctx) {
+  try { const p = gTopPay(env); if (ctx && ctx.waitUntil) ctx.waitUntil(p); else await p; } catch (e) {}
+  const C = gCfg(env), wk = gWeek(0), T = await gTopGet(env, wk), P = await gTopGet(env, gWeek(1)), cut = (L) => (L || []).map((x) => ({ name: x.name, s: x.s, me: x.sid === String(pl.s) }));
+  const o = { ok: true, wk, end: Date.parse(wk + 'T00:00:00+07:00') + 7 * 86400e3, prize: C.top, games: {}, last: {} };
+  for (const g in G_SKILL) { o.games[g] = cut(T[g]); o.last[g] = cut((P[g] || []).slice(0, 3)); }
+  if (b && b.bal) o.bal = await gBal(env, String(pl.s));
+  o.cfg = { min: C.min, max: C.max, mis: C.mis, free: C.free };
+  return [o, 200];
+}
+// Nhiệm vụ ngày: 3 nhiệm vụ đổi theo ngày, xác nhận bằng biên nhận ký của Trạm
+function gMisList(day) {
+  const sk = Object.keys(G_SKILL), h = [...day].reduce((x, c) => (x * 31 + c.charCodeAt(0)) >>> 0, 7), A = sk[h % sk.length], B = sk[(h >> 3) % sk.length] === A ? sk[(h % sk.length + 2) % sk.length] : sk[(h >> 3) % sk.length];
+  const goal = { snake: 150, tetris: 2000, flappy: 15, run: 800, memo: 600 };
+  return [{ id: 'p3', t: 'Chơi 3 ván ' + G_SKILL[A].n + ' (mỗi ván từ ' + G_SKILL[A].minT + ' giây)', g: A, need: 3 },
+    { id: 'sc', t: 'Đạt ' + goal[B] + ' điểm ở ' + G_SKILL[B].n, g: B, score: goal[B], need: 1 },
+    { id: 'lk', t: 'Chơi 5 ván trò may rủi bất kỳ (kể cả quay miễn phí)', luck: 1, need: 5 }];
+}
+async function gMis(env, pl, b) {
+  const C = gCfg(env), sid = String(pl.s), day = gDay(), M = gMisList(day);
+  if (String(b.op) !== 'claim') return [{ ok: true, day, reward: C.mis, list: M }, 200];
+  const m = M.find((x) => x.id === String(b.id)); if (!m) return [{ ok: false, message: 'Không có nhiệm vụ này.' }, 400];
+  const seen = new Set(); let n = 0;
+  for (const rc of (Array.isArray(b.rc) ? b.rc.slice(0, 40) : [])) {
+    const r = await gRcOk(env, sid, rc); if (!r || r.day !== day || seen.has(r.n)) continue;
+    if (m.luck ? G_LUCK.includes(r.g) : (r.g === m.g && (!m.score || r.s >= m.score))) { seen.add(r.n); n++; }
+  }
+  if (n < m.need) return [{ ok: false, code: 'not_done', have: n, need: m.need, message: 'Chưa xong: ' + n + '/' + m.need + '.' }, 200];
+  const paid = await gGive(env, sid, C.mis, 'nhiệm vụ ' + day + ' · ' + m.t, 'vnut-gmis-' + day + '-' + sid + '-' + m.id);
+  return [{ ok: paid, reward: C.mis, bal: await gBal(env, sid), message: paid ? 'Đã nhận ' + C.mis + ' điểm.' : 'Chưa cộng được điểm — thử lại sau.' }, 200];
+}
+async function gWal(env, pl, b) {
+  let free = false; try { free = env.KV ? !(await env.KV.get('gfree:' + gDay() + ':' + pl.s)) : false; } catch (e) {}
+  const C = gCfg(env); return [{ ok: true, bal: await gBal(env, String(pl.s)), free, cfg: { min: C.min, max: C.max, mis: C.mis, free: C.free } }, 200];
+}
+
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url), origin = req.headers.get('Origin') || '';
@@ -2399,7 +2551,7 @@ export default {
       try { const [r, st] = url.pathname === '/v1/kt/pair' ? await ktPairNew(env, kb, req.headers.get('CF-Connecting-IP')) : url.pathname === '/v1/kt/steam' ? await ktSteamStart(env, kb, req.headers.get('CF-Connecting-IP'), url.origin) : await ktApi(env, kb); return new Response(JSON.stringify(r), { status: st, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } }); }
       catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
     }
-    if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage|care|grow|sex|svc|notify|tp|tppt|pos|del|zones|info|me|snap|restore|psnap|pfix|guard|admin|pvp|entomb|danger|near|winheal|rfsnap|refund|autofreeze)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
+    if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage|care|grow|sex|svc|notify|tp|tppt|pos|del|zones|info|me|snap|restore|psnap|pfix|guard|admin|pvp|entomb|danger|near|winheal|rfsnap|refund|autofreeze|gbet|gstart|gscore|gtop|gmis|gwal)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
     // 1) Chỉ nhận yêu cầu gửi từ trang vietnamultra.com (app chạy trên trang này)
     if (!ALLOW_ORIGINS.includes(origin)) return out({ ok: false, code: 'bad_origin', message: 'Nguồn gửi không được phép.' }, 403, origin);
     // 2) Giới hạn tần suất theo IP
@@ -2419,7 +2571,7 @@ export default {
     if (S.rev.includes(String(pl.s) + ':' + Number(pl.i))) return out({ ok: false, code: 'bad_code', message: 'Mã kích hoạt này đã bị thu hồi.' }, 403, origin);
     if (S.paused) return out({ ok: false, code: 'paused', message: 'Trạm đang tạm dừng (chủ server bảo trì).' }, 503, origin);
     try {
-      const [res, st] = url.pathname === '/v1/near' ? await nearCheck(env, pl, b) : url.pathname === '/v1/danger' ? await dangerNear(env, pl) : url.pathname === '/v1/winheal' ? await winHeal(env, pl, b) : url.pathname === '/v1/rfsnap' ? await rfSnap(env, pl) : url.pathname === '/v1/refund' ? await refund(env, pl) : url.pathname === '/v1/autofreeze' ? await autoFreeze(env, pl) : url.pathname === '/v1/pvp' ? await pvpNear(env, pl, b) : url.pathname === '/v1/entomb' ? await entomb(env, pl, b) : url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/svc' ? await svc(env, pl, b) : url.pathname === '/v1/notify' ? await notify(env, pl, b) : url.pathname === '/v1/tp' ? await teleport(env, pl, b) : url.pathname === '/v1/tppt' ? await teleportPoint(env, pl, b) : url.pathname === '/v1/pos' ? await position(env, pl) : url.pathname === '/v1/snap' ? await snap(env, pl, b) : url.pathname === '/v1/psnap' ? await psnap(env, pl) : url.pathname === '/v1/guard' ? await guard(env, pl) : url.pathname === '/v1/pfix' ? await pfix(env, pl) : url.pathname === '/v1/restore' ? await restore(env, pl) : url.pathname === '/v1/del' ? await delDino(env, pl, b) : url.pathname === '/v1/me' ? await meInfo(env, pl) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
+      const [res, st] = url.pathname === '/v1/gbet' ? await gBet(env, pl, b) : url.pathname === '/v1/gstart' ? await gStart(env, pl, b) : url.pathname === '/v1/gscore' ? await gScore(env, pl, b) : url.pathname === '/v1/gtop' ? await gTop(env, pl, b, ctx) : url.pathname === '/v1/gmis' ? await gMis(env, pl, b) : url.pathname === '/v1/gwal' ? await gWal(env, pl, b) : url.pathname === '/v1/near' ? await nearCheck(env, pl, b) : url.pathname === '/v1/danger' ? await dangerNear(env, pl) : url.pathname === '/v1/winheal' ? await winHeal(env, pl, b) : url.pathname === '/v1/rfsnap' ? await rfSnap(env, pl) : url.pathname === '/v1/refund' ? await refund(env, pl) : url.pathname === '/v1/autofreeze' ? await autoFreeze(env, pl) : url.pathname === '/v1/pvp' ? await pvpNear(env, pl, b) : url.pathname === '/v1/entomb' ? await entomb(env, pl, b) : url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/svc' ? await svc(env, pl, b) : url.pathname === '/v1/notify' ? await notify(env, pl, b) : url.pathname === '/v1/tp' ? await teleport(env, pl, b) : url.pathname === '/v1/tppt' ? await teleportPoint(env, pl, b) : url.pathname === '/v1/pos' ? await position(env, pl) : url.pathname === '/v1/snap' ? await snap(env, pl, b) : url.pathname === '/v1/psnap' ? await psnap(env, pl) : url.pathname === '/v1/guard' ? await guard(env, pl) : url.pathname === '/v1/pfix' ? await pfix(env, pl) : url.pathname === '/v1/restore' ? await restore(env, pl) : url.pathname === '/v1/del' ? await delDino(env, pl, b) : url.pathname === '/v1/me' ? await meInfo(env, pl) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
       return out(res, st, origin);
     } catch (e) {
       return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin);
