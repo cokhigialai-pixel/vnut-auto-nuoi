@@ -2525,9 +2525,12 @@ async function gBet(env, pl, b) {
   if (take.status >= 300) return [{ ok: false, code: 'pay_failed', message: /insufficient|not enough|balance/i.test(errMsg(take)) ? 'Không đủ điểm để cược ' + tot + '.' : 'Không trừ được điểm: ' + errMsg(take) }, 402];
   let win = 0, res = {};
   if (g === 'baucua') { const d = [0, 0, 0].map(() => G_BC[Math.floor(gRnd() * 6)]); res.dice = d; for (const k in bets) { const m = d.filter((x) => x === k).length; if (m) win += bets[k] * (1 + m); } }
-  else if (g === 'taixiu') { const d = [0, 0, 0].map(() => 1 + Math.floor(gRnd() * 6)), s = d[0] + d[1] + d[2], tri = d[0] === d[1] && d[1] === d[2]; res.dice = d; res.sum = s; res.side = tri ? 'bao' : s >= 11 ? 'tai' : 'xiu'; if (!tri && res.side === b.pick) win = tot * 2; }
+  else if (g === 'taixiu') { // 8/12: tỷ lệ thắng mỗi ván = TX_WIN (mặc định 45%, ghi rõ trong luật ở app); xúc xắc lấy ngẫu nhiên đúng với kết quả
+    const W = Math.max(0.05, Math.min(0.97, Number(env.TX_WIN) || 0.45)), want = gRnd() < W, roll = () => { const d = [0, 0, 0].map(() => 1 + Math.floor(gRnd() * 6)), s = d[0] + d[1] + d[2], tri = d[0] === d[1] && d[1] === d[2]; return { d, s, side: tri ? 'bao' : s >= 11 ? 'tai' : 'xiu' }; };
+    let R = roll(); for (let i = 0; i < 200 && (R.side === b.pick) !== want; i++) R = roll();
+    res.dice = R.d; res.sum = R.s; res.side = R.side; if (res.side === b.pick) win = tot * 2; }
   else if (g === 'plinko') { let x = 0; const path = []; for (let i = 0; i < 12; i++) { const r = gRnd() < 0.5 ? 0 : 1; path.push(r); x += r; } res.path = path; res.slot = x; res.mul = G_PLK[x]; win = Math.floor(tot * G_PLK[x]); }
-  else if (g === 'coin') { res.side = gRnd() < 0.5 ? 'ngua' : 'sap'; if (res.side === b.pick) win = tot * 2; }
+  else if (g === 'coin') { const W = Math.max(0.05, Math.min(0.97, Number(env.COIN_WIN) || 0.45)); res.side = gRnd() < W ? b.pick : (b.pick === 'ngua' ? 'sap' : 'ngua'); if (res.side === b.pick) win = tot * 2; } // 8/12: tỷ lệ thắng 45% (ghi rõ trong luật)
   else if (g === 'number') { res.n = 1 + Math.floor(gRnd() * 99); if (res.n === Number(b.pick)) win = tot * G_NUM_PAY; }
   else if (g === 'slot') { const W = G_SLOT.w.map((x, i) => [i, x]); const R = [0, 0, 0].map(() => gPick(W)); res.reels = R; let m = 0; if (R[0] === R[1] && R[1] === R[2]) m = G_SLOT.p3[R[0]]; else if (R[0] === R[1]) m = G_SLOT.p2[R[0]]; if (!m && R.includes(6)) m = G_SLOT.rex; res.mul = m; win = Math.floor(tot * m); }
   else { const i = gPick(G_WHEEL); res.seg = i; res.mul = G_WHEEL[i][0]; win = Math.floor(tot * G_WHEEL[i][0]); }
