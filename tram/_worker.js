@@ -118,12 +118,21 @@ async function shopCfg(env) {
   shopCfgMem = (Array.isArray(L) ? L : SHOP_DEF).map(shopClean).filter(Boolean); shopCfgAt = Date.now();
   return shopCfgMem;
 }
+const SHOP_SP_DEF = ['Tyrannosaurus', 'Allosaurus', 'Carnotaurus', 'Ceratosaurus', 'Deinosuchus', 'Dilophosaurus', 'Herrerasaurus', 'Omniraptor', 'Pteranodon', 'Troodon', 'Beipiaosaurus', 'Gallimimus', 'Dryosaurus', 'Hypsilophodon', 'Maiasaura', 'Pachycephalosaurus', 'Stegosaurus', 'Tenontosaurus', 'Triceratops', 'Diabloceratops'];
 async function shopSpecies(env) {
-  if (env.KV) { try { const c = await env.KV.get('shopsp', 'json'); if (c && c.at && Date.now() - c.at < 6 * 3600e3) return c.L; } catch (e) {} }
-  const r = await api(env, 'GET', '/species');
-  const rows = (r.data && (r.data.data || r.data.species)) || [];
-  const L = (Array.isArray(rows) ? rows : []).filter((x) => x && x.id && x.roster !== 'closed').map((x) => ({ id: String(x.id), name: String(x.name || x.id), cls: String(x.class || ('BP_' + x.id + '_C')), diet: String(x.diet || '') })).slice(0, 80);
-  if (L.length && env.KV) { try { await env.KV.put('shopsp', JSON.stringify({ at: Date.now(), L }), { expirationTtl: 86400 }); } catch (e) {} }
+  if (env.KV) { try { const c = await env.KV.get('shopsp2', 'json'); if (c && c.at && Date.now() - c.at < 6 * 3600e3 && c.L && c.L.length) return c.L; } catch (e) {} }
+  let L = [];
+  try {
+    const r = await api(env, 'GET', '/species');
+    const d = r.data && (r.data.data != null ? r.data.data : r.data);
+    const rows = Array.isArray(d) ? d : (d && (Array.isArray(d.species) ? d.species : Array.isArray(d.items) ? d.items : Array.isArray(d.rows) ? d.rows : [])) || [];
+    L = rows.map((x) => (typeof x === 'string' ? { id: x } : x) || {}).map((x) => {
+      const cls = String(x.class || x.class_name || x.blueprint || ''), id = String(x.id || x.key || x.name || cls.replace(/^BP_|_C$/g, '') || '');
+      return { id, name: String(x.name || x.display_name || id), cls: /^BP_.+_C$/.test(cls) ? cls : 'BP_' + id.replace(/[^A-Za-z0-9_]/g, '') + '_C', diet: String(x.diet || ''), closed: x.roster === 'closed' };
+    }).filter((x) => x.id && !x.closed).slice(0, 80);
+  } catch (e) {}
+  if (!L.length) L = SHOP_SP_DEF.map((n) => ({ id: n, name: n, cls: 'BP_' + n + '_C', diet: '' })); // Synstack không trả danh sách → dùng danh sách loài Evrima có sẵn
+  else if (env.KV) { try { await env.KV.put('shopsp2', JSON.stringify({ at: Date.now(), L }), { expirationTtl: 86400 }); } catch (e) {} }
   return L;
 }
 async function deliveryResult(env, r) {
