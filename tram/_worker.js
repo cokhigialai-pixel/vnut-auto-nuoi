@@ -2464,7 +2464,8 @@ async function gGive(env, sid, amt, why, idem) {
   return false;
 }
 const gStat = { day: '', bet: 0, win: 0, n: 0, fl: 0 };
-async function gStatAdd(env, bet, win) {
+async function gStatAdd(env, bet, win, sid) {
+  if (sid) { try { await gNetAdd(env, String(sid), win - bet, bet > 0 ? 1 : 0); } catch (e) {} } // 8/12: bảng thắng / thua nhiều nhất
   const d = gDay(); if (gStat.day !== d) Object.assign(gStat, { day: d, bet: 0, win: 0, n: 0, fl: 0 });
   gStat.bet += bet; gStat.win += win; gStat.n++;
   if (env.KV && gStat.n - gStat.fl >= 50) { gStat.fl = gStat.n; try { const k = 'gstat:' + d, o = (await env.KV.get(k, 'json')) || { bet: 0, win: 0, n: 0 }; o.bet += gStat.bet; o.win += gStat.win; o.n += gStat.n; gStat.bet = gStat.win = 0; gStat.n = gStat.fl = 0; await env.KV.put(k, JSON.stringify(o), { expirationTtl: 120 * 86400 }); } catch (e) {} }
@@ -2502,7 +2503,7 @@ async function gBet(env, pl, b) {
   else { const i = gPick(G_WHEEL); res.seg = i; res.mul = G_WHEEL[i][0]; win = Math.floor(tot * G_WHEEL[i][0]); }
   const paid = await gGive(env, sid, win, 'thắng ' + g + ' ' + rid, 'vnut-gwin-' + sid + '-' + rid);
   if (!paid) { try { await payLog(env, { k: 'game_owe', sid, amt: win, g, rid }); } catch (e) {} }
-  await gStatAdd(env, tot, win);
+  await gStatAdd(env, tot, win, sid);
   return [Object.assign({ ok: true, g, rid, bet: tot, win, net: win - tot, paid, bal: await gBal(env, sid), rc: await gRc(env, sid, g, 0, day, rid) }, res, paid ? {} : { message: 'Thắng ' + win + ' điểm nhưng cộng chưa được — Trạm đã ghi lại để chủ server cộng bù.' }), 200];
 }
 async function gRc(env, sid, g, s, day, n) { const p = [sid, g, s, day, n].join('|'); return p + '|' + (await gSign(env, p)); }
@@ -2570,12 +2571,38 @@ async function gRich(env, me) { // 8/12: bảng ĐẠI GIA (nhiều ULTRA nhất
   }
   return gRichMem.L.map((x) => ({ name: x.name || 'Người chơi', s: x.s, me: x.sid === me }));
 }
+let gNetReady = false;
+async function gNetDb(env) {
+  if (!env.DB) return null;
+  if (!gNetReady) { await env.DB.prepare('CREATE TABLE IF NOT EXISTS g_net (wk TEXT, sid TEXT, net INTEGER, n INTEGER, PRIMARY KEY (wk, sid))').run(); gNetReady = true; }
+  return env.DB;
+}
+async function gNetAdd(env, sid, d, n) { // cộng dồn thắng/thua của người chơi: theo tuần + từ trước tới nay
+  const db = await gNetDb(env); if (!db || (!d && !n)) return;
+  const q = 'INSERT INTO g_net (wk, sid, net, n) VALUES (?, ?, ?, ?) ON CONFLICT(wk, sid) DO UPDATE SET net = net + excluded.net, n = n + excluded.n';
+  await db.batch([db.prepare(q).bind(gWeek(0), sid, d, n), db.prepare(q).bind('all', sid, d, n)]);
+}
+let gNetMem = {};
+async function gNetTop(env, me, wk) {
+  const db = await gNetDb(env).catch(() => null); if (!db) return { win: [], lose: [] };
+  const c = gNetMem[wk];
+  let R = c && Date.now() - c.at < 30e3 ? c.R : null;
+  if (!R) {
+    const [a, b] = await Promise.all([
+      db.prepare('SELECT sid, net, n FROM g_net WHERE wk = ? AND net > 0 ORDER BY net DESC LIMIT 10').bind(wk).all(),
+      db.prepare('SELECT sid, net, n FROM g_net WHERE wk = ? AND net < 0 ORDER BY net ASC LIMIT 10').bind(wk).all()]);
+    const fix = async (L) => { const out = []; for (const x of (L && L.results) || []) out.push({ sid: String(x.sid), name: await gName(env, String(x.sid)), s: Number(x.net) || 0, n: Number(x.n) || 0 }); return out; };
+    R = { win: await fix(a), lose: await fix(b) }; gNetMem[wk] = { at: Date.now(), R };
+  }
+  const cut = (L) => L.map((x) => ({ name: x.name, s: x.s, n: x.n, me: x.sid === me }));
+  return { win: cut(R.win), lose: cut(R.lose) };
+}
 async function gTop(env, pl, b, ctx) {
   try { const p = gTopPay(env); if (ctx && ctx.waitUntil) ctx.waitUntil(p); else await p; } catch (e) {}
   const C = gCfg(env), wk = gWeek(0), T = await gTopGet(env, wk), P = await gTopGet(env, gWeek(1)), cut = (L) => (L || []).map((x) => ({ name: x.name, s: x.s, me: x.sid === String(pl.s) }));
   const o = { ok: true, wk, end: Date.parse(wk + 'T00:00:00+07:00') + 7 * 86400e3, prize: C.top, games: {}, last: {} };
   for (const g in G_SKILL) { o.games[g] = cut(T[g]); o.last[g] = cut((P[g] || []).slice(0, 3)); }
-  o.rich = await gRich(env, String(pl.s));
+  try { o.net = await gNetTop(env, String(pl.s), gWeek(0)); o.netAll = await gNetTop(env, String(pl.s), 'all'); } catch (e) { o.net = o.netAll = { win: [], lose: [] }; }
   if (b && b.bal) o.bal = await gBal(env, String(pl.s));
   o.cfg = { min: C.min, max: C.max, mis: C.mis, free: C.free };
   return [o, 200];
@@ -2640,7 +2667,7 @@ async function gMine(env, pl, b) {
     const bad = await gTake(env, sid, bet, 'cược dò mìn ' + rid, 'vnut-gmt-' + sid + '-' + rid); if (bad) return [{ ok: false, code: 'pay_failed', message: bad }, 402];
     const cells = [...Array(25).keys()]; for (let i = 24; i > 0; i--) { const j = Math.floor(gRnd() * (i + 1)); [cells[i], cells[j]] = [cells[j], cells[i]]; }
     let m = 0; cells.slice(0, n).forEach((c) => { m |= 1 << c; });
-    await gStatAdd(env, bet, 0);
+    await gStatAdd(env, bet, 0, sid);
     return [{ ok: true, rid, bet, n, tk: await gTokEnc(env, { s: sid, r: rid, b: bet, n, m, o: 0 }), mul: 0, next: gMineMul(n, 1), bal: await gBal(env, sid) }, 200];
   }
   const T = await gTokDec(env, b.tk); if (!T || T.s !== sid) return [{ ok: false, message: 'Ván không hợp lệ — bắt đầu ván mới.' }, 400];
@@ -2652,14 +2679,14 @@ async function gMine(env, pl, b) {
     const all = []; for (let c = 0; c < 25; c++) if (T.m & (1 << c)) all.push(c);
     if (T.m & (1 << i)) { await gClose(env, sid, key, 'thua dò mìn ' + T.r); return [{ ok: true, boom: true, i, mines: all, rc: await gRc(env, sid, 'mines', 0, gDay(), T.r), bal: await gBal(env, sid) }, 200]; }
     T.o |= 1 << i; const k2 = k + 1, mul = gMineMul(T.n, k2);
-    if (k2 >= 25 - T.n) { const win = Math.floor(T.b * mul), P = await gPayOnce(env, sid, win, 'thắng dò mìn ' + T.r, key); if (P.fresh) await gStatAdd(env, 0, win); return [{ ok: true, i, done: true, k: k2, mul, win: P.fresh ? win : 0, mines: all, bal: P.bal, rc: await gRc(env, sid, 'mines', 0, gDay(), T.r), message: P.fresh ? '' : 'Ván này đã kết thúc trước đó.' }, 200]; }
+    if (k2 >= 25 - T.n) { const win = Math.floor(T.b * mul), P = await gPayOnce(env, sid, win, 'thắng dò mìn ' + T.r, key); if (P.fresh) await gStatAdd(env, 0, win, sid); return [{ ok: true, i, done: true, k: k2, mul, win: P.fresh ? win : 0, mines: all, bal: P.bal, rc: await gRc(env, sid, 'mines', 0, gDay(), T.r), message: P.fresh ? '' : 'Ván này đã kết thúc trước đó.' }, 200]; }
     return [{ ok: true, i, tk: await gTokEnc(env, T), k: k2, mul, next: gMineMul(T.n, k2 + 1) }, 200];
   }
   if (op === 'cash') {
     if (!k) return [{ ok: false, message: 'Lật ít nhất 1 ô rồi mới rút được.' }, 400];
     const mul = gMineMul(T.n, k), win = Math.floor(T.b * mul), P = await gPayOnce(env, sid, win, 'rút dò mìn ' + T.r + ' ×' + mul, key);
     const all = []; for (let c = 0; c < 25; c++) if (T.m & (1 << c)) all.push(c);
-    if (P.fresh) await gStatAdd(env, 0, win);
+    if (P.fresh) await gStatAdd(env, 0, win, sid);
     return [{ ok: P.ok, done: true, k, mul, win: P.fresh ? win : 0, mines: all, bal: P.bal, rc: await gRc(env, sid, 'mines', 0, gDay(), T.r), message: P.fresh ? '' : 'Ván này đã kết thúc trước đó (đã thua hoặc đã rút).' }, 200];
   }
   return [{ ok: false, message: 'Lệnh sai.' }, 400];
@@ -2676,14 +2703,14 @@ async function gCrash(env, pl, b) {
     const rid = Date.now().toString(36) + Math.floor(gRnd() * 1e9).toString(36);
     const bad = await gTake(env, sid, bet, 'cược crash ' + rid, 'vnut-gct-' + sid + '-' + rid); if (bad) return [{ ok: false, code: 'pay_failed', message: bad }, 402];
     const r = gRnd(), cp = Math.min(100, Math.max(1, Math.floor(0.97 / (1 - r) * 100) / 100));
-    await gStatAdd(env, bet, 0);
+    await gStatAdd(env, bet, 0, sid);
     return [{ ok: true, rid, bet, wait: G_CR_WAIT, k: G_CR_K, tk: await gTokEnc(env, { s: sid, r: rid, b: bet, t: Date.now() + G_CR_WAIT, c: cp, a: auto }), bal: await gBal(env, sid) }, 200];
   }
   const T = await gTokDec(env, b.tk); if (!T || T.s !== sid) return [{ ok: false, message: 'Ván không hợp lệ — bắt đầu ván mới.' }, 400];
   const key = 'vnut-gcw-' + sid + '-' + T.r, now = Date.now(), mNow = gCrMul(now - T.t);
   const tCrash = Math.log(T.c) / G_CR_K; // ms sau khi bay
   const autoHit = T.a && T.c >= T.a;
-  const payAuto = async () => { const win = Math.floor(T.b * T.a), P = await gPayOnce(env, sid, win, 'crash tự rút ×' + T.a + ' ' + T.r, key); if (P.fresh) await gStatAdd(env, 0, win); return [{ ok: true, done: true, auto: true, mul: T.a, cp: T.c, win: P.fresh ? win : 0, bal: P.bal, rc: await gRc(env, sid, 'crash', 0, gDay(), T.r) }, 200]; };
+  const payAuto = async () => { const win = Math.floor(T.b * T.a), P = await gPayOnce(env, sid, win, 'crash tự rút ×' + T.a + ' ' + T.r, key); if (P.fresh) await gStatAdd(env, 0, win, sid); return [{ ok: true, done: true, auto: true, mul: T.a, cp: T.c, win: P.fresh ? win : 0, bal: P.bal, rc: await gRc(env, sid, 'crash', 0, gDay(), T.r) }, 200]; };
   if (T.a && autoHit && mNow >= T.a) return payAuto();
   if (now - T.t >= tCrash) { // đã vỡ
     if (autoHit) return payAuto();
@@ -2694,7 +2721,7 @@ async function gCrash(env, pl, b) {
   if (op === 'cash') {
     if (now < T.t) return [{ ok: false, message: 'Chưa cất cánh.' }, 400];
     const win = Math.floor(T.b * mNow), P = await gPayOnce(env, sid, win, 'rút crash ×' + mNow + ' ' + T.r, key);
-    if (P.fresh) await gStatAdd(env, 0, win);
+    if (P.fresh) await gStatAdd(env, 0, win, sid);
     return [{ ok: P.ok, done: true, mul: mNow, cp: T.c, win: P.fresh ? win : 0, bal: P.bal, rc: await gRc(env, sid, 'crash', 0, gDay(), T.r), message: P.fresh ? '' : 'Ván này đã kết thúc trước đó.' }, 200];
   }
   return [{ ok: false, message: 'Lệnh sai.' }, 400];
