@@ -66,12 +66,12 @@ const errMsg = (x) => (x && x.data && (x.data.error && (x.data.error.message || 
    Giá + bật/tắt từng món do CHỦ SERVER đặt trong app (lưu KV 'shopcfg'), đổi lúc nào cũng được. */
 const SHOP_ACTS = { 'dino.vitals': 1, 'dino.fill_diet': 1, 'dino.fracture': 1, 'dino.prime': 1, 'dino.body_drop': 1, 'dino.heal': 1 };
 const SHOP_DEF = [
-  { id: 'water', cat: 'care', name: 'Nước (làm đầy khát)', price: 5, on: true, a: 'dino.vitals', b: { thirst: 100 } },
-  { id: 'stam', cat: 'care', name: 'Thể lực (hồi đầy)', price: 5, on: true, a: 'dino.vitals', b: { stamina: 100 } },
-  { id: 'diet', cat: 'care', name: 'Chất dinh dưỡng (đầy cả 3)', price: 15, on: true, a: 'dino.fill_diet', b: {} },
+  { id: 'water', cat: 'care', name: 'Nước', price: 5, on: true, a: 'dino.vitals', b: { thirst: 100 } },
+  { id: 'stam', cat: 'care', name: 'Thể lực', price: 5, on: true, a: 'dino.vitals', b: { stamina: 100 } },
+  { id: 'diet', cat: 'care', name: 'Dinh dưỡng', price: 15, on: true, a: 'dino.fill_diet', b: {} },
   { id: 'bone', cat: 'care', name: 'Chữa gãy xương', price: 20, on: true, a: 'dino.fracture', b: { target: 'both', clear: true } },
   { id: 'prime', cat: 'care', name: 'Prime', price: 50, on: true, a: 'dino.prime', b: { prime: true } },
-  { id: 'body', cat: 'food', name: 'Xác khủng long (thả cạnh bạn)', price: 20, on: true, a: 'dino.body_drop', b: {}, pick: 'species' },
+  { id: 'body', cat: 'food', name: 'Xác khủng long', price: 20, on: true, a: 'dino.body_drop', b: {}, pick: 'species' },
   { id: 's_death_trex', cat: 'skin', name: 'Skin DEATH TREX', price: 200, on: true, g: { kind: 'skin', skin_id: 'staff-death-trex', uses: 1 }, sp: 'Tyrannosaurus' },
   { id: 's_death_trice', cat: 'skin', name: 'Skin DEATH TRICE', price: 200, on: true, g: { kind: 'skin', skin_id: 'staff-death-trice', uses: 1 }, sp: 'Triceratops' },
   { id: 's_cyber_trice', cat: 'skin', name: 'Skin CYBER TRICE', price: 200, on: true, g: { kind: 'skin', skin_id: 'staff-cyber-trice', uses: 1 }, sp: 'Triceratops' },
