@@ -1229,11 +1229,12 @@ async function restore(env, pl) {
 // Sau khi cất: /v1/pfix → tìm con mới vào Kho (mã chưa có lúc lưu, cùng loài); tụt % / mất đột biến → sửa thẳng bản ghi trong Kho.
 const PSNAP_TTL = 10 * 60e3;
 async function liveDino(env, sid) {
-  let sp = '', gr = NaN, lm = null;
+  let sp = '', gr = NaN, lm = null, fz = null; // 8/12: sửa lỗi "fz is not defined" (thiếu khai báo → hàm luôn lỗi khi đọc được khủng long)
   const r = await api(env, 'GET', '/dino/' + sid);
   if (r.status < 300 && r.data) {
     const d = (r.data.data && typeof r.data.data === 'object' && !Array.isArray(r.data.data)) ? r.data.data : r.data;
     sp = String(d.species || d.class || d.dino || d.species_class || ''); gr = pctOf(d.growth_percent != null ? d.growth_percent : d.growth); lm = mutGroups(d.mutations);
+    for (const k of ['frozen', 'growth_frozen', 'growth_paused', 'paused', 'growth_freeze', 'freeze']) if (d[k] != null) { fz = d[k] === true || d[k] === 1 || d[k] === 'true'; break; }
   }
   if (!sp || !isFinite(gr)) { try { const L = await rconLive(env, sid); if (L) { sp = sp || L.species; if (!isFinite(gr)) gr = Number(L.growth); } } catch (e) {} }
   return sp ? { species: sp, growth: gr, muts: lm, frozen: fz } : null;
