@@ -1,8 +1,8 @@
 {
-  "notes": "Overlay Vietnam Ultra 7.9.228 · SỬA · Trả lại tab Trò chơi riêng của app (không còn hiện trang web). · Giảm tải máy chủ: app chỉ hỏi dữ liệu web mỗi 30 giây. · Tab Bản đồ: mở ra luôn hiện toàn đảo; cột bên phải cao bằng khung bản đồ.",
-  "sha256": "ee604897abf45451e92182dc0b9bddcbc9db4189d7babd74695c8b605b2cdc2b",
-  "sig": "7Pee44o69CjczLANpTSwB7yWxAtmFODN3XdK0mcRbEwRWrnHdwXlpiKaGY22iFnMfUn7mrIaT88QUPftbgBMAQ",
-  "size": 7138965,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.228.zip",
-  "version": "7.9.228"
+  "notes": "Overlay Vietnam Ultra 7.9.229 · MỚI · Trò chơi: mỗi trò có hiệu ứng âm thanh riêng và giọng nói AI (nút micro để bật/tắt giọng). · Kho khủng long: bấm GỬI KHO / LẤY RA là thực hiện ngay; tự chờ và thử lại khi hệ thống chưa nhận ra khủng long mới; gửi kho cách nhau 3 phút. · Trợ lý AI tự đọc câu trả lời. · Giao diện góc vuông, dịch thêm thông báo sang tiếng Việt. · Giữ nhịp hỏi dữ liệu 30 giây để máy chủ nhẹ hơn.",
+  "sha256": "4c86b30f17b6ed7a0f23184e17cdb9e99abd6d537120263800ea0fac891b987e",
+  "sig": "POo0_BHXGfw2z0KhgilDE6WrJuScW2SQsgX1x26f5ykJ07tiAB3gQQUt-qYE2fwGHBNs7K-bS7j8C3Y5nkdUAw",
+  "size": 13378803,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.229.zip",
+  "version": "7.9.229"
 }
