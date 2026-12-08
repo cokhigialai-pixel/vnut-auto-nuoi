@@ -3381,6 +3381,8 @@ async function annOne(env, A) {
     if (!A.ch) return { id: A.id, err: 'no_channel' };
   }
   if (await env.KV.get(k)) return { id: A.id, done: true };
+  // 8/12: KV không khoá được khi 2 máy của Cloudflare cùng chạy một lúc → bài X8 bị đăng 2 lần. Giờ giữ chỗ bằng D1 (chỉ 1 máy giành được)
+  if (env.DB) { try { await env.DB.prepare('CREATE TABLE IF NOT EXISTS ann_lock (id TEXT PRIMARY KEY, at INTEGER)').run(); const w = await env.DB.prepare('INSERT OR IGNORE INTO ann_lock (id, at) VALUES (?, ?)').bind(A.id, Date.now()).run(); if (!w || !w.meta || w.meta.changes !== 1) return { id: A.id, done: true }; } catch (e) { return { id: A.id, err: 'lock' }; } }
   await env.KV.put(k, String(Date.now()), { expirationTtl: 30 * 86400 });
   const res = [];
   for (let i = 0; i < A.msgs.length; i++) {
