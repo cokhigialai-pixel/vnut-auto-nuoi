@@ -1189,11 +1189,12 @@ async function restore(env, pl) {
     if (died) { await snapPut(env, sid, null); return [{ ok: true, code: 'cancel', why: 'died', message: 'Khủng long đã chết sau khi lấy ra — không phục hồi.' }, 200]; }
   } catch (e) {}
   // con đang chơi
-  let sp = '', gr = NaN, lm = null;
+  let sp = '', gr = NaN, lm = null, fz = null;
   const r = await api(env, 'GET', '/dino/' + sid);
   if (r.status < 300 && r.data) {
     const d = (r.data.data && typeof r.data.data === 'object' && !Array.isArray(r.data.data)) ? r.data.data : r.data;
     sp = String(d.species || d.class || d.dino || d.species_class || ''); gr = pctOf(d.growth_percent != null ? d.growth_percent : d.growth); lm = mutGroups(d.mutations);
+    for (const k of ['frozen', 'growth_frozen', 'growth_paused', 'paused', 'growth_freeze', 'freeze']) if (d[k] != null) { fz = d[k] === true || d[k] === 1 || d[k] === 'true'; break; } // 8/12: con đã tạm dừng tăng trưởng chưa
   }
   if (!sp || !isFinite(gr)) { try { const L = await rconLive(env, sid); if (L) { sp = sp || L.species; if (!isFinite(gr)) gr = Number(L.growth); } } catch (e) {} }
   if (!sp) return [{ ok: true, code: 'wait', why: 'no_dino' }, 200];
@@ -1235,7 +1236,7 @@ async function liveDino(env, sid) {
     sp = String(d.species || d.class || d.dino || d.species_class || ''); gr = pctOf(d.growth_percent != null ? d.growth_percent : d.growth); lm = mutGroups(d.mutations);
   }
   if (!sp || !isFinite(gr)) { try { const L = await rconLive(env, sid); if (L) { sp = sp || L.species; if (!isFinite(gr)) gr = Number(L.growth); } } catch (e) {} }
-  return sp ? { species: sp, growth: gr, muts: lm } : null;
+  return sp ? { species: sp, growth: gr, muts: lm, frozen: fz } : null;
 }
 async function psnap(env, pl) {
   const sid = String(pl.s);
@@ -3349,6 +3350,7 @@ async function autoFreeze(env, pl) {
   const L = await liveDino(env, sid);
   if (!L || !isFinite(L.growth)) { last.delete('af:' + sid); return [{ ok: true, code: 'no_dino' }, 200]; }
   if (L.growth < AF_PCT - 0.5) { last.delete('af:' + sid); return [{ ok: true, code: 'not_yet', growth: L.growth }, 200]; }
+  if (L.frozen === true) { last.delete('af:' + sid); return [{ ok: true, code: 'already', message: 'Con này đã tạm dừng tăng trưởng sẵn — không khoá thêm.' }, 200]; } // 8/12: kiểm tra trước khi khoá
   if (L.growth > AF_PCT + 2) { last.delete('af:' + sid); return [{ ok: true, code: 'over', growth: L.growth, message: 'Con đang chơi đã lớn quá 88% (có thể lấy từ kho / đã khoá trước) — không tự khoá.' }, 200]; } // 8/12: không khoá con 100%
   const r = await api(env, 'POST', '/actions/dino.growth_freeze', { steam_id: sid, freeze: true, reason: 'Overlay Vietnam Ultra · tự khoá tăng trưởng ở ' + AF_PCT + '% (Gói Cao Cấp)' });
   if (r.status >= 300) { last.delete('af:' + sid); return [{ ok: false, message: errMsg(r) }, 502]; }
