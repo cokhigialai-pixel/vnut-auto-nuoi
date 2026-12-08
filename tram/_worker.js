@@ -237,6 +237,7 @@ async function shopApi(env, pl, b) {
 const ALLOW_ORIGINS = ['https://vietnamultra.com', 'https://www.vietnamultra.com'];
 const PAID_DAY_MAX = 40;
 const waitTxt = (s) => s >= 60 ? Math.ceil(s / 60) + ' phút' : s + ' giây';
+const PRIME_DAY = 100;        // 8/12: set Prime (gói Tự động nuôi) — 100 lần / ngày, hạn riêng (không tính vào 40 lần chung)
 const DIET_DAY = 60;          // 6/12: làm đầy dinh dưỡng — 60 lần / ngày
 const MEM_GAP = 600e3;        // 6/12: gói Tự động nuôi miễn phí — mỗi lệnh (cùng loại) cách nhau 10 phút        // mỗi Steam ID tối đa 40 lệnh trả phí / ngày (chống bị phá ví khi lộ mã)
 const IP_PER_MIN = 90;          // mỗi IP tối đa 90 yêu cầu / phút
@@ -705,8 +706,9 @@ async function paid0(env, sid, key, what, action, body, gap, fee) {
   { // 6/12: người dùng gói Tự động nuôi (có mã kích hoạt) → MIỄN PHÍ mọi dịch vụ, không trừ Ultra; vẫn giữ khoảng chờ + tối đa PAID_DAY_MAX lệnh/ngày chống phá
     const kwm = await kvWait(env, key + ':' + sid, gap);
     if (kwm) return [{ ok: false, code: 'too_soon', retry_in: kwm, message: 'Mỗi lệnh cách nhau 10 phút — thử lại sau ' + waitTxt(kwm) + '.' }, 429];
-    const own60 = key === 'diet'; // 6/12: làm đầy dinh dưỡng có hạn riêng 60 lần/ngày (không tính vào 40 lần chung)
-    if (own60 ? (await usedToday(env, 'diet60', sid)) >= DIET_DAY : (await paidCount(env, sid)) >= PAID_DAY_MAX) return [{ ok: false, code: 'day_limit', message: own60 ? 'Làm đầy dinh dưỡng tối đa ' + DIET_DAY + ' lần mỗi ngày — mai thử lại.' : 'Hôm nay bạn đã dùng hết ' + PAID_DAY_MAX + ' lần miễn phí — mai thử lại.' }, 429];
+    const own60 = key === 'diet' || key === 'prime'; // 6/12: làm đầy dinh dưỡng có hạn riêng 60 lần/ngày · 8/12: set Prime hạn riêng 100 lần/ngày (không tính vào 40 lần chung)
+    const ownK = key === 'prime' ? 'prime100' : 'diet60', ownMax = key === 'prime' ? PRIME_DAY : DIET_DAY, ownTxt = key === 'prime' ? 'Set Prime' : 'Làm đầy dinh dưỡng';
+    if (own60 ? (await usedToday(env, ownK, sid)) >= ownMax : (await paidCount(env, sid)) >= PAID_DAY_MAX) return [{ ok: false, code: 'day_limit', message: own60 ? ownTxt + ' tối đa ' + ownMax + ' lần mỗi ngày — mai thử lại.' : 'Hôm nay bạn đã dùng hết ' + PAID_DAY_MAX + ' lần miễn phí — mai thử lại.' }, 429];
     const wm = throttle(key + ':' + sid, gap);
     if (wm) return [{ ok: false, code: 'too_soon', retry_in: wm, message: 'Mỗi lệnh cách nhau 10 phút — thử lại sau ' + waitTxt(wm) + '.' }, 429];
     const rm = await api(env, 'POST', '/actions/' + action, Object.assign({ steam_id: sid, reason: 'Overlay Vietnam Ultra · ' + what + ' (gói Tự động nuôi · miễn phí)' }, body));
@@ -714,7 +716,7 @@ async function paid0(env, sid, key, what, action, body, gap, fee) {
     const resm = await actionResult(env, rm.data && rm.data.id);
     if (resm.startsWith('fail')) { last.delete(key + ':' + sid); return [{ ok: false, message: resm.slice(5) }, 502]; }
     await kvMark(env, key + ':' + sid, gap);
-    if (own60) await useAdd(env, 'diet60', sid); else await paidAdd(env, sid, { k: key, w: what + ' (gói)', f: 0, r: resm, a: rm.data && rm.data.id });
+    if (own60) await useAdd(env, ownK, sid); else await paidAdd(env, sid, { k: key, w: what + ' (gói)', f: 0, r: resm, a: rm.data && rm.data.id });
     return [{ ok: true, fee: 0, free: true, member: true, state: resm, action: rm.data && rm.data.id }, 200];
   }
   if (S.free) { // MIỄN PHÍ (Synstack chưa cho trừ điểm qua API) — giới hạn số lượt / người / ngày do chủ server đặt
@@ -754,6 +756,7 @@ async function info(env, pl) {
   const usedAll = out.owner ? 0 : await paidCount(env, sid); out.member = true;
   for (const k of ['grow', 'sex', 'tp', 'supply', 'diet', 'prime', 'heal', 'pause']) out.f[k] = out.owner ? { fee: 0, owner: true, max: 0, left: 9999 } : true ? { fee: 0, member: true, max: PAID_DAY_MAX, left: Math.max(0, PAID_DAY_MAX - usedAll) } : S.free ? { fee: 0, max: Number(S.lim[k]) || 0, left: Math.max(0, (Number(S.lim[k]) || 0) - (await usedToday(env, k, sid))) } : { fee: fees[k] };
   if (!out.owner) out.f.diet = { fee: 0, member: true, max: DIET_DAY, left: Math.max(0, DIET_DAY - (await usedToday(env, 'diet60', sid))) };
+  if (!out.owner) out.f.prime = { fee: 0, member: true, max: PRIME_DAY, left: Math.max(0, PRIME_DAY - (await usedToday(env, 'prime100', sid))) };
   if (!out.owner) out.f.grow = { fee: 0, member: true, max: GROW_DAY, left: Math.max(0, GROW_DAY - (await usedToday(env, 'grow1', sid))), day1: true };
   return [out, 200];
 }
