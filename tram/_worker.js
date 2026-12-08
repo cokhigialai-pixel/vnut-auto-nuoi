@@ -2555,11 +2555,27 @@ async function gTopPay(env) { // trả thưởng top 3 tuần trước (chạy 1
   const C = gCfg(env), T = await gTopGet(env, pw);
   for (const g in G_SKILL) (T[g] || []).slice(0, C.top.length).forEach((x, i) => { gGive(env, x.sid, C.top[i], 'thưởng top ' + (i + 1) + ' ' + G_SKILL[g].n + ' tuần ' + pw, 'vnut-gtop-' + pw + '-' + g + '-' + (i + 1)).catch(() => {}); });
 }
+let gRichMem = { at: 0, L: null };
+async function gRich(env, me) { // 8/12: bảng ĐẠI GIA (nhiều ULTRA nhất) cho cột xếp hạng của trang trò chơi
+  if (!gRichMem.L || Date.now() - gRichMem.at > 120e3) {
+    let L = [];
+    try {
+      const r = await api(env, 'GET', '/economy/richest');
+      const d = r.data && (r.data.data != null ? r.data.data : r.data);
+      const rows = Array.isArray(d) ? d : (d && (Array.isArray(d.players) ? d.players : Array.isArray(d.rows) ? d.rows : Array.isArray(d.richest) ? d.richest : Array.isArray(d.items) ? d.items : [])) || [];
+      L = rows.slice(0, 10).map((x) => ({ sid: String(x.steam_id || x.sid || (x.player && x.player.steam_id) || ''), name: String(x.name || x.persona_name || x.display_name || x.username || (x.player && x.player.name) || '').replace(/[\x00-\x1f<>]/g, '').slice(0, 32), s: Math.round(Number(x.points != null ? x.points : x.balance != null ? x.balance : x.amount != null ? x.amount : x.total) || 0) }));
+      for (const x of L) if (!x.name && /^7656119\d{10}$/.test(x.sid)) x.name = await gName(env, x.sid);
+    } catch (e) {}
+    gRichMem = { at: Date.now(), L };
+  }
+  return gRichMem.L.map((x) => ({ name: x.name || 'Người chơi', s: x.s, me: x.sid === me }));
+}
 async function gTop(env, pl, b, ctx) {
   try { const p = gTopPay(env); if (ctx && ctx.waitUntil) ctx.waitUntil(p); else await p; } catch (e) {}
   const C = gCfg(env), wk = gWeek(0), T = await gTopGet(env, wk), P = await gTopGet(env, gWeek(1)), cut = (L) => (L || []).map((x) => ({ name: x.name, s: x.s, me: x.sid === String(pl.s) }));
   const o = { ok: true, wk, end: Date.parse(wk + 'T00:00:00+07:00') + 7 * 86400e3, prize: C.top, games: {}, last: {} };
   for (const g in G_SKILL) { o.games[g] = cut(T[g]); o.last[g] = cut((P[g] || []).slice(0, 3)); }
+  o.rich = await gRich(env, String(pl.s));
   if (b && b.bal) o.bal = await gBal(env, String(pl.s));
   o.cfg = { min: C.min, max: C.max, mis: C.mis, free: C.free };
   return [o, 200];
