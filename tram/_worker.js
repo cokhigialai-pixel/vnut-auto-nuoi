@@ -3490,7 +3490,7 @@ async function aiAsk(env, b, ip) {
 }
 // 7/12: ĐỌC CÂU TRẢ LỜI bằng giọng của chủ server (EverAI TTS). Cần biến EVERAI_KEY (bí mật) + EVERAI_VOICE (mã giọng) trong Cloudflare.
 // Chỉ đọc khi người chơi bấm 🔊; câu giống hệt dùng lại file đã lưu (không tốn credit lần 2). Mỗi người 3 lần nghe/ngày.
-const TTS_USER_DAY = 3, TTS_MAXC = 600;
+const TTS_USER_DAY = 20, TTS_MAXC = 1500;
 async function aiTts(env, b) {
   if (!env.EVERAI_KEY || !env.EVERAI_VOICE) return [{ ok: false, code: 'off', message: 'Giọng đọc chưa được bật.' }, 503];
   const sid = String(b.sid || ''), text = String(b.text || '').replace(/[*_#`>]/g, '').replace(/\s+/g, ' ').trim().slice(0, TTS_MAXC);
