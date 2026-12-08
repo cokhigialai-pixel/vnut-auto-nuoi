@@ -2839,6 +2839,7 @@ async function refund(env, pl) {
 
 // ===== 7/12: TỰ KHOÁ TĂNG TRƯỞNG Ở 88% (Gói Cao Cấp 999.000đ) — 5 lần / ngày. Trạm tự đọc % từ Synstack (không tin số app gửi).
 const AF_PCT = 88, AF_DAY = 5;
+function afFp(L) { const m = L.muts || {}, j = (a) => (Array.isArray(a) ? a : []).map((x) => String(x || '').toLowerCase()).join(','); return String(L.species || '').toLowerCase() + '|' + j(m.own) + '|' + j(m.parent) + '|' + j(m.elder); }
 async function autoFreeze(env, pl) {
   const sid = String(pl.s);
   if (!(await dgIsVip(env, sid))) return [{ ok: false, code: 'not_vip', message: 'Tự khoá tăng trưởng ở 88% chỉ dành cho Gói Cao Cấp 999.000đ.' }, 200];
@@ -2849,11 +2850,16 @@ async function autoFreeze(env, pl) {
   const L = await liveDino(env, sid);
   if (!L || !isFinite(L.growth)) { last.delete('af:' + sid); return [{ ok: true, code: 'no_dino' }, 200]; }
   if (L.growth < AF_PCT - 0.5) { last.delete('af:' + sid); return [{ ok: true, code: 'not_yet', growth: L.growth }, 200]; }
+  // 8/12: mỗi con chỉ tự khoá 1 lần — cất vào kho rồi lấy ra (mã con đổi) vẫn nhận ra nhờ loài + đột biến
+  const fp = afFp(L); let done = [];
+  if (env.KV) { try { done = (await env.KV.get('afz:' + sid, 'json')) || []; } catch (e) {} }
+  if (done.includes(fp)) return [{ ok: true, code: 'already', species: L.species, message: 'Con này đã được tự khoá 1 lần rồi.' }, 200];
   const r = await api(env, 'POST', '/actions/dino.growth_freeze', { steam_id: sid, freeze: true, reason: 'Overlay Vietnam Ultra · tự khoá tăng trưởng ở ' + AF_PCT + '% (Gói Cao Cấp)' });
   if (r.status >= 300) { last.delete('af:' + sid); return [{ ok: false, message: errMsg(r) }, 502]; }
   const res = await actionResult(env, r.data && r.data.id);
   if (res.startsWith('fail')) { last.delete('af:' + sid); return [{ ok: false, message: res.slice(5) }, 502]; }
   await useAdd(env, 'afreeze', sid);
+  if (env.KV) { try { done = done.filter((x) => x !== fp); done.push(fp); await env.KV.put('afz:' + sid, JSON.stringify(done.slice(-40)), { expirationTtl: 120 * 86400 }); } catch (e) {} }
   await paidAdd(env, sid, { k: 'afreeze', w: 'tự khoá tăng trưởng ở ' + AF_PCT + '%: ' + L.species, f: 0, r: res, a: r.data && r.data.id });
   return [{ ok: true, code: 'done', species: L.species, growth: Math.round(L.growth * 10) / 10, left: Math.max(0, AF_DAY - used - 1) }, 200];
 }
