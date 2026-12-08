@@ -60,6 +60,150 @@ async function api(env, method, path, body, idem) {
 }
 const errMsg = (x) => (x && x.data && (x.data.error && (x.data.error.message || x.data.error.code) || x.data.message)) || ('HTTP ' + x.status);
 
+
+/* ================= 8/12: CỬA HÀNG (tab CỬA HÀNG trong app) =================
+   Người chơi trả ULTRA (points) → Trạm làm lệnh Synstack / giao hàng (/deliveries). Lỗi → tự hoàn ULTRA.
+   Giá + bật/tắt từng món do CHỦ SERVER đặt trong app (lưu KV 'shopcfg'), đổi lúc nào cũng được. */
+const SHOP_ACTS = { 'dino.vitals': 1, 'dino.fill_diet': 1, 'dino.fracture': 1, 'dino.prime': 1, 'dino.body_drop': 1, 'dino.heal': 1 };
+const SHOP_DEF = [
+  { id: 'water', cat: 'care', name: 'Nước (làm đầy khát)', price: 5, on: true, a: 'dino.vitals', b: { thirst: 100 } },
+  { id: 'stam', cat: 'care', name: 'Thể lực (hồi đầy)', price: 5, on: true, a: 'dino.vitals', b: { stamina: 100 } },
+  { id: 'diet', cat: 'care', name: 'Chất dinh dưỡng (đầy cả 3)', price: 15, on: true, a: 'dino.fill_diet', b: {} },
+  { id: 'bone', cat: 'care', name: 'Chữa gãy xương', price: 20, on: true, a: 'dino.fracture', b: { target: 'both', clear: true } },
+  { id: 'prime', cat: 'care', name: 'Prime', price: 50, on: true, a: 'dino.prime', b: { prime: true } },
+  { id: 'body', cat: 'food', name: 'Xác khủng long (thả cạnh bạn)', price: 20, on: true, a: 'dino.body_drop', b: {}, pick: 'species' },
+  { id: 's_death_trex', cat: 'skin', name: 'Skin DEATH TREX', price: 200, on: true, g: { kind: 'skin', skin_id: 'staff-death-trex', uses: 1 }, sp: 'Tyrannosaurus' },
+  { id: 's_death_trice', cat: 'skin', name: 'Skin DEATH TRICE', price: 200, on: true, g: { kind: 'skin', skin_id: 'staff-death-trice', uses: 1 }, sp: 'Triceratops' },
+  { id: 's_cyber_trice', cat: 'skin', name: 'Skin CYBER TRICE', price: 200, on: true, g: { kind: 'skin', skin_id: 'staff-cyber-trice', uses: 1 }, sp: 'Triceratops' },
+  { id: 's_rainbow', cat: 'skin', name: 'Skin CẦU VỒNG', price: 20, on: true, g: { kind: 'skin', skin_id: 'staff-c-u-v-ng', uses: 1 }, sp: 'Tyrannosaurus' },
+  { id: 's_yakuza', cat: 'skin', name: 'Skin YAKUZA', price: 20, on: true, g: { kind: 'skin', skin_id: 'staff-yakuza', uses: 1 }, sp: 'Tyrannosaurus' },
+];
+const SHOP_DAY = 60; // mỗi người tối đa 60 lần mua / ngày
+let shopCfgMem = null, shopCfgAt = 0;
+function shopClean(it) {
+  if (!it || typeof it !== 'object') return null;
+  const id = String(it.id || ''); if (!/^[a-z0-9_]{2,40}$/.test(id)) return null;
+  const cat = ['care', 'food', 'dino', 'skin'].includes(it.cat) ? it.cat : 'care';
+  const o = { id, cat, name: String(it.name || id).replace(/[<>]/g, '').slice(0, 60), price: Math.max(0, Math.min(1e6, Math.round(Number(it.price) || 0))), on: it.on !== false };
+  if (it.sp) o.sp = String(it.sp).replace(/[^A-Za-z0-9_ ]/g, '').slice(0, 40);
+  if (it.img) o.img = /^https:\/\/[^\s"'<>]+$/.test(String(it.img)) ? String(it.img).slice(0, 300) : undefined;
+  if (it.a) {
+    if (!SHOP_ACTS[it.a]) return null;
+    o.a = it.a; o.b = {};
+    for (const [k, v] of Object.entries(it.b || {})) if (/^[a-z_]{1,20}$/.test(k) && (typeof v === 'number' || typeof v === 'boolean' || (typeof v === 'string' && v.length < 40))) o.b[k] = v;
+    if (it.pick === 'species') o.pick = 'species';
+    return o;
+  }
+  const g = it.g || {};
+  if (g.kind === 'dino') {
+    const sp = String(g.species || ''); if (!/^BP_[A-Za-z0-9_]{2,60}_C$/.test(sp)) return null;
+    o.cat = 'dino'; o.g = { kind: 'dino', species: sp, growth_pct: Math.max(1, Math.min(100, Math.round(Number(g.growth_pct) || 100))) };
+    if (g.prime) o.g.prime = true;
+    o.pick = 'sex';
+    return o;
+  }
+  if (g.kind === 'skin') {
+    const sk = String(g.skin_id || ''); if (!/^[A-Za-z0-9_\-]{2,80}$/.test(sk)) return null;
+    o.cat = 'skin'; o.g = { kind: 'skin', skin_id: sk, uses: Math.max(1, Math.min(999, Math.round(Number(g.uses) || 1))) };
+    return o;
+  }
+  return null;
+}
+async function shopCfg(env) {
+  if (shopCfgMem && Date.now() - shopCfgAt < 20e3) return shopCfgMem;
+  let L = null;
+  if (env.KV) { try { L = await env.KV.get('shopcfg', 'json'); } catch (e) {} }
+  shopCfgMem = (Array.isArray(L) ? L : SHOP_DEF).map(shopClean).filter(Boolean); shopCfgAt = Date.now();
+  return shopCfgMem;
+}
+async function shopSpecies(env) {
+  if (env.KV) { try { const c = await env.KV.get('shopsp', 'json'); if (c && c.at && Date.now() - c.at < 6 * 3600e3) return c.L; } catch (e) {} }
+  const r = await api(env, 'GET', '/species');
+  const rows = (r.data && (r.data.data || r.data.species)) || [];
+  const L = (Array.isArray(rows) ? rows : []).filter((x) => x && x.id && x.roster !== 'closed').map((x) => ({ id: String(x.id), name: String(x.name || x.id), cls: String(x.class || ('BP_' + x.id + '_C')), diet: String(x.diet || '') })).slice(0, 80);
+  if (L.length && env.KV) { try { await env.KV.put('shopsp', JSON.stringify({ at: Date.now(), L }), { expirationTtl: 86400 }); } catch (e) {} }
+  return L;
+}
+async function deliveryResult(env, r) {
+  let d = r.data && (r.data.data || r.data);
+  for (let i = 0; i < 8; i++) {
+    const st = String(d && d.state || '').toLowerCase();
+    if (st === 'delivered' || st === 'waiting') return st;
+    if (st === 'failed' || st === 'partial') { const g = (d.grants || []).find((x) => x && x.error); return 'fail:' + (g ? (g.error.message || g.error.code) : st); }
+    if (!d || !d.id) break;
+    await sleep(2000);
+    const q = await api(env, 'GET', '/deliveries/' + encodeURIComponent(d.id)); d = q.data && (q.data.data || q.data);
+  }
+  return 'pending';
+}
+async function shopLog(env, e) {
+  if (!env.KV) return;
+  try { const L = (await env.KV.get('shoplog', 'json')) || []; L.unshift(Object.assign({ t: Math.floor(Date.now() / 1000) }, e)); await env.KV.put('shoplog', JSON.stringify(L.slice(0, 300))); } catch (x) {}
+}
+async function shopApi(env, pl, b) {
+  const sid = String(pl.s), op = String(b.op || 'list'), S = await getSec(env), own = S.owners.includes(sid);
+  if (op === 'list') {
+    const L = await shopCfg(env);
+    const o = { ok: true, owner: own, items: L.filter((x) => x.on || own).map((x) => ({ id: x.id, cat: x.cat, name: x.name, price: own ? 0 : x.price, real: x.price, on: x.on, pick: x.pick || '', sp: x.sp || '', img: x.img || '', growth: x.g && x.g.growth_pct || 0, uses: x.g && x.g.uses || 0 })), left: Math.max(0, SHOP_DAY - (await usedToday(env, 'shop', sid))), bal: await gBal(env, sid) };
+    if (L.some((x) => x.on && x.pick === 'species')) o.species = (await shopSpecies(env)).map((x) => ({ id: x.id, name: x.name }));
+    return [o, 200];
+  }
+  if (op === 'cfg' || op === 'save' || op === 'log') {
+    if (!own) return [{ ok: false, code: 'not_owner', message: 'Chỉ chủ server.' }, 403];
+    if (op === 'log') { let L = []; try { L = (env.KV && (await env.KV.get('shoplog', 'json'))) || []; } catch (e) {} return [{ ok: true, log: L.slice(0, 120) }, 200]; }
+    if (op === 'cfg') return [{ ok: true, items: await shopCfg(env), species: await shopSpecies(env) }, 200];
+    if (!env.KV) return [{ ok: false, message: 'Trạm chưa có KV.' }, 503];
+    const arr = Array.isArray(b.items) ? b.items.slice(0, 120) : null;
+    if (!arr) return [{ ok: false, message: 'Thiếu danh sách.' }, 400];
+    const seen = new Set(), clean = [];
+    for (const it of arr) { const c = shopClean(it); if (c && !seen.has(c.id)) { seen.add(c.id); clean.push(c); } }
+    await env.KV.put('shopcfg', JSON.stringify(clean)); shopCfgMem = null;
+    return [{ ok: true, items: clean }, 200];
+  }
+  if (op !== 'buy') return [{ ok: false, message: 'Không có.' }, 400];
+  const it = (await shopCfg(env)).find((x) => x.id === String(b.id || ''));
+  if (!it || (!it.on && !own)) return [{ ok: false, code: 'gone', message: 'Món này hiện không bán.' }, 404];
+  if (!own && (await usedToday(env, 'shop', sid)) >= SHOP_DAY) return [{ ok: false, code: 'day_limit', message: 'Hôm nay bạn đã mua đủ ' + SHOP_DAY + ' lần — mai quay lại nhé.' }, 429];
+  const w = throttle('shop:' + sid, 4000);
+  if (w) return [{ ok: false, code: 'too_soon', retry_in: w, message: 'Chờ ' + w + ' giây rồi mua tiếp.' }, 429];
+  let body = null, label = it.name;
+  if (it.a) {
+    body = Object.assign({ steam_id: sid }, it.b);
+    if (it.pick === 'species') {
+      const sp = (await shopSpecies(env)).find((x) => x.id === String(b.species || ''));
+      if (!sp) { last.delete('shop:' + sid); return [{ ok: false, message: 'Chọn loài khủng long.' }, 400]; }
+      body.species = sp.id; label += ' · ' + sp.name;
+    }
+  } else {
+    const g = Object.assign({}, it.g);
+    if (it.pick === 'sex') { const x = String(b.sex || '').toLowerCase(); if (x !== 'male' && x !== 'female') { last.delete('shop:' + sid); return [{ ok: false, message: 'Chọn giới tính.' }, 400]; } g.sex = x; label += ' · ' + (x === 'male' ? 'đực' : 'cái'); }
+    body = { steam_id: sid, grants: [g] };
+  }
+  const fee = own ? 0 : it.price, oid = sid + ':' + it.id + ':' + Date.now() + ':' + Math.random().toString(36).slice(2, 8);
+  const why = 'Overlay Vietnam Ultra · Cửa hàng · ' + label;
+  if (fee > 0) {
+    const take = await api(env, 'POST', '/actions/economy.points_take', { steam_id: sid, amount: fee, reason: why }, 'shopt:' + oid);
+    if (take.status >= 300) { last.delete('shop:' + sid); return [{ ok: false, code: 'pay_failed', message: /insufficient|not_enough|balance/i.test(JSON.stringify(take.data || '')) ? 'Không đủ ULTRA (cần ' + fee + ').' : 'Không trừ được ' + fee + ' ULTRA: ' + errMsg(take) }, 402]; }
+  }
+  const refund = async (m) => { if (fee > 0) await api(env, 'POST', '/actions/economy.points_give', { steam_id: sid, amount: fee, reason: 'Overlay Vietnam Ultra · hoàn tiền Cửa hàng · ' + label + ' (' + m + ')' }, 'shopr:' + oid); };
+  let res;
+  if (it.a) {
+    body.reason = why;
+    const r = await api(env, 'POST', '/actions/' + it.a, body, 'shopa:' + oid);
+    if (r.status >= 300) { await refund('lệnh bị từ chối'); last.delete('shop:' + sid); await shopLog(env, { s: sid, i: it.id, n: label, f: fee, r: 'fail ' + errMsg(r) }); return [{ ok: false, refunded: fee > 0, message: errMsg(r) + (fee ? ' (đã hoàn ' + fee + ' ULTRA)' : '') }, 502]; }
+    res = await actionResult(env, r.data && (r.data.id || (r.data.data && r.data.data.id)));
+  } else {
+    body.note = 'Cửa hàng app · ' + label;
+    const r = await api(env, 'POST', '/deliveries', body, 'shopd:' + oid);
+    if (r.status >= 300) { await refund('giao hàng bị từ chối'); last.delete('shop:' + sid); await shopLog(env, { s: sid, i: it.id, n: label, f: fee, r: 'fail ' + errMsg(r) }); return [{ ok: false, refunded: fee > 0, message: errMsg(r) + (fee ? ' (đã hoàn ' + fee + ' ULTRA)' : '') }, 502]; }
+    res = await deliveryResult(env, r);
+  }
+  if (res.startsWith('fail')) { await refund('game từ chối'); await shopLog(env, { s: sid, i: it.id, n: label, f: fee, r: res }); return [{ ok: false, refunded: fee > 0, message: res.slice(5) + (fee ? ' (đã hoàn ' + fee + ' ULTRA)' : '') }, 502]; }
+  if (!own) await useAdd(env, 'shop', sid);
+  await shopLog(env, { s: sid, i: it.id, n: label, f: fee, r: res });
+  return [{ ok: true, fee, state: res, item: it.id, name: label, bal: await gBal(env, sid), message: res === 'waiting' ? 'Đã mua ' + label + ' — hàng sẽ giao khi bạn vào game với khủng long đang sống.' : 'Đã mua ' + label + '.' }, 200];
+}
+
 /* ================= LỚP BẢO MẬT ================= */
 const ALLOW_ORIGINS = ['https://vietnamultra.com', 'https://www.vietnamultra.com'];
 const PAID_DAY_MAX = 40;
@@ -2835,7 +2979,7 @@ export default {
       try { const [r, st] = url.pathname === '/v1/kt/pair' ? await ktPairNew(env, kb, req.headers.get('CF-Connecting-IP')) : url.pathname === '/v1/kt/steam' ? await ktSteamStart(env, kb, req.headers.get('CF-Connecting-IP'), url.origin) : await ktApi(env, kb); return new Response(JSON.stringify(r), { status: st, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } }); }
       catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
     }
-    if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage|care|grow|sex|svc|notify|tp|tppt|pos|del|zones|info|me|snap|restore|psnap|pfix|guard|admin|pvp|entomb|danger|near|winheal|rfsnap|refund|autofreeze|gbet|gstart|gscore|gtop|gmis|gwal|gmine|gcrash|tl)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
+    if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage|care|grow|sex|svc|notify|tp|tppt|pos|del|zones|info|me|snap|restore|psnap|pfix|guard|admin|pvp|entomb|danger|near|winheal|rfsnap|refund|autofreeze|gbet|gstart|gscore|gtop|gmis|gwal|gmine|gcrash|tl|shop)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
     // 1) Chỉ nhận yêu cầu gửi từ trang vietnamultra.com (app chạy trên trang này)
     if (!ALLOW_ORIGINS.includes(origin)) return out({ ok: false, code: 'bad_origin', message: 'Nguồn gửi không được phép.' }, 403, origin);
     // 2) Giới hạn tần suất theo IP
@@ -2855,7 +2999,7 @@ export default {
     if (S.rev.includes(String(pl.s) + ':' + Number(pl.i))) return out({ ok: false, code: 'bad_code', message: 'Mã kích hoạt này đã bị thu hồi.' }, 403, origin);
     if (S.paused) return out({ ok: false, code: 'paused', message: 'Trạm đang tạm dừng (chủ server bảo trì).' }, 503, origin);
     try {
-      const [res, st] = url.pathname === '/v1/tl' ? await tlApi(env, pl, b) : url.pathname === '/v1/gbet' ? await gBet(env, pl, b) : url.pathname === '/v1/gmine' ? await gMine(env, pl, b) : url.pathname === '/v1/gcrash' ? await gCrash(env, pl, b) : url.pathname === '/v1/gstart' ? await gStart(env, pl, b) : url.pathname === '/v1/gscore' ? await gScore(env, pl, b) : url.pathname === '/v1/gtop' ? await gTop(env, pl, b, ctx) : url.pathname === '/v1/gmis' ? await gMis(env, pl, b) : url.pathname === '/v1/gwal' ? await gWal(env, pl, b) : url.pathname === '/v1/near' ? await nearCheck(env, pl, b) : url.pathname === '/v1/danger' ? await dangerNear(env, pl) : url.pathname === '/v1/winheal' ? await winHeal(env, pl, b) : url.pathname === '/v1/rfsnap' ? await rfSnap(env, pl) : url.pathname === '/v1/refund' ? await refund(env, pl) : url.pathname === '/v1/autofreeze' ? await autoFreeze(env, pl) : url.pathname === '/v1/pvp' ? await pvpNear(env, pl, b) : url.pathname === '/v1/entomb' ? await entomb(env, pl, b) : url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/svc' ? await svc(env, pl, b) : url.pathname === '/v1/notify' ? await notify(env, pl, b) : url.pathname === '/v1/tp' ? await teleport(env, pl, b) : url.pathname === '/v1/tppt' ? await teleportPoint(env, pl, b) : url.pathname === '/v1/pos' ? await position(env, pl) : url.pathname === '/v1/snap' ? await snap(env, pl, b) : url.pathname === '/v1/psnap' ? await psnap(env, pl) : url.pathname === '/v1/guard' ? await guard(env, pl) : url.pathname === '/v1/pfix' ? await pfix(env, pl) : url.pathname === '/v1/restore' ? await restore(env, pl) : url.pathname === '/v1/del' ? await delDino(env, pl, b) : url.pathname === '/v1/me' ? await meInfo(env, pl) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
+      const [res, st] = url.pathname === '/v1/shop' ? await shopApi(env, pl, b) : url.pathname === '/v1/tl' ? await tlApi(env, pl, b) : url.pathname === '/v1/gbet' ? await gBet(env, pl, b) : url.pathname === '/v1/gmine' ? await gMine(env, pl, b) : url.pathname === '/v1/gcrash' ? await gCrash(env, pl, b) : url.pathname === '/v1/gstart' ? await gStart(env, pl, b) : url.pathname === '/v1/gscore' ? await gScore(env, pl, b) : url.pathname === '/v1/gtop' ? await gTop(env, pl, b, ctx) : url.pathname === '/v1/gmis' ? await gMis(env, pl, b) : url.pathname === '/v1/gwal' ? await gWal(env, pl, b) : url.pathname === '/v1/near' ? await nearCheck(env, pl, b) : url.pathname === '/v1/danger' ? await dangerNear(env, pl) : url.pathname === '/v1/winheal' ? await winHeal(env, pl, b) : url.pathname === '/v1/rfsnap' ? await rfSnap(env, pl) : url.pathname === '/v1/refund' ? await refund(env, pl) : url.pathname === '/v1/autofreeze' ? await autoFreeze(env, pl) : url.pathname === '/v1/pvp' ? await pvpNear(env, pl, b) : url.pathname === '/v1/entomb' ? await entomb(env, pl, b) : url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/svc' ? await svc(env, pl, b) : url.pathname === '/v1/notify' ? await notify(env, pl, b) : url.pathname === '/v1/tp' ? await teleport(env, pl, b) : url.pathname === '/v1/tppt' ? await teleportPoint(env, pl, b) : url.pathname === '/v1/pos' ? await position(env, pl) : url.pathname === '/v1/snap' ? await snap(env, pl, b) : url.pathname === '/v1/psnap' ? await psnap(env, pl) : url.pathname === '/v1/guard' ? await guard(env, pl) : url.pathname === '/v1/pfix' ? await pfix(env, pl) : url.pathname === '/v1/restore' ? await restore(env, pl) : url.pathname === '/v1/del' ? await delDino(env, pl, b) : url.pathname === '/v1/me' ? await meInfo(env, pl) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
       return out(res, st, origin);
     } catch (e) {
       return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin);
