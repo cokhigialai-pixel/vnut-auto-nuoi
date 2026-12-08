@@ -3024,7 +3024,33 @@ async function webShop(env, req, url, ctx) {
     const tok = wsRand(); await env.KV.put('wss:' + tok, JSON.stringify({ s: m[1], n: me.persona, a: me.avatar, t: Date.now() }), { expirationTtl: WS_DAYS * 86400 });
     return new Response(null, { status: 302, headers: { Location: url.origin + '/', 'Set-Cookie': 'vnss=' + tok + '; Path=/; Max-Age=' + WS_DAYS * 86400 + '; HttpOnly; Secure; SameSite=Lax' } });
   }
-  if (req.method === 'GET' && pth === '/me') { const v = await wsSess(env, req); return wsJson(v ? { ok: true, s: v.s, n: v.n || ('Steam ' + v.s.slice(-5)), a: v.a || '' } : { ok: false }); }
+  if (req.method === 'GET' && pth === '/me') { const v = await wsSess(env, req); let d = ''; if (v) { try { d = await dcOf(env, String(v.s)); } catch (e) {} } return wsJson(v ? { ok: true, s: v.s, n: v.n || ('Steam ' + v.s.slice(-5)), a: v.a || '', d } : { ok: false }); }
+  // 8/12: trang web chạy CHÍNH code tab GÓI THÀNH VIÊN của app (shop.js + mem.js) → nhận đúng các lệnh /v1/mem/* /v1/pay/* của app, Steam ID luôn lấy từ phiên đăng nhập
+  if (req.method === 'POST' && /^\/v1\/(mem\/(info|new)|pay\/(info|new|status|mine|alt|paypal|trial))$/.test(pth)) {
+    if ((req.headers.get('Origin') || '') !== url.origin) return wsJson({ ok: false, message: 'Sai nguồn yêu cầu.' }, 403);
+    if (ipLimited(ip)) return wsJson({ ok: false, code: 'rate', message: 'Gửi quá nhanh — thử lại sau 1 phút.' }, 429);
+    const v = await wsSess(env, req); if (!v) return wsJson({ ok: false, code: 'login', message: 'Phiên đăng nhập hết hạn — đăng nhập Steam lại.' }, 401);
+    const sid = String(v.s), S = await getSec(env);
+    if (S.ban.includes(sid)) return wsJson({ ok: false, code: 'banned', message: 'Tài khoản Steam này đã bị khoá.' }, 403);
+    let b = {}; try { b = await req.json(); } catch (e) {} if (!b || typeof b !== 'object' || Array.isArray(b)) b = {};
+    try { if (ctx && ctx.waitUntil) ctx.waitUntil(memSweep(env).then(() => ultraProbe(env)).then(() => ultraSweep(env)).catch(() => {})); } catch (e) {}
+    const w = pth.slice(4); let r, st;
+    try {
+      if (w === 'pay/trial') return wsJson({ ok: false, code: 'off', message: 'Dùng thử chỉ có trong app Overlay Vietnam Ultra.' }, 409);
+      if (w === 'pay/status' || w === 'pay/alt' || w === 'pay/paypal') {
+        const code = String(b.order || '').toUpperCase(), o = /^VNUT\d{8}$/.test(code) ? await env.KV.get('ord:' + code, 'json') : null;
+        if (!o || String(o.sid) !== sid) return wsJson({ ok: false, code: 'gone', message: 'Không thấy đơn này.' }, 404);
+        [r, st] = w === 'pay/status' ? await payStatus(env, { order: code }) : w === 'pay/alt' ? await payAltPick(env, { order: code }) : await ppCreate(env, { order: code });
+      } else {
+        const nb = Object.assign({}, b, { sid, name: v.n || '' });
+        if (w === 'mem/new' && !/^u\d+$/.test(String(b.pkg || ''))) { let uid = ''; try { uid = await dcOf(env, sid); } catch (e) {} nb.discord = uid; }
+        [r, st] = w === 'mem/info' ? await memInfo(env, nb) : w === 'mem/new' ? await memNew(env, nb) : w === 'pay/info' ? await payInfo(env, nb) : w === 'pay/new' ? await payNew(env, Object.assign(nb, { cur: (await payMine(env, { sid }))[0].license || '' })) : await payMine(env, nb);
+        if (w === 'pay/info' && r) r.trial = false;
+        if ((w === 'mem/new' || w === 'pay/new') && r && r.ok && r.order) { try { const o = await env.KV.get('ord:' + r.order, 'json'); if (o) { o.via = 'web'; await env.KV.put('ord:' + r.order, JSON.stringify(o), { expirationTtl: 7 * 86400 }); } } catch (e) {} }
+      }
+    } catch (e) { return wsJson({ ok: false, message: 'Lỗi trạm: ' + String(e && e.message || e).slice(0, 120) }, 500); }
+    return wsJson(r, st);
+  }
   if (req.method === 'POST' && (pth === '/logout' || pth === '/api')) {
     if ((req.headers.get('Origin') || '') !== url.origin) return wsJson({ ok: false, message: 'Sai nguồn yêu cầu.' }, 403);
     if (ipLimited(ip)) return wsJson({ ok: false, code: 'rate', message: 'Gửi quá nhanh — thử lại sau 1 phút.' }, 429);
