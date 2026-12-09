@@ -1622,8 +1622,12 @@ async function meInfo(env, pl) {
   const kfP = kfFresh(env).catch(() => {}); // đọc console song song với RCON
   const sid = String(pl.s);
   // RCON (Synstack /rcon/players/{sid}): dữ liệu sống của con đang chơi, trả lời ngay (không chờ web 10–15 giây)
-  let live = null, rerr = '';
-  try { live = await rconLive(env, sid); } catch (e) { rerr = 'syn:' + String(e && e.message || e).slice(0, 60); }
+  let live = null, rerr = '', rdiag = null;
+  try { live = await rconLive(env, sid); } catch (e) { rerr = 'rcon:' + String(e && e.message || e).slice(0, 60); }
+  if (!live && !rerr) { // 9/12: chẩn đoán (không lộ dữ liệu người khác): số dòng, có thấy SteamID không, tên các trường của dòng mình
+    const t = pdS.txt || '', L = t.split(/\r?\n/).filter(Boolean), mine = L.find((l) => l.indexOf(sid) >= 0);
+    rdiag = { lines: L.length, len: t.length, found: !!mine, keys: mine ? Object.keys(rcFields(mine)).slice(0, 30) : [], head: mine ? mine.replace(/7656119\d{10}/g, '<sid>').replace(/-?\d+(\.\d+)?/g, '#').slice(0, 200) : (L.length ? L[0].replace(/[^A-Za-z:,= ]/g, '').replace(/:\s*[A-Za-z ]+/g, ':?').slice(0, 120) : '') };
+  }
   if (false) try {
     const r = await api(env, 'GET', '/rcon/players/' + sid), f = r.data && (r.data.fields || (r.data.data && r.data.data.fields));
     if (r.status < 300 && f && f.Class) {
@@ -1633,7 +1637,7 @@ async function meInfo(env, pl) {
   } catch (e) { rerr = 'x'; }
   await kfP;
   const death = kfMem.rows.find((r) => r.victim_sid === sid) || null;
-  return [{ ok: true, now: Math.floor(Date.now() / 1000), char: kfMem.chars[sid] || null, death, live, rerr: rerr || undefined }, 200];
+  return [{ ok: true, now: Math.floor(Date.now() / 1000), char: kfMem.chars[sid] || null, death, live, rerr: rerr || undefined, rdiag: rdiag || undefined }, 200];
 }
 // chủ server: tình trạng máy chủ (panel) + người vào/ra + lịch restart
 async function srvInfo(env) {
