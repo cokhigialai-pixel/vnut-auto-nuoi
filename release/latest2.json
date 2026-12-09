@@ -1,8 +1,8 @@
 {
-  "notes": "TRÒ CHƠI: hàng tab các trò chơi cùng nút Giọng AI / Âm thanh chuyển xuống thanh dưới của bảng TAB game (cạnh nút Back, cùng kiểu nút Back) → phần chơi rộng hơn; bỏ ô số dư điểm (đã có ở hồ sơ).",
-  "sha256": "9014f09525e89cdcc41d727a13d1bdbf52914a7bda53c34de6b5092372c05dce",
-  "sig": "MQ4QydTtgaSMKqk7GMC9T0glrLgQ5DGL4ora0jz72Y1-05JyCHPOZhv0FWYuujuR5O6M4Kg2jJ-jt0vH-NYNAQ",
-  "size": 13405813,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.233.zip",
-  "version": "7.9.233"
+  "notes": "NHIỆM VỤ: hai nút Nhiệm vụ / Battle Pass chuyển xuống thanh dưới của bảng TAB game (cạnh nút Back, cùng kiểu chữ nút Back). · MUTATIONS: khi bấm vào ô cộng đột biến, bên phải hiện bảng giải thích tiếng Việt từng đột biến của loài đang chơi. · THÔNG TIN: sửa lỗi Puerta (và loài gọi tên tắt) không hiện danh sách thức ăn.",
+  "sha256": "b14aaffcdde67c6041e68a2fa1e688d5cddee2b2a5fbce61afbc995103fe75b3",
+  "sig": "JuHnWi2EVrxMUiHDuBF4pMLbsDKYtm_U1k-fADuQa6U1ASEd9U3_POchTwLuAsLpcqAJ2i5MrtCc4LvKGpLpBw",
+  "size": 13440653,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.234.zip",
+  "version": "7.9.234"
 }
