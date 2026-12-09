@@ -22,7 +22,7 @@ import { connect } from 'cloudflare:sockets';
 // Bảo mật: chỉ nhận yêu cầu từ trang vietnamultra.com · mã kích hoạt ký bằng khoá chủ, kiểm hạn · có thể thu hồi mã / cấm Steam ID /
 // tạm dừng trạm · giới hạn lệnh trả phí mỗi ngày · giới hạn tần suất theo IP · nhật ký lệnh trả phí (cần KV để lưu lâu dài).
 
-const V = 1;
+const V = 1; // 9/12 15:29: dựng lại để nạp RCON_PASS mới
 const SITE = 'https://vietnamultra.com/api/v1';
 const PUB = { kty: 'EC', crv: 'P-256', x: 'EMeaypMRlsKBLG9mMoG3qf8ueuov_cKhg89lvzb4Ygw', y: 'EaAhhh7Szuh61luEW7rySV7epE-NoZeLsjv9l-aRZ9M' };
 const ECDSA = { name: 'ECDSA', hash: 'SHA-256' };
