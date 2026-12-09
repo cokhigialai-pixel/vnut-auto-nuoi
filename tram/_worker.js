@@ -1655,9 +1655,9 @@ const rcCache = new Map(); // sid → { at, v }
 // 5/12 18:00: TẮT mọi lệnh RCON tự động (getplayerdata của /v1/guard 30 giây/người, /v1/me, /v1/pvp, trùng sinh) — nghi gây ping cao cho máy chủ.
 // Chỉ còn lệnh RCON chủ server tự bấm trong bảng MÁY CHỦ (owner = true).
 const RCON_AUTO_OFF = true; // 7/12 23:30: chủ server yêu cầu NGƯNG TOÀN BỘ lệnh RCON → mọi thứ lấy qua Synstack / web
-async function rconQuery(env, op, arg, owner) {
+async function rconQuery(env, op, arg, owner, force) {
   if (!env.RCON_PASS) throw new Error('no_pass');
-  if (RCON_AUTO_OFF) throw new Error('rcon_off'); // 7/12 23:30: tắt cả lệnh chủ server tự bấm
+  if (RCON_AUTO_OFF && !force) throw new Error('rcon_off'); // 7/12 23:30: tắt cả lệnh chủ server tự bấm (9/12: trừ đọc chung pdShared)
   const sock = connect({ hostname: RCON_HOST, port: RCON_PORT });
   const w = sock.writable.getWriter(), r = sock.readable.getReader(), te = new TextEncoder(), td = new TextDecoder();
   const pkt = (head, body) => { const b = te.encode(body || ''); const o = new Uint8Array(head.length + b.length + 1); o.set(head, 0); o.set(b, head.length); return o; };
@@ -1692,7 +1692,35 @@ function rcFields(txt) {
 // 6/12 16:45: THỬ NGHIỆM — Evrima lag dần khi có nhiều kết nối RCON mới → tắt mọi lệnh hỏi máy chủ qua Synstack /rcon/* (dữ liệu khủng long lấy từ /dino/ của web)
 const SYN_RCON_OFF = true; // 8/12 đợt 1: tạm tắt hỏi máy chủ qua Synstack /rcon/* để thử xem có làm tụt FPS không
 // (cũ)  // 7/12: bật lại hỏi máy chủ qua Synstack /rcon/*
+// 9/12: BỎ Synstack — đọc thông tin khủng long thẳng từ RCON, nhưng CHỈ 1 lệnh getplayerdata (tất cả người chơi) cho mọi app,
+// giữ chung 4 giây (bộ nhớ + cache Cloudflare theo vùng) → máy chủ game chỉ nhận ~1 lệnh RCON / 4 giây dù bao nhiêu người mở app.
+const RCON_LIVE = true, PD_TTL = 4000;
+let pdS = { at: 0, txt: '', p: null };
+async function pdShared(env) {
+  if (pdS.txt && Date.now() - pdS.at < PD_TTL) return pdS.txt;
+  if (pdS.p) return pdS.p;
+  pdS.p = (async () => {
+    const ck = new Request('https://tram-cache.vnut/rcon/pd'), c = caches.default;
+    try { const hit = await c.match(ck); if (hit) { const at = Number(hit.headers.get('x-at') || 0); if (Date.now() - at < PD_TTL) { const t = await hit.text(); pdS.at = at; pdS.txt = t; return t; } } } catch (e) {}
+    const t = await rconQuery(env, 0x77, '', false, true);
+    pdS.at = Date.now(); pdS.txt = t;
+    try { await c.put(ck, new Response(t, { headers: { 'Cache-Control': 'max-age=5', 'x-at': String(pdS.at) } })); } catch (e) {}
+    return t;
+  })().finally(() => { pdS.p = null; });
+  return pdS.p;
+}
+function pdRow(txt, sid) {
+  const line = String(txt || '').split(/\r?\n/).find((l) => l.indexOf(sid) >= 0);
+  return line ? rcFields(line) : null;
+}
 async function rconLive(env, sid) {
+  if (RCON_LIVE) {
+    const f = pdRow(await pdShared(env), sid); if (!f) return null;
+    const cls = f.Class || f.Dino || f.Species || ''; if (!cls) return null;
+    const n = (v) => { const x = parseFloat(v); return isFinite(x) ? Math.round((x <= 1.0001 ? x * 100 : x) * 10) / 10 : null; };
+    const ex = {}; Object.keys(f).forEach((k) => { if (!/^(PlayerID|Location|Class|Growth|Health|Stamina|Hunger|Thirst|Name|PlayerDataName)$/i.test(k)) ex[k] = String(f[k]).slice(0, 80); });
+    return { species: kfClean(cls), growth: n(f.Growth), health: n(f.Health), stamina: n(f.Stamina), hunger: n(f.Hunger), thirst: n(f.Thirst), src: 'rcon', ex, age: Math.round((Date.now() - pdS.at) / 1000) };
+  }
   if (SYN_RCON_OFF) return null;
   const c = rcCache.get(sid); if (c && Date.now() - c.at < 30e3) return c.v;
   if (RCON_AUTO_OFF) {
@@ -3208,7 +3236,7 @@ export default {
     if (!b || typeof b !== 'object' || Array.isArray(b)) return out({ ok: false, message: 'Sai dữ liệu.' }, 400, origin);
     // 3) Lệnh của chủ server (ký bằng khoá chủ)
     if (url.pathname === '/v1/admin') { try { const [r, st] = await admin(env, b); return out(r, st, origin); } catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); } }
-    if (!env.SQM_KEY) return out({ ok: false, code: 'no_key', message: 'Trạm chưa được cài khoá API.' }, 503, origin);
+    if (!env.SQM_KEY && url.pathname !== '/v1/me') return out({ ok: false, code: 'no_key', message: 'Trạm chưa được cài khoá API.' }, 503, origin); // 9/12: /v1/me đọc RCON, không cần Synstack
     // 4) Mã kích hoạt: chữ ký khoá chủ + còn hạn + chưa bị thu hồi / cấm
     const pl = await verifyCode(b.code, env);
     if (!pl) return out({ ok: false, code: 'bad_code', message: 'Mã kích hoạt không hợp lệ hoặc đã hết hạn.' }, 403, origin);
