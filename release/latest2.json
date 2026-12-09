@@ -1,8 +1,8 @@
 {
-  "notes": "Sửa lỗi app tự ẩn trong lúc đang mở bảng TAB (vd khi Tự động nuôi vừa làm đầy đói / khát / dinh dưỡng, chữ thông báo của game hiện đè lên hàng tab làm app tưởng bảng game đã đóng hoặc đã đổi tab).",
-  "sha256": "b4fe3d06f9ef9f861398269387a346f97ef23eea137dc8a35a37b58021df51e2",
-  "sig": "M5tsvv_64lkKnFvZPGVL6r9Blgw3jCxvpG--HkpTqN4EUFA4zf6bYQdPnao-QpXK62ZQKHnyXQgwx1T_8BtDBg",
-  "size": 13406115,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.232.zip",
-  "version": "7.9.232"
+  "notes": "TRÒ CHƠI: hàng tab các trò chơi cùng nút Giọng AI / Âm thanh chuyển xuống thanh dưới của bảng TAB game (cạnh nút Back, cùng kiểu nút Back) → phần chơi rộng hơn; bỏ ô số dư điểm (đã có ở hồ sơ).",
+  "sha256": "9014f09525e89cdcc41d727a13d1bdbf52914a7bda53c34de6b5092372c05dce",
+  "sig": "MQ4QydTtgaSMKqk7GMC9T0glrLgQ5DGL4ora0jz72Y1-05JyCHPOZhv0FWYuujuR5O6M4Kg2jJ-jt0vH-NYNAQ",
+  "size": 13405813,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.233.zip",
+  "version": "7.9.233"
 }
