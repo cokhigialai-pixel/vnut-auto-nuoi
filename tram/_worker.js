@@ -4303,10 +4303,21 @@ function dinoStats(line, P) {
       st.nk = Object.keys(nu).slice(0, 8).join(','); // tên khoá IslePilot (để kiểm tra, gỡ sau)
       st.mh = maxH ? Math.round(maxH) : null;
     }
-    if (st.h === null) st.h = pc(pickN(sv, ['health', 'hp']));
-    if (st.s === null) st.s = pc(pickN(sv, ['stamina']));
-    if (st.f === null) st.f = pc(pickN(sv, ['hunger', 'food']));
-    if (st.w === null) st.w = pc(pickN(sv, ['thirst', 'water']));
+    // 10/12 (z15): IslePilot cho số tuyệt đối (vd máu 1744/9500) → chia cho mức tối đa; không có mức tối đa thì bỏ (không hiện 999%)
+    const ab = (ks, mks) => {
+      const x = pickN(sv, ks); if (x === null) return null;
+      if (x <= 1.0001) return Math.round(x * 1000) / 10;
+      let mx = pickN(sv, mks);
+      if (mx === null) for (const k of ks) if (sv && sv[k] && typeof sv[k] === 'object') { mx = num(sv[k].max); if (mx !== null) break; }
+      if (mx !== null && mx > 1) return Math.round(Math.min(100, x / mx * 100) * 10) / 10;
+      return null;
+    };
+    if (st.h === null || st.h > 100) st.h = ab(['health', 'hp'], ['maxHealth', 'healthMax', 'max_health', 'MaxHealth']);
+    if (st.s === null || st.s > 100) st.s = ab(['stamina'], ['maxStamina', 'staminaMax', 'max_stamina', 'MaxStamina']);
+    if (st.f === null || st.f > 100) st.f = maxH ? Math.round(Math.min(100, (hAbs || 0) / maxH * 100) * 10) / 10 : ab(['hunger', 'food'], ['maxHunger', 'hungerMax']);
+    if (st.w === null || st.w > 100) st.w = ab(['thirst', 'water'], ['maxThirst', 'thirstMax', 'max_thirst', 'MaxThirst']);
+    st.sk = sv && typeof sv === 'object' ? Object.keys(sv).slice(0, 30).join(',') : ''; // tên khoá (kiểm tra, gỡ sau)
   }
+  for (const k of ['h', 's', 'f', 'w', 'a', 'b', 'g']) if (st[k] !== null && st[k] > 100) st[k] = null;
   return st;
 }
