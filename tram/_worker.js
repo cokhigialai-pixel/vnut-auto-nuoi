@@ -1654,6 +1654,13 @@ async function meInfo(env, pl) {
       live = { species: kfClean(f.Class), growth: n(f.Growth), health: n(f.Health), stamina: n(f.Stamina), hunger: n(f.Hunger), thirst: n(f.Thirst) };
     } else rerr = r.status + '';
   } catch (e) { rerr = 'x'; }
+  // 11/12 (z38): cân nặng = máu tối đa (IslePilot, vd Máu 9100 / 9350)
+  if (live && env.ISLEPILOT_API_KEY) try {
+    const P = ipFind(await ipPlayers(env), sid), d = P && ((P.dino && typeof P.dino === 'object') ? P.dino : P), sv = d && (d.stats || d.vitals || d);
+    const nm = (v) => { const x = Number(v && typeof v === 'object' ? v.max : v); return isFinite(x) && x > 1 ? x : null; };
+    let mx = sv ? (nm(sv.maxHealth) || nm(sv.healthMax) || nm(sv.max_health) || nm(sv.MaxHealth) || (sv.health && typeof sv.health === 'object' ? nm(sv.health) : null)) : null;
+    if (mx) live.hpmax = Math.round(mx);
+  } catch (e) {}
   await kfP;
   const death = kfMem.rows.find((r) => r.victim_sid === sid) || null;
   return [{ ok: true, now: Math.floor(Date.now() / 1000), char: kfMem.chars[sid] || null, death, live, rerr: rerr || undefined, rdiag: rdiag || undefined }, 200];
