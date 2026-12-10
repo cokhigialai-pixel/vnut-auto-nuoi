@@ -1094,6 +1094,13 @@ const PARK_KEYS = POS_KEYS.slice(1); // trong một con của Kho: chỉ xem cá
 async function position(env, pl) {
   const wait = throttle('pos:' + pl.s, 1500);
   if (wait) return [{ ok: false, code: 'too_soon', retry_in: wait }, 429];
+  // 10/12 (b): IslePilot trả cả hướng mặt (yaw) → dùng trước; không được thì về RCON
+  if (env.ISLEPILOT_API_KEY) {
+    try {
+      const P = ipFind(await ipPlayers(env), pl.s), q = P && (P.position || P.location);
+      if (q && isFinite(Number(q.x)) && isFinite(Number(q.y))) return [{ ok: true, x: +q.x, y: +q.y, z: isFinite(Number(q.z)) ? +q.z : null, yaw: isFinite(Number(q.yaw)) ? +q.yaw : null, at: Date.now(), src: 'islepilot' }, 200];
+    } catch (e) {}
+  }
   // 10/12: vị trí của CHÍNH người chơi từ getplayerdata dùng chung (RCON máy chủ mình, 2 giây/lần) — không trả vị trí người khác
   if (RCON_LIVE && env.RCON_PASS) {
     let t = ''; try { t = await pdShared(env); } catch (e) { return [{ ok: false, code: 'rcon', message: 'Chưa đọc được máy chủ.' }, 502]; }
@@ -4163,7 +4170,19 @@ async function ipDiag(env, pl) {
   if (String(pl.s) !== KT_OWNER) return [{ ok: false, message: 'Chỉ chủ server.' }, 403];
   const sid = String(pl.s), cut = (x, n) => { const t = JSON.stringify(x); return t.length > n ? t.slice(0, n) + '…' : t; };
   const out = { ok: true, key: !!env.ISLEPILOT_API_KEY };
-  const L = [['server', '/server', 1500], ['player', '/players/' + sid, 4000], ['garage', '/players/' + sid + '/garage', 2500], ['combat', '/combat-log', 3500], ['kill', '/killfeed', 1500], ['wallet', '/players/' + sid + '/wallet', 1200]];
+  const L = [['server', '/server', 1500], ['player', '/players/' + sid, 4000], ['garage', '/players/' + sid + '/garage', 2500], ['combat', '/combat-log', 3500], ['kill', '/killfeed', 1500], ['wallet', '/players/' + sid + '/wallet', 1200], ['list', '/players', 2500]];
   for (const [k, p, n] of L) { const r = await ipApi(env, 'GET', p); out[k] = r.status + ' ' + cut(r.data, n); }
   return [out, 200];
 }
+
+// danh sách người chơi online của IslePilot (có vị trí + hướng mặt yaw) — 1 lệnh chung / 2 giây cho cả server (cache Cloudflare)
+async function ipPlayers(env) {
+  const ck = new Request('https://tram-cache.vnut/ip/players'), c = caches.default;
+  try { const hit = await c.match(ck); if (hit) { const at = Number(hit.headers.get('x-at') || 0); if (Date.now() - at < 2000) return await hit.json(); } } catch (e) {}
+  const r = await ipApi(env, 'GET', '/players');
+  if (r.status !== 200 || !r.data) return null;
+  const d = r.data, arr = Array.isArray(d) ? d : (d.players || d.data || d.online || []);
+  try { await c.put(ck, new Response(JSON.stringify(arr), { headers: { 'Cache-Control': 'max-age=5', 'x-at': String(Date.now()), 'content-type': 'application/json' } })); } catch (e) {}
+  return arr;
+}
+function ipFind(arr, sid) { return (arr || []).find((p) => p && String(p.steamId || p.steam_id || p.id) === String(sid)) || null; }
