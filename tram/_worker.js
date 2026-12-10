@@ -1711,16 +1711,16 @@ const RCON_LIVE = true, PD_TTL = 2000; // 10/12: 4 → 2 giây cho bản đồ (
 let pdS = { at: 0, txt: '', p: null };
 async function pdShared(env) {
   if (pdS.txt && Date.now() - pdS.at < PD_TTL) return pdS.txt;
-  if (pdS.p) return pdS.p;
-  pdS.p = (async () => {
+  // 10/12: KHÔNG dùng chung promise giữa các yêu cầu nữa (Cloudflare báo lỗi "promise was created by a request that has since ended"
+  // → app mất dữ liệu / bản đồ tròn không hiện). Mỗi yêu cầu tự đọc cache Cloudflare (2 giây) rồi mới hỏi máy chủ.
+  return (async () => {
     const ck = new Request('https://tram-cache.vnut/rcon/pd'), c = caches.default;
     try { const hit = await c.match(ck); if (hit) { const at = Number(hit.headers.get('x-at') || 0); if (Date.now() - at < PD_TTL) { const t = await hit.text(); pdS.at = at; pdS.txt = t; return t; } } } catch (e) {}
     const t = await rconQuery(env, 0x77, '', false, true);
     pdS.at = Date.now(); pdS.txt = t;
     try { await c.put(ck, new Response(t, { headers: { 'Cache-Control': 'max-age=5', 'x-at': String(pdS.at) } })); } catch (e) {}
     return t;
-  })().finally(() => { pdS.p = null; });
-  return pdS.p;
+  })();
 }
 function pdRow(txt, sid) {
   const line = String(txt || '').split(/\r?\n/).find((l) => l.indexOf(sid) >= 0);
