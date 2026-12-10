@@ -1,8 +1,8 @@
 {
-  "notes": "Ai chưa có dữ liệu khủng long sẽ thấy khung ĐĂNG NHẬP STEAM giữa màn hình: bấm và xác nhận 1 lần là có lại dữ liệu khủng long, bản đồ, kho và ngoại hình",
-  "sha256": "7144eb1c446e7810b79247c69af47fc7fd3510800e5d1302b310a040e94ab087",
-  "sig": "95PKiItz0ZYTwdXGlSDVGlLBe_Yu_cPXcTXvW2PUS957Dlya7zznZCkA_JVDVULI9zSQES1Mf4KrOSWKzXnWCQ",
-  "size": 15598092,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.239.zip",
-  "version": "7.9.239"
+  "notes": "VNUT Auto Nuôi 7.9.240 · Sau khi cập nhật, mọi người cần ĐĂNG NHẬP STEAM LẠI 1 LẦN (bấm nút đăng nhập hiện giữa màn hình). · Đăng nhập được tự gia hạn — không phải đăng nhập lại nữa. · Sửa nút ĐĂNG XUẤT, THÊM TÀI KHOẢN, CHUYỂN TÀI KHOẢN.",
+  "sha256": "92b4babd2b78cc35851581da7d2bdf0f8ec00e6b61544e9700e8505907addf9e",
+  "sig": "VjMkPkfY-xL5XqLfW8u7Dt1yni5VJ9H_I4QO2O0qokUfJ_Rrig1bevAy_2ZltxMpSnPj01up0pw7GV04nhhyBQ",
+  "size": 15619275,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.240.zip",
+  "version": "7.9.240"
 }
