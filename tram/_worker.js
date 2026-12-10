@@ -4209,7 +4209,7 @@ async function ipHitsShared(env) {
   const r = await ipApi(env, 'GET', '/combat-log' + (last ? '?after=' + encodeURIComponent(last) : ''));
   if (r.status === 200 && r.data && Array.isArray(r.data.hits)) {
     const seen = new Set(rows.map((x) => x.id));
-    const add = r.data.hits.filter((h) => h && h.id != null && !seen.has(String(h.id))).map((h) => ({ id: String(h.id), t: Date.parse(h.at) || Date.now(), a: h.attackerSteamId ? String(h.attackerSteamId) : '', v: h.victimSteamId ? String(h.victimSteamId) : '', d: Math.round(Number(h.damage) || 0), k: !!h.killed }));
+    const add = r.data.hits.filter((h) => h && h.id != null && !seen.has(String(h.id))).map((h) => ({ id: String(h.id), t: Date.parse(h.at) || Date.now(), a: h.attackerSteamId ? String(h.attackerSteamId) : '', v: h.victimSteamId ? String(h.victimSteamId) : '', d: Math.round(Number(h.damage) || 0), k: !!h.killed, s: Date.now() })); // s = lúc Trạm thấy cú đánh (đo độ trễ IslePilot)
     add.sort((x, y) => (BigInt(x.id) < BigInt(y.id) ? -1 : 1));
     const all = rows.concat(add).slice(-300);
     try { await c.put(ck, new Response(JSON.stringify({ at: Date.now(), rows: all }), { headers: { 'Cache-Control': 'max-age=600', 'content-type': 'application/json' } })); } catch (e) {}
@@ -4224,5 +4224,5 @@ async function ipHitsApi(env, pl, b) {
   const big = (x) => { try { return BigInt(x); } catch (e) { return 0n; } };
   const mine = rows.filter((h) => (h.a === sid || h.v === sid) && (after ? big(h.id) > big(after) : Date.now() - h.t < 8000));
   const cur = rows.length ? rows[rows.length - 1].id : after;
-  return [{ ok: true, cursor: cur, hits: mine.map((h) => ({ id: h.id, t: h.t, d: h.d, o: h.a === sid, k: h.k })) }, 200];
+  return [{ ok: true, now: Date.now(), cursor: cur, hits: mine.map((h) => ({ id: h.id, t: h.t, s: h.s || null, d: h.d, o: h.a === sid, k: h.k })) }, 200];
 }
