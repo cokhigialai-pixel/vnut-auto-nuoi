@@ -1719,11 +1719,18 @@ function pdRow(txt, sid) {
 }
 async function rconLive(env, sid) {
   if (RCON_LIVE) {
-    const f = pdRow(await pdShared(env), sid); if (!f) return null;
+    const line = String(await pdShared(env) || '').split(/\r?\n/).find((l) => l.indexOf(sid) >= 0) || '';
+    const f = line ? rcFields(line) : null; if (!f) return null;
     const cls = f.Class || f.Dino || f.Species || ''; if (!cls) return null;
     const n = (v) => { const x = parseFloat(v); return isFinite(x) ? Math.round((x <= 1.0001 ? x * 100 : x) * 10) / 10 : null; };
     const ex = {}; Object.keys(f).forEach((k) => { if (!/^(PlayerID|Location|Class|Growth|Health|Stamina|Hunger|Thirst|Name|PlayerDataName)$/i.test(k)) ex[k] = String(f[k]).slice(0, 80); });
-    return { species: kfClean(cls), growth: n(f.Growth), health: n(f.Health), stamina: n(f.Stamina), hunger: n(f.Hunger), thirst: n(f.Thirst), src: 'rcon', ex, age: Math.round((Date.now() - pdS.at) / 1000) };
+    // 10/12: đọc thêm từ cùng dòng getplayerdata (không hỏi máy chủ thêm): giới tính, Prime, danh sách đột biến (danh sách có dấu phẩy → tách riêng)
+    const raw = (k) => { const m = line.match(new RegExp(k + ':\\s*(.*?)(?=,\\s*[A-Z][A-Za-z]+:|$)')); return m ? m[1].trim() : ''; };
+    const list = (k) => raw(k).replace(/[\[\]()"]/g, '').split(/\s*[,;|]\s*/).map((x) => x.trim()).filter((x) => x && !/^(none|null|empty|-)$/i.test(x)).slice(0, 12).map((x) => x.slice(0, 40));
+    const loc = (raw('Location').match(/-?\d+(\.\d+)?/g) || []).slice(0, 3).map(Number);
+    const ext = { gender: /^f/i.test(f.Gender || '') ? 'female' : /^m/i.test(f.Gender || '') ? 'male' : '', prime: /^(true|1|yes)$/i.test(f.PrimeElder || '') ? true : /^(false|0|no)$/i.test(f.PrimeElder || '') ? false : null,
+      mut: list('MutationSlots'), pmut: list('ParentMutationSlots'), emA: list('ElderMutationSlotsA'), emB: list('ElderMutationSlotsB'), loc: loc.length === 3 ? loc : null };
+    return { species: kfClean(cls), growth: n(f.Growth), health: n(f.Health), stamina: n(f.Stamina), hunger: n(f.Hunger), thirst: n(f.Thirst), src: 'rcon', ex, ext, age: Math.round((Date.now() - pdS.at) / 1000) };
   }
   if (SYN_RCON_OFF) return null;
   const c = rcCache.get(sid); if (c && Date.now() - c.at < 30e3) return c.v;
