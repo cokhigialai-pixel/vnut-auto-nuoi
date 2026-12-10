@@ -1,8 +1,8 @@
 {
-  "notes": "NHIỆM VỤ: hai nút Nhiệm vụ / Battle Pass chuyển xuống thanh dưới của bảng TAB game (cạnh nút Back, cùng kiểu chữ nút Back). · MUTATIONS: khi bấm vào ô cộng đột biến, bên phải hiện bảng giải thích tiếng Việt từng đột biến của loài đang chơi. · THÔNG TIN: sửa lỗi Puerta (và loài gọi tên tắt) không hiện danh sách thức ăn.",
-  "sha256": "b14aaffcdde67c6041e68a2fa1e688d5cddee2b2a5fbce61afbc995103fe75b3",
-  "sig": "JuHnWi2EVrxMUiHDuBF4pMLbsDKYtm_U1k-fADuQa6U1ASEd9U3_POchTwLuAsLpcqAJ2i5MrtCc4LvKGpLpBw",
-  "size": 13440653,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.234.zip",
-  "version": "7.9.234"
+  "notes": "Bảng chỉ số khủng long ngay trên các ô của game: máu, gãy xương (đổi màu theo % lành, nhấp nháy khi gãy), % thể lực, nước, dạ dày, α β γ · Ô loa / mic voice chat xếp lại kiểu tổ ong cạnh các ô của game · Bản đồ tròn kiểu la bàn xoay theo hướng nhìn, mượt hơn; bấm M mở bản đồ đảo lớn · Hạ sát hiện khung dấu chân giữa màn hình kèm giọng trợ lý AI; bị hạ sát cũng có giọng nói · Số sát thương hiện nhanh hơn, gộp các đòn đánh liên tiếp · Kho khủng long, Gửi kho, Hạ sát hoạt động lại trên server mới · Mục Ngoại hình làm lại: tự chọn màu từng vùng và áp skin miễn phí",
+  "sha256": "340cb4f8fe3f49cc6f80c461525d7c852d2be043e3d7ff430932ab6f08f63b43",
+  "sig": "wwl6chHUDL-wi7sHHLXIl8ehuRtiiuYVGIzhjKro6daH4YOe0LOVBc6jYI2z-TBdLiTweeZEJXFFbosTD60EDw",
+  "size": 15594630,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.236.zip",
+  "version": "7.9.236"
 }
