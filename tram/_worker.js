@@ -4268,21 +4268,45 @@ function dinoStats(line, P) {
   const pc = (v) => { if (v === null || v === undefined || v === '') return null; const x = parseFloat(v); return isFinite(x) ? Math.round((x <= 1.0001 ? x * 100 : x) * 10) / 10 : null; };
   const f = line ? rcFields(line) : {};
   const st = { h: pc(f.Health), s: pc(f.Stamina), f: pc(f.Hunger), w: pc(f.Thirst), a: null, b: null, g: null };
-  const pick = (o, ks) => { if (!o || typeof o !== 'object') return null; for (const k of ks) { if (o[k] !== undefined && o[k] !== null && typeof o[k] !== 'object') return o[k]; } return null; };
+  const num = (x) => { if (x === null || x === undefined || x === '') return null; const v = Number(x); return isFinite(v) ? v : null; };
+  // lấy số từ nhiều kiểu: 4646 | "4646" | {value|current|cur: 4646}
+  const pickN = (o, ks) => {
+    if (!o || typeof o !== 'object') return null;
+    for (const k of ks) {
+      const v = o[k];
+      if (v === undefined || v === null) continue;
+      const m = typeof v === 'object' ? num(v.value !== undefined ? v.value : v.current !== undefined ? v.current : v.cur) : num(v);
+      if (m !== null) return m;
+    }
+    return null;
+  };
   if (P && typeof P === 'object') {
     const d = (P.dino && typeof P.dino === 'object') ? P.dino : P;
     const sv = d.stats || d.vitals || d;
     const nu = d.nutrition || d.nutrients || d.diet || P.nutrition || null;
+    // 10/12 (z14b): dinh dưỡng của IslePilot là số tuyệt đối (vd 4646), đầy = mức đói tối đa của con đó (vd 4750, như trang IslePilot "Hunger 4612 / 4750")
+    // → % = số / mức đói tối đa. Mức tối đa: lấy thẳng nếu IslePilot có, không thì suy từ đói tuyệt đối (IslePilot) ÷ tỉ lệ đói (RCON).
+    let maxH = pickN(sv, ['maxHunger', 'hungerMax', 'max_hunger', 'MaxHunger']);
+    if (maxH === null && sv && sv.hunger && typeof sv.hunger === 'object') maxH = num(sv.hunger.max);
+    const hAbs = pickN(sv, ['hunger', 'food']), hFr = parseFloat(f.Hunger);
+    if (maxH === null && hAbs !== null && hAbs > 1.0001 && isFinite(hFr) && hFr > 0.05 && hFr <= 1.0001) maxH = hAbs / hFr;
+    const pn = (v) => {
+      const x = num(v); if (x === null) return null;
+      if (x <= 1.0001) return Math.round(x * 1000) / 10;      // 0–1
+      if (maxH && maxH > 1) return Math.round(Math.min(100, x / maxH * 100) * 10) / 10; // tuyệt đối → %
+      return x <= 100 ? Math.round(x * 10) / 10 : null;        // đã là % ; không rõ thì bỏ (không hiện số sai)
+    };
     if (nu && typeof nu === 'object') {
-      st.a = pc(pick(nu, ['carb', 'carbs', 'carbohydrate', 'carbohydrates', 'alpha']));
-      st.b = pc(pick(nu, ['protein', 'proteins', 'beta']));
-      st.g = pc(pick(nu, ['lipid', 'lipids', 'fat', 'fats', 'gamma']));
+      st.a = pn(pickN(nu, ['carb', 'carbs', 'carbohydrate', 'carbohydrates', 'alpha']));
+      st.b = pn(pickN(nu, ['protein', 'proteins', 'beta']));
+      st.g = pn(pickN(nu, ['lipid', 'lipids', 'fat', 'fats', 'gamma']));
       st.nk = Object.keys(nu).slice(0, 8).join(','); // tên khoá IslePilot (để kiểm tra, gỡ sau)
+      st.mh = maxH ? Math.round(maxH) : null;
     }
-    if (st.h === null) st.h = pc(pick(sv, ['health', 'hp']));
-    if (st.s === null) st.s = pc(pick(sv, ['stamina']));
-    if (st.f === null) st.f = pc(pick(sv, ['hunger', 'food']));
-    if (st.w === null) st.w = pc(pick(sv, ['thirst', 'water']));
+    if (st.h === null) st.h = pc(pickN(sv, ['health', 'hp']));
+    if (st.s === null) st.s = pc(pickN(sv, ['stamina']));
+    if (st.f === null) st.f = pc(pickN(sv, ['hunger', 'food']));
+    if (st.w === null) st.w = pc(pickN(sv, ['thirst', 'water']));
   }
   return st;
 }
