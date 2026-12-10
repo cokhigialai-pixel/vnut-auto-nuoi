@@ -3274,7 +3274,7 @@ export default {
     if (S.rev.includes(String(pl.s) + ':' + Number(pl.i))) return out({ ok: false, code: 'bad_code', message: 'Mã kích hoạt này đã bị thu hồi.' }, 403, origin);
     if (S.paused) return out({ ok: false, code: 'paused', message: 'Trạm đang tạm dừng (chủ server bảo trì).' }, 503, origin);
     try {
-      const [res, st] = url.pathname === '/v1/shop' ? await shopApi(env, pl, b) : url.pathname === '/v1/tl' ? await tlApi(env, pl, b) : url.pathname === '/v1/gbet' ? await gBet(env, pl, b) : url.pathname === '/v1/gmine' ? await gMine(env, pl, b) : url.pathname === '/v1/gcrash' ? await gCrash(env, pl, b) : url.pathname === '/v1/gstart' ? await gStart(env, pl, b) : url.pathname === '/v1/gscore' ? await gScore(env, pl, b) : url.pathname === '/v1/gtop' ? await gTop(env, pl, b, ctx) : url.pathname === '/v1/gmis' ? await gMis(env, pl, b) : url.pathname === '/v1/gwal' ? await gWal(env, pl, b) : url.pathname === '/v1/near' ? await nearCheck(env, pl, b) : url.pathname === '/v1/danger' ? await dangerNear(env, pl) : url.pathname === '/v1/winheal' ? await winHeal(env, pl, b) : url.pathname === '/v1/rfsnap' ? await rfSnap(env, pl) : url.pathname === '/v1/refund' ? await refund(env, pl) : url.pathname === '/v1/autofreeze' ? await autoFreeze(env, pl) : url.pathname === '/v1/pvp' ? await pvpNear(env, pl, b) : url.pathname === '/v1/entomb' ? await entomb(env, pl, b) : url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/svc' ? await svc(env, pl, b) : url.pathname === '/v1/notify' ? await notify(env, pl, b) : url.pathname === '/v1/tp' ? await teleport(env, pl, b) : url.pathname === '/v1/tppt' ? await teleportPoint(env, pl, b) : url.pathname === '/v1/pos' ? await position(env, pl) : url.pathname === '/v1/snap' ? await snap(env, pl, b) : url.pathname === '/v1/psnap' ? await psnap(env, pl) : url.pathname === '/v1/guard' ? await guard(env, pl) : url.pathname === '/v1/pfix' ? await pfix(env, pl) : url.pathname === '/v1/restore' ? await restore(env, pl) : url.pathname === '/v1/del' ? await delDino(env, pl, b) : url.pathname === '/v1/ipdiag' ? await ipDiag(env, pl) : url.pathname === '/v1/me' ? await meInfo(env, pl) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
+      const [res, st] = url.pathname === '/v1/shop' ? await shopApi(env, pl, b) : url.pathname === '/v1/tl' ? await tlApi(env, pl, b) : url.pathname === '/v1/gbet' ? await gBet(env, pl, b) : url.pathname === '/v1/gmine' ? await gMine(env, pl, b) : url.pathname === '/v1/gcrash' ? await gCrash(env, pl, b) : url.pathname === '/v1/gstart' ? await gStart(env, pl, b) : url.pathname === '/v1/gscore' ? await gScore(env, pl, b) : url.pathname === '/v1/gtop' ? await gTop(env, pl, b, ctx) : url.pathname === '/v1/gmis' ? await gMis(env, pl, b) : url.pathname === '/v1/gwal' ? await gWal(env, pl, b) : url.pathname === '/v1/near' ? await nearCheck(env, pl, b) : url.pathname === '/v1/danger' ? await dangerNear(env, pl) : url.pathname === '/v1/winheal' ? await winHeal(env, pl, b) : url.pathname === '/v1/rfsnap' ? await rfSnap(env, pl) : url.pathname === '/v1/refund' ? await refund(env, pl) : url.pathname === '/v1/autofreeze' ? await autoFreeze(env, pl) : url.pathname === '/v1/pvp' ? await pvpNear(env, pl, b) : url.pathname === '/v1/entomb' ? await entomb(env, pl, b) : url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/svc' ? await svc(env, pl, b) : url.pathname === '/v1/notify' ? await notify(env, pl, b) : url.pathname === '/v1/tp' ? await teleport(env, pl, b) : url.pathname === '/v1/tppt' ? await teleportPoint(env, pl, b) : url.pathname === '/v1/pos' ? await position(env, pl) : url.pathname === '/v1/snap' ? await snap(env, pl, b) : url.pathname === '/v1/psnap' ? await psnap(env, pl) : url.pathname === '/v1/guard' ? await guard(env, pl) : url.pathname === '/v1/pfix' ? await pfix(env, pl) : url.pathname === '/v1/restore' ? await restore(env, pl) : url.pathname === '/v1/del' ? await delDino(env, pl, b) : url.pathname === '/v1/ipdiag' ? await ipDiag(env, pl) : url.pathname === '/v1/iphits' ? await ipHits(env, pl, b) : url.pathname === '/v1/me' ? await meInfo(env, pl) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
       return out(res, st, origin);
     } catch (e) {
       return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin);
@@ -4186,3 +4186,32 @@ async function ipPlayers(env) {
   return arr;
 }
 function ipFind(arr, sid) { return (arr || []).find((p) => p && String(p.steamId || p.steam_id || p.id) === String(sid)) || null; }
+
+// ---------- 10/12: POP-UP SÁT THƯƠNG từ combat-log của IslePilot ----------
+// Trạm hỏi IslePilot 1 lần / 1,5 giây cho cả server (lấy các cú mới hơn cú cuối đã có), lưu 300 cú gần nhất trong cache Cloudflare;
+// mỗi app chỉ nhận cú đánh có CHÍNH người chơi đó (đánh hoặc bị đánh).
+async function ipHitsShared(env) {
+  const ck = new Request('https://tram-cache.vnut/ip/hits'), c = caches.default;
+  let st = null; try { const hit = await c.match(ck); if (hit) st = await hit.json(); } catch (e) {}
+  if (st && Date.now() - st.at < 1000) return st.rows; // 1 giây (người chơi chọn: trễ 1,5–2,5 giây)
+  const rows = (st && st.rows) || [], last = rows.length ? rows[rows.length - 1].id : '';
+  const r = await ipApi(env, 'GET', '/combat-log' + (last ? '?after=' + encodeURIComponent(last) : ''));
+  if (r.status === 200 && r.data && Array.isArray(r.data.hits)) {
+    const seen = new Set(rows.map((x) => x.id));
+    const add = r.data.hits.filter((h) => h && h.id != null && !seen.has(String(h.id))).map((h) => ({ id: String(h.id), t: Date.parse(h.at) || Date.now(), a: h.attackerSteamId ? String(h.attackerSteamId) : '', v: h.victimSteamId ? String(h.victimSteamId) : '', d: Math.round(Number(h.damage) || 0), k: !!h.killed }));
+    add.sort((x, y) => (BigInt(x.id) < BigInt(y.id) ? -1 : 1));
+    const all = rows.concat(add).slice(-300);
+    try { await c.put(ck, new Response(JSON.stringify({ at: Date.now(), rows: all }), { headers: { 'Cache-Control': 'max-age=600', 'content-type': 'application/json' } })); } catch (e) {}
+    return all;
+  }
+  return rows;
+}
+async function ipHits(env, pl, b) {
+  if (!env.ISLEPILOT_API_KEY) return [{ ok: false, code: 'no_key' }, 503];
+  const sid = String(pl.s), after = String((b && b.after) || '');
+  const rows = await ipHitsShared(env);
+  const big = (x) => { try { return BigInt(x); } catch (e) { return 0n; } };
+  const mine = rows.filter((h) => (h.a === sid || h.v === sid) && (after ? big(h.id) > big(after) : Date.now() - h.t < 8000));
+  const cur = rows.length ? rows[rows.length - 1].id : after;
+  return [{ ok: true, cursor: cur, hits: mine.map((h) => ({ id: h.id, t: h.t, d: h.d, o: h.a === sid, k: h.k })) }, 200];
+}
