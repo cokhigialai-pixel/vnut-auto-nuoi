@@ -1,8 +1,8 @@
 {
-  "notes": "Số sát thương không còn bị sót: đòn nào chưa hiện kịp sẽ được hiện bù sau 1–3 giây",
-  "sha256": "cfc48ff68a050ee259e35b55f5242ae525859c5dbf6ecbd325b59f2265fb6b7b",
-  "sig": "VzVEopQGrhp-5Sy046wGQVPeyTwmXUE36hIGkh_Qa0qPO-InqI4oJ5eheFU0IYT0L_Xcm_QGApUjvCEStwHoCQ",
-  "size": 15595853,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.237.zip",
-  "version": "7.9.237"
+  "notes": "Sửa lỗi không thấy dữ liệu khủng long: bấm ĐĂNG NHẬP STEAM một lần trên thanh nhắc là app nhận lại dữ liệu khủng long, kho và ngoại hình",
+  "sha256": "d07bb74b4b791d27d927a0b3ed5a780b89eacf10e977b8e13bc5a299ebf103b4",
+  "sig": "ZoZl5VRN1vrLDedJzIk7c3Q4AQYPW6T-jW3RPerbiLhjf41lxO-5h7G3ZRP13hBpbfHdkIgOJJpFih6_nyONBg",
+  "size": 15595157,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.238.zip",
+  "version": "7.9.238"
 }
