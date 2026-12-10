@@ -1654,7 +1654,7 @@ async function srvInfo(env) {
 // ---------- RCON trực tiếp tới máy chủ game (không qua Synstack) ----------
 // Giao thức Evrima: đăng nhập 0x01 + mật khẩu + 0x00 · lệnh 0x02 + mã lệnh + tham số + 0x00
 // Trạm CHỈ gửi lệnh đọc: getplayerdata (0x77) và playerlist (0x40). Mật khẩu ở secret RCON_PASS.
-const RCON_HOST = '51.79.187.72', RCON_PORT = 2456;
+const RCON_HOST = '103.110.32.184', RCON_PORT = 2456; // 10/12/2026: VPS riêng (cũ: 51.79.187.72 XGaming)
 const rcCache = new Map(); // sid → { at, v }
 // 5/12 18:00: TẮT mọi lệnh RCON tự động (getplayerdata của /v1/guard 30 giây/người, /v1/me, /v1/pvp, trùng sinh) — nghi gây ping cao cho máy chủ.
 // Chỉ còn lệnh RCON chủ server tự bấm trong bảng MÁY CHỦ (owner = true).
@@ -1755,6 +1755,8 @@ let onMem = null, onBusy = null;
 async function onlineNow(env) {
   if (onMem && Date.now() - onMem.at < 8000) return onMem.v;
   if (!onBusy) onBusy = (async () => {
+    // 9/12: đã cắt Synstack → đếm người online từ kết quả getplayerdata dùng chung (pdShared, 4 giây/lần, không hỏi thêm máy chủ)
+    if (RCON_LIVE && env.RCON_PASS) { const t = await pdShared(env); const n = new Set(String(t || '').match(/7656119\d{10}/g) || []).size; const v = { ok: true, n, max: null, src: 'rcon', at: Math.floor(Date.now() / 1000) }; onMem = { at: Date.now(), v, maxAt: 0 }; return v; }
     // 7/12 23:30: đếm người online qua Synstack (/rcon/players của Synstack), không hỏi thẳng RCON
     const r = await api(env, 'GET', '/rcon/players'), d = r.data || {}, L = d.players || d.data || d;
     if (r.status >= 300 || !Array.isArray(L)) throw new Error('syn ' + r.status);
