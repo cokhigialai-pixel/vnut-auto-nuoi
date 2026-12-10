@@ -1097,19 +1097,21 @@ async function position(env, pl) {
   // 10/12 (c): VỊ TRÍ lấy từ RCON máy chủ mình (mới nhất, 2 giây); HƯỚNG MẶT (yaw) lấy từ IslePilot kèm "tuổi" của dữ liệu
   // (IslePilot cập nhật vị trí theo nhịp plugin → có thể cũ vài giây; app dùng tuổi này để bù độ trễ).
   const ipP = env.ISLEPILOT_API_KEY ? ipPlayers(env).then((a) => ipFind(a, pl.s)).catch(() => null) : Promise.resolve(null);
-  let rc = null;
+  let rc = null, rcLine = '';
   if (RCON_LIVE && env.RCON_PASS) {
     try {
       const t = await pdShared(env);
       const line = String(t || '').split(/\r?\n/).find((l) => l.indexOf(String(pl.s)) >= 0);
+      rcLine = line || '';
       const m = line && line.match(/Location:\s*X=(-?[\d.]+)\s+Y=(-?[\d.]+)\s+Z=(-?[\d.]+)/);
       if (m) rc = { x: +m[1], y: +m[2], z: +m[3], age: Math.max(0, Date.now() - (pdS.at || Date.now())) };
     } catch (e) {}
   }
   const P = await ipP, q = P && (P.position || P.location);
   const ip = q && isFinite(Number(q.x)) && isFinite(Number(q.y)) ? { x: +q.x, y: +q.y, yaw: isFinite(Number(q.yaw)) && q.yaw !== null ? +q.yaw : null, age: P.lastSeenAt ? Math.max(0, Date.now() - Date.parse(P.lastSeenAt)) : null } : null;
-  if (rc) return [{ ok: true, x: rc.x, y: rc.y, z: rc.z, age: rc.age, yaw: ip ? ip.yaw : null, yawAge: ip ? ip.age : null, ipx: ip ? ip.x : null, ipy: ip ? ip.y : null, src: 'rcon' }, 200];
-  if (ip) return [{ ok: true, x: ip.x, y: ip.y, z: isFinite(Number(q.z)) ? +q.z : null, age: ip.age, yaw: ip.yaw, yawAge: ip.age, src: 'islepilot' }, 200];
+  const st = dinoStats(rcLine, P); // 10/12 (z14): chỉ số cho bảng trong game — cùng dữ liệu đã lấy, không hỏi thêm
+  if (rc) return [{ ok: true, x: rc.x, y: rc.y, z: rc.z, age: rc.age, yaw: ip ? ip.yaw : null, yawAge: ip ? ip.age : null, ipx: ip ? ip.x : null, ipy: ip ? ip.y : null, src: 'rcon', st }, 200];
+  if (ip) return [{ ok: true, x: ip.x, y: ip.y, z: isFinite(Number(q.z)) ? +q.z : null, age: ip.age, yaw: ip.yaw, yawAge: ip.age, src: 'islepilot', st }, 200];
   if (RCON_LIVE && env.RCON_PASS) return [{ ok: false, code: 'no_dino', message: 'Không thấy khủng long trong game.' }, 404];
   const r = await api(env, 'GET', '/dino/' + String(pl.s) + '/position');
   if (r.status === 401 || r.status === 403) return [{ ok: false, code: 'no_scope', message: 'Khoá API của Trạm chưa có quyền location:read.' }, 403];
@@ -4259,3 +4261,28 @@ async function ipRelay(env, pl) {
   return [{ ok: true, url: RELAY_URL, t: 'VR1.' + b64uOf(body) + '.' + b64uOf(sig), exp }, 200];
 }
 
+// ---------- 10/12 (z14): CHỈ SỐ khủng long cho bảng trong game (phương án A) ----------
+// Máu, thể lực, đói (dạ dày), khát (nước): dòng getplayerdata của RCON (2 giây, dùng chung cả server).
+// α tinh bột, β đạm, γ mỡ: danh sách người chơi của IslePilot (đã lấy cho mũi tên bản đồ). Tên khoá của IslePilot chưa chắc → dò nhiều tên.
+function dinoStats(line, P) {
+  const pc = (v) => { if (v === null || v === undefined || v === '') return null; const x = parseFloat(v); return isFinite(x) ? Math.round((x <= 1.0001 ? x * 100 : x) * 10) / 10 : null; };
+  const f = line ? rcFields(line) : {};
+  const st = { h: pc(f.Health), s: pc(f.Stamina), f: pc(f.Hunger), w: pc(f.Thirst), a: null, b: null, g: null };
+  const pick = (o, ks) => { if (!o || typeof o !== 'object') return null; for (const k of ks) { if (o[k] !== undefined && o[k] !== null && typeof o[k] !== 'object') return o[k]; } return null; };
+  if (P && typeof P === 'object') {
+    const d = (P.dino && typeof P.dino === 'object') ? P.dino : P;
+    const sv = d.stats || d.vitals || d;
+    const nu = d.nutrition || d.nutrients || d.diet || P.nutrition || null;
+    if (nu && typeof nu === 'object') {
+      st.a = pc(pick(nu, ['carb', 'carbs', 'carbohydrate', 'carbohydrates', 'alpha']));
+      st.b = pc(pick(nu, ['protein', 'proteins', 'beta']));
+      st.g = pc(pick(nu, ['lipid', 'lipids', 'fat', 'fats', 'gamma']));
+      st.nk = Object.keys(nu).slice(0, 8).join(','); // tên khoá IslePilot (để kiểm tra, gỡ sau)
+    }
+    if (st.h === null) st.h = pc(pick(sv, ['health', 'hp']));
+    if (st.s === null) st.s = pc(pick(sv, ['stamina']));
+    if (st.f === null) st.f = pc(pick(sv, ['hunger', 'food']));
+    if (st.w === null) st.w = pc(pick(sv, ['thirst', 'water']));
+  }
+  return st;
+}
