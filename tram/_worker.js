@@ -3958,7 +3958,9 @@ async function steamRoute(env, req, url, origin) {
   const v = await env.KV.get('sl:' + r, 'json');
   if (!v) return out({ ok: false, message: 'Chưa đăng nhập xong hoặc mã đã hết hạn.' }, 404, origin);
   try { await env.KV.delete('sl:' + r); } catch (e) {}
-  return out({ ok: true, me: v }, 200, origin);
+  // 10/12 (z34): Steam đã xác minh → cấp luôn mã miễn phí 30 ngày (t:'free') làm danh tính cho các lệnh Trạm (dữ liệu khủng long, kho, skin...)
+  let code = ''; try { if (/^7656119\d{10}$/.test(String(v.steam_id || ''))) code = await shopIssue(env, String(v.steam_id), String(v.persona || ''), Math.floor(Date.now() / 1000) + 30 * 86400, 'free'); } catch (e) {}
+  return out({ ok: true, me: v, code }, 200, origin);
 }
 
 /* ================= 6/12: TÀI KHOẢN NGÂN HÀNG DỰ PHÒNG (không qua trung gian) =================
