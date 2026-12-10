@@ -3219,6 +3219,9 @@ export default {
       try { if (!globalThis.__dci || Date.now() - globalThis.__dci.at > 600e3) { const r = await fetch('https://discord.com/api/v10/invites/auMvsVyMjf?with_counts=true', { headers: Object.assign({ 'User-Agent': 'DiscordBot (https://vietnamultra.cloud, 1.0)' }, env.DISCORD_BOT_TOKEN ? { Authorization: 'Bot ' + env.DISCORD_BOT_TOKEN } : {}) }); const j = await r.json(); if (j && j.approximate_member_count) { let ch = [], vc = []; try { const r2 = await fetch('https://discord.com/api/v10/guilds/' + MEM_GUILD + '/channels', { headers: { Authorization: 'Bot ' + env.DISCORD_BOT_TOKEN } }); const L = await r2.json(); if (Array.isArray(L)) { const hid = x => (x.permission_overwrites || []).some(o => o.id === MEM_GUILD && (Number(o.deny) & 1024)); const byId = {}; L.forEach(x => byId[x.id] = x); const pub = L.filter(x => !hid(x) && !(x.parent_id && byId[x.parent_id] && hid(byId[x.parent_id]))).sort((a, b) => ((byId[a.parent_id] || {}).position || 0) - ((byId[b.parent_id] || {}).position || 0) || a.position - b.position); ch = pub.filter(x => x.type === 0 || x.type === 5).slice(0, 5).map(x => String(x.name).slice(0, 28)); vc = pub.filter(x => x.type === 2).slice(0, 1).map(x => String(x.name).slice(0, 28)); } } catch (e) {} globalThis.__dci = { at: Date.now(), v: { ok: true, m: j.approximate_member_count, o: j.approximate_presence_count || 0, n: String((j.guild && j.guild.name) || 'Viet Nam Ultra').slice(0, 40), ch, vc } }; } }
         return out(globalThis.__dci ? globalThis.__dci.v : { ok: false }, 200, origin); } catch (e) { return out({ ok: false }, 200, origin); }
     }
+    if (req.method === 'GET' && url.pathname === '/v1/relaypub') { // 10/12: khoá CÔNG KHAI để trạm chuyển tiếp sát thương trên VPS kiểm vé (không bí mật)
+      try { const k = await relayKey(env); return out(k ? { ok: true, x: k.x, y: k.y } : { ok: false }, 200, origin); } catch (e) { return out({ ok: false }, 200, origin); }
+    }
     if (req.method === 'GET' && url.pathname === '/v1/online') {
       try { return out(await onlineNow(env), 200, origin); } catch (e) { return out({ ok: false, message: String(e && e.message || e).slice(0, 80) }, 200, origin); }
     }
@@ -3275,7 +3278,7 @@ export default {
     if (S.rev.includes(String(pl.s) + ':' + Number(pl.i))) return out({ ok: false, code: 'bad_code', message: 'Mã kích hoạt này đã bị thu hồi.' }, 403, origin);
     if (S.paused) return out({ ok: false, code: 'paused', message: 'Trạm đang tạm dừng (chủ server bảo trì).' }, 503, origin);
     try {
-      const [res, st] = url.pathname === '/v1/shop' ? await shopApi(env, pl, b) : url.pathname === '/v1/tl' ? await tlApi(env, pl, b) : url.pathname === '/v1/gbet' ? await gBet(env, pl, b) : url.pathname === '/v1/gmine' ? await gMine(env, pl, b) : url.pathname === '/v1/gcrash' ? await gCrash(env, pl, b) : url.pathname === '/v1/gstart' ? await gStart(env, pl, b) : url.pathname === '/v1/gscore' ? await gScore(env, pl, b) : url.pathname === '/v1/gtop' ? await gTop(env, pl, b, ctx) : url.pathname === '/v1/gmis' ? await gMis(env, pl, b) : url.pathname === '/v1/gwal' ? await gWal(env, pl, b) : url.pathname === '/v1/near' ? await nearCheck(env, pl, b) : url.pathname === '/v1/danger' ? await dangerNear(env, pl) : url.pathname === '/v1/winheal' ? await winHeal(env, pl, b) : url.pathname === '/v1/rfsnap' ? await rfSnap(env, pl) : url.pathname === '/v1/refund' ? await refund(env, pl) : url.pathname === '/v1/autofreeze' ? await autoFreeze(env, pl) : url.pathname === '/v1/pvp' ? await pvpNear(env, pl, b) : url.pathname === '/v1/entomb' ? await entomb(env, pl, b) : url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/svc' ? await svc(env, pl, b) : url.pathname === '/v1/notify' ? await notify(env, pl, b) : url.pathname === '/v1/tp' ? await teleport(env, pl, b) : url.pathname === '/v1/tppt' ? await teleportPoint(env, pl, b) : url.pathname === '/v1/pos' ? await position(env, pl) : url.pathname === '/v1/snap' ? await snap(env, pl, b) : url.pathname === '/v1/psnap' ? await psnap(env, pl) : url.pathname === '/v1/guard' ? await guard(env, pl) : url.pathname === '/v1/pfix' ? await pfix(env, pl) : url.pathname === '/v1/restore' ? await restore(env, pl) : url.pathname === '/v1/del' ? await delDino(env, pl, b) : url.pathname === '/v1/ipdiag' ? await ipDiag(env, pl) : url.pathname === '/v1/iphits' ? await ipHitsApi(env, pl, b) : url.pathname === '/v1/me' ? await meInfo(env, pl) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
+      const [res, st] = url.pathname === '/v1/shop' ? await shopApi(env, pl, b) : url.pathname === '/v1/tl' ? await tlApi(env, pl, b) : url.pathname === '/v1/gbet' ? await gBet(env, pl, b) : url.pathname === '/v1/gmine' ? await gMine(env, pl, b) : url.pathname === '/v1/gcrash' ? await gCrash(env, pl, b) : url.pathname === '/v1/gstart' ? await gStart(env, pl, b) : url.pathname === '/v1/gscore' ? await gScore(env, pl, b) : url.pathname === '/v1/gtop' ? await gTop(env, pl, b, ctx) : url.pathname === '/v1/gmis' ? await gMis(env, pl, b) : url.pathname === '/v1/gwal' ? await gWal(env, pl, b) : url.pathname === '/v1/near' ? await nearCheck(env, pl, b) : url.pathname === '/v1/danger' ? await dangerNear(env, pl) : url.pathname === '/v1/winheal' ? await winHeal(env, pl, b) : url.pathname === '/v1/rfsnap' ? await rfSnap(env, pl) : url.pathname === '/v1/refund' ? await refund(env, pl) : url.pathname === '/v1/autofreeze' ? await autoFreeze(env, pl) : url.pathname === '/v1/pvp' ? await pvpNear(env, pl, b) : url.pathname === '/v1/entomb' ? await entomb(env, pl, b) : url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/svc' ? await svc(env, pl, b) : url.pathname === '/v1/notify' ? await notify(env, pl, b) : url.pathname === '/v1/tp' ? await teleport(env, pl, b) : url.pathname === '/v1/tppt' ? await teleportPoint(env, pl, b) : url.pathname === '/v1/pos' ? await position(env, pl) : url.pathname === '/v1/snap' ? await snap(env, pl, b) : url.pathname === '/v1/psnap' ? await psnap(env, pl) : url.pathname === '/v1/guard' ? await guard(env, pl) : url.pathname === '/v1/pfix' ? await pfix(env, pl) : url.pathname === '/v1/restore' ? await restore(env, pl) : url.pathname === '/v1/del' ? await delDino(env, pl, b) : url.pathname === '/v1/ipdiag' ? await ipDiag(env, pl) : url.pathname === '/v1/iphits' ? await ipHitsApi(env, pl, b) : url.pathname === '/v1/iprelay' ? await ipRelay(env, pl) : url.pathname === '/v1/me' ? await meInfo(env, pl) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
       return out(res, st, origin);
     } catch (e) {
       return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin);
@@ -4226,3 +4229,33 @@ async function ipHitsApi(env, pl, b) {
   const cur = rows.length ? rows[rows.length - 1].id : after;
   return [{ ok: true, now: Date.now(), cursor: cur, hits: mine.map((h) => ({ id: h.id, t: h.t, s: h.s || null, d: h.d, o: h.a === sid, k: h.k })) }, 200];
 }
+
+// ---------- 10/12: VÉ VÀO trạm chuyển tiếp sát thương trên VPS (plugin UE4SS bắt cú đánh ngay trên server) ----------
+// App xin vé ở đây (kèm mã kích hoạt như mọi lệnh khác) → nối thẳng tới VPS, VPS kiểm chữ ký vé bằng khoá công khai /v1/relaypub.
+// Vé chỉ chứa Steam ID + hạn 10 phút → lộ vé cũng chỉ xem được số sát thương của người đó trong 10 phút. Khoá riêng, không dùng chung khoá bán hàng.
+const RELAY_URL = 'http://103.110.32.184:7790/hits';
+let relayMem = null;
+async function relayKey(env) {
+  if (relayMem) return relayMem;
+  if (!env.KV) return null;
+  let j = null; try { j = await env.KV.get('relaykey', 'json'); } catch (e) { return null; }
+  if (!j) {
+    const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+    const k = await crypto.subtle.exportKey('jwk', kp.privateKey);
+    try { await env.KV.put('relaykey', JSON.stringify({ x: k.x, y: k.y, d: k.d, at: Date.now() })); } catch (e) { return null; }
+    try { j = await env.KV.get('relaykey', 'json'); } catch (e) {} // đọc lại: 2 nơi cùng tạo thì dùng chung bản đã lưu
+    if (!j) j = { x: k.x, y: k.y, d: k.d };
+  }
+  const priv = await crypto.subtle.importKey('jwk', { kty: 'EC', crv: 'P-256', x: j.x, y: j.y, d: j.d, ext: true }, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  relayMem = { priv, x: j.x, y: j.y };
+  return relayMem;
+}
+async function ipRelay(env, pl) {
+  const k = await relayKey(env);
+  if (!k) return [{ ok: false, code: 'no_key', message: 'Trạm chưa có khoá vé.' }, 503];
+  const exp = Math.floor(Date.now() / 1000) + 600;
+  const body = new TextEncoder().encode(JSON.stringify({ s: String(pl.s), x: exp }));
+  const sig = await crypto.subtle.sign(ECDSA, k.priv, body);
+  return [{ ok: true, url: RELAY_URL, t: 'VR1.' + b64uOf(body) + '.' + b64uOf(sig), exp }, 200];
+}
+
