@@ -3280,7 +3280,7 @@ export default {
     if (S.rev.includes(String(pl.s) + ':' + Number(pl.i))) return out({ ok: false, code: 'bad_code', message: 'Mã kích hoạt này đã bị thu hồi.' }, 403, origin);
     if (S.paused) return out({ ok: false, code: 'paused', message: 'Trạm đang tạm dừng (chủ server bảo trì).' }, 503, origin);
     try {
-      const [res, st] = url.pathname === '/v1/shop' ? await shopApi(env, pl, b) : url.pathname === '/v1/tl' ? await tlApi(env, pl, b) : url.pathname === '/v1/gbet' ? await gBet(env, pl, b) : url.pathname === '/v1/gmine' ? await gMine(env, pl, b) : url.pathname === '/v1/gcrash' ? await gCrash(env, pl, b) : url.pathname === '/v1/gstart' ? await gStart(env, pl, b) : url.pathname === '/v1/gscore' ? await gScore(env, pl, b) : url.pathname === '/v1/gtop' ? await gTop(env, pl, b, ctx) : url.pathname === '/v1/gmis' ? await gMis(env, pl, b) : url.pathname === '/v1/gwal' ? await gWal(env, pl, b) : url.pathname === '/v1/near' ? await nearCheck(env, pl, b) : url.pathname === '/v1/danger' ? await dangerNear(env, pl) : url.pathname === '/v1/winheal' ? await winHeal(env, pl, b) : url.pathname === '/v1/rfsnap' ? await rfSnap(env, pl) : url.pathname === '/v1/refund' ? await refund(env, pl) : url.pathname === '/v1/autofreeze' ? await autoFreeze(env, pl) : url.pathname === '/v1/pvp' ? await pvpNear(env, pl, b) : url.pathname === '/v1/entomb' ? await entomb(env, pl, b) : url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/svc' ? await svc(env, pl, b) : url.pathname === '/v1/notify' ? await notify(env, pl, b) : url.pathname === '/v1/tp' ? await teleport(env, pl, b) : url.pathname === '/v1/tppt' ? await teleportPoint(env, pl, b) : url.pathname === '/v1/pos' ? await position(env, pl) : url.pathname === '/v1/snap' ? await snap(env, pl, b) : url.pathname === '/v1/psnap' ? await psnap(env, pl) : url.pathname === '/v1/guard' ? await guard(env, pl) : url.pathname === '/v1/pfix' ? await pfix(env, pl) : url.pathname === '/v1/restore' ? await restore(env, pl) : url.pathname === '/v1/del' ? await delDino(env, pl, b) : url.pathname === '/v1/ipdiag' ? await ipDiag(env, pl) : url.pathname === '/v1/iphits' ? await ipHitsApi(env, pl, b) : url.pathname === '/v1/iprelay' ? await ipRelay(env, pl) : url.pathname === '/v1/me' ? await meInfo(env, pl) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
+      const [res, st] = url.pathname === '/v1/shop' ? await shopApi(env, pl, b) : url.pathname === '/v1/tl' ? await tlApi(env, pl, b) : url.pathname === '/v1/gbet' ? await gBet(env, pl, b) : url.pathname === '/v1/gmine' ? await gMine(env, pl, b) : url.pathname === '/v1/gcrash' ? await gCrash(env, pl, b) : url.pathname === '/v1/gstart' ? await gStart(env, pl, b) : url.pathname === '/v1/gscore' ? await gScore(env, pl, b) : url.pathname === '/v1/gtop' ? await gTop(env, pl, b, ctx) : url.pathname === '/v1/gmis' ? await gMis(env, pl, b) : url.pathname === '/v1/gwal' ? await gWal(env, pl, b) : url.pathname === '/v1/near' ? await nearCheck(env, pl, b) : url.pathname === '/v1/danger' ? await dangerNear(env, pl) : url.pathname === '/v1/winheal' ? await winHeal(env, pl, b) : url.pathname === '/v1/rfsnap' ? await rfSnap(env, pl) : url.pathname === '/v1/refund' ? await refund(env, pl) : url.pathname === '/v1/autofreeze' ? await autoFreeze(env, pl) : url.pathname === '/v1/pvp' ? await pvpNear(env, pl, b) : url.pathname === '/v1/entomb' ? await entomb(env, pl, b) : url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/svc' ? await svc(env, pl, b) : url.pathname === '/v1/notify' ? await notify(env, pl, b) : url.pathname === '/v1/tp' ? await teleport(env, pl, b) : url.pathname === '/v1/tppt' ? await teleportPoint(env, pl, b) : url.pathname === '/v1/pos' ? await position(env, pl) : url.pathname === '/v1/snap' ? await snap(env, pl, b) : url.pathname === '/v1/psnap' ? await psnap(env, pl) : url.pathname === '/v1/guard' ? await guard(env, pl) : url.pathname === '/v1/pfix' ? await pfix(env, pl) : url.pathname === '/v1/restore' ? await restore(env, pl) : url.pathname === '/v1/del' ? await delDino(env, pl, b) : url.pathname === '/v1/ipgar' ? await ipGar(env, pl) : url.pathname === '/v1/ippark' ? await ipPark(env, pl) : url.pathname === '/v1/iprestore' ? await ipRestore(env, pl, b) : url.pathname === '/v1/ipdiag' ? await ipDiag(env, pl) : url.pathname === '/v1/iphits' ? await ipHitsApi(env, pl, b) : url.pathname === '/v1/iprelay' ? await ipRelay(env, pl) : url.pathname === '/v1/me' ? await meInfo(env, pl) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
       return out(res, st, origin);
     } catch (e) {
       return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin);
@@ -4170,6 +4170,40 @@ async function ipApi(env, method, path, body) {
   let r; try { r = await fetch(IP_BASE + path, { method, headers: h, body: body !== undefined ? JSON.stringify(body) : undefined }); } catch (e) { return { status: 0, data: { error: String(e && e.message || e).slice(0, 120) } }; }
   let d = null; try { d = await r.json(); } catch (e) {}
   return { status: r.status, data: d };
+}
+// 10/12 (z29): KHO KHỦNG LONG qua IslePilot (thay Synstack). Người chơi chỉ đọc / cất / lấy kho CỦA CHÍNH MÌNH (Steam ID trong vé Trạm).
+// GET /players/{sid}/garage → { garage: [{ id, name, species, gender, growth(0–1), health, hunger, thirst, stamina, isPrimeElder, mutations, mutationSlots, parkedAt }] }
+async function ipGar(env, pl) {
+  const sid = String(pl.s);
+  const r = await ipApi(env, 'GET', '/players/' + sid + '/garage');
+  if (r.status === 0 && r.data && r.data.error === 'no_key') return [{ ok: false, garage: false, message: 'Server chưa nối IslePilot.' }, 503];
+  if (r.status !== 200 || !r.data) return [{ ok: false, message: 'Không đọc được kho (IslePilot ' + r.status + ').' }, 502];
+  const d = r.data, L = Array.isArray(d) ? d : (d.garage || d.dinos || d.slots || []);
+  const mut = (a) => (Array.isArray(a) ? a : []).map((x) => (x && x !== 'None' ? String(x) : null));
+  const slots = (Array.isArray(L) ? L : []).map((x) => {
+    const g = Number(x.growth), gp = isFinite(g) ? Math.round((g <= 1.0001 ? g * 100 : g) * 10) / 10 : null;
+    const ms = mut(x.mutationSlots && x.mutationSlots.active ? x.mutationSlots.active : x.mutations);
+    return {
+      dino_id: String(x.id || x.garageDinoId || ''), species: String(x.species || ''), asset_species: String(x.species || ''),
+      nickname: x.name || '', gender: String(x.gender || '').toLowerCase(), sex: String(x.gender || '').toLowerCase(),
+      growth: gp, growth_percent: gp, is_prime: !!x.isPrimeElder, state: 'stored', parked_at: x.parkedAt || null, stored_at: x.parkedAt || null,
+      mutations: ms, mutation_count: ms.filter(Boolean).length,
+      vitals: { health: x.health, hunger: x.hunger, thirst: x.thirst, stamina: x.stamina }
+    };
+  }).filter((x) => x.dino_id);
+  return [{ ok: true, signed_in: true, garage: true, storage_on: true, source: 'islepilot', slots, slot_count: slots.length, unlimited: true }, 200];
+}
+async function ipPark(env, pl) {
+  const r = await ipApi(env, 'POST', '/players/' + String(pl.s) + '/garage/park', {});
+  const ok = r.status >= 200 && r.status < 300 && !(r.data && r.data.error);
+  return [{ ok, message: ok ? 'Đã cất con đang chơi vào kho.' : ((r.data && (r.data.message || r.data.error)) || ('IslePilot từ chối (' + r.status + ').')) }, 200];
+}
+async function ipRestore(env, pl, b) {
+  const id = String((b && b.dino_id) || '');
+  if (!/^[A-Za-z0-9_-]{6,64}$/.test(id)) return [{ ok: false, message: 'Thiếu mã khủng long.' }, 400];
+  const r = await ipApi(env, 'POST', '/players/' + String(pl.s) + '/garage/' + encodeURIComponent(id) + '/restore', {});
+  const ok = r.status >= 200 && r.status < 300 && !(r.data && r.data.error);
+  return [{ ok, message: ok ? 'Đã lấy khủng long ra khỏi kho.' : ((r.data && (r.data.message || r.data.error)) || ('IslePilot từ chối (' + r.status + ').')) }, 200];
 }
 // chẩn đoán (chỉ chủ server): xem dạng dữ liệu IslePilot trả về để làm pop-up sát thương / kho xe
 async function ipDiag(env, pl) {
