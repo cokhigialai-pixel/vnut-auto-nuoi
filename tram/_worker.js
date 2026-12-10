@@ -1094,22 +1094,23 @@ const PARK_KEYS = POS_KEYS.slice(1); // trong một con của Kho: chỉ xem cá
 async function position(env, pl) {
   const wait = throttle('pos:' + pl.s, 1500);
   if (wait) return [{ ok: false, code: 'too_soon', retry_in: wait }, 429];
-  // 10/12 (b): IslePilot trả cả hướng mặt (yaw) → dùng trước; không được thì về RCON
-  if (env.ISLEPILOT_API_KEY) {
+  // 10/12 (c): VỊ TRÍ lấy từ RCON máy chủ mình (mới nhất, 2 giây); HƯỚNG MẶT (yaw) lấy từ IslePilot kèm "tuổi" của dữ liệu
+  // (IslePilot cập nhật vị trí theo nhịp plugin → có thể cũ vài giây; app dùng tuổi này để bù độ trễ).
+  const ipP = env.ISLEPILOT_API_KEY ? ipPlayers(env).then((a) => ipFind(a, pl.s)).catch(() => null) : Promise.resolve(null);
+  let rc = null;
+  if (RCON_LIVE && env.RCON_PASS) {
     try {
-      const P = ipFind(await ipPlayers(env), pl.s), q = P && (P.position || P.location);
-      if (q && isFinite(Number(q.x)) && isFinite(Number(q.y))) return [{ ok: true, x: +q.x, y: +q.y, z: isFinite(Number(q.z)) ? +q.z : null, yaw: isFinite(Number(q.yaw)) ? +q.yaw : null, at: Date.now(), src: 'islepilot' }, 200];
+      const t = await pdShared(env);
+      const line = String(t || '').split(/\r?\n/).find((l) => l.indexOf(String(pl.s)) >= 0);
+      const m = line && line.match(/Location:\s*X=(-?[\d.]+)\s+Y=(-?[\d.]+)\s+Z=(-?[\d.]+)/);
+      if (m) rc = { x: +m[1], y: +m[2], z: +m[3], age: Math.max(0, Date.now() - (pdS.at || Date.now())) };
     } catch (e) {}
   }
-  // 10/12: vị trí của CHÍNH người chơi từ getplayerdata dùng chung (RCON máy chủ mình, 2 giây/lần) — không trả vị trí người khác
-  if (RCON_LIVE && env.RCON_PASS) {
-    let t = ''; try { t = await pdShared(env); } catch (e) { return [{ ok: false, code: 'rcon', message: 'Chưa đọc được máy chủ.' }, 502]; }
-    const line = String(t || '').split(/\r?\n/).find((l) => l.indexOf(String(pl.s)) >= 0);
-    if (!line) return [{ ok: false, code: 'no_dino', message: 'Không thấy khủng long trong game.' }, 404];
-    const m = line.match(/Location:\s*X=(-?[\d.]+)\s+Y=(-?[\d.]+)\s+Z=(-?[\d.]+)/);
-    if (!m) return [{ ok: false, code: 'no_pos', message: 'Server không trả vị trí.' }, 502];
-    return [{ ok: true, x: +m[1], y: +m[2], z: +m[3], at: pdS.at, src: 'rcon' }, 200];
-  }
+  const P = await ipP, q = P && (P.position || P.location);
+  const ip = q && isFinite(Number(q.x)) && isFinite(Number(q.y)) ? { x: +q.x, y: +q.y, yaw: isFinite(Number(q.yaw)) && q.yaw !== null ? +q.yaw : null, age: P.lastSeenAt ? Math.max(0, Date.now() - Date.parse(P.lastSeenAt)) : null } : null;
+  if (rc) return [{ ok: true, x: rc.x, y: rc.y, z: rc.z, age: rc.age, yaw: ip ? ip.yaw : null, yawAge: ip ? ip.age : null, ipx: ip ? ip.x : null, ipy: ip ? ip.y : null, src: 'rcon' }, 200];
+  if (ip) return [{ ok: true, x: ip.x, y: ip.y, z: isFinite(Number(q.z)) ? +q.z : null, age: ip.age, yaw: ip.yaw, yawAge: ip.age, src: 'islepilot' }, 200];
+  if (RCON_LIVE && env.RCON_PASS) return [{ ok: false, code: 'no_dino', message: 'Không thấy khủng long trong game.' }, 404];
   const r = await api(env, 'GET', '/dino/' + String(pl.s) + '/position');
   if (r.status === 401 || r.status === 403) return [{ ok: false, code: 'no_scope', message: 'Khoá API của Trạm chưa có quyền location:read.' }, 403];
   if (r.status === 404) return [{ ok: false, code: 'no_dino', message: 'Không thấy khủng long trong game.' }, 404];
@@ -4172,6 +4173,16 @@ async function ipDiag(env, pl) {
   const out = { ok: true, key: !!env.ISLEPILOT_API_KEY };
   const L = [['server', '/server', 1500], ['player', '/players/' + sid, 4000], ['garage', '/players/' + sid + '/garage', 2500], ['combat', '/combat-log', 3500], ['kill', '/killfeed', 1500], ['wallet', '/players/' + sid + '/wallet', 1200], ['list', '/players', 2500]];
   for (const [k, p, n] of L) { const r = await ipApi(env, 'GET', p); out[k] = r.status + ' ' + cut(r.data, n); }
+  // đo độ tươi: 6 lần, cách 1 giây — IslePilot (lastSeenAt, vị trí, yaw) so với RCON
+  const ser = [];
+  for (let i = 0; i < 6; i++) {
+    const [r, t] = await Promise.all([ipApi(env, 'GET', '/players'), pdShared(env).catch(() => '')]);
+    const a = r.data && (r.data.players || r.data), P = ipFind(Array.isArray(a) ? a : [], sid), q = P && P.position;
+    const line = String(t || '').split(/\r?\n/).find((l) => l.indexOf(sid) >= 0) || '', m = line.match(/Location:\s*X=(-?[\d.]+)\s+Y=(-?[\d.]+)/);
+    ser.push({ now: Date.now(), ipSeen: P && P.lastSeenAt, ipx: q && Math.round(q.x), ipy: q && Math.round(q.y), yaw: q && q.yaw, rcAt: pdS.at, rcx: m && Math.round(+m[1]), rcy: m && Math.round(+m[2]) });
+    await new Promise((res) => setTimeout(res, 1000));
+  }
+  out.series = ser;
   return [out, 200];
 }
 
