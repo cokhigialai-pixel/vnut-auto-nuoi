@@ -3154,6 +3154,7 @@ export default {
     if (req.method === 'POST' && url.pathname === '/v1/discord/interactions') { try { return await dsInteract(env, req, ctx); } catch (e) { return new Response(JSON.stringify({ type: 4, data: { flags: 64, content: 'Trạm lỗi: ' + String(e && e.message || e).slice(0, 120) } }), { headers: { 'content-type': 'application/json' } }); } }
     if (req.method === 'GET' && url.pathname === '/v1/shop/pub') { try { const k = await shopKey(env, true); return out(k ? { ok: true, x: k.x, y: k.y } : { ok: false, message: 'Trạm chưa có KV.' }, 200, origin); } catch (e) { return out({ ok: false, message: String(e && e.message || e) }, 500, origin); } }
     // 6/12: đăng nhập Steam KHÔNG cần website (dùng khi vietnamultra.com sập) — Steam OpenID trả về Trạm, Trạm kiểm với Steam
+    if (req.method === 'POST' && url.pathname === '/v1/steam/renew') { try { return await steamRenew(env, req, origin); } catch (e) { return out({ ok: false, message: String(e && e.message || e) }, 500, origin); } }
     if (req.method === 'GET' && /^\/v1\/steam\/(login|cb|who)$/.test(url.pathname)) { try { return await steamRoute(env, req, url, origin); } catch (e) { return out({ ok: false, message: String(e && e.message || e) }, 500, origin); } }
     if (req.method === 'POST' && url.pathname === '/v1/pay/paypal') {
       if (!ALLOW_ORIGINS.includes(origin)) return out({ ok: false, code: 'bad_origin', message: 'Nguồn gửi không được phép.' }, 403, origin);
@@ -3931,6 +3932,21 @@ async function steamProfile(env, sid) {
   }
   if (!me.persona) me.persona = 'Steam ' + sid.slice(-5);
   return me;
+}
+// 11/12 (z38): tự gia hạn mã miễn phí (t:'free') — app gửi mã cũ (còn ≤10 ngày, hoặc hết hạn chưa quá 60 ngày) → cấp mã mới 30 ngày, cùng Steam ID.
+async function steamRenew(env, req, origin) {
+  let b = {}; try { b = await req.json(); } catch (e) {}
+  const m = String(b.code || '').match(/^VNUT1\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/);
+  if (!m) return out({ ok: false, message: 'Mã sai.' }, 400, origin);
+  const sk = await shopKey(env, false).catch(() => null); if (!sk) return out({ ok: false, message: 'Trạm chưa có khoá.' }, 503, origin);
+  const body = unb64u(m[1]); if (!(await crypto.subtle.verify(ECDSA, sk.pub, unb64u(m[2]), body))) return out({ ok: false, message: 'Mã không hợp lệ.' }, 403, origin);
+  let pl; try { pl = JSON.parse(new TextDecoder().decode(body)); } catch (e) { return out({ ok: false, message: 'Mã sai.' }, 400, origin); }
+  const now = Math.floor(Date.now() / 1000), e = Number(pl.e);
+  if (pl.t !== 'free' || !/^7656119\d{10}$/.test(String(pl.s)) || !isFinite(e) || e === 0) return out({ ok: false, message: 'Mã này không tự gia hạn.' }, 400, origin);
+  if (e < now - 60 * 86400) return out({ ok: false, message: 'Mã đã hết hạn quá lâu — đăng nhập Steam lại.' }, 410, origin);
+  if (e > now + 10 * 86400) return out({ ok: true, code: String(b.code), same: true }, 200, origin);
+  const code = await shopIssue(env, String(pl.s), String(pl.n || ''), now + 30 * 86400, 'free');
+  return out({ ok: true, code }, 200, origin);
 }
 async function steamRoute(env, req, url, origin) {
   const r = String(url.searchParams.get('r') || '');
