@@ -1092,8 +1092,17 @@ const POS_KEYS = ['data', 'position', 'pos', 'location', 'loc', 'coords', 'coord
 const PARK_KEYS = POS_KEYS.slice(1); // trong một con của Kho: chỉ xem các trường tên kiểu vị trí
 
 async function position(env, pl) {
-  const wait = throttle('pos:' + pl.s, 4e3);
+  const wait = throttle('pos:' + pl.s, 1500);
   if (wait) return [{ ok: false, code: 'too_soon', retry_in: wait }, 429];
+  // 10/12: vị trí của CHÍNH người chơi từ getplayerdata dùng chung (RCON máy chủ mình, 2 giây/lần) — không trả vị trí người khác
+  if (RCON_LIVE && env.RCON_PASS) {
+    let t = ''; try { t = await pdShared(env); } catch (e) { return [{ ok: false, code: 'rcon', message: 'Chưa đọc được máy chủ.' }, 502]; }
+    const line = String(t || '').split(/\r?\n/).find((l) => l.indexOf(String(pl.s)) >= 0);
+    if (!line) return [{ ok: false, code: 'no_dino', message: 'Không thấy khủng long trong game.' }, 404];
+    const m = line.match(/Location:\s*X=(-?[\d.]+)\s+Y=(-?[\d.]+)\s+Z=(-?[\d.]+)/);
+    if (!m) return [{ ok: false, code: 'no_pos', message: 'Server không trả vị trí.' }, 502];
+    return [{ ok: true, x: +m[1], y: +m[2], z: +m[3], at: pdS.at, src: 'rcon' }, 200];
+  }
   const r = await api(env, 'GET', '/dino/' + String(pl.s) + '/position');
   if (r.status === 401 || r.status === 403) return [{ ok: false, code: 'no_scope', message: 'Khoá API của Trạm chưa có quyền location:read.' }, 403];
   if (r.status === 404) return [{ ok: false, code: 'no_dino', message: 'Không thấy khủng long trong game.' }, 404];
@@ -1698,7 +1707,7 @@ const SYN_RCON_OFF = true; // 8/12 đợt 1: tạm tắt hỏi máy chủ qua Sy
 // (cũ)  // 7/12: bật lại hỏi máy chủ qua Synstack /rcon/*
 // 9/12: BỎ Synstack — đọc thông tin khủng long thẳng từ RCON, nhưng CHỈ 1 lệnh getplayerdata (tất cả người chơi) cho mọi app,
 // giữ chung 4 giây (bộ nhớ + cache Cloudflare theo vùng) → máy chủ game chỉ nhận ~1 lệnh RCON / 4 giây dù bao nhiêu người mở app.
-const RCON_LIVE = true, PD_TTL = 4000;
+const RCON_LIVE = true, PD_TTL = 2000; // 10/12: 4 → 2 giây cho bản đồ (vẫn 1 lệnh chung cho cả server)
 let pdS = { at: 0, txt: '', p: null };
 async function pdShared(env) {
   if (pdS.txt && Date.now() - pdS.at < PD_TTL) return pdS.txt;
