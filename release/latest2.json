@@ -1,8 +1,8 @@
 {
-  "notes": "Bảng chỉ số khủng long ngay trên các ô của game: máu, gãy xương (đổi màu theo % lành, nhấp nháy khi gãy), % thể lực, nước, dạ dày, α β γ · Ô loa / mic voice chat xếp lại kiểu tổ ong cạnh các ô của game · Bản đồ tròn kiểu la bàn xoay theo hướng nhìn, mượt hơn; bấm M mở bản đồ đảo lớn · Hạ sát hiện khung dấu chân giữa màn hình kèm giọng trợ lý AI; bị hạ sát cũng có giọng nói · Số sát thương hiện nhanh hơn, gộp các đòn đánh liên tiếp · Kho khủng long, Gửi kho, Hạ sát hoạt động lại trên server mới · Mục Ngoại hình làm lại: tự chọn màu từng vùng và áp skin miễn phí",
-  "sha256": "340cb4f8fe3f49cc6f80c461525d7c852d2be043e3d7ff430932ab6f08f63b43",
-  "sig": "wwl6chHUDL-wi7sHHLXIl8ehuRtiiuYVGIzhjKro6daH4YOe0LOVBc6jYI2z-TBdLiTweeZEJXFFbosTD60EDw",
-  "size": 15594630,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.236.zip",
-  "version": "7.9.236"
+  "notes": "Số sát thương không còn bị sót: đòn nào chưa hiện kịp sẽ được hiện bù sau 1–3 giây",
+  "sha256": "cfc48ff68a050ee259e35b55f5242ae525859c5dbf6ecbd325b59f2265fb6b7b",
+  "sig": "VzVEopQGrhp-5Sy046wGQVPeyTwmXUE36hIGkh_Qa0qPO-InqI4oJ5eheFU0IYT0L_Xcm_QGApUjvCEStwHoCQ",
+  "size": 15595853,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.237.zip",
+  "version": "7.9.237"
 }
