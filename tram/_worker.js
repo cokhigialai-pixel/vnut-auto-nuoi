@@ -4683,7 +4683,35 @@ async function ipSvc(env, pl, b) {
     return say(await ipApi(env, 'POST', '/players/' + sid + '/teleport', { locationId: String(id) }), 'Đã đưa khủng long tới ' + String(best.name || 'điểm an toàn gần nhất') + '.');
   }
   if (k === 'food') return [{ ok: false, message: 'Server mới chưa có lệnh gỡ thức ăn kẹt.' }, 200];
+  // 11/12 (z27): DỊCH CHUYỂN GIỮA NGƯỜI CHƠI bằng mã (friend teleport của IslePilot): A tạo mã, gửi cho B; B nhập mã → B bay tới chỗ A
+  if (k === 'tpcode') {
+    const r = await ipApi(env, 'POST', '/players/' + sid + '/teleport/friend-code', {});
+    const d = r.data || {}, dd = d.data && typeof d.data === 'object' ? d.data : d;
+    if (!(r.status >= 200 && r.status < 300) || d.error) return [{ ok: false, message: ipTpVi(ipErr(r)) }, 200];
+    const c = String(dd.code || dd.friendCode || dd.friend_code || '').toUpperCase();
+    if (!c) return [{ ok: false, message: 'IslePilot chưa trả mã — thử lại.', raw: JSON.stringify(d).slice(0, 200) }, 200];
+    const ex = Date.parse(dd.expiresAt || dd.expires_at || dd.validUntil || '');
+    const ttl = Number(dd.ttlSeconds || dd.ttl_seconds || dd.expiresIn || dd.expires_in) || (isFinite(ex) ? Math.max(0, Math.round((ex - Date.now()) / 1000)) : 0);
+    return [{ ok: true, code: c, expires_in: ttl || null }, 200];
+  }
+  if (k === 'tpredeem') {
+    const code = String((b && b.code) || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+    if (!code) return [{ ok: false, message: 'Nhập mã dịch chuyển trước.' }, 400];
+    const r = await ipApi(env, 'POST', '/players/' + sid + '/teleport/redeem', { code });
+    const ok = r.status >= 200 && r.status < 300 && !(r.data && r.data.error);
+    if (ok) IPSVC_CD.set(key, Date.now());
+    return [{ ok, message: ok ? 'Đã dịch chuyển tới chỗ người tạo mã.' : ipTpVi(ipErr(r)) }, 200];
+  }
   return [{ ok: false, message: 'Không có dịch vụ này.' }, 400];
+}
+// z27: câu lỗi dịch chuyển của IslePilot → tiếng Việt (giữ nguyên câu lạ)
+function ipTpVi(m) {
+  const s = String(m || '');
+  const L = [[/not\s*found|invalid|unknown code|no such/i, 'Mã không đúng hoặc đã hết hạn.'], [/expired/i, 'Mã đã hết hạn — nhờ người kia tạo mã mới.'], [/own code|yourself|same player/i, 'Không dùng được mã của chính mình.'],
+    [/cooldown|too soon|wait/i, 'Đang trong thời gian chờ — thử lại sau.'], [/not (online|in[- ]game|ingame|connected)|offline/i, 'Người tạo mã hoặc bạn đang không ở trong game.'], [/combat/i, 'Đang dính combat — chưa dịch chuyển được.'],
+    [/insufficient|not enough|balance|afford/i, 'Không đủ tiền (Ultra) để dịch chuyển.'], [/growth|juvenile|adult/i, 'Khủng long không đủ điều kiện trưởng thành để dịch chuyển.'], [/PLAN_NO_FEATURE|plan/i, 'Gói IslePilot của server chưa có dịch chuyển bằng mã.']];
+  for (const [re, vi] of L) if (re.test(s)) return vi;
+  return s;
 }
 // 10/12 (z32): NGOẠI HÌNH trong app → áp skin qua IslePilot (miễn phí, chủ server quyết). Chỉ áp cho con của chính người chơi.
 const IPSKIN_KEYS = ['body', 'markings', 'flank', 'underbelly', 'detail1', 'eyes', 'male_display', 'teeth', 'mouth', 'claws'];
