@@ -1,8 +1,8 @@
 {
-  "notes": "VNUT Auto Nuôi 7.9.248 · Khủng long miễn phí: bấm NHẬN NGAY là vào Kho luôn, hiện sẵn 4 đột biến và Prime Elder như trong Shop dino. · Lấy con quà ra khỏi kho tự được cấp Prime. · Nút Xoá trong kho khủng long hoạt động lại. · Thông tin khủng long: hiện lại chữ Status Report, thanh trưởng thành, nhóm, số dư ULTRA; bảng Trong game đếm lại thời gian sống, hạ gục, động vật hoang dã, quãng đường; cân nặng và chảy máu không còn mất. · Dịch chuyển tạm tắt vì server đang cho lấy khủng long ra khỏi kho ngay tại chỗ. · Bản đồ phóng to nét hơn. · Thanh nút dưới đáy không còn đè lên thanh Taskbar của Windows. · Mục Ngoại hình có khung viền như các mục khác. · Nhiệm vụ: bỏ Điểm danh và Tỉ lệ rương, bảng Đấu trường tuần cao hết cột, chữ to hơn. · Ngoại hình: đổi tài khoản Steam xong tự quay về trang chỉnh skin, không còn kẹt ở trang Steam. · Quay lại app từ cửa sổ khác (trình duyệt, Discord) không còn bị tự ẩn.",
-  "sha256": "cbd401273afd69059593fb8817542a08826194931f98b5976229e720b448288c",
-  "sig": "RhujW1P8mMVAa3N_g49H-D9tRf5QHTutg6a3QstpysqHpQ085WiziFKf0BCxWUYOFxZVNR8sosE-1_1kplEqBA",
-  "size": 14933881,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.248.zip",
-  "version": "7.9.248"
+  "notes": "VNUT Auto Nuôi 7.9.249 · Kho khủng long mới: mở là hiện ngay, thẻ khủng long 3D; bấm LẤY RA là lấy luôn và tự về game, không hỏi lại; thêm nút VỊ TRÍ xem vị trí khủng long trên bản đồ. · Sửa lỗi không cất được khủng long vào kho; con vừa cất, vừa nhận quà hoặc vừa mua hiện ngay trong Kho. · Ngoại hình: mở là hiện ngay, đổi qua lại giữa Kho và Ngoại hình không còn chờ tải. · Trợ lý AI (F4) và menu hồ sơ hiện nổi trên Kho / Ngoại hình, không còn bị che; F4 bật lên ngay. · Trợ lý AI không còn đọc nhầm thông báo sau khi lấy khủng long ra khỏi kho. · Đăng nhập Steam: app tự dùng DNS an toàn nên đỡ bị nhà mạng chặn; có bảng hướng dẫn lúc chờ đăng nhập và nút ĐĂNG NHẬP TRONG APP khi trình duyệt không mở được Steam. · Hồ sơ báo rõ khi mạng chặn Steam hoặc mất kết nối, kèm nút THỬ LẠI; tài khoản dùng cho Kho và Ngoại hình xem / đổi ngay trong hồ sơ. · Gói thành viên, Tự động nuôi, Cửa hàng, Nhiệm vụ mở nhanh hơn, không còn khựng. · Bấm TAB liên tục không còn lệch giữa app và bảng TAB của game. · Voice chat tự kết nối khi mở app.",
+  "sha256": "1a04e6b7de33383699d3be2aee51c0212235fa421849d0ffc4d1c210a95ecf84",
+  "sig": "HTIsTJnMdSrIMRRE4goN-Mw2p-zbj_V0o9FY6uy-yJ2Pl_taPKjPzZ623gW43FOYG14P2EU-sl3DdL1nt0UFCg",
+  "size": 15021428,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.249.zip",
+  "version": "7.9.249"
 }
