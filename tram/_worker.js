@@ -153,8 +153,115 @@ async function shopLog(env, e) {
   if (!env.KV) return;
   try { const L = (await env.KV.get('shoplog', 'json')) || []; L.unshift(Object.assign({ t: Math.floor(Date.now() / 1000) }, e)); await env.KV.put('shoplog', JSON.stringify(L.slice(0, 300))); } catch (x) {}
 }
+/* 11/12: CỬA HÀNG CHUYỂN SANG ISLEPILOT (Synstack đã bỏ)
+   · ULTRA = tiền chính của server trên IslePilot (ví người chơi) — trừ / hoàn qua POST /players/{sid}/currency (quyền currency:grant)
+   · KHỦNG LONG = Shop dino của IslePilot (GET /shop/dinos, mua: POST /shop/dinos/{id}/buy → vào thẳng garage; IslePilot tự trừ tiền)
+   · CHĂM SÓC = lệnh IslePilot (setstats / setstamina / setnutrition / setprime / carcass) · Chữa gãy xương: chưa có lệnh → bảo trì
+   · SKIN = tạm bảo trì */
+const SHOP_SKIN_MAINT = true;
+async function ipBal(env, sid) {
+  try {
+    const r = await ipApi(env, 'GET', '/players/' + sid + '/wallet'); if (r.status !== 200 || !r.data) return null;
+    const pick = (o, dep) => { if (o == null || dep > 4) return null; if (typeof o === 'number') return o; if (typeof o === 'string' && /^-?\d+(\.\d+)?$/.test(o)) return Number(o);
+      if (Array.isArray(o)) { const m = o.find((x) => x && (x.main === true || x.isMain === true || x.currencyId == null)) || o[0]; return pick(m, dep + 1); }
+      if (typeof o === 'object') { for (const k of ['balance', 'main', 'amount', 'value', 'current', 'wallet', 'data']) if (o[k] != null) { const v = pick(o[k], dep + 1); if (v != null) return v; } }
+      return null; };
+    const n = pick(r.data, 0); return n == null || !isFinite(n) ? null : Math.floor(n);
+  } catch (e) { return null; }
+}
+let ipShopMem = null, ipShopAt = 0;
+async function ipShopDinos(env) {
+  if (ipShopMem && Date.now() - ipShopAt < 60e3) return ipShopMem;
+  const r = await ipApi(env, 'GET', '/shop/dinos');
+  if (r.status !== 200 || !r.data) return ipShopMem || { list: [], err: 'IslePilot ' + r.status + (r.data && r.data.error ? ' · ' + String(r.data.error).slice(0, 80) : ''), raw: '' };
+  const a = Array.isArray(r.data) ? r.data : (r.data.dinos || r.data.listings || r.data.items || r.data.data || r.data.shop || []);
+  const list = (Array.isArray(a) ? a : []).filter((x) => x && (x.id != null || x.shopDinoId != null) && x.enabled !== false && x.active !== false && x.hidden !== true).slice(0, 60).map((x) => {
+    const id = String(x.id != null ? x.id : x.shopDinoId), sp = ipSp(ipPick(x, ['species', 'dino.species', 'className', 'class', 'dino'])) || 'Khủng long';
+    const g = ipGr(ipPick(x, ['growth', 'dino.growth'])), pr = Number(ipPick(x, ['price', 'cost', 'amount'])) || 0;
+    const nm = String(ipPick(x, ['name', 'title', 'label']) || '') || (sp + (g ? ' ' + Math.round(g) + '%' : ''));
+    return { id: 'ipd_' + id.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40), ipid: id, cat: 'dino', name: nm.replace(/[<>]/g, '').slice(0, 60), price: Math.max(0, Math.round(pr)), on: true, sp, growth: g ? Math.round(g) : 0, ip: 1 };
+  });
+  ipShopMem = { list, err: '', raw: a && a[0] ? JSON.stringify(a[0]).slice(0, 400) : '' }; ipShopAt = Date.now();
+  return ipShopMem;
+}
+// chỉ số tối đa của con đang chơi (IslePilot: health/maxHealth, stamina/maxStamina, hunger/maxHunger, thirst/maxThirst)
+async function ipMaxes(env, sid) {
+  let P = null; try { P = ipFind(await ipPlayers(env), sid); } catch (e) {} // danh sách người đang chơi (có chỉ số con đang chơi)
+  if (!P) { const r = await ipApi(env, 'GET', '/players/' + sid); if (r.status !== 200 || !r.data) return null; P = r.data.data || r.data.player || r.data; }
+  if (!P || typeof P !== 'object') return null;
+  const d = (P.dino && typeof P.dino === 'object') ? P.dino : P, sv = (d && (d.stats || d.vitals)) || d || {};
+  const n = (v) => { const x = Number(v && typeof v === 'object' ? (v.max != null ? v.max : v.value) : v); return isFinite(x) && x > 0 ? x : null; };
+  const mx = (k) => n(sv['max' + k[0].toUpperCase() + k.slice(1)]) || n(sv[k + 'Max']) || n(sv['max_' + k]) || (sv[k] && typeof sv[k] === 'object' ? n(sv[k].max) : null) ||
+    n(P && P['max' + k[0].toUpperCase() + k.slice(1)]);
+  return { health: mx('health'), stamina: mx('stamina'), hunger: mx('hunger'), thirst: mx('thirst') };
+}
+// món chăm sóc → lệnh IslePilot (trước khi trừ tiền: kiểm tra đủ dữ liệu)
+async function ipCareCmd(env, sid, it) {
+  const a = it.a, B = it.b || {};
+  if (a === 'dino.fracture') return { maint: 'Chữa gãy xương đang bảo trì (IslePilot chưa có lệnh chữa xương).' };
+  if (a === 'dino.prime') return { cmd: { action: 'setprime', steamId: sid, eligible: true } };
+  if (a === 'dino.body_drop') return { cmd: { action: 'carcass', steamId: sid, species: String(B.species || 'Triceratops'), growth: 1, aheadM: 4 } };
+  const M = await ipMaxes(env, sid);
+  if (!M) return { err: 'Không đọc được khủng long của bạn trên IslePilot — vào game với khủng long đang sống rồi mua.' };
+  if (a === 'dino.fill_diet') { if (!M.hunger) return { err: 'Chưa đọc được chỉ số dinh dưỡng — vào game rồi thử lại.' }; return { cmd: { action: 'setnutrition', steamId: sid, carb: M.hunger, protein: M.hunger, lipid: M.hunger } }; }
+  if (a === 'dino.heal') { if (!M.health) return { err: 'Chưa đọc được máu tối đa — vào game rồi thử lại.' }; return { cmd: { action: 'setstats', steamId: sid, health: M.health } }; }
+  if (a === 'dino.vitals') {
+    if (B.stamina != null) { if (!M.stamina) return { err: 'Chưa đọc được thể lực tối đa — vào game rồi thử lại.' }; return { cmd: { action: 'setstamina', steamId: sid, stamina: M.stamina, maxStamina: M.stamina } }; }
+    const c = { action: 'setstats', steamId: sid };
+    if (B.thirst != null) { if (!M.thirst) return { err: 'Chưa đọc được mức khát tối đa — vào game rồi thử lại.' }; c.thirst = M.thirst; }
+    if (B.hunger != null) { if (!M.hunger) return { err: 'Chưa đọc được mức đói tối đa — vào game rồi thử lại.' }; c.hunger = M.hunger; }
+    if (B.health != null) { if (!M.health) return { err: 'Chưa đọc được máu tối đa — vào game rồi thử lại.' }; c.health = M.health; }
+    if (Object.keys(c).length <= 2) return { err: 'Món này chưa cài đúng.' };
+    return { cmd: c };
+  }
+  return { maint: 'Món này đang bảo trì.' };
+}
+const ipErr = (r) => (r && r.data && (r.data.error || r.data.message) ? String(r.data.error || r.data.message).slice(0, 140) : 'IslePilot ' + (r && r.status));
+async function shopBuyIP(env, sid, own, it, b) {
+  const label = it.name, oid = sid + ':' + it.id + ':' + Date.now() + ':' + Math.random().toString(36).slice(2, 8);
+  if (it.cat === 'skin') return [{ ok: false, code: 'maint', message: 'Cửa hàng skin đang tạm bảo trì.' }, 503];
+  if (!own && shopGapOn(it)) { const cw = await kvWait(env, 'shop:' + it.id + ':' + sid, SHOP_GAP); if (cw) return [{ ok: false, code: 'too_soon', retry_in: cw, message: 'Món này mỗi 10 phút mua được 1 lần — thử lại sau ' + waitTxt(cw) + '.' }, 429]; }
+  const w = throttle('shop:' + sid, 4000); if (w) return [{ ok: false, code: 'too_soon', retry_in: w, message: 'Chờ ' + w + ' giây rồi mua tiếp.' }, 429];
+  if (it.ip) { // khủng long: IslePilot tự trừ tiền + đưa vào garage
+    const r = await ipApi(env, 'POST', '/shop/dinos/' + encodeURIComponent(it.ipid) + '/buy', { steamId: sid }, 'vnshop:' + oid);
+    if (r.status >= 300) { last.delete('shop:' + sid); await shopLog(env, { s: sid, i: it.id, n: label, f: it.price, r: 'fail ' + ipErr(r) }); return [{ ok: false, message: /insufficient|not enough|balance|funds/i.test(ipErr(r)) ? 'Không đủ ULTRA (cần ' + it.price + ').' : ipErr(r) }, 502]; }
+    if (!own) await useAdd(env, 'shop', sid);
+    await shopLog(env, { s: sid, i: it.id, n: label, f: it.price, r: 'ok ip' });
+    return [{ ok: true, fee: it.price, state: 'delivered', item: it.id, name: label, cd: 0, bal: await ipBal(env, sid), message: 'Đã mua ' + label + ' — khủng long đã vào kho (Garage).' }, 200];
+  }
+  const C = await ipCareCmd(env, sid, it);
+  if (C.maint) { last.delete('shop:' + sid); return [{ ok: false, code: 'maint', message: C.maint }, 503]; }
+  if (C.err) { last.delete('shop:' + sid); return [{ ok: false, message: C.err }, 409]; }
+  const fee = own ? 0 : it.price;
+  if (fee > 0) {
+    const bal = await ipBal(env, sid);
+    if (bal == null) { last.delete('shop:' + sid); return [{ ok: false, message: 'Chưa đọc được ví ULTRA trên IslePilot — báo chủ server.' }, 503]; }
+    if (bal < fee) { last.delete('shop:' + sid); return [{ ok: false, code: 'pay_failed', message: 'Không đủ ULTRA (cần ' + fee + ', còn ' + bal + ').' }, 402]; }
+    const t = await ipApi(env, 'POST', '/players/' + sid + '/currency', { amount: -fee, reason: 'Overlay Vietnam Ultra · Cửa hàng · ' + label }, 'vnsht:' + oid);
+    if (t.status >= 300) { last.delete('shop:' + sid); return [{ ok: false, code: 'pay_failed', message: 'Không trừ được ' + fee + ' ULTRA: ' + ipErr(t) }, 502]; }
+  }
+  const r = await ipApi(env, 'POST', '/commands', C.cmd, 'vnshc:' + oid);
+  if (r.status >= 300) {
+    if (fee > 0) await ipApi(env, 'POST', '/players/' + sid + '/currency', { amount: fee, reason: 'Overlay Vietnam Ultra · hoàn tiền Cửa hàng · ' + label }, 'vnshr:' + oid);
+    last.delete('shop:' + sid); await shopLog(env, { s: sid, i: it.id, n: label, f: fee, r: 'fail ' + ipErr(r) });
+    return [{ ok: false, refunded: fee > 0, message: ipErr(r) + (fee ? ' (đã hoàn ' + fee + ' ULTRA)' : '') }, 502];
+  }
+  if (!own) { await useAdd(env, 'shop', sid); if (shopGapOn(it)) await kvMark(env, 'shop:' + it.id + ':' + sid, SHOP_GAP); }
+  await shopLog(env, { s: sid, i: it.id, n: label, f: fee, r: 'ok ip' });
+  return [{ ok: true, fee, state: 'delivered', item: it.id, name: label, cd: !own && shopGapOn(it) ? SHOP_GAP / 1000 : 0, bal: await ipBal(env, sid), message: 'Đã mua ' + label + '.' }, 200];
+}
 async function shopApi(env, pl, b) {
   const sid = String(pl.s), op = String(b.op || 'list'), S = await getSec(env), own = S.owners.includes(sid);
+  if (op === 'list' && env.ISLEPILOT_API_KEY) { // 11/12: qua IslePilot
+    const L = (await shopCfg(env)).filter((x) => x.cat === 'care' || x.cat === 'food');
+    const vis = L.filter((x) => x.on || own), cds = own ? [] : await Promise.all(vis.map((x) => shopGapOn(x) ? kvWait(env, 'shop:' + x.id + ':' + sid, SHOP_GAP) : 0));
+    const ID = await ipShopDinos(env);
+    const care = vis.map((x, i) => ({ id: x.id, cat: x.cat, name: x.name, price: own ? 0 : x.price, real: x.price, on: x.on, pick: '', sp: x.sp || '', img: x.img || '', growth: 0, uses: 0, cd: cds[i] || 0, maint: x.a === 'dino.fracture' }));
+    const dinos = ID.list.map((x) => ({ id: x.id, cat: 'dino', name: x.name, price: x.price, real: x.price, on: true, pick: '', sp: x.sp, img: '', growth: x.growth, uses: 0, cd: 0, ip: 1 }));
+    const o = { ok: true, owner: own, ip: true, skin_maint: SHOP_SKIN_MAINT, gap: SHOP_GAP / 1000, items: dinos.concat(care), left: Math.max(0, SHOP_DAY - (await usedToday(env, 'shop', sid))), bal: await ipBal(env, sid) };
+    if (own) { o.ip_err = ID.err || ''; o.ip_raw = ID.raw || ''; }
+    return [o, 200];
+  }
   if (op === 'list') {
     const L = await shopCfg(env);
     const vis = L.filter((x) => x.on || own), cds = own ? [] : await Promise.all(vis.map((x) => shopGapOn(x) ? kvWait(env, 'shop:' + x.id + ':' + sid, SHOP_GAP) : 0));
@@ -175,10 +282,12 @@ async function shopApi(env, pl, b) {
     return [{ ok: true, items: clean }, 200];
   }
   if (op !== 'buy') return [{ ok: false, message: 'Không có.' }, 400];
-  const it = (await shopCfg(env)).find((x) => x.id === String(b.id || ''));
+  let it = (await shopCfg(env)).find((x) => x.id === String(b.id || ''));
+  if (env.ISLEPILOT_API_KEY && /^ipd_/.test(String(b.id || ''))) it = (await ipShopDinos(env)).list.find((x) => x.id === String(b.id)) || null; // 11/12: khủng long của Shop dino IslePilot
   if (!it || (!it.on && !own)) return [{ ok: false, code: 'gone', message: 'Món này hiện không bán.' }, 404];
   if (!own && (await usedToday(env, 'shop', sid)) >= SHOP_DAY) return [{ ok: false, code: 'day_limit', message: 'Hôm nay bạn đã mua đủ ' + SHOP_DAY + ' lần — mai quay lại nhé.' }, 429];
   if (!own && shopGapOn(it)) { const cw = await kvWait(env, 'shop:' + it.id + ':' + sid, SHOP_GAP); if (cw) return [{ ok: false, code: 'too_soon', retry_in: cw, message: 'Món này mỗi 10 phút mua được 1 lần — thử lại sau ' + waitTxt(cw) + '.' }, 429]; }
+  if (env.ISLEPILOT_API_KEY) return await shopBuyIP(env, sid, own, it, b); // 11/12: Synstack đã bỏ → mua qua IslePilot
   const w = throttle('shop:' + sid, 4000);
   if (w) return [{ ok: false, code: 'too_soon', retry_in: w, message: 'Chờ ' + w + ' giây rồi mua tiếp.' }, 429];
   let body = null, label = it.name;
@@ -3292,7 +3401,7 @@ export default {
     if (!b || typeof b !== 'object' || Array.isArray(b)) return out({ ok: false, message: 'Sai dữ liệu.' }, 400, origin);
     // 3) Lệnh của chủ server (ký bằng khoá chủ)
     if (url.pathname === '/v1/admin') { try { const [r, st] = await admin(env, b); return out(r, st, origin); } catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); } }
-    if (!env.SQM_KEY && url.pathname !== '/v1/me' && !/^\/v1\/ip/.test(url.pathname)) return out({ ok: false, code: 'no_key', message: 'Trạm chưa được cài khoá API.' }, 503, origin); // 9/12: /v1/me đọc RCON, không cần Synstack
+    if (!env.SQM_KEY && url.pathname !== '/v1/me' && !(url.pathname === '/v1/shop' && env.ISLEPILOT_API_KEY) && !/^\/v1\/ip/.test(url.pathname)) return out({ ok: false, code: 'no_key', message: 'Trạm chưa được cài khoá API.' }, 503, origin); // 9/12: /v1/me đọc RCON, không cần Synstack
     // 4) Mã kích hoạt: chữ ký khoá chủ + còn hạn + chưa bị thu hồi / cấm
     const pl = await verifyCode(b.code, env);
     if (!pl) return out({ ok: false, code: 'bad_code', message: 'Mã kích hoạt không hợp lệ hoặc đã hết hạn.' }, 403, origin);
@@ -4201,11 +4310,11 @@ async function payOrdList(env, a) {
 // Khoá nằm trong biến bí mật ISLEPILOT_API_KEY của Cloudflare (chủ server tự cất) — Trạm không bao giờ trả khoá ra ngoài.
 // Giới hạn 120 lệnh / phút / khoá → mọi thứ đọc chung phải gom + lưu tạm ở Trạm.
 const IP_BASE = 'https://islepilot.eu/api/v1';
-async function ipApi(env, method, path, body) {
+async function ipApi(env, method, path, body, idem) {
   if (!env.ISLEPILOT_API_KEY) return { status: 0, data: { error: 'no_key' } };
   const h = { Authorization: 'Bearer ' + env.ISLEPILOT_API_KEY, Accept: 'application/json' };
   if (body !== undefined) h['Content-Type'] = 'application/json';
-  if (method !== 'GET') h['Idempotency-Key'] = crypto.randomUUID(); // IslePilot đòi khoá chống gửi trùng cho lệnh ghi
+  if (method !== 'GET') h['Idempotency-Key'] = idem ? String(idem).slice(0, 120) : crypto.randomUUID(); // IslePilot đòi khoá chống gửi trùng cho lệnh ghi
   let r; try { r = await fetch(IP_BASE + path, { method, headers: h, body: body !== undefined ? JSON.stringify(body) : undefined }); } catch (e) { return { status: 0, data: { error: String(e && e.message || e).slice(0, 120) } }; }
   let d = null; try { d = await r.json(); } catch (e) {}
   return { status: r.status, data: d };
