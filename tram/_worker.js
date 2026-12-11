@@ -173,7 +173,7 @@ let ipShopMem = null, ipShopAt = 0;
 async function ipShopDinos(env) {
   if (ipShopMem && Date.now() - ipShopAt < 60e3) return ipShopMem;
   const r = await ipApi(env, 'GET', '/shop/dinos');
-  if (r.status !== 200 || !r.data) return ipShopMem || { list: [], err: 'IslePilot ' + r.status + (r.data && r.data.error ? ' · ' + String(r.data.error).slice(0, 80) : ''), raw: '' };
+  if (r.status !== 200 || !r.data) return ipShopMem || { list: [], err: 'Máy chủ ' + r.status + (r.data && r.data.error ? ' · ' + String(r.data.error).slice(0, 80) : ''), raw: '' };
   const a = Array.isArray(r.data) ? r.data : (r.data.dinos || r.data.listings || r.data.items || r.data.data || r.data.shop || []);
   const list = (Array.isArray(a) ? a : []).filter((x) => x && (x.id != null || x.shopDinoId != null) && x.enabled !== false && x.active !== false && x.hidden !== true).slice(0, 60).map((x) => {
     const id = String(x.id != null ? x.id : x.shopDinoId), sp = ipSp(ipPick(x, ['species', 'dino.species', 'className', 'class', 'dino'])) || 'Khủng long';
@@ -229,7 +229,7 @@ async function ipAct(env, sid, action, body) {
   if (action === 'dino.prime') return done(await cmd({ action: 'setprime', eligible: true }));
   if (action === 'dino.growth_freeze') return done(await cmd({ action: 'setgrowth', frozen: body.freeze !== false }));
   if (action === 'dino.food_pack') return done(await cmd({ action: 'carcass', species: 'Triceratops', growth: 1, aheadM: 4 }));
-  if (action === 'dino.fracture') return 'fail:Server mới (IslePilot) chưa có lệnh chữa gãy xương.';
+  if (action === 'dino.fracture') return 'fail:Server mới chưa có lệnh chữa gãy xương.';
   if (action === 'ip.teleport') return done(await ipApi(env, 'POST', '/players/' + sid + '/teleport', { locationId: String(body.locationId || '') })); // 11/12 (z60)
   if (action === 'dino.mutations') { // chỉ điền ô TRỐNG của 4 ô chính, không bao giờ gỡ / đè đột biến đang có
     const r0 = await ipApi(env, 'GET', '/players/' + sid), P0 = r0.data && (r0.data.data || r0.data.player || r0.data);
@@ -290,11 +290,11 @@ async function ipStat(env, pl) {
 // món chăm sóc → lệnh IslePilot (trước khi trừ tiền: kiểm tra đủ dữ liệu)
 async function ipCareCmd(env, sid, it) {
   const a = it.a, B = it.b || {};
-  if (a === 'dino.fracture') return { maint: 'Chữa gãy xương đang bảo trì (IslePilot chưa có lệnh chữa xương).' };
+  if (a === 'dino.fracture') return { maint: 'Chữa gãy xương đang bảo trì.' };
   if (a === 'dino.prime') return { cmd: { action: 'setprime', steamId: sid, eligible: true } };
   if (a === 'dino.body_drop') return { cmd: { action: 'carcass', steamId: sid, species: String(B.species || 'Triceratops'), growth: 1, aheadM: 4 } };
   const M = await ipMaxes(env, sid);
-  if (!M) return { err: 'Không đọc được khủng long của bạn trên IslePilot — vào game với khủng long đang sống rồi mua.' };
+  if (!M) return { err: 'Không đọc được khủng long của bạn — vào game với khủng long đang sống rồi mua.' };
   if (a === 'dino.fill_diet') { if (!M.hunger) return { err: 'Chưa đọc được chỉ số dinh dưỡng — vào game rồi thử lại.' }; return { cmd: { action: 'setnutrition', steamId: sid, carb: M.hunger, protein: M.hunger, lipid: M.hunger } }; }
   if (a === 'dino.heal') { if (!M.health) return { err: 'Chưa đọc được máu tối đa — vào game rồi thử lại.' }; return { cmd: { action: 'setstats', steamId: sid, health: M.health } }; }
   if (a === 'dino.vitals') {
@@ -308,7 +308,7 @@ async function ipCareCmd(env, sid, it) {
   }
   return { maint: 'Món này đang bảo trì.' };
 }
-const ipErr = (r) => (r && r.status === 429 ? 'IslePilot đang quá tải lệnh (429) — app sẽ tự thử lại sau ít giây' : r && r.data && (r.data.error || r.data.message) ? String(r.data.error || r.data.message).slice(0, 140) : 'IslePilot ' + (r && r.status)); // z60: 429 nói rõ
+const ipErr = (r) => (r && r.status === 429 ? 'Máy chủ đang quá tải lệnh — app sẽ tự thử lại sau ít giây' : r && r.data && (r.data.error || r.data.message) ? String(r.data.error || r.data.message).slice(0, 140) : 'Máy chủ ' + (r && r.status)); // z60: 429 nói rõ
 async function shopBuyIP(env, sid, own, it, b) {
   const label = it.name, oid = sid + ':' + it.id + ':' + Date.now() + ':' + Math.random().toString(36).slice(2, 8);
   if (it.cat === 'skin') return [{ ok: false, code: 'maint', message: 'Cửa hàng skin đang tạm bảo trì.' }, 503];
@@ -327,7 +327,7 @@ async function shopBuyIP(env, sid, own, it, b) {
   const fee = own ? 0 : it.price;
   if (fee > 0) {
     const bal = await ipBal(env, sid);
-    if (bal == null) { last.delete('shop:' + sid); return [{ ok: false, message: 'Chưa đọc được ví ULTRA trên IslePilot — báo chủ server.' }, 503]; }
+    if (bal == null) { last.delete('shop:' + sid); return [{ ok: false, message: 'Chưa đọc được ví ULTRA — báo chủ server.' }, 503]; }
     if (bal < fee) { last.delete('shop:' + sid); return [{ ok: false, code: 'pay_failed', message: 'Không đủ ULTRA (cần ' + fee + ', còn ' + bal + ').' }, 402]; }
     const t = await ipApi(env, 'POST', '/players/' + sid + '/currency', { amount: -fee, reason: 'Overlay Vietnam Ultra · Cửa hàng · ' + label }, 'vnsht:' + oid);
     if (t.status >= 300) { last.delete('shop:' + sid); return [{ ok: false, code: 'pay_failed', message: 'Không trừ được ' + fee + ' ULTRA: ' + ipErr(t) }, 502]; }
@@ -1005,13 +1005,13 @@ async function ipTpLocs(env) {
 }
 async function ipZones(env) {
   const L = await ipTpLocs(env);
-  if (!L) return [{ ok: false, message: 'Chưa đọc được các điểm dịch chuyển trên IslePilot — thử lại sau ít phút.' }, 502];
-  if (!L.length) return [{ ok: false, message: 'Server chưa có điểm dịch chuyển nào (chủ server tạo trên IslePilot).' }, 200];
+  if (!L) return [{ ok: false, message: 'Chưa đọc được các điểm dịch chuyển — thử lại sau ít phút.' }, 502];
+  if (!L.length) return [{ ok: false, message: 'Server chưa có điểm dịch chuyển nào.' }, 200];
   return [{ ok: true, ip: true, fee: 0, gap_s: TP_GAP / 1000, zones: L.map((o) => ({ name: o.name, ready: true, x: o.y, y: o.x })) }, 200]; // bản đồ của app dùng thứ tự Copy Location [a, b] = [Y, X] (Synstack: x = b, y = a)
 }
 async function ipTeleport(env, pl, b) {
   const L = await ipTpLocs(env), want = String(b.zone || '');
-  if (!L || !L.length) return [{ ok: false, message: 'Server chưa có điểm dịch chuyển nào trên IslePilot.' }, 200];
+  if (!L || !L.length) return [{ ok: false, message: 'Server chưa có điểm dịch chuyển nào.' }, 200];
   const z = L.find((o) => o.name === want) || L.find((o) => o.id === want) || L.find((o) => o.name.toLowerCase() === want.toLowerCase());
   if (!z) return [{ ok: false, code: 'no_zone', message: 'Khu vực "' + want + '" không còn trên server mới — mở lại danh sách và chọn khu vực khác.' }, 200];
   const [o, st] = await paid(env, String(pl.s), 'tp', 'dịch chuyển → ' + z.name, 'ip.teleport', { locationId: z.id }, TP_GAP, TP_FEE);
@@ -1121,7 +1121,7 @@ async function care(env, pl, b) {
   const sid = String(pl.s), what = String(b.what || '');
   if (what !== 'stamina' && what !== 'heal') return [{ ok: false, message: 'Không có.' }, 400];
   // 11/12: IslePilot không có lệnh chữa gãy xương ("heal" ở đây = chữa lành xương) → báo app chờ 1 giờ (khỏi hỏi lại liên tục)
-  if (env.ISLEPILOT_API_KEY && what === 'heal') return [{ ok: false, code: 'too_soon', retry_in: 3600, message: 'Server mới (IslePilot) chưa có lệnh chữa gãy xương.' }, 429];
+  if (env.ISLEPILOT_API_KEY && what === 'heal') return [{ ok: false, code: 'too_soon', retry_in: 3600, message: 'Server mới chưa có lệnh chữa gãy xương.' }, 429];
   const wait = throttle(what + ':' + sid, what === 'heal' ? 60e3 : 30e3);
   if (wait) return [{ ok: false, code: 'too_soon', retry_in: wait, message: 'Thử lại sau ' + wait + ' giây.' }, 429];
   if (env.ISLEPILOT_API_KEY) { // hồi thể lực qua IslePilot
@@ -2591,7 +2591,7 @@ async function ultraGive(env, o, code) {
     catch (e) { o.err = 'Chưa cộng được ULTRA (' + String(e && e.message || e).slice(0, 60) + ')'; o.amb = 1; return false; }
     if (!q || q.status === 0 || q.status >= 300) {
       const st = q ? q.status : 0;
-      o.err = 'Chưa cộng được ULTRA (IslePilot ' + st + (q && q.data && (q.data.error || q.data.message) ? ': ' + String(q.data.error || q.data.message).slice(0, 80) : '') + ')';
+      o.err = 'Chưa cộng được ULTRA (mã ' + st + (q && q.data && (q.data.error || q.data.message) ? ': ' + String(q.data.error || q.data.message).slice(0, 80) : '') + ')';
       if (st === 0 || st >= 500) o.amb = 1;
       if (st === 401 || st === 403 || st === 429 || st >= 500) await ultraDown(env, 'IslePilot ' + st);
       return false;
@@ -2711,7 +2711,7 @@ async function memNew(env, b) {
     const des = 'TIENSINHHOAT2027 ' + code.slice(4);
     return await payAlt(env, [{ ok: true, order: code, vnd: up.vnd, pts: up.pts, pkg: up.k, pname: up.name, bank: M.C.bank, acc: M.C.acc, holder: M.C.name, des, qr: payQr(M.C, up.vnd, des), ttl: 7 * 86400 }, 200], code);
   }
-  if (!/^\d{15,21}$/.test(uid)) return [{ ok: false, code: 'no_discord', message: 'Tài khoản chưa liên kết Discord — vào IslePilot (trang server) liên kết Discord trước rồi mua.' }, 400];
+  if (!/^\d{15,21}$/.test(uid)) return [{ ok: false, code: 'no_discord', message: 'Tài khoản chưa liên kết Discord — vào trang server liên kết Discord trước rồi mua.' }, 400];
   const S = await getSec(env);
   if (S.ban.includes(sid)) return [{ ok: false, code: 'banned', message: 'Steam ID này đã bị chủ server khoá.' }, 403];
   const pk = M.pkgs.find((p) => p.k === String(b.pkg || ''));
@@ -2893,16 +2893,10 @@ const gRnd = () => { const a = new Uint32Array(1); crypto.getRandomValues(a); re
 const gPick = (T) => { let s = 0; for (const x of T) s += x[1]; let r = gRnd() * s; for (let i = 0; i < T.length; i++) { r -= T[i][1]; if (r < 0) return i; } return T.length - 1; };
 const gDay = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
 function gWeek(off) { const d = new Date(Date.now() + 7 * 3600e3 - (off || 0) * 7 * 86400e3); const wd = (d.getUTCDay() + 6) % 7; d.setUTCDate(d.getUTCDate() - wd); return d.toISOString().slice(0, 10); } // thứ Hai đầu tuần (giờ VN)
-async function gBal(env, sid) {
-  try { const w = await api(env, 'GET', '/economy/wallets/' + sid); if (w.status >= 300) return null; const d = w.data && (w.data.data || w.data);
-    const pick = (o) => { if (o == null) return null; if (typeof o === 'number') return o; if (Array.isArray(o)) { const p = o.find((x) => x && /^(points?|ultra|default)$/i.test(String(x.currency || x.key || x.name || ''))) || o[0]; return p ? pick(p.balance != null ? p.balance : p.amount != null ? p.amount : p.points) : null; }
-      if (typeof o === 'object') { for (const k of ['points', 'balance', 'amount']) if (o[k] != null) return pick(o[k]); if (o.wallets) return pick(o.wallets); if (o.balances) return pick(o.balances); } const n = Number(o); return isFinite(n) ? n : null; };
-    const n = pick(d); return n == null || !isFinite(Number(n)) ? null : Math.floor(Number(n));
-  } catch (e) { return null; }
-}
+async function gBal(env, sid) { return ipBal(env, sid); } // 11/12 (z29): ULTRA trò chơi = ví IslePilot (Synstack đã bỏ → HTTP 525)
 async function gGive(env, sid, amt, why, idem) {
   if (!(amt > 0)) return true;
-  for (let i = 0; i < 3; i++) { const r = await api(env, 'POST', '/actions/economy.points_give', { steam_id: sid, amount: Math.floor(amt), reason: 'Overlay Vietnam Ultra · trò chơi · ' + why }, idem); if (r.status < 300) return true; if (r.status < 500 && r.status !== 429) return false; await new Promise((ok) => setTimeout(ok, 400 * (i + 1))); }
+  for (let i = 0; i < 3; i++) { const r = await ipApi(env, 'POST', '/players/' + sid + '/currency', { amount: Math.floor(amt), reason: 'Overlay Vietnam Ultra · trò chơi · ' + why }, idem); if (r.status < 300) return true; if (r.status < 500 && r.status !== 429 && r.status !== 0) return false; await new Promise((res) => setTimeout(res, 600)); }
   return false;
 }
 const gStat = { day: '', bet: 0, win: 0, n: 0, fl: 0 };
@@ -2933,8 +2927,7 @@ async function gBet(env, pl, b) {
     const paid = await gGive(env, sid, win, 'quay miễn phí ' + day, 'vnut-gfree-' + day + '-' + sid);
     return [{ ok: true, free: true, seg: i, win, paid, bal: await gBal(env, sid), rc: await gRc(env, sid, 'wheel', 0, day, rid) }, 200];
   }
-  const take = await api(env, 'POST', '/actions/economy.points_take', { steam_id: sid, amount: tot, reason: 'Overlay Vietnam Ultra · trò chơi · cược ' + g + ' ' + rid }, 'vnut-gbet-' + sid + '-' + rid);
-  if (take.status >= 300) return [{ ok: false, code: 'pay_failed', message: /insufficient|not enough|balance/i.test(errMsg(take)) ? 'Không đủ điểm để cược ' + tot + '.' : 'Không trừ được điểm: ' + errMsg(take) }, 402];
+  { const bad = await gTake(env, sid, tot, 'cược ' + g + ' ' + rid, 'vnut-gbet-' + sid + '-' + rid); if (bad) return [{ ok: false, code: 'pay_failed', message: bad }, 402]; }
   let win = 0, res = {};
   if (g === 'baucua') { const d = [0, 0, 0].map(() => G_BC[Math.floor(gRnd() * 6)]); res.dice = d; for (const k in bets) { const m = d.filter((x) => x === k).length; if (m) win += bets[k] * (1 + m); } }
   else if (g === 'taixiu') { // 8/12: luật khó hơn (ghi rõ ở app): bộ ba, hoặc tổng 10 / 11 có đôi → nhà cái ăn. Xúc xắc công bằng, người chơi thắng ≈44,4%
@@ -3088,15 +3081,24 @@ const gB64 = (u8) => { let s = ''; for (const c of u8) s += String.fromCharCode(
 const gUnB64 = (s) => { s = String(s).replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
 async function gTokEnc(env, o) { const iv = crypto.getRandomValues(new Uint8Array(12)), ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await gAes(env), new TextEncoder().encode(JSON.stringify(o)))), out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12); return gB64(out); }
 async function gTokDec(env, t) { try { const u = gUnB64(t); if (u.length < 30 || u.length > 2000) return null; const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.slice(0, 12) }, await gAes(env), u.slice(12)); return JSON.parse(new TextDecoder().decode(pt)); } catch (e) { return null; } }
-async function gTake(env, sid, amt, why, idem) {
-  const r = await api(env, 'POST', '/actions/economy.points_take', { steam_id: sid, amount: amt, reason: 'Overlay Vietnam Ultra · trò chơi · ' + why }, idem);
-  if (r.status >= 300) return /insufficient|not enough|balance/i.test(errMsg(r)) ? 'Không đủ điểm để cược ' + amt + '.' : 'Không trừ được điểm: ' + errMsg(r);
+async function gTake(env, sid, amt, why, idem) { // z29: trừ ULTRA trên ví IslePilot (kiểm số dư trước — IslePilot cho trừ âm)
+  const bal = await ipBal(env, sid);
+  if (bal == null) return 'Chưa đọc được ví ULTRA — thử lại sau.';
+  if (bal < amt) return 'Không đủ điểm để cược ' + amt + ' (còn ' + bal + ').';
+  const r = await ipApi(env, 'POST', '/players/' + sid + '/currency', { amount: -Math.floor(amt), reason: 'Overlay Vietnam Ultra · trò chơi · ' + why }, idem);
+  if (r.status >= 300 || r.status === 0) return /insufficient|not enough|balance/i.test(ipErr(r)) ? 'Không đủ điểm để cược ' + amt + '.' : 'Không trừ được điểm: ' + ipErr(r);
   return '';
 }
-async function gClose(env, sid, key, why) { try { await api(env, 'POST', '/actions/economy.points_give', { steam_id: sid, amount: 0, reason: 'Overlay Vietnam Ultra · trò chơi · ' + why }, key); } catch (e) {} }
-async function gPayOnce(env, sid, amt, why, key) { // trả tiền 1 lần cho ván (mã chống trùng = key); biết được ván đã đóng trước đó hay chưa nhờ so số dư
-  const b0 = await gBal(env, sid); const ok = await gGive(env, sid, amt, why, key); const b1 = await gBal(env, sid);
-  return { ok, bal: b1, fresh: b0 == null || b1 == null ? ok : b1 >= b0 + amt };
+// z29: ván đã đóng (thua / đã rút) ghi vào KV → vé cũ không rút được lần 2 (thay cho mẹo "cộng 0 điểm" của Synstack)
+const gClosed = new Map();
+async function gIsClosed(env, key) { if (gClosed.has(key)) return true; if (env.KV) { try { if (await env.KV.get('gcl:' + key)) { gClosed.set(key, 1); return true; } } catch (e) {} } return false; }
+async function gClose(env, sid, key, why) { gClosed.set(key, 1); if (gClosed.size > 5000) gClosed.clear(); if (env.KV) { try { await env.KV.put('gcl:' + key, '1', { expirationTtl: 3 * 86400 }); } catch (e) {} } }
+async function gPayOnce(env, sid, amt, why, key) { // trả tiền 1 lần cho ván (mã chống trùng = key)
+  if (await gIsClosed(env, key)) return { ok: true, bal: await ipBal(env, sid), fresh: false };
+  await gClose(env, sid, key, why);
+  const ok = await gGive(env, sid, amt, why, key);
+  if (!ok) { gClosed.delete(key); if (env.KV) { try { await env.KV.delete('gcl:' + key); } catch (e) {} } } // chưa trả được → cho rút lại (cùng khoá chống trùng IslePilot nên không trả 2 lần)
+  return { ok, bal: await ipBal(env, sid), fresh: ok };
 }
 const gPop = (x) => { let n = 0; while (x) { n += x & 1; x >>>= 1; } return n; };
 function gMineMul(n, k) { let m = 0.97; for (let i = 0; i < k; i++) m *= (25 - i) / (25 - n - i); return Math.floor(m * 100) / 100; }
@@ -3627,7 +3629,7 @@ export default {
     if (S.rev.includes(String(pl.s) + ':' + Number(pl.i))) return out({ ok: false, code: 'bad_code', message: 'Mã kích hoạt này đã bị thu hồi.' }, 403, origin);
     if (S.paused) return out({ ok: false, code: 'paused', message: 'Trạm đang tạm dừng (chủ server bảo trì).' }, 503, origin);
     try {
-      const [res, st] = url.pathname === '/v1/shop' ? await shopApi(env, pl, b) : url.pathname === '/v1/tl' ? await tlApi(env, pl, b) : url.pathname === '/v1/gbet' ? await gBet(env, pl, b) : url.pathname === '/v1/gmine' ? await gMine(env, pl, b) : url.pathname === '/v1/gcrash' ? await gCrash(env, pl, b) : url.pathname === '/v1/gstart' ? await gStart(env, pl, b) : url.pathname === '/v1/gscore' ? await gScore(env, pl, b) : url.pathname === '/v1/gtop' ? await gTop(env, pl, b, ctx) : url.pathname === '/v1/gmis' ? await gMis(env, pl, b) : url.pathname === '/v1/gwal' ? await gWal(env, pl, b) : url.pathname === '/v1/near' ? await nearCheck(env, pl, b) : url.pathname === '/v1/danger' ? await dangerNear(env, pl) : url.pathname === '/v1/winheal' ? await winHeal(env, pl, b) : url.pathname === '/v1/rfsnap' ? await rfSnap(env, pl) : url.pathname === '/v1/refund' ? await refund(env, pl) : url.pathname === '/v1/autofreeze' ? await autoFreeze(env, pl) : url.pathname === '/v1/pvp' ? await pvpNear(env, pl, b) : url.pathname === '/v1/entomb' ? await entomb(env, pl, b) : url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/svc' ? await svc(env, pl, b) : url.pathname === '/v1/notify' ? await notify(env, pl, b) : url.pathname === '/v1/tp' ? await teleport(env, pl, b) : url.pathname === '/v1/tppt' ? await teleportPoint(env, pl, b) : url.pathname === '/v1/pos' ? await position(env, pl) : url.pathname === '/v1/snap' ? await snap(env, pl, b) : url.pathname === '/v1/psnap' ? await psnap(env, pl) : url.pathname === '/v1/guard' ? await guard(env, pl) : url.pathname === '/v1/pfix' ? await pfix(env, pl) : url.pathname === '/v1/restore' ? await restore(env, pl) : url.pathname === '/v1/del' ? await delDino(env, pl, b) : url.pathname === '/v1/ipskin' ? await ipSkin(env, pl, b) : url.pathname === '/v1/ipsvc' ? await ipSvc(env, pl, b) : url.pathname === '/v1/ipprime' ? await ipPrime(env, pl) : url.pathname === '/v1/ipcombat' ? await ipCombat(env, pl, b) : url.pathname === '/v1/ipgar' ? await ipGar(env, pl) : url.pathname === '/v1/ippark' ? await ipPark(env, pl) : url.pathname === '/v1/iprestore' ? await ipRestore(env, pl, b) : url.pathname === '/v1/ipstat' ? await ipStat(env, pl): url.pathname === '/v1/ipdiag' ? await ipDiag(env, pl) : url.pathname === '/v1/iphits' ? await ipHitsApi(env, pl, b) : url.pathname === '/v1/iprelay' ? await ipRelay(env, pl) : url.pathname === '/v1/me' ? await meInfo(env, pl) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' && env.ISLEPILOT_API_KEY ? await ipZones(env) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
+      const [res, st] = url.pathname === '/v1/shop' ? await shopApi(env, pl, b) : url.pathname === '/v1/tl' ? await tlApi(env, pl, b) : url.pathname === '/v1/gbet' ? await gBet(env, pl, b) : url.pathname === '/v1/gmine' ? await gMine(env, pl, b) : url.pathname === '/v1/gcrash' ? await gCrash(env, pl, b) : url.pathname === '/v1/gstart' ? await gStart(env, pl, b) : url.pathname === '/v1/gscore' ? await gScore(env, pl, b) : url.pathname === '/v1/gtop' ? await gTop(env, pl, b, ctx) : url.pathname === '/v1/gmis' ? await gMis(env, pl, b) : url.pathname === '/v1/gwal' ? await gWal(env, pl, b) : url.pathname === '/v1/near' ? await nearCheck(env, pl, b) : url.pathname === '/v1/danger' ? await dangerNear(env, pl) : url.pathname === '/v1/winheal' ? await winHeal(env, pl, b) : url.pathname === '/v1/rfsnap' ? await rfSnap(env, pl) : url.pathname === '/v1/refund' ? await refund(env, pl) : url.pathname === '/v1/autofreeze' ? await autoFreeze(env, pl) : url.pathname === '/v1/pvp' ? await pvpNear(env, pl, b) : url.pathname === '/v1/entomb' ? await entomb(env, pl, b) : url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/svc' ? await svc(env, pl, b) : url.pathname === '/v1/notify' ? await notify(env, pl, b) : url.pathname === '/v1/tp' ? await teleport(env, pl, b) : url.pathname === '/v1/tppt' ? await teleportPoint(env, pl, b) : url.pathname === '/v1/pos' ? await position(env, pl) : url.pathname === '/v1/snap' ? await snap(env, pl, b) : url.pathname === '/v1/psnap' ? await psnap(env, pl) : url.pathname === '/v1/guard' ? await guard(env, pl) : url.pathname === '/v1/pfix' ? await pfix(env, pl) : url.pathname === '/v1/restore' ? await restore(env, pl) : url.pathname === '/v1/del' ? await delDino(env, pl, b) : url.pathname === '/v1/ipskin' ? await ipSkin(env, pl, b) : url.pathname === '/v1/ipsvc' ? await ipSvc(env, pl, b) : url.pathname === '/v1/ipprime' ? await ipPrime(env, pl) : url.pathname === '/v1/ipcombat' ? await ipCombat(env, pl, b) : url.pathname === '/v1/ipgar' ? await ipGar(env, pl) : url.pathname === '/v1/ippark' ? await ipPark(env, pl) : url.pathname === '/v1/iprestore' ? await ipRestore(env, pl, b) : url.pathname === '/v1/ipstat' ? await ipStat(env, pl): url.pathname === '/v1/ipdiag' ? await ipDiag(env, pl) : url.pathname === '/v1/iphits' ? await ipHitsApi(env, pl, b) : url.pathname === '/v1/iprelay' ? await ipRelay(env, pl) : url.pathname === '/v1/species' ? await spList(env) : url.pathname === '/v1/me' ? await meInfo(env, pl) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' && env.ISLEPILOT_API_KEY ? await ipZones(env) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
       return out(res, st, origin);
     } catch (e) {
       return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin);
@@ -4570,7 +4572,7 @@ async function ipCombat(env, pl, b) {
     const ck = new Request('https://tram-cache.vnut/ip/kf'), c = caches.default;
     try { const hit = await c.match(ck); if (hit) { const j = await hit.json(); if (Date.now() - j.at < 8000) return [j.v, 200]; } } catch (e) {}
     const r = await ipApi(env, 'GET', '/killfeed');
-    if (r.status !== 200 || !r.data) return [{ ok: false, message: 'IslePilot ' + r.status }, 502];
+    if (r.status !== 200 || !r.data) return [{ ok: false, message: 'Máy chủ ' + r.status }, 502];
     const a = Array.isArray(r.data) ? r.data : (r.data.kills || r.data.killfeed || r.data.items || r.data.data || r.data.rows || []);
     const rows = (Array.isArray(a) ? a : []).slice(0, 30).map((k) => {
       const kid = ipPick(k, ['killerSteamId', 'killer.steamId', 'attackerSteamId', 'killer_steam_id']);
@@ -4590,7 +4592,7 @@ async function ipCombat(env, pl, b) {
     return [v, 200];
   }
   const r = await ipApi(env, 'GET', '/combat-log?steamId=' + sid);
-  if (r.status !== 200 || !r.data) return [{ ok: false, message: 'IslePilot ' + r.status }, 502];
+  if (r.status !== 200 || !r.data) return [{ ok: false, message: 'Máy chủ ' + r.status }, 502];
   const hs = Array.isArray(r.data.hits) ? r.data.hits : (Array.isArray(r.data) ? r.data : []);
   const day = Date.now() - 86400e3;
   const events = hs.filter((h) => (Date.parse(h.at) || 0) > day).slice(0, 30).map((h) => {
@@ -4606,7 +4608,7 @@ async function ipPrime(env, pl) {
   const sid = String(pl.s);
   const wait = throttle('ippr:' + sid, 20e3); if (wait) return [{ ok: false, code: 'too_soon', retry_in: wait }, 429];
   const r = await ipApi(env, 'GET', '/players/' + sid);
-  if (r.status !== 200 || !r.data) return [{ ok: false, message: 'IslePilot ' + r.status }, 502];
+  if (r.status !== 200 || !r.data) return [{ ok: false, message: 'Máy chủ ' + r.status }, 502];
   let found = null, path = '';
   const walk = (o, pth, dep) => { if (found || !o || typeof o !== 'object' || dep > 5) return; for (const k of Object.keys(o)) { if (/prime|quest/i.test(k) && o[k] && typeof o[k] === 'object') { found = o[k]; path = pth + '.' + k; return; } walk(o[k], pth + '.' + k, dep + 1); } };
   walk(r.data, '', 0);
@@ -4630,8 +4632,8 @@ async function ipPrime(env, pl) {
 async function ipGar(env, pl) {
   const sid = String(pl.s);
   const r = await ipApi(env, 'GET', '/players/' + sid + '/garage');
-  if (r.status === 0 && r.data && r.data.error === 'no_key') return [{ ok: false, garage: false, message: 'Server chưa nối IslePilot.' }, 503];
-  if (r.status !== 200 || !r.data) return [{ ok: false, message: 'Không đọc được kho (IslePilot ' + r.status + ').' }, 502];
+  if (r.status === 0 && r.data && r.data.error === 'no_key') return [{ ok: false, garage: false, message: 'Kho chưa sẵn sàng — thử lại sau.' }, 503];
+  if (r.status !== 200 || !r.data) return [{ ok: false, message: 'Không đọc được kho (mã ' + r.status + ').' }, 502];
   const d = r.data, L = Array.isArray(d) ? d : (d.garage || d.dinos || d.slots || []);
   const mut = (a) => (Array.isArray(a) ? a : []).map((x) => (x && x !== 'None' ? String(x) : null));
   const slots = (Array.isArray(L) ? L : []).map((x) => {
@@ -4650,14 +4652,14 @@ async function ipGar(env, pl) {
 async function ipPark(env, pl) {
   const r = await ipApi(env, 'POST', '/players/' + String(pl.s) + '/garage/park', {});
   const ok = r.status >= 200 && r.status < 300 && !(r.data && r.data.error);
-  return [{ ok, message: ok ? 'Đã cất con đang chơi vào kho.' : ((r.data && (r.data.message || r.data.error)) || ('IslePilot từ chối (' + r.status + ').')) }, 200];
+  return [{ ok, message: ok ? 'Đã cất con đang chơi vào kho.' : ((r.data && (r.data.message || r.data.error)) || ('Máy chủ từ chối (' + r.status + ').')) }, 200];
 }
 async function ipRestore(env, pl, b) {
   const id = String((b && b.dino_id) || '');
   if (!/^[A-Za-z0-9_-]{6,64}$/.test(id)) return [{ ok: false, message: 'Thiếu mã khủng long.' }, 400];
   const r = await ipApi(env, 'POST', '/players/' + String(pl.s) + '/garage/' + encodeURIComponent(id) + '/restore', {});
   const ok = r.status >= 200 && r.status < 300 && !(r.data && r.data.error);
-  return [{ ok, message: ok ? 'Đã lấy khủng long ra khỏi kho.' : ((r.data && (r.data.message || r.data.error)) || ('IslePilot từ chối (' + r.status + ').')) }, 200];
+  return [{ ok, message: ok ? 'Đã lấy khủng long ra khỏi kho.' : ((r.data && (r.data.message || r.data.error)) || ('Máy chủ từ chối (' + r.status + ').')) }, 200];
 }
 // 10/12 (z30): DỊCH VỤ nút Thông tin khủng long qua IslePilot (thay Synstack): hạ sát · gỡ kẹt · prime (chủ server) · gỡ thức ăn kẹt (chưa có lệnh)
 const IPSVC_CD = new Map();
@@ -4665,14 +4667,14 @@ async function ipSvc(env, pl, b) {
   const sid = String(pl.s), k = String((b && b.k) || '');
   const key = sid + ':' + k, gap = k === 'unstuck' ? 180e3 : k === 'freeze' ? 5e3 : 20e3, last = IPSVC_CD.get(key) || 0;
   if (Date.now() - last < gap) return [{ ok: false, message: 'Dùng lại sau ' + Math.ceil((gap - (Date.now() - last)) / 1000) + ' giây.' }, 200];
-  const say = (r, okMsg) => { const ok = r.status >= 200 && r.status < 300 && !(r.data && r.data.error); if (ok) IPSVC_CD.set(key, Date.now()); return [{ ok, message: ok ? okMsg : ((r.data && (r.data.message || r.data.error)) || ('IslePilot từ chối (' + r.status + ').')) }, 200]; };
+  const say = (r, okMsg) => { const ok = r.status >= 200 && r.status < 300 && !(r.data && r.data.error); if (ok) IPSVC_CD.set(key, Date.now()); return [{ ok, message: ok ? okMsg : ((r.data && (r.data.message || r.data.error)) || ('Máy chủ từ chối (' + r.status + ').')) }, 200]; };
   if (k === 'slay') return say(await ipApi(env, 'POST', '/commands', { action: 'slay', steamId: sid }), 'Đã hạ sát khủng long.');
   // 11/12 (z58): PRIME + DỪNG/TIẾP TỤC TĂNG TRƯỞNG miễn phí cho mọi người
   if (k === 'prime') return say(await ipApi(env, 'POST', '/commands', { action: 'setprime', steamId: sid, eligible: true }), 'Đã cấp Prime.');
   if (k === 'freeze') { const fz = !!(b && b.frozen); return say(await ipApi(env, 'POST', '/commands', { action: 'setgrowth', steamId: sid, frozen: fz }), fz ? 'Đã dừng tăng trưởng.' : 'Đã cho tăng trưởng tiếp.'); }
   if (k === 'unstuck') { // gỡ kẹt = dịch chuyển tới điểm dịch chuyển IslePilot gần nhất
     const [L0, pr] = await Promise.all([ipTpLocs(env), ipApi(env, 'GET', '/players/' + sid)]); // z60: danh sách điểm nhớ 5 phút
-    if (!Array.isArray(L0) || !L0.length) return [{ ok: false, message: 'Server chưa có điểm dịch chuyển nào trên IslePilot.' }, 200];
+    if (!Array.isArray(L0) || !L0.length) return [{ ok: false, message: 'Server chưa có điểm dịch chuyển nào.' }, 200];
     const P = pr.data || {}, src = P.location || P.position || (P.dino && (P.dino.location || P.dino.position)) || P;
     const px = Number(src.x), py = Number(src.y);
     const xy = (o) => { const q = o.location || o.position || o; return [Number(q.x), Number(q.y)]; };
@@ -4689,7 +4691,7 @@ async function ipSvc(env, pl, b) {
     const d = r.data || {}, dd = d.data && typeof d.data === 'object' ? d.data : d;
     if (!(r.status >= 200 && r.status < 300) || d.error) return [{ ok: false, message: ipTpVi(ipErr(r)) }, 200];
     const c = String(dd.code || dd.friendCode || dd.friend_code || '').toUpperCase();
-    if (!c) return [{ ok: false, message: 'IslePilot chưa trả mã — thử lại.', raw: JSON.stringify(d).slice(0, 200) }, 200];
+    if (!c) return [{ ok: false, message: 'Máy chủ chưa trả mã — thử lại.', raw: JSON.stringify(d).slice(0, 200) }, 200];
     const ex = Date.parse(dd.expiresAt || dd.expires_at || dd.validUntil || '');
     const ttl = Number(dd.ttlSeconds || dd.ttl_seconds || dd.expiresIn || dd.expires_in) || (isFinite(ex) ? Math.max(0, Math.round((ex - Date.now()) / 1000)) : 0);
     return [{ ok: true, code: c, expires_in: ttl || null }, 200];
@@ -4709,7 +4711,7 @@ function ipTpVi(m) {
   const s = String(m || '');
   const L = [[/not\s*found|invalid|unknown code|no such/i, 'Mã không đúng hoặc đã hết hạn.'], [/expired/i, 'Mã đã hết hạn — nhờ người kia tạo mã mới.'], [/own code|yourself|same player/i, 'Không dùng được mã của chính mình.'],
     [/cooldown|too soon|wait/i, 'Đang trong thời gian chờ — thử lại sau.'], [/not (online|in[- ]game|ingame|connected)|offline/i, 'Người tạo mã hoặc bạn đang không ở trong game.'], [/combat/i, 'Đang dính combat — chưa dịch chuyển được.'],
-    [/insufficient|not enough|balance|afford/i, 'Không đủ tiền (Ultra) để dịch chuyển.'], [/growth|juvenile|adult/i, 'Khủng long không đủ điều kiện trưởng thành để dịch chuyển.'], [/PLAN_NO_FEATURE|plan/i, 'Gói IslePilot của server chưa có dịch chuyển bằng mã.']];
+    [/insufficient|not enough|balance|afford/i, 'Không đủ tiền (Ultra) để dịch chuyển.'], [/growth|juvenile|adult/i, 'Khủng long không đủ điều kiện trưởng thành để dịch chuyển.'], [/PLAN_NO_FEATURE|plan/i, 'Server chưa có dịch chuyển bằng mã.']];
   for (const [re, vi] of L) if (re.test(s)) return vi;
   return s;
 }
@@ -4730,7 +4732,7 @@ async function ipSkin(env, pl, b) {
   const r = await ipApi(env, 'POST', '/players/' + sid + '/skin/apply', { payload: out });
   const ok = r.status >= 200 && r.status < 300 && !(r.data && r.data.error);
   if (ok) IPSVC_CD.set(key, Date.now());
-  return [{ ok, message: ok ? 'Đã áp skin lên khủng long.' : ((r.data && (r.data.message || r.data.error)) || ('IslePilot từ chối (' + r.status + ').')) }, 200];
+  return [{ ok, message: ok ? 'Đã áp skin lên khủng long.' : ((r.data && (r.data.message || r.data.error)) || ('Máy chủ từ chối (' + r.status + ').')) }, 200];
 }
 // chẩn đoán (chỉ chủ server): xem dạng dữ liệu IslePilot trả về để làm pop-up sát thương / kho xe
 async function ipDiag(env, pl) {
@@ -4815,6 +4817,20 @@ async function relayKey(env) {
   const priv = await crypto.subtle.importKey('jwk', { kty: 'EC', crv: 'P-256', x: j.x, y: j.y, d: j.d, ext: true }, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
   relayMem = { priv, x: j.x, y: j.y };
   return relayMem;
+}
+// 11/12 (z29): DANH SÁCH LOÀI ĐANG CHƠI ĐƯỢC TRÊN SERVER (RCON playables) cho bảng "Chọn loài để spawn tự động" — nhớ 6 giờ (cả server dùng chung → gần như không tốn RCON)
+let spMem = null;
+async function spList(env) {
+  if (spMem && Date.now() - spMem.at < 6 * 3600e3) return [{ ok: true, species: spMem.L, cached: true }, 200];
+  if (env.KV) { try { const v = await env.KV.get('species', 'json'); if (v && Array.isArray(v.L) && v.L.length && Date.now() - v.at < 6 * 3600e3) { spMem = v; return [{ ok: true, species: v.L, cached: true }, 200]; } } catch (e) {} }
+  let t = '';
+  try { t = await rconQuery(env, 0x14, '', false, true); } catch (e) { return [{ ok: false, species: spMem ? spMem.L : [], message: 'RCON: ' + String(e && e.message || e).slice(0, 80) }, 200]; }
+  const skip = /^(playables?|playable|classes?|current|list|none|ok|the|and|are|is)$/i;
+  const L = [...new Set((String(t).match(/[A-Z][A-Za-z]{3,}/g) || []).filter((w) => !skip.test(w) && !/^BP|^Default/.test(w)))];
+  if (!L.length) return [{ ok: false, species: [], raw: String(t).slice(0, 200), message: 'RCON không trả danh sách loài.' }, 200];
+  spMem = { L, at: Date.now() };
+  if (env.KV) { try { await env.KV.put('species', JSON.stringify(spMem), { expirationTtl: 86400 }); } catch (e) {} }
+  return [{ ok: true, species: L }, 200];
 }
 async function ipRelay(env, pl) {
   const k = await relayKey(env);
