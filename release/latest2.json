@@ -1,8 +1,8 @@
 {
-  "notes": "VNUT Auto Nuôi 7.9.242 · Sửa lỗi phông chữ tiêu đề bị lệch dấu tiếng Việt (THÔNG SỐ PRIME...).",
-  "sha256": "e5a92e79aeadacfdaf3e971d0503362ced466881a4bac40b55371970b125955b",
-  "sig": "DnlPqbyIUkLCzicj7fwvBnbpu24uQknR_jMDxsE3RrZqPsvmkE0OcMspTDqa6KWdca7uRRinQfjWIZDQOzVZAQ",
-  "size": 14876810,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.242.zip",
-  "version": "7.9.242"
+  "notes": "VNUT Auto Nuôi 7.9.243 · Làm đầy máu, thể lực, đói, khát và dinh dưỡng α β γ nhanh hơn, gần như tức thì. · Tự động nuôi ưu tiên dinh dưỡng α β γ, không còn bị hồi thể lực giành lượt. · Dịch chuyển giữa người chơi bằng mã: tạo mã gửi bạn bè, ai nhập mã sẽ tới chỗ bạn. · Khoá combat ngay khi đánh nhau với người chơi; hết bị khoá sai sau khi chết và chọn con mới. · Ngoại hình: thêm nút đổi tài khoản Steam; bấm Áp dụng trong game là tự quay về game. · Bảng trạng thái: cân nặng, sát thương cắn và mất máu đọc thẳng trong game. · Khung tự nuôi hiện lại số người đang chơi. · Sửa lỗi: khung hạ sát không tắt, hạ sát gửi 2 lần, cộng đột biến báo tên không hợp lệ, thiếu biểu tượng dưới khay. · Chức năng chưa dùng được trên server mới được ghi \"Đang bảo trì\".",
+  "sha256": "3d4065711aa074188622198aeb09d31ba17d74af39dd624aa7c476f8efdfcb62",
+  "sig": "EEZ_sKuzobTK54c6ONX48VlPEqAmM5xrSZFExbgJKUUeFy6uehycvTjpUZIE4B_5gqNxteJQXn_un2ziMW0iBQ",
+  "size": 14911610,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.243.zip",
+  "version": "7.9.243"
 }
