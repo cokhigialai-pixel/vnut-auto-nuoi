@@ -1932,6 +1932,7 @@ async function payHistView(env) {
 }
 // tạo đơn: { sid, name, pkg, cur } — không cần mã kích hoạt (người chưa có mã vẫn mua được); mã cấp ra gắn đúng Steam ID trong đơn
 async function payNew(env, b) {
+  if (PKG_MAINT) return [{ ok: false, code: 'off', message: 'Gói này đang bảo trì.' }, 503]; // 11/12: chỉ mở gói Gara
   const C = payCfg(env);
   if (!C.ready) return [{ ok: false, code: 'off', message: 'Chủ server chưa mở thanh toán tự động.' }, 503];
   const sid = String(b.sid || '');
@@ -2357,11 +2358,23 @@ async function memInfo(env, b) {
   const mine = /^7656119\d{10}$/.test(sid) ? (await memListGet(env)).filter((m) => m.sid === sid && m.e > now).map((m) => ({ k: m.k, e: m.e })) : [];
   return [{ ok: true, ready: M.ready, pkgs: M.pkgs.map((p) => ({ k: p.k, name: p.name, vnd: p.vnd, days: p.days, perks: p.perks || [], on: !!p.role })), ultra: M.C.ready && env.SQM_KEY && (await ultraOn(env)) ? ULTRA_DEF : [], ultraMode: (await ultraAuto(env)) ? 'auto' : 'owner', mine }, 200];
 }
+// 11/12: bảo trì mọi gói trừ Gói Mở Rộng Gara (g2 / g7 / g17)
+const PKG_MAINT = true;
+async function ipDiscordOf(env, sid) {
+  try {
+    const r = await ipApi(env, 'GET', '/players/' + sid); let id = '';
+    const walk = (o, dep, dk) => { if (id || !o || typeof o !== 'object' || dep > 4) return; for (const k of Object.keys(o)) { const v = o[k], isd = dk || /discord/i.test(k); if (isd && (typeof v === 'string' || typeof v === 'number') && /^\d{15,21}$/.test(String(v)) && /id$|^id|discord/i.test(k)) { id = String(v); return; } if (v && typeof v === 'object') walk(v, dep + 1, isd); } };
+    walk(r.data, 0, false); return id;
+  } catch (e) { return ''; }
+}
 async function memNew(env, b) {
   const M = memCfg(env);
   if (!M.ready) return [{ ok: false, code: 'off', message: 'Chủ server chưa mở bán gói thành viên.' }, 503];
-  const sid = String(b.sid || ''), uid = String(b.discord || '');
+  const sid = String(b.sid || '');
+  let uid = String(b.discord || '');
   if (!/^7656119\d{10}$/.test(sid)) return [{ ok: false, message: 'Steam ID không hợp lệ.' }, 400];
+  if (PKG_MAINT && !/^g(2|7|17)$/.test(String(b.pkg || ''))) return [{ ok: false, code: 'off', message: 'Gói này đang bảo trì — hiện chỉ mở Gói Mở Rộng Gara.' }, 503];
+  if (!/^\d{15,21}$/.test(uid) && env.ISLEPILOT_API_KEY) uid = (await ipDiscordOf(env, sid)) || uid; // 11/12: web sập → lấy Discord đã liên kết trên IslePilot
   const up = ULTRA_DEF.find((p) => p.k === String(b.pkg || ''));
   if (up) { // nạp ULTRA: không cần Discord
     if (!M.C.ready || !env.SQM_KEY || !(await ultraOn(env))) return [{ ok: false, code: 'off', message: 'Nạp ULTRA đang tạm đóng.' }, 503]; // 6/12: Synstack từ chối API cộng điểm (403) → đóng nạp cho tới khi bật ULTRA_ON=1
@@ -2372,7 +2385,7 @@ async function memNew(env, b) {
     const des = 'TIENSINHHOAT2027 ' + code.slice(4);
     return await payAlt(env, [{ ok: true, order: code, vnd: up.vnd, pts: up.pts, pkg: up.k, pname: up.name, bank: M.C.bank, acc: M.C.acc, holder: M.C.name, des, qr: payQr(M.C, up.vnd, des), ttl: 7 * 86400 }, 200], code);
   }
-  if (!/^\d{15,21}$/.test(uid)) return [{ ok: false, code: 'no_discord', message: 'Tài khoản chưa liên kết Discord trên vietnamultra.com — liên kết trước rồi mua.' }, 400];
+  if (!/^\d{15,21}$/.test(uid)) return [{ ok: false, code: 'no_discord', message: 'Tài khoản chưa liên kết Discord — vào IslePilot (trang server) liên kết Discord trước rồi mua.' }, 400];
   const S = await getSec(env);
   if (S.ban.includes(sid)) return [{ ok: false, code: 'banned', message: 'Steam ID này đã bị chủ server khoá.' }, 403];
   const pk = M.pkgs.find((p) => p.k === String(b.pkg || ''));
