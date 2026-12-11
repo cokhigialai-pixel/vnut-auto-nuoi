@@ -1,8 +1,8 @@
 {
-  "notes": "VNUT Auto Nuôi 7.9.241 · Nút PRIME và DỪNG TĂNG TRƯỞNG: miễn phí cho mọi người. · Ngoại hình khủng long: chỉnh skin 3D ngay trong app, áp dụng thẳng vào game. · Bảng Thông số Prime và Nhật ký chiến đấu hoạt động trở lại. · Thêm Giờ trong game, Cân nặng, Độ lành xương gãy, Tốc độ chạy, Sát thương cắn. · Bảng tin hạ gục trên màn hình. · Sửa khung \"Đang lấy ra\" không tự tắt; sửa đăng nhập Steam bị kẹt ở trang Steam. · Bỏ tự động vào server.",
-  "sha256": "edd9c115e4266aab37662c054b58bc06abbbf91ab0b68215eaf41b408f959db7",
-  "sig": "0shFv46NOCmkoELslbH9St09rHLb6cO3tXcUjhsEqlqYh3e_GsurjAE8ySnOiCPl6cNh16kqCjNeaS8C5P8jDg",
-  "size": 14876718,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.241.zip",
-  "version": "7.9.241"
+  "notes": "VNUT Auto Nuôi 7.9.242 · Sửa lỗi phông chữ tiêu đề bị lệch dấu tiếng Việt (THÔNG SỐ PRIME...).",
+  "sha256": "e5a92e79aeadacfdaf3e971d0503362ced466881a4bac40b55371970b125955b",
+  "sig": "DnlPqbyIUkLCzicj7fwvBnbpu24uQknR_jMDxsE3RrZqPsvmkE0OcMspTDqa6KWdca7uRRinQfjWIZDQOzVZAQ",
+  "size": 14876810,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.242.zip",
+  "version": "7.9.242"
 }
