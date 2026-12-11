@@ -531,6 +531,11 @@ async function admin(env, b) {
     islMem.at = Date.now(); islMem.v = v;
     return [{ ok: true, f }, 200];
   }
+  if (cmd === 'giftcfg') { // z36: số khủng long quà / ngày — ngày thường (wd) và thứ Bảy / Chủ nhật (we)
+    if (!env.KV) return [{ ok: false, message: 'Trạm chưa có KV.' }, 503];
+    if (a.set) { const wd = Math.floor(Number(a.wd)), wk = Math.floor(Number(a.we)); if (!(wd >= 0 && wd <= 100 && wk >= 0 && wk <= 100)) return [{ ok: false, message: 'Số con phải từ 0 tới 100.' }, 400]; await env.KV.put('giftcfg', JSON.stringify({ wd, we: wk })); }
+    return [{ ok: true, cfg: await giftCfg(env) }, 200];
+  }
   if (cmd === 'rcon') { // lệnh RCON của chủ server (đã kiểm chữ ký khoá chủ ở trên)
     const R = { announce: 0x10, dm: 0x11, ban: 0x20, kick: 0x30, wl_toggle: 0x81, wl_add: 0x82, wl_remove: 0x83, playerlist: 0x40, playerdata: 0x77, details: 0x12,
       save: 0x50, pause: 0x60, ai_toggle: 0x90, ai_density: 0x92, wipecorpses: 0x13, growth_toggle: 0x21, growth_set: 0x22, globalchat: 0x84, humans: 0x86, queue: 0x93, playables: 0x14,
@@ -2193,9 +2198,27 @@ async function shopKey(env, create) {
   const pubk = await crypto.subtle.importKey('jwk', { kty: 'EC', crv: 'P-256', x: j.x, y: j.y, ext: true }, P, false, ['verify']);
   shopMem = { priv, pub: pubk, x: j.x, y: j.y }; return shopMem;
 }
-async function shopIssue(env, sid, name, e, kind) {
+/* 11/12 (z35): DÙNG THỬ TỰ ĐỘNG NUÔI 5 NGÀY ĐẦU — tính từ lần đầu tài khoản Steam dùng app (KV fs:<sid>).
+   Mã miễn phí (t:'free') vẫn là "chứng minh thư" cho mọi mục khác, nhưng chỉ mở Tự động nuôi tới ae (= lần đầu + 5 ngày).
+   Hết 5 ngày → các lệnh của Tự động nuôi cần mã đã mua (t:'shop'), mã dùng thử 1 giờ (t:'trial') hoặc mã do chủ server cấp. */
+const AUTO_FREE_DAYS = 5;
+async function firstSeen(env, sid, hint) {
+  const now = Math.floor(Date.now() / 1000); let fs = 0;
+  if (env.KV) { try { fs = Number(await env.KV.get('fs:' + sid)) || 0; } catch (e) {} }
+  if (!fs) { fs = Math.min(now, Number(hint) > 1.7e9 ? Number(hint) : now); if (env.KV) { try { await env.KV.put('fs:' + sid, String(fs)); } catch (e) {} } }
+  return fs;
+}
+async function autoEnd(env, pl) { return Number(pl.ae) > 0 ? Number(pl.ae) : (await firstSeen(env, String(pl.s), pl.i)) + AUTO_FREE_DAYS * 86400; }
+const AUTO_PATHS = new Set(['/v1/svc', '/v1/care', '/v1/feed', '/v1/grow', '/v1/sex', '/v1/tp', '/v1/tppt', '/v1/autofreeze', '/v1/refund', '/v1/rfsnap']);
+async function autoGate(env, pl, S, path) {
+  if (!AUTO_PATHS.has(path) || pl.t !== 'free' || (S && S.owners && S.owners.includes(String(pl.s)))) return null;
+  const ae = await autoEnd(env, pl);
+  if (Date.now() / 1000 < ae) return null;
+  return [{ ok: false, code: 'need_member', message: 'Đã hết 5 ngày dùng thử Tự động nuôi — mua gói Tự động nuôi để dùng tiếp.' }, 402];
+}
+async function shopIssue(env, sid, name, e, kind, extra) {
   const k = await shopKey(env, false); if (!k || !k.priv) throw new Error('Trạm chưa có khoá bán hàng.');
-  const pl = { s: sid, e, i: Math.floor(Date.now() / 1000), t: kind || 'shop' }; if (name) pl.n = String(name).slice(0, 32);
+  const pl = Object.assign({ s: sid, e, i: Math.floor(Date.now() / 1000), t: kind || 'shop' }, extra || {}); if (name) pl.n = String(name).slice(0, 32);
   const body = new TextEncoder().encode(JSON.stringify(pl));
   const sig = await crypto.subtle.sign(ECDSA, k.priv, body);
   return 'VNUT1.' + b64uOf(body) + '.' + b64uOf(sig);
@@ -3628,8 +3651,9 @@ export default {
     if (S.ban.includes(String(pl.s))) return out({ ok: false, code: 'banned', message: 'Steam ID này đã bị chủ server khoá khỏi trạm.' }, 403, origin);
     if (S.rev.includes(String(pl.s) + ':' + Number(pl.i))) return out({ ok: false, code: 'bad_code', message: 'Mã kích hoạt này đã bị thu hồi.' }, 403, origin);
     if (S.paused) return out({ ok: false, code: 'paused', message: 'Trạm đang tạm dừng (chủ server bảo trì).' }, 503, origin);
+    { const g = await autoGate(env, pl, S, url.pathname); if (g) return out(g[0], g[1], origin); } // z35: hết 5 ngày dùng thử
     try {
-      const [res, st] = url.pathname === '/v1/shop' ? await shopApi(env, pl, b) : url.pathname === '/v1/tl' ? await tlApi(env, pl, b) : url.pathname === '/v1/gbet' ? await gBet(env, pl, b) : url.pathname === '/v1/gmine' ? await gMine(env, pl, b) : url.pathname === '/v1/gcrash' ? await gCrash(env, pl, b) : url.pathname === '/v1/gstart' ? await gStart(env, pl, b) : url.pathname === '/v1/gscore' ? await gScore(env, pl, b) : url.pathname === '/v1/gtop' ? await gTop(env, pl, b, ctx) : url.pathname === '/v1/gmis' ? await gMis(env, pl, b) : url.pathname === '/v1/gwal' ? await gWal(env, pl, b) : url.pathname === '/v1/near' ? await nearCheck(env, pl, b) : url.pathname === '/v1/danger' ? await dangerNear(env, pl) : url.pathname === '/v1/winheal' ? await winHeal(env, pl, b) : url.pathname === '/v1/rfsnap' ? await rfSnap(env, pl) : url.pathname === '/v1/refund' ? await refund(env, pl) : url.pathname === '/v1/autofreeze' ? await autoFreeze(env, pl) : url.pathname === '/v1/pvp' ? await pvpNear(env, pl, b) : url.pathname === '/v1/entomb' ? await entomb(env, pl, b) : url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/svc' ? await svc(env, pl, b) : url.pathname === '/v1/notify' ? await notify(env, pl, b) : url.pathname === '/v1/tp' ? await teleport(env, pl, b) : url.pathname === '/v1/tppt' ? await teleportPoint(env, pl, b) : url.pathname === '/v1/pos' ? await position(env, pl) : url.pathname === '/v1/snap' ? await snap(env, pl, b) : url.pathname === '/v1/psnap' ? await psnap(env, pl) : url.pathname === '/v1/guard' ? await guard(env, pl) : url.pathname === '/v1/pfix' ? await pfix(env, pl) : url.pathname === '/v1/restore' ? await restore(env, pl) : url.pathname === '/v1/del' ? await delDino(env, pl, b) : url.pathname === '/v1/ipskin' ? await ipSkin(env, pl, b) : url.pathname === '/v1/ipsvc' ? await ipSvc(env, pl, b) : url.pathname === '/v1/ipprime' ? await ipPrime(env, pl) : url.pathname === '/v1/ipcombat' ? await ipCombat(env, pl, b) : url.pathname === '/v1/ipgar' ? await ipGar(env, pl) : url.pathname === '/v1/ippark' ? await ipPark(env, pl) : url.pathname === '/v1/iprestore' ? await ipRestore(env, pl, b) : url.pathname === '/v1/ipstat' ? await ipStat(env, pl): url.pathname === '/v1/ipdiag' ? await ipDiag(env, pl) : url.pathname === '/v1/iphits' ? await ipHitsApi(env, pl, b) : url.pathname === '/v1/iprelay' ? await ipRelay(env, pl) : url.pathname === '/v1/species' ? await spList(env) : url.pathname === '/v1/me' ? await meInfo(env, pl) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' && env.ISLEPILOT_API_KEY ? await ipZones(env) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
+      const [res, st] = url.pathname === '/v1/shop' ? await shopApi(env, pl, b) : url.pathname === '/v1/tl' ? await tlApi(env, pl, b) : url.pathname === '/v1/gbet' ? await gBet(env, pl, b) : url.pathname === '/v1/gmine' ? await gMine(env, pl, b) : url.pathname === '/v1/gcrash' ? await gCrash(env, pl, b) : url.pathname === '/v1/gstart' ? await gStart(env, pl, b) : url.pathname === '/v1/gscore' ? await gScore(env, pl, b) : url.pathname === '/v1/gtop' ? await gTop(env, pl, b, ctx) : url.pathname === '/v1/gmis' ? await gMis(env, pl, b) : url.pathname === '/v1/gwal' ? await gWal(env, pl, b) : url.pathname === '/v1/near' ? await nearCheck(env, pl, b) : url.pathname === '/v1/danger' ? await dangerNear(env, pl) : url.pathname === '/v1/winheal' ? await winHeal(env, pl, b) : url.pathname === '/v1/rfsnap' ? await rfSnap(env, pl) : url.pathname === '/v1/refund' ? await refund(env, pl) : url.pathname === '/v1/autofreeze' ? await autoFreeze(env, pl) : url.pathname === '/v1/pvp' ? await pvpNear(env, pl, b) : url.pathname === '/v1/entomb' ? await entomb(env, pl, b) : url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/svc' ? await svc(env, pl, b) : url.pathname === '/v1/notify' ? await notify(env, pl, b) : url.pathname === '/v1/tp' ? await teleport(env, pl, b) : url.pathname === '/v1/tppt' ? await teleportPoint(env, pl, b) : url.pathname === '/v1/pos' ? await position(env, pl) : url.pathname === '/v1/snap' ? await snap(env, pl, b) : url.pathname === '/v1/psnap' ? await psnap(env, pl) : url.pathname === '/v1/guard' ? await guard(env, pl) : url.pathname === '/v1/pfix' ? await pfix(env, pl) : url.pathname === '/v1/restore' ? await restore(env, pl) : url.pathname === '/v1/del' ? await delDino(env, pl, b) : url.pathname === '/v1/ipskin' ? await ipSkin(env, pl, b) : url.pathname === '/v1/ipsvc' ? await ipSvc(env, pl, b) : url.pathname === '/v1/ipprime' ? await ipPrime(env, pl) : url.pathname === '/v1/ipcombat' ? await ipCombat(env, pl, b) : url.pathname === '/v1/ipgar' ? await ipGar(env, pl) : url.pathname === '/v1/ippark' ? await ipPark(env, pl) : url.pathname === '/v1/iprestore' ? await ipRestore(env, pl, b) : url.pathname === '/v1/ipstat' ? await ipStat(env, pl): url.pathname === '/v1/ipdiag' ? await ipDiag(env, pl) : url.pathname === '/v1/iphits' ? await ipHitsApi(env, pl, b) : url.pathname === '/v1/iprelay' ? await ipRelay(env, pl) : url.pathname === '/v1/species' ? await spList(env) : url.pathname === '/v1/gift' ? await giftApi(env, pl, b) : url.pathname === '/v1/me' ? await meInfo(env, pl) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' && env.ISLEPILOT_API_KEY ? await ipZones(env) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
       return out(res, st, origin);
     } catch (e) {
       return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin);
@@ -4293,7 +4317,7 @@ async function steamRenew(env, req, origin) {
   if (pl.t !== 'free' || !/^7656119\d{10}$/.test(String(pl.s)) || !isFinite(e) || e === 0) return out({ ok: false, message: 'Mã này không tự gia hạn.' }, 400, origin);
   if (e < now - 60 * 86400) return out({ ok: false, message: 'Mã đã hết hạn quá lâu — đăng nhập Steam lại.' }, 410, origin);
   if (e > now + 10 * 86400) return out({ ok: true, code: String(b.code), same: true }, 200, origin);
-  const code = await shopIssue(env, String(pl.s), String(pl.n || ''), now + 30 * 86400, 'free');
+  const code = await shopIssue(env, String(pl.s), String(pl.n || ''), now + 30 * 86400, 'free', { ae: await autoEnd(env, pl) });
   return out({ ok: true, code }, 200, origin);
 }
 async function steamRoute(env, req, url, origin) {
@@ -4323,7 +4347,7 @@ async function steamRoute(env, req, url, origin) {
   if (!v) return out({ ok: false, message: 'Chưa đăng nhập xong hoặc mã đã hết hạn.' }, 404, origin);
   try { await env.KV.delete('sl:' + r); } catch (e) {}
   // 10/12 (z34): Steam đã xác minh → cấp luôn mã miễn phí 30 ngày (t:'free') làm danh tính cho các lệnh Trạm (dữ liệu khủng long, kho, skin...)
-  let code = ''; try { if (/^7656119\d{10}$/.test(String(v.steam_id || ''))) code = await shopIssue(env, String(v.steam_id), String(v.persona || ''), Math.floor(Date.now() / 1000) + 30 * 86400, 'free'); } catch (e) {}
+  let code = ''; try { if (/^7656119\d{10}$/.test(String(v.steam_id || ''))) { const fs = await firstSeen(env, String(v.steam_id)); code = await shopIssue(env, String(v.steam_id), String(v.persona || ''), Math.floor(Date.now() / 1000) + 30 * 86400, 'free', { ae: fs + AUTO_FREE_DAYS * 86400 }); } } catch (e) {}
   return out({ ok: true, me: v, code }, 200, origin);
 }
 
@@ -4820,6 +4844,59 @@ async function relayKey(env) {
 }
 // 11/12 (z29): DANH SÁCH LOÀI ĐANG CHƠI ĐƯỢC TRÊN SERVER (RCON playables) cho bảng "Chọn loài để spawn tự động" — nhớ 6 giờ (cả server dùng chung → gần như không tốn RCON)
 let spMem = null;
+// 11/12 (z36): QUÀ KHỦNG LONG MIỄN PHÍ — ai cũng nhận được, mãi mãi. Khủng long lấy từ Shop dino IslePilot (chủ server thêm loài + 88% ở mục Shop).
+// Mỗi ngày nhận tối đa L con (thường 2, thứ Bảy / Chủ nhật do chủ server đặt, vd 20 — KV 'giftcfg'), mỗi loài tối đa ceil(L / số loài) con
+// (L = 2 với 2 loài → mỗi loài 1 con). Người nhận tự chọn 4 đột biến → Trạm nhớ (KV gpend:<sid>), lấy con đó ra khỏi kho
+// là app tự cộng 4 đột biến (op 'mut'). Con có giá → Trạm bù đúng giá vào ví rồi mua giúp (người chơi không mất ULTRA).
+async function giftCfg(env) { let c = null; try { c = await env.KV.get('giftcfg', 'json'); } catch (e) {} return { wd: c && c.wd >= 0 ? Math.floor(c.wd) : 2, we: c && c.we >= 0 ? Math.floor(c.we) : 2 }; }
+const giftWeekend = () => { const d = new Date(Date.now() + 7 * 3600e3).getUTCDay(); return d === 0 || d === 6; };
+const giftK = (x) => String(x || '').toLowerCase().replace(/[^a-z]/g, '');
+async function giftApi(env, pl, b) {
+  if (!env.KV) return [{ ok: false, message: 'Trạm chưa sẵn sàng.' }, 503];
+  const sid = String(pl.s), day = gDay(), k = 'gift:' + day + ':' + sid, op = String((b && b.op) || '');
+  let S0 = null; try { S0 = await env.KV.get(k, 'json'); } catch (e) {} const S = S0 && typeof S0 === 'object' ? S0 : { n: Number(S0) || 0, by: {} }; S.by = S.by || {};
+  const C = await giftCfg(env), we = giftWeekend(), L = we ? C.we : C.wd;
+  const pk = 'gpend:' + sid; let P = []; try { P = (await env.KV.get(pk, 'json')) || []; } catch (e) {}
+  if (op === 'mut') { // lấy con quà ra khỏi kho → cộng 4 đột biến đã chọn
+    const sp = giftK(b && b.sp), i = P.findIndex((x) => { const a = giftK(x.sp); return a && sp && (a === sp || a.includes(sp) || sp.includes(a)); });
+    if (i < 0) return [{ ok: false, code: 'none', message: 'Không có đột biến quà nào chờ cho loài này.' }, 200];
+    const w = throttle('giftm:' + sid, 15000); if (w) return [{ ok: false, code: 'too_soon', retry_in: w, message: 'Chờ ' + w + ' giây.' }, 429];
+    const res = await ipAct(env, sid, 'dino.mutations', { own: P[i].m.filter(Boolean), pos: P[i].m });
+    if (res.startsWith('fail')) return [{ ok: false, message: res.slice(5) }, 502];
+    const done = P.splice(i, 1)[0]; await env.KV.put(pk, JSON.stringify(P), { expirationTtl: 60 * 86400 });
+    return [{ ok: true, sp: done.sp, m: done.m, message: 'Đã cộng 4 đột biến quà cho ' + done.sp + '.' }, 200];
+  }
+  const sh = await ipShopDinos(env), cap = Math.max(1, Math.ceil(L / Math.max(1, sh.list.length)));
+  const items = sh.list.map((x) => ({ id: x.id, name: x.name, sp: x.sp, growth: x.growth, got: S.by[x.id] || 0 }));
+  const base = { max: L, left: Math.max(0, L - S.n), cap, weekend: we, cfg: C, pend: P.map((x) => ({ sp: x.sp, m: x.m })), items };
+  if (op !== 'claim') return [Object.assign({ ok: true, err: items.length ? '' : 'Chưa có khủng long nào để nhận — quay lại sau nhé.' }, base), 200];
+  if (S.n >= L) return [Object.assign({ ok: false, code: 'used', message: 'Hôm nay bạn đã nhận đủ ' + L + ' con — 0h mai nhận tiếp nhé.' }, base), 200];
+  const it = sh.list.find((x) => x.id === String((b && b.id) || ''));
+  if (!it) return [{ ok: false, message: 'Khủng long này không còn trong danh sách quà.' }, 404];
+  if ((S.by[it.id] || 0) >= cap) return [Object.assign({ ok: false, code: 'used_sp', message: 'Hôm nay bạn đã nhận đủ ' + it.sp + ' — chọn loài khác nhé.' }, base), 200];
+  const m = (Array.isArray(b.muts) ? b.muts : []).slice(0, 4).map((x) => String(x || '').trim());
+  if (m.length !== 4 || m.some((x) => !/^[A-Za-z][A-Za-z '\-]{1,39}$/.test(x))) return [{ ok: false, message: 'Chọn đủ 4 đột biến.' }, 400];
+  if (new Set(m.map((x) => x.toLowerCase())).size !== 4) return [{ ok: false, message: 'Mỗi đột biến chỉ chọn 1 lần.' }, 400];
+  const w = throttle('gift:' + sid, 5000); if (w) return [{ ok: false, code: 'too_soon', retry_in: w, message: 'Chờ ' + w + ' giây rồi nhận tiếp.' }, 429];
+  const n = S.n + 1, oid = 'vngift:' + sid + ':' + day + ':' + n, S1 = { n, by: Object.assign({}, S.by, { [it.id]: (S.by[it.id] || 0) + 1 }) };
+  await env.KV.put(k, JSON.stringify(S1), { expirationTtl: 3 * 86400 }); // giữ lượt trước (chống bấm 2 lần cùng lúc), lỗi thì trả lại
+  const undo = async () => { try { await env.KV.put(k, JSON.stringify(S), { expirationTtl: 3 * 86400 }); } catch (e) {} };
+  let paid = false;
+  if (it.price > 0) {
+    const c = await ipApi(env, 'POST', '/players/' + sid + '/currency', { amount: it.price, reason: 'Overlay Vietnam Ultra · quà khủng long miễn phí ' + day }, oid + ':c');
+    if (c.status >= 300 || c.status === 0) { await undo(); return [{ ok: false, message: 'Chưa nhận được — ' + ipErr(c) }, 502]; }
+    paid = true;
+  }
+  const r = await ipApi(env, 'POST', '/shop/dinos/' + encodeURIComponent(it.ipid) + '/buy', { steamId: sid }, oid + ':b');
+  if (r.status >= 300 || r.status === 0) {
+    if (paid) { try { await ipApi(env, 'POST', '/players/' + sid + '/currency', { amount: -it.price, reason: 'Overlay Vietnam Ultra · thu lại quà chưa giao ' + day }, oid + ':r'); } catch (e) {} }
+    await undo(); return [{ ok: false, message: 'Chưa nhận được — ' + ipErr(r) }, 502];
+  }
+  P.push({ sp: it.sp, m, at: Date.now() }); if (P.length > 40) P = P.slice(-40);
+  await env.KV.put(pk, JSON.stringify(P), { expirationTtl: 60 * 86400 });
+  try { await shopLog(env, { s: sid, i: it.id, n: '🎁 ' + it.name, f: 0, r: 'gift' }); } catch (e) {}
+  return [Object.assign({ ok: true, name: it.name, message: 'Đã nhận ' + it.name + ' — khủng long đã vào Kho. Lấy ra là app tự cộng 4 đột biến bạn chọn.' }, base, { left: Math.max(0, L - n), pend: P.map((x) => ({ sp: x.sp, m: x.m })) }), 200];
+}
 async function spList(env) {
   if (spMem && Date.now() - spMem.at < 6 * 3600e3) return [{ ok: true, species: spMem.L, cached: true }, 200];
   if (env.KV) { try { const v = await env.KV.get('species', 'json'); if (v && Array.isArray(v.L) && v.L.length && Date.now() - v.at < 6 * 3600e3) { spMem = v; return [{ ok: true, species: v.L, cached: true }, 200]; } } catch (e) {} }
