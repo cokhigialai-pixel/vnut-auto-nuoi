@@ -183,7 +183,9 @@ async function ipShopDinos(env) {
     const id = String(x.id != null ? x.id : x.shopDinoId), sp = ipSp(ipPick(x, ['species', 'dino.species', 'className', 'class', 'dino'])) || 'Khủng long';
     const g = ipGr(ipPick(x, ['growth', 'dino.growth'])), pr = Number(ipPick(x, ['price', 'cost', 'amount'])) || 0;
     const nm = String(ipPick(x, ['name', 'title', 'label']) || '') || (sp + (g ? ' ' + Math.round(g) + '%' : ''));
-    return { id: 'ipd_' + id.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40), ipid: id, cat: 'dino', name: nm.replace(/[<>]/g, '').slice(0, 60), price: Math.max(0, Math.round(pr)), on: true, sp, growth: g ? Math.round(g) : 0, ip: 1 };
+    return { id: 'ipd_' + id.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40), ipid: id, cat: 'dino', name: nm.replace(/[<>]/g, '').slice(0, 60), price: Math.max(0, Math.round(pr)), on: true, sp, growth: g ? Math.round(g) : 0, ip: 1,
+      muts: (() => { const m = ipPick(x, ['mutations', 'dino.mutations', 'mutationSlots.active', 'activeMutations']); return (Array.isArray(m) ? m : []).map((q) => String(q && typeof q === 'object' ? (q.name || q.key || '') : q || '')).filter((q) => q && !/^none$/i.test(q)).slice(0, 8); })(),
+      prime: !!ipPick(x, ['isPrimeElder', 'primeElder', 'prime', 'dino.isPrimeElder']) };
   });
   ipShopMem = { list, err: '', raw: a && a[0] ? JSON.stringify(a[0]).slice(0, 400) : '' }; ipShopAt = Date.now();
   if (env.KV && list.length) { try { await env.KV.put('ipshop', JSON.stringify(ipShopMem), { expirationTtl: 30 * 86400 }); } catch (e) {} }
@@ -1406,6 +1408,7 @@ async function delDino(env, pl, b) {
   if (!id) return [{ ok: false, message: 'Thiếu mã khủng long.' }, 400];
   const wait = throttle('del:' + pl.s, 8e3);
   if (wait) return [{ ok: false, code: 'too_soon', retry_in: wait }, 429];
+  if (env.ISLEPILOT_API_KEY) return ipDel(env, String(pl.s), id); // z47: kho ở máy chủ mới
   const g = await api(env, 'GET', '/garage/' + String(pl.s));
   if (g.status >= 300) return [{ ok: false, message: errMsg(g) }, 502];
   const row = ((g.data && g.data.data) || []).find((x) => x && String(x.dino_id) === id);
@@ -4764,6 +4767,35 @@ async function ipPark(env, pl) {
   const ok = r.status >= 200 && r.status < 300 && !(r.data && r.data.error);
   return [{ ok, message: ok ? 'Đã cất con đang chơi vào kho.' : ((r.data && (r.data.message || r.data.error)) || ('Máy chủ từ chối (' + r.status + ').')) }, 200];
 }
+// z47: XOÁ khủng long trong kho — máy chủ mới chỉ có lệnh BÁN LẠI cho server → bán lại rồi thu lại đúng số tiền vừa nhận
+// (xoá thật, không hoàn tiền; chặn nhận quà miễn phí rồi bán lấy tiền)
+async function ipDel(env, sid, id) {
+  if (!/^[A-Za-z0-9_.:-]{1,80}$/.test(id)) return [{ ok: false, message: 'Thiếu mã khủng long.' }, 400];
+  const g = await ipApi(env, 'GET', '/players/' + sid + '/garage'), d = g.data || {}, L = Array.isArray(d) ? d : (d.garage || d.dinos || d.slots || []);
+  if (g.status !== 200) return [{ ok: false, message: 'Chưa đọc được kho — thử lại sau vài giây.' }, 502];
+  const x = (Array.isArray(L) ? L : []).find((o) => String(o.id || o.garageDinoId || '') === id);
+  if (!x) return [{ ok: false, code: 'not_found', message: 'Không thấy con này trong Kho của bạn.' }, 404];
+  const b0 = await ipBal(env, sid);
+  if (b0 == null) return [{ ok: false, message: 'Chưa đọc được ví — thử lại sau vài giây. Chưa xoá gì cả.' }, 502];
+  const key = 'vndel:' + sid + ':' + id + ':' + Date.now().toString(36);
+  const r = await ipApi(env, 'POST', '/players/' + sid + '/garage/' + encodeURIComponent(id) + '/sell', {}, key + ':s');
+  await garDrop(sid);
+  if (r.status >= 300 || r.status === 0 || (r.data && (r.data.ok === false || r.data.error))) {
+    const e = ipErr(r);
+    return [{ ok: false, message: /set a price|quick sell/i.test(e) ? 'Máy chủ chưa bật bán lại nhanh (Quick sell) — chủ server bật trong cài đặt chợ / kho rồi xoá lại.' : 'Chưa xoá được — ' + e }, 502];
+  }
+  const num = (v) => { const n = Number(v); return isFinite(n) && n > 0 ? Math.round(n) : 0; };
+  const dd = r.data || {};
+  let paid = num(dd.amount) || num(dd.payout) || num(dd.price) || num(dd.sellPrice) || num(dd.credited) || num(dd.data && (dd.data.amount || dd.data.payout || dd.data.price));
+  if (!paid) { await new Promise((res) => setTimeout(res, 1200)); const b1 = await ipBal(env, sid); if (b1 != null && b1 > b0) paid = b1 - b0; }
+  let back = true;
+  if (paid > 0) {
+    const t = await ipApi(env, 'POST', '/players/' + sid + '/currency', { amount: -paid, reason: 'Overlay Vietnam Ultra · xoá khủng long khỏi kho (không hoàn tiền)' }, key + ':t');
+    back = t.status >= 200 && t.status < 300 && !(t.data && (t.data.ok === false || t.data.error));
+  }
+  try { const Lg = (await env.KV.get('dellog', 'json')) || []; Lg.push({ at: Date.now(), s: sid, sp: String(x.species || ''), paid, back, d: JSON.stringify(dd).slice(0, 200) }); await env.KV.put('dellog', JSON.stringify(Lg.slice(-60)), { expirationTtl: 14 * 86400 }); } catch (e) {}
+  return [{ ok: true, dino_id: id, state: 'deleted', message: 'Đã xoá ' + String(x.species || 'khủng long') + ' khỏi Kho.' }, 200];
+}
 async function ipRestore(env, pl, b) {
   const id = String((b && b.dino_id) || ''), sid = String(pl.s);
   if (!/^[A-Za-z0-9_.:-]{1,80}$/.test(id)) return [{ ok: false, message: 'Thiếu mã khủng long.' }, 400];
@@ -4781,10 +4813,10 @@ async function ipRestore(env, pl, b) {
   const path = '/players/' + sid + '/garage/' + encodeURIComponent(id) + '/restore';
   const okR = (r) => r.status >= 200 && r.status < 300 && !(r.data && (r.data.error || r.data.ok === false));
   let r, withMut = false;
-  if (gi >= 0) { r = await ipApi(env, 'POST', path, { mutations: P[gi].m }); withMut = okR(r); if (!withMut) { try { await env.KV.put('iprerr:' + sid, JSON.stringify({ at: Date.now(), mut: true, st: r.status, d: r.data }), { expirationTtl: 7 * 86400 }); } catch (e) {} } }
+  if (gi >= 0 && Array.isArray(P[gi].m) && P[gi].m.length === 4) { r = await ipApi(env, 'POST', path, { mutations: P[gi].m }); withMut = okR(r); if (!withMut) { try { await env.KV.put('iprerr:' + sid, JSON.stringify({ at: Date.now(), mut: true, st: r.status, d: r.data }), { expirationTtl: 7 * 86400 }); } catch (e) {} } }
   if (!withMut) r = await ipApi(env, 'POST', path, {});
   const ok = okR(r);
-  if (ok && withMut) { P.splice(gi, 1); try { await env.KV.put(pk, JSON.stringify(P), { expirationTtl: 60 * 86400 }); } catch (e) {} }
+  if (ok && gi >= 0) { P.splice(gi, 1); try { await env.KV.put(pk, JSON.stringify(P), { expirationTtl: 60 * 86400 }); } catch (e) {} }
   let primed = false;
   if (ok && gi >= 0) { // z43: con QUÀ là Prime Elder → lấy ra xong cấp Prime (lấy ra từ kho bị mất Prime, chỉ còn ~9,5 tấn)
     for (let i = 0; i < 2 && !primed; i++) {
@@ -4976,7 +5008,7 @@ async function giftApi(env, pl, b) {
   const C = await giftCfg(env), we = giftWeekend(), L = we ? C.we : C.wd;
   const pk = 'gpend:' + sid; let P = []; try { P = (await env.KV.get(pk, 'json')) || []; } catch (e) {}
   if (op === 'mut') { // lấy con quà ra khỏi kho → cộng 4 đột biến đã chọn
-    const sp = giftK(b && b.sp), i = P.findIndex((x) => { const a = giftK(x.sp); return a && sp && (a === sp || a.includes(sp) || sp.includes(a)); });
+    const sp = giftK(b && b.sp), i = P.findIndex((x) => { const a = giftK(x.sp); return Array.isArray(x.m) && x.m.length && a && sp && (a === sp || a.includes(sp) || sp.includes(a)); }); // z48: quà mới không có đột biến tự chọn
     if (i < 0) return [{ ok: false, code: 'none', message: 'Không có đột biến quà nào chờ cho loài này.' }, 200];
     const w = throttle('giftm:' + sid, 15000); if (w) return [{ ok: false, code: 'too_soon', retry_in: w, message: 'Chờ ' + w + ' giây.' }, 429];
     const res = await ipAct(env, sid, 'dino.mutations', { own: P[i].m.filter(Boolean), pos: P[i].m });
@@ -4985,17 +5017,15 @@ async function giftApi(env, pl, b) {
     return [{ ok: true, sp: done.sp, m: done.m, message: 'Đã cộng 4 đột biến quà cho ' + done.sp + '.' }, 200];
   }
   const sh = await ipShopDinos(env), cap = Math.max(1, Math.ceil(L / Math.max(1, sh.list.length)));
-  const items = sh.list.map((x) => ({ id: x.id, name: x.name, sp: x.sp, growth: x.growth, got: S.by[x.id] || 0 }));
-  const base = { max: L, left: Math.max(0, L - S.n), cap, weekend: we, cfg: C, pend: P.map((x) => ({ sp: x.sp, m: x.m })), items };
+  const items = sh.list.map((x) => ({ id: x.id, name: x.name, sp: x.sp, growth: x.growth, got: S.by[x.id] || 0, muts: x.muts || [], prime: !!x.prime, fixed: true }));
+  const base = { max: L, left: Math.max(0, L - S.n), cap, weekend: we, cfg: C, pend: P.filter((x) => Array.isArray(x.m) && x.m.length).map((x) => ({ sp: x.sp, m: x.m })), items };
   if (op !== 'claim') return [Object.assign({ ok: true, err: items.length ? '' : (sh.err ? 'Máy chủ đang bận — đóng rồi mở lại sau vài giây.' : 'Chưa có khủng long nào để nhận — quay lại sau nhé.') }, base), 200];
   if (S.n >= L) return [Object.assign({ ok: false, code: 'used', message: 'Hôm nay bạn đã nhận đủ ' + L + ' con — 0h mai nhận tiếp nhé.' }, base), 200];
   const it = sh.list.find((x) => x.id === String((b && b.id) || ''));
   if (!it) return [{ ok: false, message: 'Khủng long này không còn trong danh sách quà.' }, 404];
   if ((S.by[it.id] || 0) >= cap) return [Object.assign({ ok: false, code: 'used_sp', message: 'Hôm nay bạn đã nhận đủ ' + it.sp + ' — chọn loài khác nhé.' }, base), 200];
-  const m = (Array.isArray(b.muts) ? b.muts : []).slice(0, 4).map((x) => String(x || '').trim());
-  if (m.length !== 4 || m.some((x) => !/^[A-Za-z][A-Za-z '\-]{1,39}$/.test(x))) return [{ ok: false, message: 'Chọn đủ 4 đột biến.' }, 400];
-  if (new Set(m.map((x) => x.toLowerCase())).size !== 4) return [{ ok: false, message: 'Mỗi đột biến chỉ chọn 1 lần.' }, 400];
-  const w = throttle('gift:' + sid, 5000); if (w) return [{ ok: false, code: 'too_soon', retry_in: w, message: 'Chờ ' + w + ' giây rồi nhận tiếp.' }, 429];
+  const m = null; // z48: đột biến cố định như trong Shop dino — người chơi không tự chọn nữa (app cũ gửi lên thì bỏ qua)
+  const w = throttle('gift:' + sid, 1500); if (w) return [{ ok: false, code: 'too_soon', retry_in: w, message: 'Chờ ' + w + ' giây rồi nhận tiếp.' }, 429];
   const n = S.n + 1, oid = 'vngift:' + sid + ':' + day + ':' + n + ':' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), S1 = { n, by: Object.assign({}, S.by, { [it.id]: (S.by[it.id] || 0) + 1 }) };
   await env.KV.put(k, JSON.stringify(S1), { expirationTtl: 3 * 86400 }); // giữ lượt trước (chống bấm 2 lần cùng lúc), lỗi thì trả lại
   const undo = async () => { try { await env.KV.put(k, JSON.stringify(S), { expirationTtl: 3 * 86400 }); } catch (e) {} };
@@ -5017,7 +5047,7 @@ async function giftApi(env, pl, b) {
   P.push({ sp: it.sp, m, at: Date.now() }); if (P.length > 40) P = P.slice(-40);
   await env.KV.put(pk, JSON.stringify(P), { expirationTtl: 60 * 86400 });
   try { await shopLog(env, { s: sid, i: it.id, n: '🎁 ' + it.name, f: 0, r: 'gift' }); } catch (e) {}
-  return [Object.assign({ ok: true, name: it.name, message: 'Đã nhận ' + it.name + ' — khủng long đã vào Kho. Lấy ra là app tự cộng 4 đột biến bạn chọn.' }, base, { left: Math.max(0, L - n), pend: P.map((x) => ({ sp: x.sp, m: x.m })) }), 200];
+  return [Object.assign({ ok: true, name: it.name, message: 'Đã nhận ' + it.name + ' — khủng long đã vào Kho khủng long.' }, base, { left: Math.max(0, L - n), pend: P.filter((x) => Array.isArray(x.m) && x.m.length).map((x) => ({ sp: x.sp, m: x.m })) }), 200];
 }
 async function giftLog(env, sid, it, step, r) { // z42: nhật ký nhận quà (chẩn đoán) — admin 'giftlog'
   try { const L = (await env.KV.get('giftlog', 'json')) || []; L.push({ at: Date.now(), s: sid, sp: it.sp, id: it.ipid, step, st: r.status, d: JSON.stringify(r.data || null).slice(0, 300) }); await env.KV.put('giftlog', JSON.stringify(L.slice(-60)), { expirationTtl: 14 * 86400 }); } catch (e) {}
