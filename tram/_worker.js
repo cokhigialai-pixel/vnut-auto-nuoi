@@ -191,8 +191,8 @@ async function ipShopDinos(env) {
 }
 // chỉ số tối đa của con đang chơi (IslePilot: health/maxHealth, stamina/maxStamina, hunger/maxHunger, thirst/maxThirst)
 async function ipMaxes(env, sid) {
-  let P = null; try { P = ipFind(await ipPlayers(env), sid); } catch (e) {} // danh sách người đang chơi (có chỉ số con đang chơi)
-  if (!P) { const r = await ipApi(env, 'GET', '/players/' + sid); if (r.status !== 200 || !r.data) return null; P = r.data.data || r.data.player || r.data; }
+  let P = null, L = null; try { L = await ipPlayers(env); P = ipFind(L, sid); } catch (e) {} // danh sách người đang chơi (có chỉ số con đang chơi)
+  if (!P) { const r = await ipGetC(env, '/players/' + sid, Array.isArray(L) ? 20e3 : 5e3, 60e3); if (r.status !== 200 || !r.data) return null; P = r.data.data || r.data.player || r.data; } // z46: hỏi riêng nhớ 20 giây
   if (!P || typeof P !== 'object') return null;
   const d = (P.dino && typeof P.dino === 'object') ? P.dino : P, sv = (d && (d.stats || d.vitals)) || d || {};
   const n = (v) => { const x = Number(v && typeof v === 'object' ? (v.max != null ? v.max : v.value) : v); return isFinite(x) && x > 0 ? x : null; };
@@ -222,8 +222,9 @@ function ipStatsOf(P) {
 }
 const ipPct = (o) => (o && o.v != null && o.max) ? Math.max(0, Math.min(100, o.v / o.max * 100)) : (o && o.v != null && o.v >= 0 && o.v <= 1.0001 ? o.v * 100 : null);
 async function ipPlayerNow(env, sid) { // con đang chơi: danh sách online (2 giây/lần chung cả server) → thiếu thì hỏi riêng
-  let P = null; try { P = ipFind(await ipPlayers(env), sid); } catch (e) {}
-  if (!P) { const r = await ipApi(env, 'GET', '/players/' + sid); if (r.status === 200 && r.data) P = r.data.data || r.data.player || r.data; }
+  let P = null, L = null; try { L = await ipPlayers(env); P = ipFind(L, sid); } catch (e) {}
+  if (!P && Array.isArray(L)) return null; // z46: danh sách online đọc được mà không có → chưa vào game / chưa có khủng long, khỏi hỏi riêng (trước: mỗi app ngoài game hỏi riêng 4 giây/lần)
+  if (!P) { const r = await ipGetC(env, '/players/' + sid, 10e3, 60e3); if (r.status === 200 && r.data) P = r.data.data || r.data.player || r.data; }
   return P && typeof P === 'object' ? P : null;
 }
 async function ipAct(env, sid, action, body) {
@@ -2726,7 +2727,7 @@ async function memInfo(env, b) {
 const PKG_MAINT = true;
 async function ipDiscordOf(env, sid) {
   try {
-    const r = await ipApi(env, 'GET', '/players/' + sid); let id = '';
+    const r = await ipGetC(env, '/players/' + sid, 600e3, 3600e3); let id = '';
     const walk = (o, dep, dk) => { if (id || !o || typeof o !== 'object' || dep > 4) return; for (const k of Object.keys(o)) { const v = o[k], isd = dk || /discord/i.test(k); if (isd && (typeof v === 'string' || typeof v === 'number') && /^\d{15,21}$/.test(String(v)) && /id$|^id|discord/i.test(k)) { id = String(v); return; } if (v && typeof v === 'object') walk(v, dep + 1, isd); } };
     walk(r.data, 0, false); return id;
   } catch (e) { return ''; }
@@ -4604,6 +4605,37 @@ async function ipIsHot() {
   if (Date.now() < IP_HOT) return true;
   try { const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')); const u = m ? Number(m.headers.get('x-until') || 0) : 0; if (u > IP_HOT) IP_HOT = u; return Date.now() < u; } catch (e) { return false; }
 }
+// z46: GOM LỆNH HỎI MÁY CHỦ — mỗi câu hỏi riêng của 1 người (Prime, nhật ký, ví, Discord...) được nhớ chung giữa mọi yêu cầu
+// (bộ nhớ + cache Cloudflare), nhiều app hỏi cùng lúc chỉ gửi 1 lệnh; máy chủ đang quá tải (429) → trả bản cũ thay vì hỏi tiếp.
+const IPC_MEM = new Map(), IPC_FLY = new Map();
+async function ipGetC(env, path, ttl, stale) {
+  const now = Date.now(), ck = new Request('https://tram-cache.vnut/g' + path);
+  let old = IPC_MEM.get(path) || null;
+  if (old && now - old.at < ttl) return { status: 200, data: old.data, cached: true };
+  if (!old) { try { const h = await caches.default.match(ck); if (h) { old = { at: Number(h.headers.get('x-at') || 0), data: await h.json() }; IPC_MEM.set(path, old); if (now - old.at < ttl) return { status: 200, data: old.data, cached: true }; } } catch (e) {} }
+  if (old && now - old.at < stale && (await ipIsHot())) return { status: 200, data: old.data, cached: true };
+  if (IPC_FLY.has(path)) return IPC_FLY.get(path);
+  const p = (async () => {
+    try {
+      const r = await ipApi(env, 'GET', path);
+      if (r.status === 200 && r.data) {
+        const v = { at: Date.now(), data: r.data }; IPC_MEM.set(path, v); if (IPC_MEM.size > 800) IPC_MEM.delete(IPC_MEM.keys().next().value);
+        try { await caches.default.put(ck, new Response(JSON.stringify(r.data), { headers: { 'Cache-Control': 'max-age=' + Math.ceil(stale / 1000), 'x-at': String(v.at), 'content-type': 'application/json' } })); } catch (e) {}
+        return r;
+      }
+      return old && Date.now() - old.at < stale ? { status: 200, data: old.data, cached: true } : r;
+    } finally { IPC_FLY.delete(path); }
+  })();
+  IPC_FLY.set(path, p); return p;
+}
+function ipGetDrop(path) { IPC_MEM.delete(path); try { caches.default.delete(new Request('https://tram-cache.vnut/g' + path)); } catch (e) {} }
+async function ipFly(key, fn) { if (IPC_FLY.has(key)) return IPC_FLY.get(key); const p = (async () => { try { return await fn(); } finally { IPC_FLY.delete(key); } })(); IPC_FLY.set(key, p); return p; }
+// khoá làm mới chung (chống nhiều yêu cầu cùng hết hạn cùng lúc → mỗi cái gửi 1 lệnh)
+async function ipLock(name, ms) {
+  const k = new Request('https://tram-cache.vnut/lock/' + name);
+  try { const h = await caches.default.match(k); if (h && Date.now() - Number(h.headers.get('x-at') || 0) < ms) return false; await caches.default.put(k, new Response('1', { headers: { 'Cache-Control': 'max-age=60', 'x-at': String(Date.now()) } })); } catch (e) {}
+  return true;
+}
 // 10/12 (z29): KHO KHỦNG LONG qua IslePilot (thay Synstack). Người chơi chỉ đọc / cất / lấy kho CỦA CHÍNH MÌNH (Steam ID trong vé Trạm).
 // GET /players/{sid}/garage → { garage: [{ id, name, species, gender, growth(0–1), health, hunger, thirst, stamina, isPrimeElder, mutations, mutationSlots, parkedAt }] }
 // 11/12 (z43): TIẾN ĐỘ PRIME của con đang chơi — GET /players/{sid} ("prime quests"). Tự dò cấu trúc, trả 10 điều kiện theo khoá của app.
@@ -4617,8 +4649,10 @@ async function ipCombat(env, pl, b) {
   const wait = throttle('ipcb:' + m + ':' + sid, m === 'kf' ? 8e3 : 5e3); if (wait) return [{ ok: false, code: 'too_soon', retry_in: wait }, 429];
   if (m === 'kf') {
     const ck = new Request('https://tram-cache.vnut/ip/kf'), c = caches.default;
-    try { const hit = await c.match(ck); if (hit) { const j = await hit.json(); if (Date.now() - j.at < 8000) return [j.v, 200]; } } catch (e) {}
-    const r = await ipApi(env, 'GET', '/killfeed');
+    let kold = null; try { const hit = await c.match(ck); if (hit) { const j = await hit.json(); if (Date.now() - j.at < 8000) return [j.v, 200]; if (Date.now() - j.at < 60000) kold = j.v; } } catch (e) {}
+    if (kold && ((await ipIsHot()) || !(await ipLock('kf', 3000)))) return [kold, 200]; // z46
+    const r = await ipFly('kf', () => ipApi(env, 'GET', '/killfeed'));
+    if ((r.status !== 200 || !r.data) && kold) return [kold, 200];
     if (r.status !== 200 || !r.data) return [{ ok: false, message: 'Máy chủ ' + r.status }, 502];
     const a = Array.isArray(r.data) ? r.data : (r.data.kills || r.data.killfeed || r.data.items || r.data.data || r.data.rows || []);
     const rows = (Array.isArray(a) ? a : []).slice(0, 30).map((k) => {
@@ -4638,7 +4672,7 @@ async function ipCombat(env, pl, b) {
     try { await c.put(ck, new Response(JSON.stringify({ at: Date.now(), v }), { headers: { 'Cache-Control': 'max-age=60', 'content-type': 'application/json' } })); } catch (e) {}
     return [v, 200];
   }
-  const r = await ipApi(env, 'GET', '/combat-log?steamId=' + sid);
+  const r = await ipGetC(env, '/combat-log?steamId=' + sid, 30e3, 300e3); // z46: nhớ 30 giây
   if (r.status !== 200 || !r.data) return [{ ok: false, message: 'Máy chủ ' + r.status }, 502];
   const hs = Array.isArray(r.data.hits) ? r.data.hits : (Array.isArray(r.data) ? r.data : []);
   const day = Date.now() - 86400e3;
@@ -4654,7 +4688,7 @@ async function ipCombat(env, pl, b) {
 async function ipPrime(env, pl) {
   const sid = String(pl.s);
   const wait = throttle('ippr:' + sid, 20e3); if (wait) return [{ ok: false, code: 'too_soon', retry_in: wait }, 429];
-  const r = await ipApi(env, 'GET', '/players/' + sid);
+  const r = await ipGetC(env, '/players/' + sid, 600e3, 3600e3); // z46: tiến độ Prime đổi chậm → nhớ 10 phút
   if (r.status !== 200 || !r.data) return [{ ok: false, message: 'Máy chủ ' + r.status }, 502];
   let found = null, path = '';
   const walk = (o, pth, dep) => { if (found || !o || typeof o !== 'object' || dep > 5) return; for (const k of Object.keys(o)) { if (/prime|quest/i.test(k) && o[k] && typeof o[k] === 'object') { found = o[k]; path = pth + '.' + k; return; } walk(o[k], pth + '.' + k, dep + 1); } };
@@ -4688,12 +4722,21 @@ async function garPut(sid, res) {
   const v = { at: Date.now(), res }; GAR_MEM.set(sid, v); if (GAR_MEM.size > 500) GAR_MEM.delete(GAR_MEM.keys().next().value);
   try { await caches.default.put(garKey(sid), new Response(JSON.stringify(res), { headers: { 'Cache-Control': 'max-age=86400', 'x-at': String(v.at) } })); } catch (e) {}
 }
-async function garDrop(sid) { GAR_MEM.delete(sid); try { await caches.default.delete(garKey(sid)); } catch (e) {} }
+async function garDrop(sid) { // z46: vừa cất / lấy / nhận quà → 2 phút tới đọc kho mới liên tục (app đang chờ thấy thay đổi)
+  GAR_MEM.delete(sid); GAR_FAST.set(sid, Date.now() + 120e3);
+  try { await caches.default.delete(garKey(sid)); await caches.default.put(new Request('https://tram-cache.vnut/garfast/' + sid), new Response('1', { headers: { 'Cache-Control': 'max-age=120', 'x-at': String(Date.now() + 120e3) } })); } catch (e) {}
+}
+const GAR_FAST = new Map();
+async function garTtl(sid) {
+  let u = GAR_FAST.get(sid) || 0;
+  if (!u) { try { const h = await caches.default.match(new Request('https://tram-cache.vnut/garfast/' + sid)); u = h ? Number(h.headers.get('x-at') || 0) : 0; GAR_FAST.set(sid, u || 1); } catch (e) {} }
+  return Date.now() < u ? 2e3 : 45e3;
+}
 async function ipGar(env, pl) {
   const sid = String(pl.s), old = await garGet(sid);
-  if (old && Date.now() - old.at < 8e3) return [old.res, 200];
+  if (old && Date.now() - old.at < (await garTtl(sid))) return [old.res, 200]; // z46: thường 45 giây, ngay sau cất / lấy 2 giây
   if (old && Date.now() - old.at < 60e3 && (await ipIsHot())) return [Object.assign({}, old.res, { stale: true }), 200]; // z42: chỉ dùng bản cũ ≤ 1 phút khi máy chủ đang bận
-  const r = await ipApi(env, 'GET', '/players/' + sid + '/garage');
+  const r = await ipFly('gar:' + sid, () => ipApi(env, 'GET', '/players/' + sid + '/garage'));
   if (r.status === 0 && r.data && r.data.error === 'no_key') return [{ ok: false, garage: false, message: 'Kho chưa sẵn sàng — thử lại sau.' }, 503];
   if ((r.status !== 200 || !r.data) && old) return [Object.assign({}, old.res, { stale: true }), 200];
   if (r.status === 429) return [{ ok: false, busy: true, message: 'Máy chủ đang bận — kho tự tải lại sau vài giây.' }, 503];
@@ -4850,11 +4893,13 @@ async function ipDiag(env, pl) {
 }
 
 // danh sách người chơi online của IslePilot (có vị trí + hướng mặt yaw) — 1 lệnh chung / 2 giây cho cả server (cache Cloudflare)
-async function ipPlayers(env) {
+async function ipPlayers(env) { return ipFly('players', () => ipPlayers0(env)); }
+async function ipPlayers0(env) {
   const ck = new Request('https://tram-cache.vnut/ip/players'), c = caches.default;
   let old = null; // 11/12 (z60): 3 giây / lần (trước 2 giây); IslePilot đang báo quá tải → dùng tạm bản cũ (tối đa 30 giây)
-  try { const hit = await c.match(ck); if (hit) { const at = Number(hit.headers.get('x-at') || 0), j = await hit.json(); if (Date.now() - at < 3000) return j; if (Date.now() - at < 30000) old = j; } } catch (e) {}
+  try { const hit = await c.match(ck); if (hit) { const at = Number(hit.headers.get('x-at') || 0), j = await hit.json(); if (Date.now() - at < 4000) return j; if (Date.now() - at < 30000) old = j; } } catch (e) {}
   if (old && (await ipIsHot())) return old;
+  if (old && !(await ipLock('players', 2500))) return old; // z46: yêu cầu khác đang làm mới
   const r = await ipApi(env, 'GET', '/players');
   if (r.status !== 200 || !r.data) return old;
   const d = r.data, arr = Array.isArray(d) ? d : (d.players || d.data || d.online || []);
@@ -4866,11 +4911,13 @@ function ipFind(arr, sid) { return (arr || []).find((p) => p && String(p.steamId
 // ---------- 10/12: POP-UP SÁT THƯƠNG từ combat-log của IslePilot ----------
 // Trạm hỏi IslePilot 1 lần / 1,5 giây cho cả server (lấy các cú mới hơn cú cuối đã có), lưu 300 cú gần nhất trong cache Cloudflare;
 // mỗi app chỉ nhận cú đánh có CHÍNH người chơi đó (đánh hoặc bị đánh).
-async function ipHitsShared(env) {
+async function ipHitsShared(env) { return ipFly('hits', () => ipHitsShared0(env)); }
+async function ipHitsShared0(env) {
   const ck = new Request('https://tram-cache.vnut/ip/hits'), c = caches.default;
   let st = null; try { const hit = await c.match(ck); if (hit) st = await hit.json(); } catch (e) {}
-  if (st && Date.now() - st.at < 3000) return st.rows; // 11/12 (z60): 3 giây (trước 1 giây — ăn gần nửa hạn mức IslePilot 120 lần/phút); số tức thì đã có trạm VPS
+  if (st && Date.now() - st.at < 5000) return st.rows; // z46: 5 giây (số tức thì đi qua trạm VPS) — 11/12 (z60): 3 giây (trước 1 giây — ăn gần nửa hạn mức IslePilot 120 lần/phút); số tức thì đã có trạm VPS
   if (st && (await ipIsHot())) return st.rows;
+  if (st && Date.now() - st.at < 20000 && !(await ipLock('hits', 2500))) return st.rows; // z46
   const rows = (st && st.rows) || [], last = rows.length ? rows[rows.length - 1].id : '';
   const r = await ipApi(env, 'GET', '/combat-log' + (last ? '?after=' + encodeURIComponent(last) : ''));
   if (r.status === 200 && r.data && Array.isArray(r.data.hits)) {
