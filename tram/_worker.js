@@ -2408,7 +2408,7 @@ async function ultraDueInit(env) {
   }
   await env.KV.put('ultra_due_init', String(Date.now()));
 }
-async function ultraAuto(env) { if (String(env.ULTRA_ON || '') === '0') return false; try { if (!env.KV) return String(env.ULTRA_ON || '') === '1'; if (Date.now() - (Number(await env.KV.get('ultra_down_at')) || 0) < ULTRA_DOWN_HOLD) return false; return String(env.ULTRA_ON || '') === '1' || (await env.KV.get('ultra_ok')) === '1'; } catch (e) { return false; } }
+async function ultraAuto(env) { if (String(env.ULTRA_ON || '') === '0') return false; if (env.ISLEPILOT_API_KEY) { try { return !env.KV || Date.now() - (Number(await env.KV.get('ultra_down_at')) || 0) >= ULTRA_DOWN_HOLD; } catch (e) { return true; } } /* 11/12: cộng qua IslePilot */ try { if (!env.KV) return String(env.ULTRA_ON || '') === '1'; if (Date.now() - (Number(await env.KV.get('ultra_down_at')) || 0) < ULTRA_DOWN_HOLD) return false; return String(env.ULTRA_ON || '') === '1' || (await env.KV.get('ultra_ok')) === '1'; } catch (e) { return false; } }
 // 6/12: API Synstack lỗi / bảo trì → tạm chuyển sang app của chủ cộng thay (ít nhất 10 phút), Trạm thử lại API mỗi 10 phút; API ổn lại → tự quay về Trạm cộng
 const ULTRA_DOWN_HOLD = 10 * 60e3;
 async function ultraDown(env, why) {
@@ -2418,7 +2418,7 @@ async function ultraDown(env, why) {
   if (!was) await payLog(env, { k: 'ultra_api_down', why: String(why || '').slice(0, 80) });
 }
 async function ultraProbe(env) {
-  if (!env.KV || !env.SQM_KEY) return;
+  if (!env.KV || !env.SQM_KEY || env.ISLEPILOT_API_KEY) return; // 11/12: cộng qua IslePilot, không thử Synstack nữa
   const at = Number(await env.KV.get('ultra_probe_at')) || 0; if (Date.now() - at < 3600e3) return; // (sau khi API lỗi: ultraDown lùi mốc → thử lại sau ~10 phút)
   await env.KV.put('ultra_probe_at', String(Date.now()));
   let r = null; try { r = await api(env, 'POST', '/actions/economy.points_give', { steam_id: OWNER_SID_PROBE, amount: 0, reason: 'VNUT Trạm · kiểm quyền cộng điểm (0 điểm)' }); } catch (e) { return; }
@@ -2437,6 +2437,18 @@ async function ultraGive(env, o, code) {
   if (o.oc || o.hold) return false; // đơn đã giao cho app của chủ (hoặc đang giữ cho chủ xem) → Trạm không cộng nữa, tránh cộng 2 đường
   o.lt = Date.now(); o.api = (o.api || 0) + 1;
   try { if (env.KV) await env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 30 * 86400 }); } catch (e) {} // ghi 'Trạm đang cộng' trước để app chủ chờ
+  if (env.ISLEPILOT_API_KEY) { // 11/12: Synstack đã bỏ → cộng ULTRA thẳng vào ví IslePilot (tiền chính "Ultra" của server), khoá chống trùng theo mã đơn
+    let q = null; try { q = await ipApi(env, 'POST', '/players/' + o.sid + '/currency', { amount: Number(o.pts), reason: 'Overlay Vietnam Ultra · nạp ' + o.pts + ' ULTRA · đơn ' + code }, 'vnut-ultra-' + code); }
+    catch (e) { o.err = 'Chưa cộng được ULTRA (' + String(e && e.message || e).slice(0, 60) + ')'; o.amb = 1; return false; }
+    if (!q || q.status === 0 || q.status >= 300) {
+      const st = q ? q.status : 0;
+      o.err = 'Chưa cộng được ULTRA (IslePilot ' + st + (q && q.data && (q.data.error || q.data.message) ? ': ' + String(q.data.error || q.data.message).slice(0, 80) : '') + ')';
+      if (st === 0 || st >= 500) o.amb = 1;
+      if (st === 401 || st === 403 || st === 429 || st >= 500) await ultraDown(env, 'IslePilot ' + st);
+      return false;
+    }
+    o.given = Date.now(); o.gv = 3; o.by = 'islepilot'; delete o.err; delete o.amb; return true;
+  }
   let r = null; try { r = await api(env, 'POST', '/actions/economy.points_give', { steam_id: o.sid, amount: o.pts, reason: 'VNUT · nạp ' + o.pts + ' ULTRA · đơn ' + code }, 'vnut-ultra-' + code); }
   catch (e) { o.err = 'Chưa cộng được ULTRA (' + String(e && e.message || e).slice(0, 60) + ')'; o.amb = 1; await ultraDown(env, 'mạng: ' + o.err); return false; } // mất kết nối giữa chừng: không chắc Synstack đã cộng chưa
   if (!r || r.status >= 300) {
@@ -2453,7 +2465,7 @@ async function ultraGive(env, o, code) {
 // 6/12: quét đơn nạp ULTRA đã trả tiền mà chưa cộng được điểm (vd lỗi Synstack lúc tiền về) → cộng bù, mỗi đơn 1 lần
 let ultraSweptAt = 0;
 async function ultraSweep(env) {
-  if (!env.KV || !env.SQM_KEY || Date.now() - ultraSweptAt < 60e3) return;
+  if (!env.KV || !(env.ISLEPILOT_API_KEY || env.SQM_KEY) || Date.now() - ultraSweptAt < 60e3) return;
   if (!(await ultraAuto(env))) return;
   ultraSweptAt = Date.now();
   const okAt = Number(await env.KV.get('ultra_ok_at')) || 0;
@@ -2521,7 +2533,7 @@ async function memSweep(env) {
 async function memInfo(env, b) {
   const M = memCfg(env), sid = String(b.sid || ''), now = Math.floor(Date.now() / 1000); await memRoles(env, M);
   const mine = /^7656119\d{10}$/.test(sid) ? (await memListGet(env)).filter((m) => m.sid === sid && m.e > now).map((m) => ({ k: m.k, e: m.e })) : [];
-  return [{ ok: true, ready: M.ready, pkgs: M.pkgs.map((p) => ({ k: p.k, name: p.name, vnd: p.vnd, days: p.days, perks: p.perks || [], on: !!p.role })), ultra: M.C.ready && env.SQM_KEY && (await ultraOn(env)) ? ULTRA_DEF : [], ultraMode: (await ultraAuto(env)) ? 'auto' : 'owner', mine }, 200];
+  return [{ ok: true, ready: M.ready, pkgs: M.pkgs.map((p) => ({ k: p.k, name: p.name, vnd: p.vnd, days: p.days, perks: p.perks || [], on: !!p.role })), ultra: M.C.ready && (env.ISLEPILOT_API_KEY || env.SQM_KEY) && (await ultraOn(env)) ? ULTRA_DEF : [], ultraMode: (await ultraAuto(env)) ? 'auto' : 'owner', mine }, 200];
 }
 // 11/12: bảo trì mọi gói trừ Gói Mở Rộng Gara (g2 / g7 / g17)
 const PKG_MAINT = true;
@@ -2538,11 +2550,11 @@ async function memNew(env, b) {
   const sid = String(b.sid || '');
   let uid = String(b.discord || '');
   if (!/^7656119\d{10}$/.test(sid)) return [{ ok: false, message: 'Steam ID không hợp lệ.' }, 400];
-  if (PKG_MAINT && !/^g(2|7|17)$/.test(String(b.pkg || ''))) return [{ ok: false, code: 'off', message: 'Gói này đang bảo trì — hiện chỉ mở Gói Mở Rộng Gara.' }, 503];
+  if (PKG_MAINT && !/^g(2|7|17)$/.test(String(b.pkg || '')) && !ULTRA_DEF.some((p) => p.k === String(b.pkg || ''))) return [{ ok: false, code: 'off', message: 'Gói này đang bảo trì — hiện chỉ mở Gói Mở Rộng Gara và Nạp ULTRA.' }, 503]; // 11/12: mở lại Nạp ULTRA (cộng qua IslePilot)
   if (!/^\d{15,21}$/.test(uid) && env.ISLEPILOT_API_KEY) uid = (await ipDiscordOf(env, sid)) || uid; // 11/12: web sập → lấy Discord đã liên kết trên IslePilot
   const up = ULTRA_DEF.find((p) => p.k === String(b.pkg || ''));
   if (up) { // nạp ULTRA: không cần Discord
-    if (!M.C.ready || !env.SQM_KEY || !(await ultraOn(env))) return [{ ok: false, code: 'off', message: 'Nạp ULTRA đang tạm đóng.' }, 503]; // 6/12: Synstack từ chối API cộng điểm (403) → đóng nạp cho tới khi bật ULTRA_ON=1
+    if (!M.C.ready || !(env.ISLEPILOT_API_KEY || env.SQM_KEY) || !(await ultraOn(env))) return [{ ok: false, code: 'off', message: 'Nạp ULTRA đang tạm đóng.' }, 503]; // 6/12: Synstack từ chối API cộng điểm (403) → đóng nạp cho tới khi bật ULTRA_ON=1
     const S0 = await getSec(env); if (S0.ban.includes(sid)) return [{ ok: false, code: 'banned', message: 'Steam ID này đã bị chủ server khoá.' }, 403];
     const rn = new Uint32Array(1); crypto.getRandomValues(rn);
     const code = 'VNUT' + String(10000000 + (rn[0] % 90000000)), name = nmStr(b.name).replace(/[\x00-\x1f<>]/g, '').slice(0, 32);
