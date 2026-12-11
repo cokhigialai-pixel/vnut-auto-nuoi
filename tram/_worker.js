@@ -531,6 +531,11 @@ async function admin(env, b) {
     islMem.at = Date.now(); islMem.v = v;
     return [{ ok: true, f }, 200];
   }
+  if (cmd === 'giftlog') { let L = null; try { L = await env.KV.get('giftlog', 'json'); } catch (x) {} return [{ ok: true, log: L || [] }, 200]; }
+  if (cmd === 'giftreset') { // z42: trả lại lượt nhận quà hôm nay cho mọi người (vd lỗi máy chủ làm mất lượt)
+    const pre = 'gift:' + gDay() + ':'; let n = 0, cur; do { const l = await env.KV.list({ prefix: pre, cursor: cur }); for (const k of l.keys) { await env.KV.delete(k.name); n++; } cur = l.list_complete ? null : l.cursor; } while (cur);
+    return [{ ok: true, n, message: 'Đã trả lại lượt nhận quà hôm nay cho ' + n + ' người.' }, 200];
+  }
   if (cmd === 'iprerr') { // z39: lỗi lấy kho gần nhất của 1 người chơi (chẩn đoán)
     const sid = String(a.sid || ''); if (!/^7656119\d{10}$/.test(sid)) return [{ ok: false, message: 'Sai Steam ID.' }, 400];
     let e = null, p = null; try { e = await env.KV.get('iprerr:' + sid, 'json'); p = await env.KV.get('gpend:' + sid, 'json'); } catch (x) {}
@@ -4678,7 +4683,7 @@ async function garDrop(sid) { GAR_MEM.delete(sid); try { await caches.default.de
 async function ipGar(env, pl) {
   const sid = String(pl.s), old = await garGet(sid);
   if (old && Date.now() - old.at < 8e3) return [old.res, 200];
-  if (old && (await ipIsHot())) return [Object.assign({}, old.res, { stale: true }), 200];
+  if (old && Date.now() - old.at < 60e3 && (await ipIsHot())) return [Object.assign({}, old.res, { stale: true }), 200]; // z42: chỉ dùng bản cũ ≤ 1 phút khi máy chủ đang bận
   const r = await ipApi(env, 'GET', '/players/' + sid + '/garage');
   if (r.status === 0 && r.data && r.data.error === 'no_key') return [{ ok: false, garage: false, message: 'Kho chưa sẵn sàng — thử lại sau.' }, 503];
   if ((r.status !== 200 || !r.data) && old) return [Object.assign({}, old.res, { stale: true }), 200];
@@ -4932,12 +4937,14 @@ async function giftApi(env, pl, b) {
   let paid = false;
   if (it.price > 0) {
     const c = await ipApi(env, 'POST', '/players/' + sid + '/currency', { amount: it.price, reason: 'Overlay Vietnam Ultra · quà khủng long miễn phí ' + day }, oid + ':c');
-    if (c.status >= 300 || c.status === 0) { await undo(); return [{ ok: false, message: 'Chưa nhận được — ' + ipErr(c) }, 502]; }
+    if (c.status >= 300 || c.status === 0 || (c.data && (c.data.ok === false || c.data.error))) { await undo(); await giftLog(env, sid, it, 'currency', c); return [{ ok: false, message: 'Chưa nhận được — ' + ipErr(c) }, 502]; }
     paid = true;
   }
   const r = await ipApi(env, 'POST', '/shop/dinos/' + encodeURIComponent(it.ipid) + '/buy', { steamId: sid }, oid + ':b');
   await garDrop(sid);
-  if (r.status >= 300 || r.status === 0) {
+  await giftLog(env, sid, it, 'buy', r);
+  // z42: IslePilot trả 200 nhưng { ok:false } khi mua không được (lệnh hành động) → trước đây vẫn báo "đã vào Kho"
+  if (r.status >= 300 || r.status === 0 || (r.data && (r.data.ok === false || r.data.error))) {
     if (paid) { try { await ipApi(env, 'POST', '/players/' + sid + '/currency', { amount: -it.price, reason: 'Overlay Vietnam Ultra · thu lại quà chưa giao ' + day }, oid + ':r'); } catch (e) {} }
     await undo(); return [{ ok: false, message: 'Chưa nhận được — ' + ipErr(r) }, 502];
   }
@@ -4945,6 +4952,9 @@ async function giftApi(env, pl, b) {
   await env.KV.put(pk, JSON.stringify(P), { expirationTtl: 60 * 86400 });
   try { await shopLog(env, { s: sid, i: it.id, n: '🎁 ' + it.name, f: 0, r: 'gift' }); } catch (e) {}
   return [Object.assign({ ok: true, name: it.name, message: 'Đã nhận ' + it.name + ' — khủng long đã vào Kho. Lấy ra là app tự cộng 4 đột biến bạn chọn.' }, base, { left: Math.max(0, L - n), pend: P.map((x) => ({ sp: x.sp, m: x.m })) }), 200];
+}
+async function giftLog(env, sid, it, step, r) { // z42: nhật ký nhận quà (chẩn đoán) — admin 'giftlog'
+  try { const L = (await env.KV.get('giftlog', 'json')) || []; L.push({ at: Date.now(), s: sid, sp: it.sp, id: it.ipid, step, st: r.status, d: JSON.stringify(r.data || null).slice(0, 300) }); await env.KV.put('giftlog', JSON.stringify(L.slice(-60)), { expirationTtl: 14 * 86400 }); } catch (e) {}
 }
 async function spList(env) {
   if (spMem && Date.now() - spMem.at < 6 * 3600e3) return [{ ok: true, species: spMem.L, cached: true }, 200];
