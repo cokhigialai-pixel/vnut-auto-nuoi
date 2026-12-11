@@ -230,6 +230,7 @@ async function ipAct(env, sid, action, body) {
   if (action === 'dino.growth_freeze') return done(await cmd({ action: 'setgrowth', frozen: body.freeze !== false }));
   if (action === 'dino.food_pack') return done(await cmd({ action: 'carcass', species: 'Triceratops', growth: 1, aheadM: 4 }));
   if (action === 'dino.fracture') return 'fail:Server mới (IslePilot) chưa có lệnh chữa gãy xương.';
+  if (action === 'ip.teleport') return done(await ipApi(env, 'POST', '/players/' + sid + '/teleport', { locationId: String(body.locationId || '') })); // 11/12 (z60)
   if (action === 'dino.mutations') { // chỉ điền ô TRỐNG của 4 ô chính, không bao giờ gỡ / đè đột biến đang có
     const r0 = await ipApi(env, 'GET', '/players/' + sid), P0 = r0.data && (r0.data.data || r0.data.player || r0.data);
     const ms = P0 && ((P0.dino && P0.dino.mutationSlots) || P0.mutationSlots), cur = ms && Array.isArray(ms.active) ? ms.active.slice(0, 4).map((x) => String(x || '')) : null;
@@ -247,7 +248,7 @@ async function ipAct(env, sid, action, body) {
   if (!S) return 'fail:Chưa thấy khủng long của bạn trên máy chủ — vào game với khủng long đang sống rồi thử lại.';
   if (action === 'dino.heal') { if (!S.health.max) return 'fail:Chưa đọc được máu tối đa — vào game rồi thử lại.'; return done(await cmd({ action: 'setstats', health: S.health.max })); }
   if (action === 'dino.fill_diet') {
-    const mx = (o) => o.max || (o.v != null && o.v <= 1.0001 ? 1 : S.hunger.max); // thang dinh dưỡng: theo IslePilot; không có thì theo mức đói tối đa (như Cửa hàng)
+    const mx = (o) => o.max || S.hunger.max || (o.v != null && o.v <= 1.0001 ? 1 : null); // 11/12 (z60): thang dinh dưỡng = mức đói tối đa (IslePilot trả số tuyệt đối, vd 5,2/18). Trước: ô đang 0 bị hiểu là thang 0–1 → gửi 1 → β γ không lên
     const a = mx(S.carb), b = mx(S.protein), c = mx(S.lipid);
     if (!a || !b || !c) return 'fail:Chưa đọc được dinh dưỡng của con đang chơi — vào game rồi thử lại.';
     return done(await cmd({ action: 'setnutrition', carb: a, protein: b, lipid: c }));
@@ -276,7 +277,7 @@ async function ipStat(env, pl) {
   const sid = String(pl.s), P = await ipPlayerNow(env, sid);
   if (!P) return [{ ok: true, online: false }, 200];
   const S = ipStatsOf(P), pct = {}, max = {};
-  for (const k of ['carb', 'protein', 'lipid']) if (S[k].v != null && !S[k].max && S[k].v > 1.0001 && S.hunger.max) S[k].max = S.hunger.max; // dinh dưỡng không kèm mức tối đa → thang theo mức đói tối đa (như lệnh làm đầy)
+  for (const k of ['carb', 'protein', 'lipid']) if (S[k].v != null && !S[k].max && S.hunger.max) S[k].max = S.hunger.max; // dinh dưỡng không kèm mức tối đa → thang theo mức đói tối đa (như lệnh làm đầy) · z60: cả khi số ≤ 1
   for (const k of Object.keys(S)) { const p = ipPct(S[k]); if (p != null) pct[k] = Math.round(p * 10) / 10; if (S[k].max) max[k] = S[k].max; }
   const o = { ok: true, online: true, pct, max };
   if (String(pl.s) === KT_OWNER) { // chủ server: tên các trường IslePilot trả về (để dò cấu trúc)
@@ -306,7 +307,7 @@ async function ipCareCmd(env, sid, it) {
   }
   return { maint: 'Món này đang bảo trì.' };
 }
-const ipErr = (r) => (r && r.data && (r.data.error || r.data.message) ? String(r.data.error || r.data.message).slice(0, 140) : 'IslePilot ' + (r && r.status));
+const ipErr = (r) => (r && r.status === 429 ? 'IslePilot đang quá tải lệnh (429) — app sẽ tự thử lại sau ít giây' : r && r.data && (r.data.error || r.data.message) ? String(r.data.error || r.data.message).slice(0, 140) : 'IslePilot ' + (r && r.status)); // z60: 429 nói rõ
 async function shopBuyIP(env, sid, own, it, b) {
   const label = it.name, oid = sid + ':' + it.id + ':' + Date.now() + ':' + Math.random().toString(36).slice(2, 8);
   if (it.cat === 'skin') return [{ ok: false, code: 'maint', message: 'Cửa hàng skin đang tạm bảo trì.' }, 503];
@@ -961,6 +962,7 @@ async function info(env, pl) {
   return [out, 200];
 }
 async function grow(env, pl, b) {
+  if (env.ISLEPILOT_API_KEY) return [{ ok: false, code: 'maint', message: 'Sửa % trưởng thành đang bảo trì (server mới chưa có lệnh này).' }, 200]; // 11/12 (z60)
   const g = Math.round(Number(b.growth));
   if (!isFinite(g) || g < 5 || g > 100) return [{ ok: false, message: '% trưởng thành phải từ 5 đến 100.' }, 400];
   const sid = String(pl.s), own = (await getSec(env)).owners.includes(sid);
@@ -984,7 +986,39 @@ function zones(env) {
 }
 const TP_GAP = 300e3; // 5 phút giữa 2 lần dịch chuyển
 const TP_FEE = 30;  // phí mỗi lần dịch chuyển (Ultra)
+// 11/12 (z60): DỊCH CHUYỂN qua IslePilot — các điểm dịch chuyển chủ server tạo trên IslePilot (GET /teleport/locations, nhớ 5 phút)
+async function ipTpLocs(env) {
+  const ck = new Request('https://tram-cache.vnut/ip/tplocs'), c = caches.default;
+  let old = null;
+  try { const hit = await c.match(ck); if (hit) { const j = await hit.json(); if (Date.now() - j.at < 300e3) return j.v; old = j.v; } } catch (e) {}
+  const r = await ipApi(env, 'GET', '/teleport/locations');
+  if (r.status !== 200 || !r.data) return old;
+  const L0 = Array.isArray(r.data) ? r.data : (r.data.locations || r.data.items || r.data.data || []);
+  const v = (Array.isArray(L0) ? L0 : []).filter((o) => o && typeof o === 'object' && o.enabled !== false && o.disabled !== true).map((o) => {
+    const q = o.location || o.position || o.coords || o.coordinates || o, n = (k) => { const x = Number(q[k] != null ? q[k] : q[k.toUpperCase()]); return isFinite(x) ? x : null; };
+    return { id: String(o.id || o.locationId || o._id || ''), name: String(o.name || o.title || o.label || '').trim().slice(0, 60), x: n('x'), y: n('y'), z: n('z') };
+  }).filter((o) => o.id);
+  v.forEach((o, i) => { if (!o.name) o.name = 'Điểm ' + (i + 1); });
+  try { await c.put(ck, new Response(JSON.stringify({ at: Date.now(), v }), { headers: { 'Cache-Control': 'max-age=3600', 'content-type': 'application/json' } })); } catch (e) {}
+  return v;
+}
+async function ipZones(env) {
+  const L = await ipTpLocs(env);
+  if (!L) return [{ ok: false, message: 'Chưa đọc được các điểm dịch chuyển trên IslePilot — thử lại sau ít phút.' }, 502];
+  if (!L.length) return [{ ok: false, message: 'Server chưa có điểm dịch chuyển nào (chủ server tạo trên IslePilot).' }, 200];
+  return [{ ok: true, ip: true, fee: 0, gap_s: TP_GAP / 1000, zones: L.map((o) => ({ name: o.name, ready: true, x: o.y, y: o.x })) }, 200]; // bản đồ của app dùng thứ tự Copy Location [a, b] = [Y, X] (Synstack: x = b, y = a)
+}
+async function ipTeleport(env, pl, b) {
+  const L = await ipTpLocs(env), want = String(b.zone || '');
+  if (!L || !L.length) return [{ ok: false, message: 'Server chưa có điểm dịch chuyển nào trên IslePilot.' }, 200];
+  const z = L.find((o) => o.name === want) || L.find((o) => o.id === want) || L.find((o) => o.name.toLowerCase() === want.toLowerCase());
+  if (!z) return [{ ok: false, code: 'no_zone', message: 'Khu vực "' + want + '" không còn trên server mới — mở lại danh sách và chọn khu vực khác.' }, 200];
+  const [o, st] = await paid(env, String(pl.s), 'tp', 'dịch chuyển → ' + z.name, 'ip.teleport', { locationId: z.id }, TP_GAP, TP_FEE);
+  if (o.ok) o.zone = z.name;
+  return [o, st];
+}
 async function teleport(env, pl, b) {
+  if (env.ISLEPILOT_API_KEY) return ipTeleport(env, pl, b);
   const z = zones(env).find((x) => x.name === String(b.zone || ''));
   if (!z) return [{ ok: false, message: 'Khu vực này không được phép dịch chuyển.' }, 400];
   if (!z.pos) return [{ ok: false, code: 'no_pos', message: 'Khu vực ' + z.name + ' chưa có toạ độ (chủ server chưa cài).' }, 409];
@@ -996,6 +1030,7 @@ async function teleport(env, pl, b) {
 // Dịch chuyển tới toạ độ người chơi tự chọn (Copy Location trong game: a, b, z — cùng thứ tự với ZONE_POS),
 // cùng phí / giới hạn 5 phút với /v1/tp. Chủ server tắt được bằng biến môi trường TP_POINTS=off.
 async function teleportPoint(env, pl, b) {
+  if (env.ISLEPILOT_API_KEY) return [{ ok: false, code: 'maint', message: 'Dịch chuyển tới toạ độ tự chọn đang bảo trì (server mới chưa có lệnh này) — chọn 1 khu vực có sẵn.' }, 200]; // 11/12 (z60)
   if (String(env.TP_POINTS || '').toLowerCase() === 'off') return [{ ok: false, code: 'off', message: 'Server không cho dịch chuyển tới toạ độ tự chọn.' }, 403];
   const a = Number(b.a), bb = Number(b.b), z = Number(b.z);
   if (![a, bb, z].every(isFinite) || Math.abs(a) > 900000 || Math.abs(bb) > 900000 || z < -20000 || z > 200000) return [{ ok: false, message: 'Toạ độ không hợp lệ.' }, 400];
@@ -1072,6 +1107,7 @@ async function notify(env, pl, b) {
   return [{ ok: true }, 200];
 }
 async function sex(env, pl, b) {
+  if (env.ISLEPILOT_API_KEY) return [{ ok: false, code: 'maint', message: 'Đổi giới tính đang bảo trì (server mới chưa có lệnh này).' }, 200]; // 11/12 (z60)
   const x = String(b.sex || '').toLowerCase();
   if (x !== 'male' && x !== 'female') return [{ ok: false, message: 'Giới tính không hợp lệ.' }, 400];
   const [o, st] = await paid(env, String(pl.s), 'sex', 'đổi giới tính → ' + (x === 'male' ? 'đực' : 'cái'), 'dino.sex', { sex: x });
@@ -3578,7 +3614,7 @@ export default {
     if (!b || typeof b !== 'object' || Array.isArray(b)) return out({ ok: false, message: 'Sai dữ liệu.' }, 400, origin);
     // 3) Lệnh của chủ server (ký bằng khoá chủ)
     if (url.pathname === '/v1/admin') { try { const [r, st] = await admin(env, b); return out(r, st, origin); } catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); } }
-    if (!env.SQM_KEY && url.pathname !== '/v1/me' && !(env.ISLEPILOT_API_KEY && /^\/v1\/(shop|svc|care|feed|mutlive|notify)$/.test(url.pathname)) && !/^\/v1\/ip/.test(url.pathname)) return out({ ok: false, code: 'no_key', message: 'Trạm chưa được cài khoá API.' }, 503, origin); // 9/12: /v1/me đọc RCON, không cần Synstack
+    if (!env.SQM_KEY && url.pathname !== '/v1/me' && !(env.ISLEPILOT_API_KEY && /^\/v1\/(shop|svc|care|feed|mutlive|notify|info|zones|tp|tppt|grow|sex)$/.test(url.pathname)) && !/^\/v1\/ip/.test(url.pathname)) return out({ ok: false, code: 'no_key', message: 'Trạm chưa được cài khoá API.' }, 503, origin); // 9/12: /v1/me đọc RCON, không cần Synstack
     // 4) Mã kích hoạt: chữ ký khoá chủ + còn hạn + chưa bị thu hồi / cấm
     const pl = await verifyCode(b.code, env);
     if (!pl) return out({ ok: false, code: 'bad_code', message: 'Mã kích hoạt không hợp lệ hoặc đã hết hạn.' }, 403, origin);
@@ -3587,7 +3623,7 @@ export default {
     if (S.rev.includes(String(pl.s) + ':' + Number(pl.i))) return out({ ok: false, code: 'bad_code', message: 'Mã kích hoạt này đã bị thu hồi.' }, 403, origin);
     if (S.paused) return out({ ok: false, code: 'paused', message: 'Trạm đang tạm dừng (chủ server bảo trì).' }, 503, origin);
     try {
-      const [res, st] = url.pathname === '/v1/shop' ? await shopApi(env, pl, b) : url.pathname === '/v1/tl' ? await tlApi(env, pl, b) : url.pathname === '/v1/gbet' ? await gBet(env, pl, b) : url.pathname === '/v1/gmine' ? await gMine(env, pl, b) : url.pathname === '/v1/gcrash' ? await gCrash(env, pl, b) : url.pathname === '/v1/gstart' ? await gStart(env, pl, b) : url.pathname === '/v1/gscore' ? await gScore(env, pl, b) : url.pathname === '/v1/gtop' ? await gTop(env, pl, b, ctx) : url.pathname === '/v1/gmis' ? await gMis(env, pl, b) : url.pathname === '/v1/gwal' ? await gWal(env, pl, b) : url.pathname === '/v1/near' ? await nearCheck(env, pl, b) : url.pathname === '/v1/danger' ? await dangerNear(env, pl) : url.pathname === '/v1/winheal' ? await winHeal(env, pl, b) : url.pathname === '/v1/rfsnap' ? await rfSnap(env, pl) : url.pathname === '/v1/refund' ? await refund(env, pl) : url.pathname === '/v1/autofreeze' ? await autoFreeze(env, pl) : url.pathname === '/v1/pvp' ? await pvpNear(env, pl, b) : url.pathname === '/v1/entomb' ? await entomb(env, pl, b) : url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/svc' ? await svc(env, pl, b) : url.pathname === '/v1/notify' ? await notify(env, pl, b) : url.pathname === '/v1/tp' ? await teleport(env, pl, b) : url.pathname === '/v1/tppt' ? await teleportPoint(env, pl, b) : url.pathname === '/v1/pos' ? await position(env, pl) : url.pathname === '/v1/snap' ? await snap(env, pl, b) : url.pathname === '/v1/psnap' ? await psnap(env, pl) : url.pathname === '/v1/guard' ? await guard(env, pl) : url.pathname === '/v1/pfix' ? await pfix(env, pl) : url.pathname === '/v1/restore' ? await restore(env, pl) : url.pathname === '/v1/del' ? await delDino(env, pl, b) : url.pathname === '/v1/ipskin' ? await ipSkin(env, pl, b) : url.pathname === '/v1/ipsvc' ? await ipSvc(env, pl, b) : url.pathname === '/v1/ipprime' ? await ipPrime(env, pl) : url.pathname === '/v1/ipcombat' ? await ipCombat(env, pl, b) : url.pathname === '/v1/ipgar' ? await ipGar(env, pl) : url.pathname === '/v1/ippark' ? await ipPark(env, pl) : url.pathname === '/v1/iprestore' ? await ipRestore(env, pl, b) : url.pathname === '/v1/ipstat' ? await ipStat(env, pl): url.pathname === '/v1/ipdiag' ? await ipDiag(env, pl) : url.pathname === '/v1/iphits' ? await ipHitsApi(env, pl, b) : url.pathname === '/v1/iprelay' ? await ipRelay(env, pl) : url.pathname === '/v1/me' ? await meInfo(env, pl) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
+      const [res, st] = url.pathname === '/v1/shop' ? await shopApi(env, pl, b) : url.pathname === '/v1/tl' ? await tlApi(env, pl, b) : url.pathname === '/v1/gbet' ? await gBet(env, pl, b) : url.pathname === '/v1/gmine' ? await gMine(env, pl, b) : url.pathname === '/v1/gcrash' ? await gCrash(env, pl, b) : url.pathname === '/v1/gstart' ? await gStart(env, pl, b) : url.pathname === '/v1/gscore' ? await gScore(env, pl, b) : url.pathname === '/v1/gtop' ? await gTop(env, pl, b, ctx) : url.pathname === '/v1/gmis' ? await gMis(env, pl, b) : url.pathname === '/v1/gwal' ? await gWal(env, pl, b) : url.pathname === '/v1/near' ? await nearCheck(env, pl, b) : url.pathname === '/v1/danger' ? await dangerNear(env, pl) : url.pathname === '/v1/winheal' ? await winHeal(env, pl, b) : url.pathname === '/v1/rfsnap' ? await rfSnap(env, pl) : url.pathname === '/v1/refund' ? await refund(env, pl) : url.pathname === '/v1/autofreeze' ? await autoFreeze(env, pl) : url.pathname === '/v1/pvp' ? await pvpNear(env, pl, b) : url.pathname === '/v1/entomb' ? await entomb(env, pl, b) : url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/svc' ? await svc(env, pl, b) : url.pathname === '/v1/notify' ? await notify(env, pl, b) : url.pathname === '/v1/tp' ? await teleport(env, pl, b) : url.pathname === '/v1/tppt' ? await teleportPoint(env, pl, b) : url.pathname === '/v1/pos' ? await position(env, pl) : url.pathname === '/v1/snap' ? await snap(env, pl, b) : url.pathname === '/v1/psnap' ? await psnap(env, pl) : url.pathname === '/v1/guard' ? await guard(env, pl) : url.pathname === '/v1/pfix' ? await pfix(env, pl) : url.pathname === '/v1/restore' ? await restore(env, pl) : url.pathname === '/v1/del' ? await delDino(env, pl, b) : url.pathname === '/v1/ipskin' ? await ipSkin(env, pl, b) : url.pathname === '/v1/ipsvc' ? await ipSvc(env, pl, b) : url.pathname === '/v1/ipprime' ? await ipPrime(env, pl) : url.pathname === '/v1/ipcombat' ? await ipCombat(env, pl, b) : url.pathname === '/v1/ipgar' ? await ipGar(env, pl) : url.pathname === '/v1/ippark' ? await ipPark(env, pl) : url.pathname === '/v1/iprestore' ? await ipRestore(env, pl, b) : url.pathname === '/v1/ipstat' ? await ipStat(env, pl): url.pathname === '/v1/ipdiag' ? await ipDiag(env, pl) : url.pathname === '/v1/iphits' ? await ipHitsApi(env, pl, b) : url.pathname === '/v1/iprelay' ? await ipRelay(env, pl) : url.pathname === '/v1/me' ? await meInfo(env, pl) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' && env.ISLEPILOT_API_KEY ? await ipZones(env) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
       return out(res, st, origin);
     } catch (e) {
       return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin);
@@ -4492,9 +4528,28 @@ async function ipApi(env, method, path, body, idem) {
   const h = { Authorization: 'Bearer ' + env.ISLEPILOT_API_KEY, Accept: 'application/json' };
   if (body !== undefined) h['Content-Type'] = 'application/json';
   if (method !== 'GET') h['Idempotency-Key'] = idem ? String(idem).slice(0, 120) : crypto.randomUUID(); // IslePilot đòi khoá chống gửi trùng cho lệnh ghi
-  let r; try { r = await fetch(IP_BASE + path, { method, headers: h, body: body !== undefined ? JSON.stringify(body) : undefined }); } catch (e) { return { status: 0, data: { error: String(e && e.message || e).slice(0, 120) } }; }
-  let d = null; try { d = await r.json(); } catch (e) {}
-  return { status: r.status, data: d };
+  // 11/12 (z60): IslePilot giới hạn 120 lần gọi/phút/khoá → gặp 429: lệnh ghi (hồi máu, ăn uống...) chờ rồi gửi lại tối đa 3 lần
+  // (cùng khoá chống gửi trùng nên không bị làm 2 lần); đồng thời báo "đang quá tải" để các vòng hỏi đọc (danh sách người chơi,
+  // nhật ký sát thương) nghỉ vài giây, nhường lượt cho lệnh.
+  for (let i = 0; ; i++) {
+    let r; try { r = await fetch(IP_BASE + path, { method, headers: h, body: body !== undefined ? JSON.stringify(body) : undefined }); } catch (e) { return { status: 0, data: { error: String(e && e.message || e).slice(0, 120) } }; }
+    if (r.status === 429) {
+      const ra = Number(r.headers.get('retry-after')), wait = Math.min(2500, Math.max(700, isFinite(ra) && ra > 0 ? ra * 1000 : 900 * (i + 1)));
+      await ipHot(wait + 4000);
+      if (method !== 'GET' && i < 3) { try { await r.body?.cancel(); } catch (e) {} await new Promise((res) => setTimeout(res, wait)); continue; }
+    }
+    let d = null; try { d = await r.json(); } catch (e) {}
+    return { status: r.status, data: d };
+  }
+}
+let IP_HOT = 0;
+async function ipHot(ms) {
+  const u = Date.now() + ms; if (u <= IP_HOT) return; IP_HOT = u;
+  try { await caches.default.put(new Request('https://tram-cache.vnut/ip/hot'), new Response('1', { headers: { 'Cache-Control': 'max-age=60', 'x-until': String(u) } })); } catch (e) {}
+}
+async function ipIsHot() {
+  if (Date.now() < IP_HOT) return true;
+  try { const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')); const u = m ? Number(m.headers.get('x-until') || 0) : 0; if (u > IP_HOT) IP_HOT = u; return Date.now() < u; } catch (e) { return false; }
 }
 // 10/12 (z29): KHO KHỦNG LONG qua IslePilot (thay Synstack). Người chơi chỉ đọc / cất / lấy kho CỦA CHÍNH MÌNH (Steam ID trong vé Trạm).
 // GET /players/{sid}/garage → { garage: [{ id, name, species, gender, growth(0–1), health, hunger, thirst, stamina, isPrimeElder, mutations, mutationSlots, parkedAt }] }
@@ -4612,8 +4667,7 @@ async function ipSvc(env, pl, b) {
   if (k === 'prime') return say(await ipApi(env, 'POST', '/commands', { action: 'setprime', steamId: sid, eligible: true }), 'Đã cấp Prime.');
   if (k === 'freeze') { const fz = !!(b && b.frozen); return say(await ipApi(env, 'POST', '/commands', { action: 'setgrowth', steamId: sid, frozen: fz }), fz ? 'Đã dừng tăng trưởng.' : 'Đã cho tăng trưởng tiếp.'); }
   if (k === 'unstuck') { // gỡ kẹt = dịch chuyển tới điểm dịch chuyển IslePilot gần nhất
-    const [lr, pr] = await Promise.all([ipApi(env, 'GET', '/teleport/locations'), ipApi(env, 'GET', '/players/' + sid)]);
-    const L0 = lr.data && (Array.isArray(lr.data) ? lr.data : (lr.data.locations || lr.data.items || []));
+    const [L0, pr] = await Promise.all([ipTpLocs(env), ipApi(env, 'GET', '/players/' + sid)]); // z60: danh sách điểm nhớ 5 phút
     if (!Array.isArray(L0) || !L0.length) return [{ ok: false, message: 'Server chưa có điểm dịch chuyển nào trên IslePilot.' }, 200];
     const P = pr.data || {}, src = P.location || P.position || (P.dino && (P.dino.location || P.dino.position)) || P;
     const px = Number(src.x), py = Number(src.y);
@@ -4669,11 +4723,13 @@ async function ipDiag(env, pl) {
 // danh sách người chơi online của IslePilot (có vị trí + hướng mặt yaw) — 1 lệnh chung / 2 giây cho cả server (cache Cloudflare)
 async function ipPlayers(env) {
   const ck = new Request('https://tram-cache.vnut/ip/players'), c = caches.default;
-  try { const hit = await c.match(ck); if (hit) { const at = Number(hit.headers.get('x-at') || 0); if (Date.now() - at < 2000) return await hit.json(); } } catch (e) {}
+  let old = null; // 11/12 (z60): 3 giây / lần (trước 2 giây); IslePilot đang báo quá tải → dùng tạm bản cũ (tối đa 30 giây)
+  try { const hit = await c.match(ck); if (hit) { const at = Number(hit.headers.get('x-at') || 0), j = await hit.json(); if (Date.now() - at < 3000) return j; if (Date.now() - at < 30000) old = j; } } catch (e) {}
+  if (old && (await ipIsHot())) return old;
   const r = await ipApi(env, 'GET', '/players');
-  if (r.status !== 200 || !r.data) return null;
+  if (r.status !== 200 || !r.data) return old;
   const d = r.data, arr = Array.isArray(d) ? d : (d.players || d.data || d.online || []);
-  try { await c.put(ck, new Response(JSON.stringify(arr), { headers: { 'Cache-Control': 'max-age=5', 'x-at': String(Date.now()), 'content-type': 'application/json' } })); } catch (e) {}
+  try { await c.put(ck, new Response(JSON.stringify(arr), { headers: { 'Cache-Control': 'max-age=30', 'x-at': String(Date.now()), 'content-type': 'application/json' } })); } catch (e) {}
   return arr;
 }
 function ipFind(arr, sid) { return (arr || []).find((p) => p && String(p.steamId || p.steam_id || p.id) === String(sid)) || null; }
@@ -4684,7 +4740,8 @@ function ipFind(arr, sid) { return (arr || []).find((p) => p && String(p.steamId
 async function ipHitsShared(env) {
   const ck = new Request('https://tram-cache.vnut/ip/hits'), c = caches.default;
   let st = null; try { const hit = await c.match(ck); if (hit) st = await hit.json(); } catch (e) {}
-  if (st && Date.now() - st.at < 1000) return st.rows; // 1 giây (người chơi chọn: trễ 1,5–2,5 giây)
+  if (st && Date.now() - st.at < 3000) return st.rows; // 11/12 (z60): 3 giây (trước 1 giây — ăn gần nửa hạn mức IslePilot 120 lần/phút); số tức thì đã có trạm VPS
+  if (st && (await ipIsHot())) return st.rows;
   const rows = (st && st.rows) || [], last = rows.length ? rows[rows.length - 1].id : '';
   const r = await ipApi(env, 'GET', '/combat-log' + (last ? '?after=' + encodeURIComponent(last) : ''));
   if (r.status === 200 && r.data && Array.isArray(r.data.hits)) {
@@ -4704,7 +4761,7 @@ async function ipHitsApi(env, pl, b) {
   const big = (x) => { try { return BigInt(x); } catch (e) { return 0n; } };
   const mine = rows.filter((h) => (h.a === sid || h.v === sid) && (after ? big(h.id) > big(after) : Date.now() - h.t < 8000));
   const cur = rows.length ? rows[rows.length - 1].id : after;
-  return [{ ok: true, now: Date.now(), cursor: cur, hits: mine.map((h) => ({ id: h.id, t: h.t, s: h.s || null, d: h.d, o: h.a === sid, k: h.k })) }, 200];
+  return [{ ok: true, now: Date.now(), cursor: cur, hits: mine.map((h) => ({ id: h.id, t: h.t, s: h.s || null, d: h.d, o: h.a === sid, k: h.k, p: !!(h.a && h.v && h.a !== h.v) })) }, 200]; // z60: p = đánh nhau giữa 2 người chơi
 }
 
 // ---------- 10/12: VÉ VÀO trạm chuyển tiếp sát thương trên VPS (plugin UE4SS bắt cú đánh ngay trên server) ----------
@@ -4767,8 +4824,8 @@ function dinoStats(line, P) {
     if (maxH === null && hAbs !== null && hAbs > 1.0001 && isFinite(hFr) && hFr > 0.05 && hFr <= 1.0001) maxH = hAbs / hFr;
     const pn = (v) => {
       const x = num(v); if (x === null) return null;
+      if (maxH && maxH > 1) return Math.round(Math.min(100, x / maxH * 100) * 10) / 10; // tuyệt đối → % (z60: xét trước — 0,97/18 là 5%, không phải 97%)
       if (x <= 1.0001) return Math.round(x * 1000) / 10;      // 0–1
-      if (maxH && maxH > 1) return Math.round(Math.min(100, x / maxH * 100) * 10) / 10; // tuyệt đối → %
       return x <= 100 ? Math.round(x * 10) / 10 : null;        // đã là % ; không rõ thì bỏ (không hiện số sai)
     };
     if (nu && typeof nu === 'object') {
