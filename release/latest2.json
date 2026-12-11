@@ -1,8 +1,8 @@
 {
-  "notes": "VNUT Auto Nuôi 7.9.244 · Bản đồ mới theo server: khu bảo tồn, khu di cư, khu tuần tra, hồ, mốc địa danh, bùn; tự ghi đường đã đi; bản đồ tròn trong game cũng dùng nền mới. · Trò chơi: sửa lỗi không trừ được điểm, cược thẳng bằng ví ULTRA. · Chọn loài để spawn tự động: hiện đủ các loài đang có trên server. · Ở server khác hoặc màn hình chính: app không bật bảng đăng nhập nữa. · Cất kho xong không còn báo \"chưa rõ đã cất kho chưa\". · Status Report hiện mờ phía sau hình khủng long. · Sửa lỗi báo đã làm đầy dinh dưỡng α β γ nhưng không đầy.",
-  "sha256": "afd626834294b26ecf8a67a0bc7b38b3a8fa7b374a34495f0736297abbb7c6e4",
-  "sig": "5lVzS-N2Z8gf94QE3xBuc_whjYkV9BK8GlIurH8S8IOo8fBQ6mO_fiX3GGvfeHLyVTvrdvH3go0vHdFqfL_iDQ",
-  "size": 14919102,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.244.zip",
-  "version": "7.9.244"
+  "notes": "VNUT Auto Nuôi 7.9.245 · App chạy hoàn toàn trên server mới: mở nhanh hơn, hết báo \"Mất kết nối máy chủ\". · Sửa lỗi app tự ẩn khi đang chơi trong Viet Nam Ultra. · Đăng nhập Steam trực tiếp trong app. · Bảng chọn loài spawn tự động không còn hiện trùng tên.",
+  "sha256": "70617e30202aff23480caa3e669b7cfabe743a0b457ade67c98c1750537d9b72",
+  "sig": "NgfijLAlVohc3M2MKL0gqaVwSzS_s5H3RO0jlKOpLxgOOXJpN2Fst5FMVJTLsgUdEFmtwLv0FPGeBFo9nijNCQ",
+  "size": 14919526,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.245.zip",
+  "version": "7.9.245"
 }
