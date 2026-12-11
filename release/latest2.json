@@ -1,8 +1,8 @@
 {
-  "notes": "VNUT Auto Nuôi 7.9.245 · App chạy hoàn toàn trên server mới: mở nhanh hơn, hết báo \"Mất kết nối máy chủ\". · Sửa lỗi app tự ẩn khi đang chơi trong Viet Nam Ultra. · Đăng nhập Steam trực tiếp trong app. · Bảng chọn loài spawn tự động không còn hiện trùng tên.",
-  "sha256": "70617e30202aff23480caa3e669b7cfabe743a0b457ade67c98c1750537d9b72",
-  "sig": "NgfijLAlVohc3M2MKL0gqaVwSzS_s5H3RO0jlKOpLxgOOXJpN2Fst5FMVJTLsgUdEFmtwLv0FPGeBFo9nijNCQ",
-  "size": 14919526,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.245.zip",
-  "version": "7.9.245"
+  "notes": "VNUT Auto Nuôi 7.9.246 · Dùng thử Tự động nuôi miễn phí 5 ngày đầu cho người mới tải app. · Khủng long miễn phí mỗi ngày: nhận T-Rex hoặc Triceratops 88% vào thẳng Kho, tự chọn 4 đột biến. · T-Rex hồi sức săn mồi: mỗi cú cắn trên 500 sát thương vào Triceratops hồi 5% máu và 10% thể lực, có popup báo trên màn hình. · Đăng nhập Steam mở cửa sổ riêng, hết lỗi đăng nhập trong app. · Bỏ dòng đếm ngày còn lại của mã trên thanh trên cùng.",
+  "sha256": "f780f8a779cc8e4e11bb8f2040a6e35a84bdb5bb85408c95ad8934a1c5d9b006",
+  "sig": "qdJ4qPrj--n3WFtQwVdJhMjHQjWkVy1EFUfAL_m0d6tB4RUrJmJqhv6-BC9hU9GKHt-GbAqxBippGvC40R36Aw",
+  "size": 14929720,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.246.zip",
+  "version": "7.9.246"
 }
