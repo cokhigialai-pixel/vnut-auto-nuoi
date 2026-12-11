@@ -1843,10 +1843,42 @@ const SYN_RCON_OFF = true; // 8/12 đợt 1: tạm tắt hỏi máy chủ qua Sy
 // 11/12: ĐIỀU TRA TỤT FPS — mỗi lần Trạm hỏi RCON = 1 kết nối TCP mới, máy chủ Evrima KHÔNG đóng kết nối cũ (CLOSE_WAIT):
 // sau 4 giờ đã treo 11.600 kết nối trong tiến trình server, tăng ~1,3 cái/giây, FPS server tụt đều 30 → 22.
 // → 2 → 10 giây và khoá chung cả Cloudflare (chỉ 1 yêu cầu được hỏi máy chủ trong mỗi 10 giây, còn lại dùng bản vừa có).
-const RCON_LIVE = true, PD_TTL = 10000;
+const RCON_LIVE = true, PD_TTL = 10000; // hỏi thẳng RCON (dự phòng khi trạm chuyển tiếp trên VPS không trả lời)
+// 11/12 (v10): trạm chuyển tiếp trên VPS giữ ĐÚNG 1 kết nối RCON cố định, hỏi getplayerdata 2 giây/lần → Trạm lấy qua GET /pd
+// (không mở kết nối RCON nào). Khoá: sha256(mật khẩu RCON + "|vnut-pd") — relay tự tính từ Game.ini, không gửi mật khẩu.
+const RELAY_HOST = '103.110.32.184', RELAY_PORT = 7790, PD_TTL_RELAY = 2000;
+let relayDownAt = 0, pdRelayK = '';
+async function relayPd(env) {
+  if (!pdRelayK) pdRelayK = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(env.RCON_PASS) + '|vnut-pd')))].map((x) => x.toString(16).padStart(2, '0')).join('');
+  const sock = connect({ hostname: RELAY_HOST, port: RELAY_PORT });
+  const w = sock.writable.getWriter(), r = sock.readable.getReader();
+  try {
+    await w.write(new TextEncoder().encode('GET /pd HTTP/1.1\r\nHost: ' + RELAY_HOST + ':' + RELAY_PORT + '\r\nX-K: ' + pdRelayK + '\r\nConnection: close\r\n\r\n'));
+    const parts = []; let len = 0; const end = Date.now() + 3000; let pend = null;
+    while (Date.now() < end) {
+      if (!pend) pend = r.read().then((x) => { pend = null; return x; }, (e) => { pend = null; return { done: true, err: e }; });
+      const res = await Promise.race([pend, new Promise((z) => setTimeout(() => z({ timeout: true }), Math.max(1, end - Date.now())))]);
+      if (res.timeout || res.done) break;
+      parts.push(res.value); len += res.value.length;
+    }
+    const all = new Uint8Array(len); let o = 0; for (const p of parts) { all.set(p, o); o += p.length; }
+    let i = -1; for (let k = 0; k + 3 < all.length; k++) if (all[k] === 13 && all[k + 1] === 10 && all[k + 2] === 13 && all[k + 3] === 10) { i = k; break; }
+    if (i < 0) throw new Error('relay: không có phản hồi');
+    const head = new TextDecoder().decode(all.subarray(0, i)), body = all.subarray(i + 4);
+    if (!/^HTTP\/1\.\d 200/.test(head)) throw new Error('relay: ' + head.split('\r\n')[0].slice(0, 40));
+    const cl = Number((head.match(/content-length:\s*(\d+)/i) || [])[1]);
+    if (isFinite(cl) && body.length < cl) throw new Error('relay: thiếu dữ liệu');
+    return { txt: new TextDecoder().decode(body), age: Number((head.match(/x-age:\s*(\d+)/i) || [])[1]) || 0 };
+  } finally { try { await w.close(); } catch (e) {} try { sock.close(); } catch (e) {} }
+}
 let pdS = { at: 0, txt: '', p: null };
 let pdBusy = 0; // 11/12: đang có 1 lần hỏi getplayerdata trong isolate này (lúc bắt đầu)
 async function pdShared(env) {
+  if (pdS.txt && pdS.src === 'relay' && Date.now() - pdS.at < PD_TTL_RELAY) return pdS.txt;
+  if (Date.now() - relayDownAt > 30000) { // 11/12 (v10): lấy từ trạm chuyển tiếp trên VPS (1 kết nối RCON cố định)
+    try { const q = await relayPd(env); pdS.at = Date.now() - Math.min(q.age, 10000); pdS.txt = q.txt; pdS.src = 'relay'; pdS.rd = { src: 'relay', age: q.age }; return q.txt; }
+    catch (e) { relayDownAt = Date.now(); pdS.rd = { src: 'relay-err', err: String(e && e.message || e).slice(0, 80) }; }
+  }
   if (pdS.txt && Date.now() - pdS.at < PD_TTL) return pdS.txt;
   if (pdBusy && Date.now() - pdBusy < 6000) { // 11/12: chờ kết quả lần hỏi đang chạy thay vì mở thêm kết nối RCON (đọc lâu hơn mà không tăng tải)
     const a0 = pdS.at;
@@ -1867,7 +1899,7 @@ async function pdShared(env) {
     let want = 0;
     if (env.ISLEPILOT_API_KEY) ipPlayers(env).then((a) => { if (Array.isArray(a)) want = new Set(a.filter((p) => p && p.online !== false).map((p) => String(p.steamId || p.steam_id || p.id))).size; }).catch(() => {});
     let t; try { t = await rconQuery(env, 0x77, '', false, true, () => want); } finally { pdBusy = 0; }
-    pdS.at = Date.now(); pdS.txt = t; pdS.rd = rconLastRead;
+    pdS.at = Date.now(); pdS.txt = t; pdS.src = 'rcon'; pdS.rd = rconLastRead;
     try { await c.put(ck, new Response(t, { headers: { 'Cache-Control': 'max-age=60', 'x-at': String(pdS.at) } })); } catch (e) {}
     return t;
   })();
@@ -4364,7 +4396,11 @@ async function ipCombat(env, pl, b) {
       const kid = ipPick(k, ['killerSteamId', 'killer.steamId', 'attackerSteamId', 'killer_steam_id']);
       const kn = ipPick(k, ['killerName', 'killer.name', 'killer.displayName', 'attackerName']);
       const env_ = !kid && !kn;
-      return { at: Math.floor((Date.parse(ipPick(k, ['at', 'createdAt', 'time', 'timestamp', 'killedAt']) || '') || Date.now()) / 1000), cause: env_ ? 'env' : 'pvp', killer_known: !env_,
+      // 11/12: IslePilot ghi giờ ở "emittedAt" — trước đây không đọc được → lấy giờ hiện tại → lượt hạ gục cũ (vd tối qua) bị coi là MỚI, hiện lại popup.
+      // Không rõ giờ → 0 (app không bao giờ hiện popup cho lượt đó).
+      const tRaw = ipPick(k, ['emittedAt', 'at', 'createdAt', 'killedAt', 'time', 'timestamp']), tNum = Number(tRaw);
+      const tMs = typeof tRaw === 'number' || (tRaw && /^\d{9,13}$/.test(String(tRaw))) ? (tNum < 1e12 ? tNum * 1000 : tNum) : Date.parse(String(tRaw || ''));
+      return { id: k.id != null ? String(k.id).slice(0, 40) : '', at: isFinite(tMs) && tMs > 0 ? Math.floor(tMs / 1000) : 0, cause: env_ ? 'env' : 'pvp', killer_known: !env_,
         victim_name: String(ipPick(k, ['victimName', 'victim.name', 'victim.displayName']) || ''), victim_species: ipSp(ipPick(k, ['victimSpecies', 'victim.species', 'victimClass', 'victim.dino', 'victimDino'])), victim_growth: ipGr(ipPick(k, ['victimGrowth', 'victim.growth'])),
         killer_name: String(kn || ''), killer_species: ipSp(ipPick(k, ['killerSpecies', 'killer.species', 'killerClass', 'killer.dino', 'killerDino'])), killer_growth: ipGr(ipPick(k, ['killerGrowth', 'killer.growth'])),
         reason: String(ipPick(k, ['cause', 'reason', 'type', 'deathType']) || '') };
