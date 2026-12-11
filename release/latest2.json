@@ -1,8 +1,8 @@
 {
-  "notes": "VNUT Auto Nuôi 7.9.247 · Đăng nhập Steam bằng trình duyệt của máy: không cần vào server trước, hết lỗi đăng nhập trong app; đăng nhập xong app tự vào. · Khủng long miễn phí: chọn đột biến không còn tự mất; lấy con quà ra khỏi kho kèm đúng 4 đột biến đã chọn. · Kho khủng long không còn báo \"Kho đang tắt\" khi máy chủ đông.",
-  "sha256": "b501038b020ec76c7d189111778536bbc4e97dcc8f0d1bb58cd968cf3a758ce2",
-  "sig": "DZzW-5GyK1cgTx52r5E7vmaUrEWhO1jZOqD47k1X_l9l9VUYMGG79Fp3c1XaYtWklNqv9YlVbMXO7LZyXQzCBA",
-  "size": 14931443,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.247.zip",
-  "version": "7.9.247"
+  "notes": "VNUT Auto Nuôi 7.9.248 · Khủng long miễn phí: bấm NHẬN NGAY là vào Kho luôn, hiện sẵn 4 đột biến và Prime Elder như trong Shop dino. · Lấy con quà ra khỏi kho tự được cấp Prime. · Nút Xoá trong kho khủng long hoạt động lại. · Thông tin khủng long: hiện lại chữ Status Report, thanh trưởng thành, nhóm, số dư ULTRA; bảng Trong game đếm lại thời gian sống, hạ gục, động vật hoang dã, quãng đường; cân nặng và chảy máu không còn mất. · Dịch chuyển tạm tắt vì server đang cho lấy khủng long ra khỏi kho ngay tại chỗ. · Bản đồ phóng to nét hơn. · Thanh nút dưới đáy không còn đè lên thanh Taskbar của Windows. · Mục Ngoại hình có khung viền như các mục khác. · Nhiệm vụ: bỏ Điểm danh và Tỉ lệ rương, bảng Đấu trường tuần cao hết cột, chữ to hơn. · Ngoại hình: đổi tài khoản Steam xong tự quay về trang chỉnh skin, không còn kẹt ở trang Steam. · Quay lại app từ cửa sổ khác (trình duyệt, Discord) không còn bị tự ẩn.",
+  "sha256": "cbd401273afd69059593fb8817542a08826194931f98b5976229e720b448288c",
+  "sig": "RhujW1P8mMVAa3N_g49H-D9tRf5QHTutg6a3QstpysqHpQ085WiziFKf0BCxWUYOFxZVNR8sosE-1_1kplEqBA",
+  "size": 14933881,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.248.zip",
+  "version": "7.9.248"
 }
