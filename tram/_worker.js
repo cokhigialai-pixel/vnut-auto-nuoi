@@ -531,6 +531,11 @@ async function admin(env, b) {
     islMem.at = Date.now(); islMem.v = v;
     return [{ ok: true, f }, 200];
   }
+  if (cmd === 'iprerr') { // z39: lỗi lấy kho gần nhất của 1 người chơi (chẩn đoán)
+    const sid = String(a.sid || ''); if (!/^7656119\d{10}$/.test(sid)) return [{ ok: false, message: 'Sai Steam ID.' }, 400];
+    let e = null, p = null; try { e = await env.KV.get('iprerr:' + sid, 'json'); p = await env.KV.get('gpend:' + sid, 'json'); } catch (x) {}
+    return [{ ok: true, err: e, pend: p }, 200];
+  }
   if (cmd === 'giftcfg') { // z36: số khủng long quà / ngày — ngày thường (wd) và thứ Bảy / Chủ nhật (we)
     if (!env.KV) return [{ ok: false, message: 'Trạm chưa có KV.' }, 503];
     if (a.set) { const wd = Math.floor(Number(a.wd)), wk = Math.floor(Number(a.we)); if (!(wd >= 0 && wd <= 100 && wk >= 0 && wk <= 100)) return [{ ok: false, message: 'Số con phải từ 0 tới 100.' }, 400]; await env.KV.put('giftcfg', JSON.stringify({ wd, we: wk })); }
@@ -4325,6 +4330,7 @@ async function steamRoute(env, req, url, origin) {
   if (!/^[A-Za-z0-9]{16,48}$/.test(r)) return url.pathname.endsWith('/who') ? out({ ok: false, message: 'Mã đăng nhập sai.' }, 400, origin) : steamHtml('Mã đăng nhập sai', 'Mở lại app và bấm đăng nhập Steam lần nữa.', false);
   if (!env.KV) return steamHtml('Trạm chưa sẵn sàng', 'Thiếu KV.', false);
   if (url.pathname.endsWith('/login')) {
+    if (url.searchParams.get('b') === '1') { try { await env.KV.put('slb:' + r, '1', { expirationTtl: 900 }); } catch (e) {} } // z40: mở bằng trình duyệt của máy → xong thì báo "quay lại app"
     const ret = TRAM_URL + '/v1/steam/cb?r=' + r;
     const q = new URLSearchParams({ 'openid.ns': 'http://specs.openid.net/auth/2.0', 'openid.mode': 'checkid_setup', 'openid.return_to': ret, 'openid.realm': TRAM_URL,
       'openid.identity': 'http://specs.openid.net/auth/2.0/identifier_select', 'openid.claimed_id': 'http://specs.openid.net/auth/2.0/identifier_select' });
@@ -4340,10 +4346,13 @@ async function steamRoute(env, req, url, origin) {
     if (!/is_valid\s*:\s*true/.test(await vr.text())) return steamHtml('Đăng nhập không thành công', 'Steam không xác nhận lần đăng nhập này. Thử lại trong app.', false);
     const me = await steamProfile(env, m[1]);
     await env.KV.put('sl:' + r, JSON.stringify(me), { expirationTtl: 600 });
+    let br = null; try { br = await env.KV.get('slb:' + r); } catch (e) {}
+    if (br) return steamHtml('Đăng nhập Steam thành công', 'Xin chào ' + String(me.persona || '').replace(/[<>&"]/g, '') + ' — quay lại app Overlay Vietnam Ultra, app tự vào trong vài giây. Có thể đóng trang này.', true);
     return Response.redirect('https://vietnamultra.com/live#vnsl=' + r, 302);
   }
   // who: trả 1 lần rồi xoá
   const v = await env.KV.get('sl:' + r, 'json');
+  if (url.searchParams.get('peek') === '1') return out({ ok: true, ready: !!v }, 200, origin); // z40: app hỏi đã đăng nhập xong chưa (không lấy mất)
   if (!v) return out({ ok: false, message: 'Chưa đăng nhập xong hoặc mã đã hết hạn.' }, 404, origin);
   try { await env.KV.delete('sl:' + r); } catch (e) {}
   // 10/12 (z34): Steam đã xác minh → cấp luôn mã miễn phí 30 ngày (t:'free') làm danh tính cho các lệnh Trạm (dữ liệu khủng long, kho, skin...)
@@ -4679,11 +4688,29 @@ async function ipPark(env, pl) {
   return [{ ok, message: ok ? 'Đã cất con đang chơi vào kho.' : ((r.data && (r.data.message || r.data.error)) || ('Máy chủ từ chối (' + r.status + ').')) }, 200];
 }
 async function ipRestore(env, pl, b) {
-  const id = String((b && b.dino_id) || '');
-  if (!/^[A-Za-z0-9_-]{6,64}$/.test(id)) return [{ ok: false, message: 'Thiếu mã khủng long.' }, 400];
-  const r = await ipApi(env, 'POST', '/players/' + String(pl.s) + '/garage/' + encodeURIComponent(id) + '/restore', {});
-  const ok = r.status >= 200 && r.status < 300 && !(r.data && r.data.error);
-  return [{ ok, message: ok ? 'Đã lấy khủng long ra khỏi kho.' : ((r.data && (r.data.message || r.data.error)) || ('Máy chủ từ chối (' + r.status + ').')) }, 200];
+  const id = String((b && b.dino_id) || ''), sid = String(pl.s);
+  if (!/^[A-Za-z0-9_.:-]{1,80}$/.test(id)) return [{ ok: false, message: 'Thiếu mã khủng long.' }, 400];
+  // z39: con QUÀ (mua từ Shop dino) → lấy ra kèm 4 đột biến người chơi đã chọn (IslePilot nhận "mutations" khi lấy ra)
+  const pk = 'gpend:' + sid; let P = [], gi = -1;
+  try { P = (await env.KV.get(pk, 'json')) || []; } catch (e) {}
+  if (P.length) {
+    try {
+      const g = await ipApi(env, 'GET', '/players/' + sid + '/garage'), d = g.data || {}, L = Array.isArray(d) ? d : (d.garage || d.dinos || d.slots || []);
+      const x = (Array.isArray(L) ? L : []).find((o) => String(o.id || o.garageDinoId || '') === id);
+      if (x) { const sp = giftK(x.species); gi = P.findIndex((q) => { const a = giftK(q.sp); return a && sp && (a === sp || a.includes(sp) || sp.includes(a)); }); }
+    } catch (e) {}
+  }
+  const path = '/players/' + sid + '/garage/' + encodeURIComponent(id) + '/restore';
+  const okR = (r) => r.status >= 200 && r.status < 300 && !(r.data && (r.data.error || r.data.ok === false));
+  let r, withMut = false;
+  if (gi >= 0) { r = await ipApi(env, 'POST', path, { mutations: P[gi].m }); withMut = okR(r); if (!withMut) { try { await env.KV.put('iprerr:' + sid, JSON.stringify({ at: Date.now(), mut: true, st: r.status, d: r.data }), { expirationTtl: 7 * 86400 }); } catch (e) {} } }
+  if (!withMut) r = await ipApi(env, 'POST', path, {});
+  const ok = okR(r);
+  if (ok && withMut) { P.splice(gi, 1); try { await env.KV.put(pk, JSON.stringify(P), { expirationTtl: 60 * 86400 }); } catch (e) {} }
+  if (!ok) { try { await env.KV.put('iprerr:' + sid, JSON.stringify({ at: Date.now(), st: r.status, d: r.data }), { expirationTtl: 7 * 86400 }); } catch (e) {} }
+  const code = String((r.data && r.data.code) || '');
+  const vi = { PLAYER_OFFLINE: 'Vào game (đang ở trong server) rồi mới lấy ra được.', ACTION_PENDING: 'Đang lấy ra — chờ vài giây.', COOLDOWN: 'Vừa lấy ra / cất kho — chờ chút rồi thử lại.', CONFLICT: 'Đang có khủng long sống — cất kho hoặc chết con hiện tại rồi lấy ra.', NOT_FOUND: 'Không còn con này trong kho.' }[code];
+  return [{ ok, code, message: ok ? (withMut ? 'Đã lấy khủng long quà ra kèm 4 đột biến đã chọn.' : 'Đã lấy khủng long ra khỏi kho.') : (vi || ipErr(r)) }, 200];
 }
 // 10/12 (z30): DỊCH VỤ nút Thông tin khủng long qua IslePilot (thay Synstack): hạ sát · gỡ kẹt · prime (chủ server) · gỡ thức ăn kẹt (chưa có lệnh)
 const IPSVC_CD = new Map();
