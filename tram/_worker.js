@@ -225,7 +225,7 @@ async function ipAct(env, sid, action, body) {
   body = body || {};
   const cmd = (c) => ipApi(env, 'POST', '/commands', Object.assign({ steamId: sid }, c));
   const done = (r) => (r.status >= 200 && r.status < 300 && !(r.data && r.data.error)) ? 'ok' : 'fail:' + ipErr(r);
-  if (action === 'garage.park') return done(await ipApi(env, 'POST', '/players/' + sid + '/garage/park', {}));
+  if (action === 'garage.park') { await garDrop(sid); return done(await ipApi(env, 'POST', '/players/' + sid + '/garage/park', {})); }
   if (action === 'dino.prime') return done(await cmd({ action: 'setprime', eligible: true }));
   if (action === 'dino.growth_freeze') return done(await cmd({ action: 'setgrowth', frozen: body.freeze !== false }));
   if (action === 'dino.food_pack') return done(await cmd({ action: 'carcass', species: 'Triceratops', growth: 1, aheadM: 4 }));
@@ -4662,10 +4662,27 @@ async function ipPrime(env, pl) {
   }
   return [{ ok: true, path, conds, score, blocked, raw }, 200];
 }
+// z41: kho đọc nhiều (mọi app hỏi liên tục) → nhớ 8 giây; máy chủ báo quá tải (429) / lỗi → trả bản đọc được gần nhất thay vì "KHO ĐANG TẮT"
+const GAR_MEM = new Map();
+const garKey = (sid) => new Request('https://tram-cache.vnut/gar/' + sid);
+async function garGet(sid) {
+  const m = GAR_MEM.get(sid); if (m) return m;
+  try { const c = await caches.default.match(garKey(sid)); if (c) { const v = { at: Number(c.headers.get('x-at') || 0), res: await c.json() }; GAR_MEM.set(sid, v); return v; } } catch (e) {}
+  return null;
+}
+async function garPut(sid, res) {
+  const v = { at: Date.now(), res }; GAR_MEM.set(sid, v); if (GAR_MEM.size > 500) GAR_MEM.delete(GAR_MEM.keys().next().value);
+  try { await caches.default.put(garKey(sid), new Response(JSON.stringify(res), { headers: { 'Cache-Control': 'max-age=86400', 'x-at': String(v.at) } })); } catch (e) {}
+}
+async function garDrop(sid) { GAR_MEM.delete(sid); try { await caches.default.delete(garKey(sid)); } catch (e) {} }
 async function ipGar(env, pl) {
-  const sid = String(pl.s);
+  const sid = String(pl.s), old = await garGet(sid);
+  if (old && Date.now() - old.at < 8e3) return [old.res, 200];
+  if (old && (await ipIsHot())) return [Object.assign({}, old.res, { stale: true }), 200];
   const r = await ipApi(env, 'GET', '/players/' + sid + '/garage');
   if (r.status === 0 && r.data && r.data.error === 'no_key') return [{ ok: false, garage: false, message: 'Kho chưa sẵn sàng — thử lại sau.' }, 503];
+  if ((r.status !== 200 || !r.data) && old) return [Object.assign({}, old.res, { stale: true }), 200];
+  if (r.status === 429) return [{ ok: false, busy: true, message: 'Máy chủ đang bận — kho tự tải lại sau vài giây.' }, 503];
   if (r.status !== 200 || !r.data) return [{ ok: false, message: 'Không đọc được kho (mã ' + r.status + ').' }, 502];
   const d = r.data, L = Array.isArray(d) ? d : (d.garage || d.dinos || d.slots || []);
   const mut = (a) => (Array.isArray(a) ? a : []).map((x) => (x && x !== 'None' ? String(x) : null));
@@ -4680,9 +4697,12 @@ async function ipGar(env, pl) {
       vitals: { health: x.health, hunger: x.hunger, thirst: x.thirst, stamina: x.stamina }
     };
   }).filter((x) => x.dino_id);
-  return [{ ok: true, signed_in: true, garage: true, storage_on: true, source: 'islepilot', slots, slot_count: slots.length, unlimited: true }, 200];
+  const res = { ok: true, signed_in: true, garage: true, storage_on: true, source: 'islepilot', slots, slot_count: slots.length, unlimited: true };
+  await garPut(sid, res);
+  return [res, 200];
 }
 async function ipPark(env, pl) {
+  await garDrop(String(pl.s));
   const r = await ipApi(env, 'POST', '/players/' + String(pl.s) + '/garage/park', {});
   const ok = r.status >= 200 && r.status < 300 && !(r.data && r.data.error);
   return [{ ok, message: ok ? 'Đã cất con đang chơi vào kho.' : ((r.data && (r.data.message || r.data.error)) || ('Máy chủ từ chối (' + r.status + ').')) }, 200];
@@ -4700,6 +4720,7 @@ async function ipRestore(env, pl, b) {
       if (x) { const sp = giftK(x.species); gi = P.findIndex((q) => { const a = giftK(q.sp); return a && sp && (a === sp || a.includes(sp) || sp.includes(a)); }); }
     } catch (e) {}
   }
+  await garDrop(sid);
   const path = '/players/' + sid + '/garage/' + encodeURIComponent(id) + '/restore';
   const okR = (r) => r.status >= 200 && r.status < 300 && !(r.data && (r.data.error || r.data.ok === false));
   let r, withMut = false;
@@ -4915,6 +4936,7 @@ async function giftApi(env, pl, b) {
     paid = true;
   }
   const r = await ipApi(env, 'POST', '/shop/dinos/' + encodeURIComponent(it.ipid) + '/buy', { steamId: sid }, oid + ':b');
+  await garDrop(sid);
   if (r.status >= 300 || r.status === 0) {
     if (paid) { try { await ipApi(env, 'POST', '/players/' + sid + '/currency', { amount: -it.price, reason: 'Overlay Vietnam Ultra · thu lại quà chưa giao ' + day }, oid + ':r'); } catch (e) {} }
     await undo(); return [{ ok: false, message: 'Chưa nhận được — ' + ipErr(r) }, 502];
