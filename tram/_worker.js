@@ -171,9 +171,13 @@ async function ipBal(env, sid) {
 }
 let ipShopMem = null, ipShopAt = 0;
 async function ipShopDinos(env) {
-  if (ipShopMem && Date.now() - ipShopAt < 60e3) return ipShopMem;
+  if (ipShopMem && Date.now() - ipShopAt < 300e3) return ipShopMem; // z44: danh sách shop ít đổi → nhớ 5 phút
   const r = await ipApi(env, 'GET', '/shop/dinos');
-  if (r.status !== 200 || !r.data) return ipShopMem || { list: [], err: 'Máy chủ ' + r.status + (r.data && r.data.error ? ' · ' + String(r.data.error).slice(0, 80) : ''), raw: '' };
+  if (r.status !== 200 || !r.data) { // máy chủ bận (429) / lỗi → dùng danh sách đọc được gần nhất (KV), không trả danh sách rỗng
+    if (ipShopMem) return ipShopMem;
+    try { const k = env.KV && (await env.KV.get('ipshop', 'json')); if (k && Array.isArray(k.list) && k.list.length) { ipShopMem = k; ipShopAt = Date.now() - 240e3; return k; } } catch (e) {}
+    return { list: [], err: 'Máy chủ ' + r.status + (r.data && r.data.error ? ' · ' + String(r.data.error).slice(0, 80) : ''), raw: '' };
+  }
   const a = Array.isArray(r.data) ? r.data : (r.data.dinos || r.data.listings || r.data.items || r.data.data || r.data.shop || []);
   const list = (Array.isArray(a) ? a : []).filter((x) => x && (x.id != null || x.shopDinoId != null) && x.enabled !== false && x.active !== false && x.hidden !== true).slice(0, 60).map((x) => {
     const id = String(x.id != null ? x.id : x.shopDinoId), sp = ipSp(ipPick(x, ['species', 'dino.species', 'className', 'class', 'dino'])) || 'Khủng long';
@@ -182,6 +186,7 @@ async function ipShopDinos(env) {
     return { id: 'ipd_' + id.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40), ipid: id, cat: 'dino', name: nm.replace(/[<>]/g, '').slice(0, 60), price: Math.max(0, Math.round(pr)), on: true, sp, growth: g ? Math.round(g) : 0, ip: 1 };
   });
   ipShopMem = { list, err: '', raw: a && a[0] ? JSON.stringify(a[0]).slice(0, 400) : '' }; ipShopAt = Date.now();
+  if (env.KV && list.length) { try { await env.KV.put('ipshop', JSON.stringify(ipShopMem), { expirationTtl: 30 * 86400 }); } catch (e) {} }
   return ipShopMem;
 }
 // chỉ số tối đa của con đang chơi (IslePilot: health/maxHealth, stamina/maxStamina, hunger/maxHunger, thirst/maxThirst)
@@ -3624,6 +3629,10 @@ export default {
       try { const [r, st] = await speciesFoods(env, String(url.searchParams.get('sp') || '')); return out(r, st, origin); } catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
     }
     // Giờ trong game (ước tính) — GET, không cần mã, nhớ 60 giây
+    if (req.method === 'GET' && url.pathname === '/v1/giftlog') { // z44: chẩn đoán nhận quà (Steam ID chỉ còn 5 số cuối)
+      let L = []; try { L = (await env.KV.get('giftlog', 'json')) || []; } catch (e) {}
+      return out({ ok: true, log: L.map((x) => Object.assign({}, x, { s: String(x.s || '').slice(-5), t: new Date(x.at + 7 * 3600e3).toISOString().slice(11, 19) })) }, 200, origin);
+    }
     if (req.method === 'GET' && url.pathname === '/v1/clock') {
       try { const [r, st] = await gameClock(env); return out(r, st, origin); } catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
     }
@@ -4931,7 +4940,7 @@ async function giftApi(env, pl, b) {
   const sh = await ipShopDinos(env), cap = Math.max(1, Math.ceil(L / Math.max(1, sh.list.length)));
   const items = sh.list.map((x) => ({ id: x.id, name: x.name, sp: x.sp, growth: x.growth, got: S.by[x.id] || 0 }));
   const base = { max: L, left: Math.max(0, L - S.n), cap, weekend: we, cfg: C, pend: P.map((x) => ({ sp: x.sp, m: x.m })), items };
-  if (op !== 'claim') return [Object.assign({ ok: true, err: items.length ? '' : 'Chưa có khủng long nào để nhận — quay lại sau nhé.' }, base), 200];
+  if (op !== 'claim') return [Object.assign({ ok: true, err: items.length ? '' : (sh.err ? 'Máy chủ đang bận — đóng rồi mở lại sau vài giây.' : 'Chưa có khủng long nào để nhận — quay lại sau nhé.') }, base), 200];
   if (S.n >= L) return [Object.assign({ ok: false, code: 'used', message: 'Hôm nay bạn đã nhận đủ ' + L + ' con — 0h mai nhận tiếp nhé.' }, base), 200];
   const it = sh.list.find((x) => x.id === String((b && b.id) || ''));
   if (!it) return [{ ok: false, message: 'Khủng long này không còn trong danh sách quà.' }, 404];
