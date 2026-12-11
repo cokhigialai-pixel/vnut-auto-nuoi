@@ -4949,7 +4949,7 @@ async function giftApi(env, pl, b) {
   if (m.length !== 4 || m.some((x) => !/^[A-Za-z][A-Za-z '\-]{1,39}$/.test(x))) return [{ ok: false, message: 'Chọn đủ 4 đột biến.' }, 400];
   if (new Set(m.map((x) => x.toLowerCase())).size !== 4) return [{ ok: false, message: 'Mỗi đột biến chỉ chọn 1 lần.' }, 400];
   const w = throttle('gift:' + sid, 5000); if (w) return [{ ok: false, code: 'too_soon', retry_in: w, message: 'Chờ ' + w + ' giây rồi nhận tiếp.' }, 429];
-  const n = S.n + 1, oid = 'vngift:' + sid + ':' + day + ':' + n, S1 = { n, by: Object.assign({}, S.by, { [it.id]: (S.by[it.id] || 0) + 1 }) };
+  const n = S.n + 1, oid = 'vngift:' + sid + ':' + day + ':' + n + ':' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), S1 = { n, by: Object.assign({}, S.by, { [it.id]: (S.by[it.id] || 0) + 1 }) };
   await env.KV.put(k, JSON.stringify(S1), { expirationTtl: 3 * 86400 }); // giữ lượt trước (chống bấm 2 lần cùng lúc), lỗi thì trả lại
   const undo = async () => { try { await env.KV.put(k, JSON.stringify(S), { expirationTtl: 3 * 86400 }); } catch (e) {} };
   let paid = false;
@@ -4964,7 +4964,8 @@ async function giftApi(env, pl, b) {
   // z42: IslePilot trả 200 nhưng { ok:false } khi mua không được (lệnh hành động) → trước đây vẫn báo "đã vào Kho"
   if (r.status >= 300 || r.status === 0 || (r.data && (r.data.ok === false || r.data.error))) {
     if (paid) { try { await ipApi(env, 'POST', '/players/' + sid + '/currency', { amount: -it.price, reason: 'Overlay Vietnam Ultra · thu lại quà chưa giao ' + day }, oid + ':r'); } catch (e) {} }
-    await undo(); return [{ ok: false, message: 'Chưa nhận được — ' + ipErr(r) }, 502];
+    const e = ipErr(r), vi = /garage is full/i.test(e) ? 'Kho khủng long đã đầy (tối đa ' + ((e.match(/max (\d+)/) || [])[1] || 3) + ' con) — lấy bớt 1 con ra khỏi kho rồi nhận lại.' : /not enough|insufficient/i.test(e) ? 'Máy chủ chưa cộng kịp điểm — bấm nhận lại sau vài giây.' : 'Chưa nhận được — ' + e;
+    await undo(); return [{ ok: false, message: vi }, 502];
   }
   P.push({ sp: it.sp, m, at: Date.now() }); if (P.length > 40) P = P.slice(-40);
   await env.KV.put(pk, JSON.stringify(P), { expirationTtl: 60 * 86400 });
