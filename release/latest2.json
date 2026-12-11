@@ -1,8 +1,8 @@
 {
-  "notes": "VNUT Auto Nuôi 7.9.246 · Dùng thử Tự động nuôi miễn phí 5 ngày đầu cho người mới tải app. · Khủng long miễn phí mỗi ngày: nhận T-Rex hoặc Triceratops 88% vào thẳng Kho, tự chọn 4 đột biến. · T-Rex hồi sức săn mồi: mỗi cú cắn trên 500 sát thương vào Triceratops hồi 5% máu và 10% thể lực, có popup báo trên màn hình. · Đăng nhập Steam mở cửa sổ riêng, hết lỗi đăng nhập trong app. · Bỏ dòng đếm ngày còn lại của mã trên thanh trên cùng.",
-  "sha256": "f780f8a779cc8e4e11bb8f2040a6e35a84bdb5bb85408c95ad8934a1c5d9b006",
-  "sig": "qdJ4qPrj--n3WFtQwVdJhMjHQjWkVy1EFUfAL_m0d6tB4RUrJmJqhv6-BC9hU9GKHt-GbAqxBippGvC40R36Aw",
-  "size": 14929720,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.246.zip",
-  "version": "7.9.246"
+  "notes": "VNUT Auto Nuôi 7.9.247 · Đăng nhập Steam bằng trình duyệt của máy: không cần vào server trước, hết lỗi đăng nhập trong app; đăng nhập xong app tự vào. · Khủng long miễn phí: chọn đột biến không còn tự mất; lấy con quà ra khỏi kho kèm đúng 4 đột biến đã chọn. · Kho khủng long không còn báo \"Kho đang tắt\" khi máy chủ đông.",
+  "sha256": "b501038b020ec76c7d189111778536bbc4e97dcc8f0d1bb58cd968cf3a758ce2",
+  "sig": "DZzW-5GyK1cgTx52r5E7vmaUrEWhO1jZOqD47k1X_l9l9VUYMGG79Fp3c1XaYtWklNqv9YlVbMXO7LZyXQzCBA",
+  "size": 14931443,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.247.zip",
+  "version": "7.9.247"
 }
