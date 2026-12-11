@@ -1,8 +1,8 @@
 {
-  "notes": "VNUT Auto Nuôi 7.9.243 · Làm đầy máu, thể lực, đói, khát và dinh dưỡng α β γ nhanh hơn, gần như tức thì. · Tự động nuôi ưu tiên dinh dưỡng α β γ, không còn bị hồi thể lực giành lượt. · Dịch chuyển giữa người chơi bằng mã: tạo mã gửi bạn bè, ai nhập mã sẽ tới chỗ bạn. · Khoá combat ngay khi đánh nhau với người chơi; hết bị khoá sai sau khi chết và chọn con mới. · Ngoại hình: thêm nút đổi tài khoản Steam; bấm Áp dụng trong game là tự quay về game. · Bảng trạng thái: cân nặng, sát thương cắn và mất máu đọc thẳng trong game. · Khung tự nuôi hiện lại số người đang chơi. · Sửa lỗi: khung hạ sát không tắt, hạ sát gửi 2 lần, cộng đột biến báo tên không hợp lệ, thiếu biểu tượng dưới khay. · Chức năng chưa dùng được trên server mới được ghi \"Đang bảo trì\".",
-  "sha256": "3d4065711aa074188622198aeb09d31ba17d74af39dd624aa7c476f8efdfcb62",
-  "sig": "EEZ_sKuzobTK54c6ONX48VlPEqAmM5xrSZFExbgJKUUeFy6uehycvTjpUZIE4B_5gqNxteJQXn_un2ziMW0iBQ",
-  "size": 14911610,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.243.zip",
-  "version": "7.9.243"
+  "notes": "VNUT Auto Nuôi 7.9.244 · Bản đồ mới theo server: khu bảo tồn, khu di cư, khu tuần tra, hồ, mốc địa danh, bùn; tự ghi đường đã đi; bản đồ tròn trong game cũng dùng nền mới. · Trò chơi: sửa lỗi không trừ được điểm, cược thẳng bằng ví ULTRA. · Chọn loài để spawn tự động: hiện đủ các loài đang có trên server. · Ở server khác hoặc màn hình chính: app không bật bảng đăng nhập nữa. · Cất kho xong không còn báo \"chưa rõ đã cất kho chưa\". · Status Report hiện mờ phía sau hình khủng long. · Sửa lỗi báo đã làm đầy dinh dưỡng α β γ nhưng không đầy.",
+  "sha256": "afd626834294b26ecf8a67a0bc7b38b3a8fa7b374a34495f0736297abbb7c6e4",
+  "sig": "5lVzS-N2Z8gf94QE3xBuc_whjYkV9BK8GlIurH8S8IOo8fBQ6mO_fiX3GGvfeHLyVTvrdvH3go0vHdFqfL_iDQ",
+  "size": 14919102,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.244.zip",
+  "version": "7.9.244"
 }
