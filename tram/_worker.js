@@ -1754,7 +1754,7 @@ async function meInfo(env, pl) {
   try { live = await rconLive(env, sid); } catch (e) { rerr = 'rcon:' + String(e && e.message || e).slice(0, 60); }
   if (!live && !rerr) { // 9/12: chẩn đoán (không lộ dữ liệu người khác): số dòng, có thấy SteamID không, tên các trường của dòng mình
     const t = pdS.txt || '', L = t.split(/\r?\n/).filter(Boolean), mine = L.find((l) => l.indexOf(sid) >= 0);
-    rdiag = { lines: L.length, len: t.length, found: !!mine, keys: mine ? Object.keys(rcFields(mine)).slice(0, 30) : [], head: mine ? mine.replace(/7656119\d{10}/g, '<sid>').replace(/-?\d+(\.\d+)?/g, '#').slice(0, 200) : (L.length ? L[0].replace(/[^A-Za-z:,= ]/g, '').replace(/:\s*[A-Za-z ]+/g, ':?').slice(0, 120) : '') };
+    rdiag = { lines: L.length, len: t.length, found: !!mine, rd: pdS.rd || null, keys: mine ? Object.keys(rcFields(mine)).slice(0, 30) : [], head: mine ? mine.replace(/7656119\d{10}/g, '<sid>').replace(/-?\d+(\.\d+)?/g, '#').slice(0, 200) : (L.length ? L[0].replace(/[^A-Za-z:,= ]/g, '').replace(/:\s*[A-Za-z ]+/g, ':?').slice(0, 120) : '') };
   }
   if (false) try {
     const r = await api(env, 'GET', '/rcon/players/' + sid), f = r.data && (r.data.fields || (r.data.data && r.data.data.fields));
@@ -1794,23 +1794,26 @@ const rcCache = new Map(); // sid → { at, v }
 // 5/12 18:00: TẮT mọi lệnh RCON tự động (getplayerdata của /v1/guard 30 giây/người, /v1/me, /v1/pvp, trùng sinh) — nghi gây ping cao cho máy chủ.
 // Chỉ còn lệnh RCON chủ server tự bấm trong bảng MÁY CHỦ (owner = true).
 const RCON_AUTO_OFF = true; // 7/12 23:30: chủ server yêu cầu NGƯNG TOÀN BỘ lệnh RCON → mọi thứ lấy qua Synstack / web
-async function rconQuery(env, op, arg, owner, force) {
+let rconLastRead = null; // 11/12: lần đọc getplayerdata gần nhất: số gói, khoảng cách lớn nhất giữa 2 gói, tổng thời gian
+async function rconQuery(env, op, arg, owner, force, want) {
   if (!env.RCON_PASS) throw new Error('no_pass');
   if (RCON_AUTO_OFF && !force) throw new Error('rcon_off'); // 7/12 23:30: tắt cả lệnh chủ server tự bấm (9/12: trừ đọc chung pdShared)
   const sock = connect({ hostname: RCON_HOST, port: RCON_PORT });
   const w = sock.writable.getWriter(), r = sock.readable.getReader(), te = new TextEncoder(), td = new TextDecoder();
   const pkt = (head, body) => { const b = te.encode(body || ''); const o = new Uint8Array(head.length + b.length + 1); o.set(head, 0); o.set(b, head.length); return o; };
   let pend = null;
-  const readFor = async (ms, idle) => { // đọc tới khi im lặng `idle` ms hoặc hết `ms`
-    let out = '', end = Date.now() + ms;
+  const readFor = async (ms, idle, done) => { // đọc tới khi im lặng `idle` ms hoặc hết `ms`; done(out) = đã đủ → chỉ chờ thêm 150 ms im lặng
+    let out = '', end = Date.now() + ms, t0 = Date.now(), lastAt = 0, ch = 0, gap = 0;
     while (Date.now() < end) {
-      const left = Math.min(end - Date.now(), out ? idle : ms);
+      const left = Math.min(end - Date.now(), out ? (done && done(out) ? 150 : idle) : ms);
       if (!pend) pend = r.read().then((x) => { pend = null; return x; }, (e) => { pend = null; return { done: true, err: e }; }); // chỉ 1 lần đọc treo tại một thời điểm
       const res = await Promise.race([pend, new Promise((z) => setTimeout(() => z({ timeout: true }), left))]);
       if (res.timeout) { if (out) break; else continue; }
       if (res.done) break;
+      const now = Date.now(); if (lastAt) gap = Math.max(gap, now - lastAt); lastAt = now; ch++;
       out += td.decode(res.value, { stream: true });
     }
+    if (op === 0x77) rconLastRead = { ch, gap, ms: Date.now() - t0, want: typeof want === 'function' ? want() : 0 };
     return out;
   };
   try {
@@ -1818,6 +1821,10 @@ async function rconQuery(env, op, arg, owner, force) {
     const auth = await readFor(3000, 250);
     if (/denied|incorrect|invalid|fail/i.test(auth)) throw new Error('bad_pass');
     await w.write(pkt([0x02, op], arg || ''));
+    // 11/12: getplayerdata (danh sách tất cả người chơi) — máy chủ có lúc gửi làm nhiều đợt cách nhau quá 0,4 giây → trước đây đọc
+    // xong đợt đầu là dừng, người nằm cuối danh sách bị thiếu (bản đồ tròn / bảng chỉ số mất dữ liệu). Giờ chờ tới 1,1 giây im lặng,
+    // nhưng đã đủ số người online (IslePilot) thì chỉ chờ thêm 0,15 giây.
+    if (op === 0x77) { const wf = typeof want === 'function' ? want : () => 0; return await readFor(4000, 1100, (o) => { const k = wf(); return k > 0 && new Set(o.match(/7656119\d{10}/g) || []).size >= k; }); }
     return await readFor(3500, 400);
   } finally { try { await w.close(); } catch (e) {} try { sock.close(); } catch (e) {} }
 }
@@ -1833,18 +1840,35 @@ const SYN_RCON_OFF = true; // 8/12 đợt 1: tạm tắt hỏi máy chủ qua Sy
 // (cũ)  // 7/12: bật lại hỏi máy chủ qua Synstack /rcon/*
 // 9/12: BỎ Synstack — đọc thông tin khủng long thẳng từ RCON, nhưng CHỈ 1 lệnh getplayerdata (tất cả người chơi) cho mọi app,
 // giữ chung 4 giây (bộ nhớ + cache Cloudflare theo vùng) → máy chủ game chỉ nhận ~1 lệnh RCON / 4 giây dù bao nhiêu người mở app.
-const RCON_LIVE = true, PD_TTL = 2000; // 10/12: 4 → 2 giây cho bản đồ (vẫn 1 lệnh chung cho cả server)
+// 11/12: ĐIỀU TRA TỤT FPS — mỗi lần Trạm hỏi RCON = 1 kết nối TCP mới, máy chủ Evrima KHÔNG đóng kết nối cũ (CLOSE_WAIT):
+// sau 4 giờ đã treo 11.600 kết nối trong tiến trình server, tăng ~1,3 cái/giây, FPS server tụt đều 30 → 22.
+// → 2 → 10 giây và khoá chung cả Cloudflare (chỉ 1 yêu cầu được hỏi máy chủ trong mỗi 10 giây, còn lại dùng bản vừa có).
+const RCON_LIVE = true, PD_TTL = 10000;
 let pdS = { at: 0, txt: '', p: null };
+let pdBusy = 0; // 11/12: đang có 1 lần hỏi getplayerdata trong isolate này (lúc bắt đầu)
 async function pdShared(env) {
   if (pdS.txt && Date.now() - pdS.at < PD_TTL) return pdS.txt;
+  if (pdBusy && Date.now() - pdBusy < 6000) { // 11/12: chờ kết quả lần hỏi đang chạy thay vì mở thêm kết nối RCON (đọc lâu hơn mà không tăng tải)
+    const a0 = pdS.at;
+    while (pdBusy && Date.now() - pdBusy < 6000) { await sleep(80); if (pdS.at !== a0) return pdS.txt; }
+    if (pdS.at !== a0) return pdS.txt;
+  }
   // 10/12: KHÔNG dùng chung promise giữa các yêu cầu nữa (Cloudflare báo lỗi "promise was created by a request that has since ended"
   // → app mất dữ liệu / bản đồ tròn không hiện). Mỗi yêu cầu tự đọc cache Cloudflare (2 giây) rồi mới hỏi máy chủ.
   return (async () => {
-    const ck = new Request('https://tram-cache.vnut/rcon/pd'), c = caches.default;
-    try { const hit = await c.match(ck); if (hit) { const at = Number(hit.headers.get('x-at') || 0); if (Date.now() - at < PD_TTL) { const t = await hit.text(); pdS.at = at; pdS.txt = t; return t; } } } catch (e) {}
-    const t = await rconQuery(env, 0x77, '', false, true);
-    pdS.at = Date.now(); pdS.txt = t;
-    try { await c.put(ck, new Response(t, { headers: { 'Cache-Control': 'max-age=5', 'x-at': String(pdS.at) } })); } catch (e) {}
+    const ck = new Request('https://tram-cache.vnut/rcon/pd'), lk = new Request('https://tram-cache.vnut/rcon/lock'), c = caches.default;
+    let stale = '', staleAt = 0;
+    try { const hit = await c.match(ck); if (hit) { const at = Number(hit.headers.get('x-at') || 0), t = await hit.text(); if (Date.now() - at < PD_TTL) { pdS.at = at; pdS.txt = t; return t; } if (at > staleAt) { stale = t; staleAt = at; } } } catch (e) {}
+    if (pdS.txt && pdS.at > staleAt) { stale = pdS.txt; staleAt = pdS.at; }
+    // 11/12: khoá chung — yêu cầu khác (isolate khác) vừa bắt đầu hỏi máy chủ trong 8 giây qua → dùng bản cũ (≤ 40 giây), không mở thêm kết nối RCON
+    try { const lh = await c.match(lk); if (lh && Date.now() - Number(lh.headers.get('x-at') || 0) < 8000 && stale && Date.now() - staleAt < 40000) return stale; } catch (e) {}
+    try { await c.put(lk, new Response('1', { headers: { 'Cache-Control': 'max-age=30', 'x-at': String(Date.now()) } })); } catch (e) {}
+    pdBusy = Date.now();
+    let want = 0;
+    if (env.ISLEPILOT_API_KEY) ipPlayers(env).then((a) => { if (Array.isArray(a)) want = new Set(a.filter((p) => p && p.online !== false).map((p) => String(p.steamId || p.steam_id || p.id))).size; }).catch(() => {});
+    let t; try { t = await rconQuery(env, 0x77, '', false, true, () => want); } finally { pdBusy = 0; }
+    pdS.at = Date.now(); pdS.txt = t; pdS.rd = rconLastRead;
+    try { await c.put(ck, new Response(t, { headers: { 'Cache-Control': 'max-age=60', 'x-at': String(pdS.at) } })); } catch (e) {}
     return t;
   })();
 }
