@@ -1,8 +1,8 @@
 {
-  "notes": "VNUT Auto Nuôi 7.9.240 · Sau khi cập nhật, mọi người cần ĐĂNG NHẬP STEAM LẠI 1 LẦN (bấm nút đăng nhập hiện giữa màn hình). · Đăng nhập được tự gia hạn — không phải đăng nhập lại nữa. · Sửa nút ĐĂNG XUẤT, THÊM TÀI KHOẢN, CHUYỂN TÀI KHOẢN.",
-  "sha256": "92b4babd2b78cc35851581da7d2bdf0f8ec00e6b61544e9700e8505907addf9e",
-  "sig": "VjMkPkfY-xL5XqLfW8u7Dt1yni5VJ9H_I4QO2O0qokUfJ_Rrig1bevAy_2ZltxMpSnPj01up0pw7GV04nhhyBQ",
-  "size": 15619275,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.240.zip",
-  "version": "7.9.240"
+  "notes": "VNUT Auto Nuôi 7.9.241 · Nút PRIME và DỪNG TĂNG TRƯỞNG: miễn phí cho mọi người. · Ngoại hình khủng long: chỉnh skin 3D ngay trong app, áp dụng thẳng vào game. · Bảng Thông số Prime và Nhật ký chiến đấu hoạt động trở lại. · Thêm Giờ trong game, Cân nặng, Độ lành xương gãy, Tốc độ chạy, Sát thương cắn. · Bảng tin hạ gục trên màn hình. · Sửa khung \"Đang lấy ra\" không tự tắt; sửa đăng nhập Steam bị kẹt ở trang Steam. · Bỏ tự động vào server.",
+  "sha256": "edd9c115e4266aab37662c054b58bc06abbbf91ab0b68215eaf41b408f959db7",
+  "sig": "0shFv46NOCmkoELslbH9St09rHLb6cO3tXcUjhsEqlqYh3e_GsurjAE8ySnOiCPl6cNh16kqCjNeaS8C5P8jDg",
+  "size": 14876718,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.241.zip",
+  "version": "7.9.241"
 }
