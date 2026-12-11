@@ -4733,10 +4733,19 @@ async function ipRestore(env, pl, b) {
   if (!withMut) r = await ipApi(env, 'POST', path, {});
   const ok = okR(r);
   if (ok && withMut) { P.splice(gi, 1); try { await env.KV.put(pk, JSON.stringify(P), { expirationTtl: 60 * 86400 }); } catch (e) {} }
+  let primed = false;
+  if (ok && gi >= 0) { // z43: con QUÀ là Prime Elder → lấy ra xong cấp Prime (lấy ra từ kho bị mất Prime, chỉ còn ~9,5 tấn)
+    for (let i = 0; i < 2 && !primed; i++) {
+      await new Promise((res) => setTimeout(res, 6000));
+      const pr = await ipApi(env, 'POST', '/commands', { action: 'setprime', steamId: sid, eligible: true });
+      primed = pr.status >= 200 && pr.status < 300 && !(pr.data && (pr.data.error || pr.data.ok === false));
+      try { const L = (await env.KV.get('giftlog', 'json')) || []; L.push({ at: Date.now(), s: sid, step: 'prime', st: pr.status, d: JSON.stringify(pr.data || null).slice(0, 200) }); await env.KV.put('giftlog', JSON.stringify(L.slice(-60)), { expirationTtl: 14 * 86400 }); } catch (e) {}
+    }
+  }
   if (!ok) { try { await env.KV.put('iprerr:' + sid, JSON.stringify({ at: Date.now(), st: r.status, d: r.data }), { expirationTtl: 7 * 86400 }); } catch (e) {} }
   const code = String((r.data && r.data.code) || '');
   const vi = { PLAYER_OFFLINE: 'Vào game (đang ở trong server) rồi mới lấy ra được.', ACTION_PENDING: 'Đang lấy ra — chờ vài giây.', COOLDOWN: 'Vừa lấy ra / cất kho — chờ chút rồi thử lại.', CONFLICT: 'Đang có khủng long sống — cất kho hoặc chết con hiện tại rồi lấy ra.', NOT_FOUND: 'Không còn con này trong kho.' }[code];
-  return [{ ok, code, message: ok ? (withMut ? 'Đã lấy khủng long quà ra kèm 4 đột biến đã chọn.' : 'Đã lấy khủng long ra khỏi kho.') : (vi || ipErr(r)) }, 200];
+  return [{ ok, code, message: ok ? (gi >= 0 ? 'Đã lấy khủng long quà ra' + (withMut ? ' kèm 4 đột biến đã chọn' : '') + (primed ? ' · đã cấp Prime.' : ' · chưa cấp được Prime — bấm PRIME ở Thông tin khủng long.') : 'Đã lấy khủng long ra khỏi kho.') : (vi || ipErr(r)) }, 200];
 }
 // 10/12 (z30): DỊCH VỤ nút Thông tin khủng long qua IslePilot (thay Synstack): hạ sát · gỡ kẹt · prime (chủ server) · gỡ thức ăn kẹt (chưa có lệnh)
 const IPSVC_CD = new Map();
