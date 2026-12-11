@@ -240,7 +240,8 @@ async function ipAct(env, sid, action, body) {
     const want = (Array.isArray(body.own) ? body.own : []).map((x) => (x == null ? '' : String(x).trim())).filter(Boolean).filter((x) => !has.includes(x.toLowerCase()));
     if (!want.length) return 'ok';
     const out = cur.slice(); let n = 0;
-    for (const x of want) { const i = out.findIndex(empty); if (i < 0) break; out[i] = x; n++; }
+    const pos = Array.isArray(body.pos) ? body.pos.slice(0, 4).map((x) => (x == null ? '' : String(x).trim().toLowerCase())) : null; // z62: ô app đã xếp (đột biến kén ô) — trống thì đặt đúng ô đó
+    for (const x of want) { let i = pos ? pos.findIndex((p, k) => p === x.toLowerCase() && empty(out[k])) : -1; if (i < 0) i = out.findIndex(empty); if (i < 0) break; out[i] = x; n++; }
     if (!n) return 'fail:4 ô đột biến chính đã đầy.';
     return done(await cmd({ action: 'mutations', active: out.map((x) => (empty(x) ? 'None' : x)) }));
   }
@@ -1141,7 +1142,9 @@ async function care(env, pl, b) {
 //   tên đột biến (không có vị trí ô) → app đoán sai ô trống → ghi đè lên đột biến đang có → mất đột biến, cộng mãi không xong.
 async function mutLive(env, pl, b) {
   const sid = String(pl.s), full = b.full === true;
-  const pick = (a, n, keepEmpty) => { const x = (Array.isArray(a) ? a : []).slice(0, n).map((m) => (m == null ? null : (m === '' ? (keepEmpty ? '' : null) : nameOf(m)))); while (x.length < n) x.push(keepEmpty ? '' : null); return x; };
+  // z62: app đọc nhầm danh sách đột biến từ RCON ("1=None" = số ô + tên) rồi gửi lại nguyên chữ → bỏ số ô, "None" = ô trống
+  const mn = (m) => { const s = nameOf(m).replace(/^(slot\s*)?\d+\s*[=:]\s*/i, '').trim(); return /^(none|null|empty|-)$/i.test(s) ? '' : s; };
+  const pick = (a, n, keepEmpty) => { const x = (Array.isArray(a) ? a : []).slice(0, n).map((m) => { if (m == null) return null; const s = mn(m); return s === '' ? (keepEmpty ? '' : null) : s; }); while (x.length < n) x.push(keepEmpty ? '' : null); return x; };
   const own = pick(b.own, 4, full), parent = pick(b.parent, 4, false), elder = pick(b.elder, 8, false), all = own.concat(parent, elder);
   if (!all.some(Boolean)) return [{ ok: false, message: 'Chưa chọn đột biến.' }, 400];
   if (all.some((x) => x && !/^[A-Za-z][A-Za-z '\-]{1,39}$/.test(x))) return [{ ok: false, message: 'Tên đột biến không hợp lệ.' }, 400];
@@ -1151,7 +1154,7 @@ async function mutLive(env, pl, b) {
   if (env.ISLEPILOT_API_KEY) { // 11/12: qua IslePilot — chỉ 4 ô chính, chỉ điền ô trống
     const want = own.filter(Boolean);
     if (!want.length) { last.delete('mutl:' + sid); return [{ ok: false, message: 'Server mới chỉ cộng được 4 ô đột biến chính.' }, 400]; }
-    const res = await ipAct(env, sid, 'dino.mutations', { own: want });
+    const res = await ipAct(env, sid, 'dino.mutations', { own: want, pos: full ? own : null });
     if (res.startsWith('fail')) { last.delete('mutl:' + sid); return [{ ok: false, v: 3, message: res.slice(5) }, 502]; }
     return [{ ok: true, v: 3, mode: 'ip', added: want, sent: own, final: null, state: 'done' }, 200];
   }
@@ -2062,7 +2065,8 @@ async function rconLive(env, sid) {
     const ex = {}; Object.keys(f).forEach((k) => { if (!/^(PlayerID|Location|Class|Growth|Health|Stamina|Hunger|Thirst|Name|PlayerDataName)$/i.test(k)) ex[k] = String(f[k]).slice(0, 80); });
     // 10/12: đọc thêm từ cùng dòng getplayerdata (không hỏi máy chủ thêm): giới tính, Prime, danh sách đột biến (danh sách có dấu phẩy → tách riêng)
     const raw = (k) => { const m = line.match(new RegExp(k + ':\\s*(.*?)(?=,\\s*[A-Z][A-Za-z]+:|$)')); return m ? m[1].trim() : ''; };
-    const list = (k) => raw(k).replace(/[\[\]()"]/g, '').split(/\s*[,;|]\s*/).map((x) => x.trim()).filter((x) => x && !/^(none|null|empty|-)$/i.test(x)).slice(0, 12).map((x) => x.slice(0, 40));
+    // z62: RCON ghi đột biến kèm số ô ("1=None, 2=Hematophagy") → bỏ số ô; "None" = ô trống (trước: "1=None" bị coi là tên đột biến → cộng đột biến báo "Tên đột biến không hợp lệ")
+    const list = (k) => raw(k).replace(/[\[\]()"{}]/g, '').split(/\s*[,;|]\s*|\s+(?=(?:slot\s*)?\d+\s*[=:])/i).map((x) => x.trim().replace(/^(slot\s*)?\d+\s*[=:]\s*/i, '').trim()).filter((x) => x && !/^(none|null|empty|-)$/i.test(x)).slice(0, 12).map((x) => x.slice(0, 40));
     const loc = (raw('Location').match(/-?\d+(\.\d+)?/g) || []).slice(0, 3).map(Number);
     const ext = { gender: /^f/i.test(f.Gender || '') ? 'female' : /^m/i.test(f.Gender || '') ? 'male' : '', prime: /^(true|1|yes)$/i.test(f.PrimeElder || '') ? true : /^(false|0|no)$/i.test(f.PrimeElder || '') ? false : null,
       mut: list('MutationSlots'), pmut: list('ParentMutationSlots'), emA: list('ElderMutationSlotsA'), emB: list('ElderMutationSlotsB'), loc: loc.length === 3 ? loc : null };
