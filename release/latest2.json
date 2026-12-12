@@ -1,8 +1,8 @@
 {
-  "notes": "VNUT Auto Nuôi 7.9.253 · Tab Nhiệm vụ: thêm nút NHẬP CODE để nhận ULTRA từ code thưởng · Battle Pass hiện ngay trong app (tab Nhiệm vụ → Battle Pass): xem cấp, XP, phần thưởng từng cấp và bấm NHẬN · Chữ to hơn ở tab Nhiệm vụ và tab Gói thành viên · Thêm lời giới thiệu cho gói Battle Pass Premium",
-  "sha256": "7513bb92bac30e39e1b8d7b13eadf480e9436024dc935e53810b82c0a2e6c6c6",
-  "sig": "n6HQTtFlYsNaT4if9I793R8Ynr1KrA4_it9OGTRwkCxTGM_pTpzOF_5DCQscbjHjzRF_Tmq05ARaNkrsr9ToCw",
-  "size": 15832344,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.253.zip",
-  "version": "7.9.253"
+  "notes": "VNUT Auto Nuôi 7.9.254 · Tab Nhiệm vụ: sửa lỗi hàng cuối bị che mất sau khi mở Battle Pass · Battle Pass: ghi đúng cách kiếm XP để lên cấp",
+  "sha256": "022163550f7b2310cc37f40a7076ff7025523d3516b1e54d5fb4d343516d79fe",
+  "sig": "592sCoIm6GF_50HORvcmpUPolbFm29Lv8XJ_Vufjf4-Dw19k5ufButN8cUpQs6no2NXuUQoZkpdpHDhGikLnBg",
+  "size": 15832272,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.254.zip",
+  "version": "7.9.254"
 }
