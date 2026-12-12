@@ -4180,7 +4180,7 @@ KIẾN THỨC VỀ APP:
   Dính đánh nhau với người chơi khác thì Tự động nuôi tạm khoá 15 phút (các tab khác vẫn dùng được). Đứng yên trong game khi app cất kho hoặc sửa %.
   Dịch chuyển tới khu vực trên bản đồ hiện đang BẢO TRÌ.
 - Tab NHIỆM VỤ: 3 nhiệm vụ trong ngày (đổi đề lúc 0h) + thưởng thêm khi xong 3 cái; Hành trình huyền thoại 6 chương làm 1 lần; điểm danh 7 ngày (bỏ 1 ngày là tính lại); đấu trường tuần (chốt 0h thứ Hai). Phần thưởng là rương Gỗ/Tím/Vàng/Huyền Thoại mở ra ULTRA vào ví; giờ vàng 20h–22h rương lên 1 bậc; mỗi người tối đa 100 ULTRA/ngày từ nhiệm vụ. Bấm nút "?" trên mỗi nhiệm vụ để xem cách làm.
-- Tab BANG HỘI: lập bang (tên, tag 2–4 ký tự, huy hiệu, màu; tốn 200 ULTRA) hoặc xin vào bang ở mục Tuyển quân; trưởng bang + tối đa 3 phó bang duyệt đơn. Rời bang phải chờ 48 giờ mới vào bang khác. Điểm bang mỗi tuần: hạ người chơi từ 50% trưởng thành +10 (con nhỏ +2, cùng 1 người chỉ tính 2 lần/ngày), mỗi 10 phút chơi +1, hạ người cùng bang −20. Hết tuần (0h thứ Hai) 3 bang đứng đầu: thành viên ở bang từ 3 ngày và có ≥30 điểm tuần nhận 50/30/20 ULTRA. Nhiệm vụ bang tuần xong → XP bang + 100 ULTRA vào quỹ, người góp sức nhận thêm 10 ULTRA. Cấp bang 1–10 theo XP, mỗi cấp thêm 2 chỗ thành viên. Chiến tranh bang: trưởng/phó tuyên chiến (quỹ trả 100 ULTRA), bên kia chấp nhận trong 24 giờ, đánh 7 ngày, hạ người bên kia ×2 điểm, bên thắng +500 XP và 200 ULTRA vào quỹ. Quỹ bang chỉ góp vào và dùng cho việc chung của bang (mở thêm chỗ, đổi tên/huy hiệu, tuyên chiến), không rút về ví ai. Bang từ 3 người có vai trò riêng trên Discord. Tag bang hiện trên popup hạ gục.
+- Tab BANG HỘI: lập bang miễn phí (tên, tag 2–4 ký tự, huy hiệu, màu) hoặc xin vào bang ở mục Tuyển quân; trưởng bang + tối đa 3 phó bang duyệt đơn. Rời bang xong vào bang khác được ngay. Điểm bang mỗi tuần: hạ người chơi từ 50% trưởng thành +10 (con nhỏ +2, cùng 1 người chỉ tính 2 lần/ngày), mỗi 10 phút chơi +1, hạ người cùng bang −20. Hết tuần (0h thứ Hai) 3 bang đứng đầu: thành viên ở bang từ 3 ngày và có ≥30 điểm tuần nhận 50/30/20 ULTRA. Nhiệm vụ bang tuần xong → XP bang + 100 ULTRA vào quỹ, người góp sức nhận thêm 10 ULTRA. Cấp bang 1–10 theo XP, mỗi cấp thêm 2 chỗ thành viên. Chiến tranh bang: trưởng/phó tuyên chiến (quỹ trả 100 ULTRA), bên kia chấp nhận trong 24 giờ, đánh 7 ngày, hạ người bên kia ×2 điểm, bên thắng +500 XP và 200 ULTRA vào quỹ. Quỹ bang chỉ góp vào và dùng cho việc chung của bang (mở thêm chỗ, đổi tên/huy hiệu, tuyên chiến), không rút về ví ai. Bang từ 3 người có vai trò riêng trên Discord. Tag bang hiện trên popup hạ gục.
 - Ô BUFF FULL ABY ở THÔNG TIN KHỦNG LONG: làm đầy cả 3 chỉ số dinh dưỡng (tinh bột, đạm, béo) ngay, 5 ULTRA mỗi lần.
 - Tab GÓI THÀNH VIÊN ULTRA: mua ô kho (garage), skin nâng cao, Battle Pass Premium, nạp ULTRA (1.000đ = 1 ULTRA) bằng chuyển khoản QR, tiền về tự kích hoạt.
 - Các tab khác: Thông tin khủng long, Kho khủng long, Ngoại hình (skin), Nhật ký chiến đấu, Đột biến (chọn bộ 4 đột biến yêu thích theo loài và đời F0–F3), Bản đồ, Trò chơi, Bảng TAB trong game.
@@ -5393,7 +5393,7 @@ function dinoStats(line, P) {
 // mỗi máy Cloudflare; phần nặng có khoá trong D1 → nhiều máy cùng chạy cũng chỉ 1 máy làm. ULTRA không bao giờ chuyển giữa
 // người chơi: góp quỹ là bỏ vào quỹ chung, quỹ chỉ tiêu cho việc chung của bang, không rút về ví ai.
 const GD_DEF = {
-  fee: 200, cd: 48 * 3600, base: 10, perLv: 2, lv: [0, 500, 1500, 3500, 7000, 12000, 20000, 32000, 50000, 75000],
+  fee: 0, cd: 0, base: 10, perLv: 2, lv: [0, 500, 1500, 3500, 7000, 12000, 20000, 32000, 50000, 75000], // 12/12 22:19: lập bang miễn phí, rời bang vào bang khác ngay (chủ server yêu cầu)
   slotAdd: 5, slotCost: 500, slotMax: 3, rename: 300, restyle: 100, vices: 3, reqMax: 3, reqTtl: 3 * 86400,
   kill: 10, killSmall: 2, minG: 0.5, war: 2, tk: -20, pairMax: 2, minsPt: 10, minsCap: 2520,
   prize: [50, 30, 20], prizeMin: 30, prizeDays: 3, topXp: [1000, 600, 300], qXp: 300, qFund: 100, qEach: 10, qMin: 10,
@@ -5752,7 +5752,7 @@ async function gdState(env, db, C, sid, owner, extra) {
     const [cd, rq] = await db.batch([db.prepare('SELECT until FROM gd_cd WHERE sid = ?').bind(sid),
       db.prepare('SELECT g.id, r.at, g.name, g.tag, g.emb, g.col, g.lv, g.n, g.xp, g.slots, g.open, g.rmsg, g.won, g.best FROM gd_r r JOIN gd_g g ON g.id = r.gid WHERE r.sid = ? AND g.dead = 0 AND r.at > ? ORDER BY r.at DESC').bind(sid, now - C.reqTtl)]);
     const c = cd.results && cd.results[0];
-    return Object.assign(base, { me: null, g: null, cd: c && c.until > now ? c.until : 0, reqs: (rq.results || []).map((r) => Object.assign(gdBase(C, r, now), { at: r.at })) });
+    return Object.assign(base, { me: null, g: null, cd: C.cd > 0 && c && c.until > now ? c.until : 0, reqs: (rq.results || []).map((r) => Object.assign(gdBase(C, r, now), { at: r.at })) });
   }
   const [gr, mem, wm, wr, logs, req, wars, rk] = await db.batch([
     db.prepare('SELECT * FROM gd_g WHERE id = ?').bind(me.gid),
@@ -5844,7 +5844,7 @@ async function gdApi(env, pl, b, ctx) {
   if (!/^(create|apply|cancel|accept|reject|leave|kick|promote|demote|transfer|disband|set|give|buy|war|waryes|warno|warcancel|del)$/.test(op)) return fail('Lệnh không hợp lệ.');
   const me = await db.prepare('SELECT * FROM gd_m WHERE sid = ?').bind(sid).first();
   const g = me ? await db.prepare('SELECT * FROM gd_g WHERE id = ? AND dead = 0').bind(me.gid).first() : null;
-  const cdOf = async (s) => { const r = await db.prepare('SELECT until FROM gd_cd WHERE sid = ?').bind(s).first(); return r && r.until > now ? r.until : 0; };
+  const cdOf = async (s) => { if (!(C.cd > 0)) return 0; const r = await db.prepare('SELECT until FROM gd_cd WHERE sid = ?').bind(s).first(); return r && r.until > now ? r.until : 0; };
   const cdTxt = (u) => { const tm = Math.max(1, Math.ceil((u - now) / 60)), h = Math.floor(tm / 60), m = tm % 60; return ((h ? h + ' giờ ' : '') + (m ? m + ' phút' : '')).trim(); };
   const rmRole = (m) => (g && g.role && m && m.rs === 1 && /^\d{15,21}$/.test(String(m.uid || '')) ? [db.prepare("INSERT INTO gd_rq (op, uid, role, at) VALUES ('rm', ?, ?, ?)").bind(String(m.uid), g.role, now)] : []);
   if (op === 'create') {
@@ -5917,7 +5917,7 @@ async function gdApi(env, pl, b, ctx) {
     if (lead) return gdDisband(env, db, C, g, me, myName, now, done);
     await db.batch([db.prepare('DELETE FROM gd_m WHERE sid = ? AND gid = ?').bind(sid, g.id), db.prepare('UPDATE gd_g SET n = MAX(0, n - 1) WHERE id = ?').bind(g.id),
       db.prepare('INSERT INTO gd_cd (sid, until) VALUES (?, ?) ON CONFLICT(sid) DO UPDATE SET until = excluded.until').bind(sid, now + C.cd), gdLogQ(db, g.id, '➖ ' + myName + ' rời bang', 'leave')].concat(rmRole(me)));
-    return done('Đã rời bang [' + g.tag + ']. Vào hoặc lập bang khác được sau ' + Math.round(C.cd / 3600) + ' giờ.');
+    return done('Đã rời bang [' + g.tag + '].' + (C.cd > 0 ? ' Vào hoặc lập bang khác được sau ' + Math.round(C.cd / 3600) + ' giờ.' : ''));
   }
   if (op === 'disband') { if (!lead) return fail('Chỉ trưởng bang được giải tán bang.'); if (b.sure !== true) return fail('Cần xác nhận giải tán.'); return gdDisband(env, db, C, g, me, myName, now, done); }
   if (op === 'kick' || op === 'promote' || op === 'demote' || op === 'transfer') {
