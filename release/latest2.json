@@ -1,8 +1,8 @@
 {
-  "notes": "VNUT Auto Nuôi 7.9.249 · Kho khủng long mới: mở là hiện ngay, thẻ khủng long 3D; bấm LẤY RA là lấy luôn và tự về game, không hỏi lại; thêm nút VỊ TRÍ xem vị trí khủng long trên bản đồ. · Sửa lỗi không cất được khủng long vào kho; con vừa cất, vừa nhận quà hoặc vừa mua hiện ngay trong Kho. · Ngoại hình: mở là hiện ngay, đổi qua lại giữa Kho và Ngoại hình không còn chờ tải. · Trợ lý AI (F4) và menu hồ sơ hiện nổi trên Kho / Ngoại hình, không còn bị che; F4 bật lên ngay. · Trợ lý AI không còn đọc nhầm thông báo sau khi lấy khủng long ra khỏi kho. · Đăng nhập Steam: app tự dùng DNS an toàn nên đỡ bị nhà mạng chặn; có bảng hướng dẫn lúc chờ đăng nhập và nút ĐĂNG NHẬP TRONG APP khi trình duyệt không mở được Steam. · Hồ sơ báo rõ khi mạng chặn Steam hoặc mất kết nối, kèm nút THỬ LẠI; tài khoản dùng cho Kho và Ngoại hình xem / đổi ngay trong hồ sơ. · Gói thành viên, Tự động nuôi, Cửa hàng, Nhiệm vụ mở nhanh hơn, không còn khựng. · Bấm TAB liên tục không còn lệch giữa app và bảng TAB của game. · Voice chat tự kết nối khi mở app.",
-  "sha256": "1a04e6b7de33383699d3be2aee51c0212235fa421849d0ffc4d1c210a95ecf84",
-  "sig": "HTIsTJnMdSrIMRRE4goN-Mw2p-zbj_V0o9FY6uy-yJ2Pl_taPKjPzZ623gW43FOYG14P2EU-sl3DdL1nt0UFCg",
-  "size": 15021428,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.249.zip",
-  "version": "7.9.249"
+  "notes": "VNUT Auto Nuôi 7.9.250 · Sửa lỗi app tự tải lại (tự tắt rồi hiện lại) khi máy đang nặng game · Tự động nuôi đang bật thì vẫn bật tiếp khi app tự mở lại hoặc cập nhật · Launcher không còn tự tắt rồi bật lại lúc app cập nhật",
+  "sha256": "314370b9fee996b4264c4b73a2bc3d6ac7d2776e6a459a29747fc56d8ae3e47b",
+  "sig": "Z2mHCEHHMCbpU7w24OJpsPvYQMgY7ReN0AoJ1Oayoxg9XTqjRoUZDlXKdCXOF3aTPz3xaSjeB1XGzbD9_aPWBw",
+  "size": 15063487,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.250.zip",
+  "version": "7.9.250"
 }
