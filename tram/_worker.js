@@ -2767,7 +2767,8 @@ async function memSweep(env) {
 // Đơn mua qua app (memlist) giữ đúng hạn riêng của đơn, kể cả mua sau ngày 12/12.
 const MEM_END = Math.floor(Date.parse('2026-12-30T23:59:00+07:00') / 1000);
 // chủ server cấp thêm gói (vd Song Heo thiếu 8 slot: có Gói Cao Cấp 12 slot → gắn Gói Garage 17 = 20 slot), hết hạn cùng MEM_END
-const MEM_GIFT = [{ id: 'g17-songheo-1212', sid: '76561198821430153', uid: '527841517000196125', k: 'g17' }];
+const MEM_GIFT = [{ id: 'g17-songheo-1212', sid: '76561198821430153', uid: '527841517000196125', k: 'g17' },
+  { id: 'g17-meomiuu-1212', sid: '76561198655817711', uid: '873790555610574859', k: 'g17' }]; // Meo Miuu: Gói Garage 17 đến 30/12
 async function memJobs(env, L, now) {
   let ch = false; const M = memCfg(env); await memRoles(env, M);
   for (const G of MEM_GIFT) {
