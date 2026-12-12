@@ -2737,7 +2737,7 @@ async function memNew(env, b) {
   const sid = String(b.sid || '');
   let uid = String(b.discord || '');
   if (!/^7656119\d{10}$/.test(sid)) return [{ ok: false, message: 'Steam ID không hợp lệ.' }, 400];
-  if (PKG_MAINT && !/^g(2|7|17)$/.test(String(b.pkg || '')) && !ULTRA_DEF.some((p) => p.k === String(b.pkg || ''))) return [{ ok: false, code: 'off', message: 'Gói này đang bảo trì — hiện chỉ mở Gói Mở Rộng Gara và Nạp ULTRA.' }, 503]; // 11/12: mở lại Nạp ULTRA (cộng qua IslePilot)
+  if (PKG_MAINT && !/^(g(2|7|17)|bp)$/.test(String(b.pkg || '')) && !ULTRA_DEF.some((p) => p.k === String(b.pkg || ''))) return [{ ok: false, code: 'off', message: 'Gói này đang bảo trì — hiện chỉ mở Gói Mở Rộng Gara, Battle Pass Premium và Nạp ULTRA.' }, 503]; // 12/12: mở lại Battle Pass Premium (IslePilot mở hàng Premium theo vai trò) · 11/12: mở lại Nạp ULTRA (cộng qua IslePilot)
   if (!/^\d{15,21}$/.test(uid) && env.ISLEPILOT_API_KEY) uid = (await ipDiscordOf(env, sid)) || uid; // 11/12: web sập → lấy Discord đã liên kết trên IslePilot
   const up = ULTRA_DEF.find((p) => p.k === String(b.pkg || ''));
   if (up) { // nạp ULTRA: không cần Discord
