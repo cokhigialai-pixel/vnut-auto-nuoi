@@ -1,8 +1,8 @@
 {
-  "notes": "VNUT Auto Nuôi 7.9.252 · Mở bán lại gói Battle Pass Premium · Kho khủng long: dòng dưới cùng hiện số con trong kho, số slot của bạn và số chỗ còn trống (chữ to, màu trắng)",
-  "sha256": "07922ac294a8d3491a0ef0daa5508056b7ef65fb713fa252842de893277d99c6",
-  "sig": "pfztqj24gvimAn6nKoZz9SWVpPxEajq2bPajk5uusvxsvDs7CvE_xBVK5G5h369Vv9PW1l91OUS8rGN3oUIDAw",
-  "size": 15827952,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.252.zip",
-  "version": "7.9.252"
+  "notes": "VNUT Auto Nuôi 7.9.253 · Tab Nhiệm vụ: thêm nút NHẬP CODE để nhận ULTRA từ code thưởng · Battle Pass hiện ngay trong app (tab Nhiệm vụ → Battle Pass): xem cấp, XP, phần thưởng từng cấp và bấm NHẬN · Chữ to hơn ở tab Nhiệm vụ và tab Gói thành viên · Thêm lời giới thiệu cho gói Battle Pass Premium",
+  "sha256": "7513bb92bac30e39e1b8d7b13eadf480e9436024dc935e53810b82c0a2e6c6c6",
+  "sig": "n6HQTtFlYsNaT4if9I793R8Ynr1KrA4_it9OGTRwkCxTGM_pTpzOF_5DCQscbjHjzRF_Tmq05ARaNkrsr9ToCw",
+  "size": 15832344,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.253.zip",
+  "version": "7.9.253"
 }
