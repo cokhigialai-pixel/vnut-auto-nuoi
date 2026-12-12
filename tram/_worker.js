@@ -3740,7 +3740,7 @@ export default {
       try { const k = await relayKey(env); return out(k ? { ok: true, x: k.x, y: k.y } : { ok: false }, 200, origin); } catch (e) { return out({ ok: false }, 200, origin); }
     }
     if (req.method === 'GET' && url.pathname === '/v1/online') {
-      try { const v = await onlineNow(env); if (url.searchParams.get('av') === '1') { let av = [], gx = null; try { av = await onlineAv(env); } catch (e) {} try { gdBg(env, ctx); gx = await gdOnlineTags(env); } catch (e) {} return out(Object.assign({}, v, { av, gt: gx ? gx.gt : [], gw: gx ? gx.gw : [] }), 200, origin); } return out(v, 200, origin); } catch (e) { return out({ ok: false, message: String(e && e.message || e).slice(0, 80) }, 200, origin); }
+      try { const v = await onlineNow(env); if (url.searchParams.get('av') === '1') { let av = [], gx = null, xs = null; try { av = await onlineAv(env); } catch (e) {} try { gdBg(env, ctx); gx = await gdOnlineTags(env); } catch (e) {} try { xs = await xsOnline(env); } catch (e) {} return out(Object.assign({}, v, { av, gt: gx ? gx.gt : [], gw: gx ? gx.gw : [], xs }), 200, origin); } return out(v, 200, origin); } catch (e) { return out({ ok: false, message: String(e && e.message || e).slice(0, 80) }, 200, origin); }
     }
     if (req.method === 'GET' && url.pathname === '/v1/rconok') {
       if (env.RCON_PASS) { try { const t = await rconQuery(env, 0x40, ''); return out({ ok: true, direct: true, bytes: t.length, n: (t.match(/7656119\d{10}/g) || []).length }, 200, origin); } catch (e) { return out({ ok: false, direct: true, message: String(e && e.message || e).slice(0, 120) }, 200, origin); } }
@@ -3779,7 +3779,7 @@ export default {
       try { const [r, st] = url.pathname === '/v1/kt/pair' ? await ktPairNew(env, kb, req.headers.get('CF-Connecting-IP')) : url.pathname === '/v1/kt/steam' ? await ktSteamStart(env, kb, req.headers.get('CF-Connecting-IP'), url.origin) : await ktApi(env, kb); return new Response(JSON.stringify(r), { status: st, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } }); }
       catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
     }
-    if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage|care|grow|sex|svc|notify|tp|tppt|pos|del|zones|info|me|snap|restore|psnap|pfix|guard|admin|pvp|entomb|danger|near|winheal|rfsnap|refund|autofreeze|gbet|gstart|gscore|gtop|gmis|gwal|gmine|gcrash|tl|shop|gift|giftprime|species|guild|ip[a-z]+)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
+    if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage|care|grow|sex|svc|notify|tp|tppt|pos|del|zones|info|me|snap|restore|psnap|pfix|guard|admin|pvp|entomb|danger|near|winheal|rfsnap|refund|autofreeze|gbet|gstart|gscore|gtop|gmis|gwal|gmine|gcrash|tl|shop|gift|giftprime|species|guild|xs|ip[a-z]+)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
     // 1) Chỉ nhận yêu cầu gửi từ trang vietnamultra.com (app chạy trên trang này)
     if (!ALLOW_ORIGINS.includes(origin)) return out({ ok: false, code: 'bad_origin', message: 'Nguồn gửi không được phép.' }, 403, origin);
     // 2) Giới hạn tần suất theo IP
@@ -3790,7 +3790,7 @@ export default {
     if (!b || typeof b !== 'object' || Array.isArray(b)) return out({ ok: false, message: 'Sai dữ liệu.' }, 400, origin);
     // 3) Lệnh của chủ server (ký bằng khoá chủ)
     if (url.pathname === '/v1/admin') { try { const [r, st] = await admin(env, b); return out(r, st, origin); } catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); } }
-    if (!env.SQM_KEY && url.pathname !== '/v1/me' && !(env.ISLEPILOT_API_KEY && /^\/v1\/(shop|svc|care|feed|mutlive|notify|info|zones|tp|tppt|grow|sex|guild)$/.test(url.pathname)) && !/^\/v1\/ip/.test(url.pathname)) return out({ ok: false, code: 'no_key', message: 'Trạm chưa được cài khoá API.' }, 503, origin); // 9/12: /v1/me đọc RCON, không cần Synstack
+    if (!env.SQM_KEY && url.pathname !== '/v1/me' && !(env.ISLEPILOT_API_KEY && /^\/v1\/(shop|svc|care|feed|mutlive|notify|info|zones|tp|tppt|grow|sex|guild|xs)$/.test(url.pathname)) && !/^\/v1\/ip/.test(url.pathname)) return out({ ok: false, code: 'no_key', message: 'Trạm chưa được cài khoá API.' }, 503, origin); // 9/12: /v1/me đọc RCON, không cần Synstack
     // 4) Mã kích hoạt: chữ ký khoá chủ + còn hạn + chưa bị thu hồi / cấm
     const pl = await verifyCode(b.code, env);
     if (!pl) return out({ ok: false, code: 'bad_code', message: 'Mã kích hoạt không hợp lệ hoặc đã hết hạn.' }, 403, origin);
@@ -3800,7 +3800,7 @@ export default {
     if (S.paused) return out({ ok: false, code: 'paused', message: 'Trạm đang tạm dừng (chủ server bảo trì).' }, 503, origin);
     { const g = await autoGate(env, pl, S, url.pathname); if (g) return out(g[0], g[1], origin); } // z35: hết 5 ngày dùng thử
     try {
-      const [res, st] = url.pathname === '/v1/guild' ? await gdApi(env, pl, b, ctx) : url.pathname === '/v1/shop' ? await shopApi(env, pl, b) : url.pathname === '/v1/tl' ? await tlApi(env, pl, b) : url.pathname === '/v1/gbet' ? await gBet(env, pl, b) : url.pathname === '/v1/gmine' ? await gMine(env, pl, b) : url.pathname === '/v1/gcrash' ? await gCrash(env, pl, b) : url.pathname === '/v1/gstart' ? await gStart(env, pl, b) : url.pathname === '/v1/gscore' ? await gScore(env, pl, b) : url.pathname === '/v1/gtop' ? await gTop(env, pl, b, ctx) : url.pathname === '/v1/gmis' ? await gMis(env, pl, b) : url.pathname === '/v1/gwal' ? await gWal(env, pl, b) : url.pathname === '/v1/near' ? await nearCheck(env, pl, b) : url.pathname === '/v1/danger' ? await dangerNear(env, pl) : url.pathname === '/v1/winheal' ? await winHeal(env, pl, b) : url.pathname === '/v1/rfsnap' ? await rfSnap(env, pl) : url.pathname === '/v1/refund' ? await refund(env, pl) : url.pathname === '/v1/autofreeze' ? await autoFreeze(env, pl) : url.pathname === '/v1/pvp' ? await pvpNear(env, pl, b) : url.pathname === '/v1/entomb' ? await entomb(env, pl, b) : url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/svc' ? await svc(env, pl, b) : url.pathname === '/v1/notify' ? await notify(env, pl, b) : url.pathname === '/v1/tp' || url.pathname === '/v1/tppt' ? [{ ok: false, off: true, message: 'Hiện tại server đang cho lấy khủng long ra khỏi kho ngay tại chỗ, nên tính năng Dịch chuyển đã tắt.' }, 200] : url.pathname === '/v1/pos' ? await position(env, pl) : url.pathname === '/v1/snap' ? await snap(env, pl, b) : url.pathname === '/v1/psnap' ? await psnap(env, pl) : url.pathname === '/v1/guard' ? await guard(env, pl) : url.pathname === '/v1/pfix' ? await pfix(env, pl) : url.pathname === '/v1/restore' ? await restore(env, pl) : url.pathname === '/v1/del' ? await delDino(env, pl, b) : url.pathname === '/v1/ipskin' ? await ipSkin(env, pl, b) : url.pathname === '/v1/ipsvc' ? await ipSvc(env, pl, b) : url.pathname === '/v1/ipprime' ? await ipPrime(env, pl) : url.pathname === '/v1/ipcombat' ? await ipCombat(env, pl, b, ctx) : url.pathname === '/v1/ipgar' ? await ipGar(env, pl) : url.pathname === '/v1/iprcode' ? await rcRedeem(env, pl, b) : url.pathname === '/v1/ipbp' ? await bpApi(env, pl, b) : url.pathname === '/v1/ippark' ? await ipPark(env, pl) : url.pathname === '/v1/iprestore' ? await ipRestore(env, pl, b) : url.pathname === '/v1/ipstat' ? await ipStat(env, pl): url.pathname === '/v1/ipdiag' ? await ipDiag(env, pl) : url.pathname === '/v1/iphits' ? await ipHitsApi(env, pl, b) : url.pathname === '/v1/iprelay' ? await ipRelay(env, pl) : url.pathname === '/v1/species' ? await spList(env) : url.pathname === '/v1/gift' ? await giftApi(env, pl, b) : url.pathname === '/v1/giftprime' ? await giftPrime(env, pl) : url.pathname === '/v1/me' ? await meInfo(env, pl) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' && env.ISLEPILOT_API_KEY ? await ipZones(env) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
+      const [res, st] = url.pathname === '/v1/xs' ? await xsApi(env, pl, b, ctx) : url.pathname === '/v1/guild' ? await gdApi(env, pl, b, ctx) : url.pathname === '/v1/shop' ? await shopApi(env, pl, b) : url.pathname === '/v1/tl' ? await tlApi(env, pl, b) : url.pathname === '/v1/gbet' ? await gBet(env, pl, b) : url.pathname === '/v1/gmine' ? await gMine(env, pl, b) : url.pathname === '/v1/gcrash' ? await gCrash(env, pl, b) : url.pathname === '/v1/gstart' ? await gStart(env, pl, b) : url.pathname === '/v1/gscore' ? await gScore(env, pl, b) : url.pathname === '/v1/gtop' ? await gTop(env, pl, b, ctx) : url.pathname === '/v1/gmis' ? await gMis(env, pl, b) : url.pathname === '/v1/gwal' ? await gWal(env, pl, b) : url.pathname === '/v1/near' ? await nearCheck(env, pl, b) : url.pathname === '/v1/danger' ? await dangerNear(env, pl) : url.pathname === '/v1/winheal' ? await winHeal(env, pl, b) : url.pathname === '/v1/rfsnap' ? await rfSnap(env, pl) : url.pathname === '/v1/refund' ? await refund(env, pl) : url.pathname === '/v1/autofreeze' ? await autoFreeze(env, pl) : url.pathname === '/v1/pvp' ? await pvpNear(env, pl, b) : url.pathname === '/v1/entomb' ? await entomb(env, pl, b) : url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/svc' ? await svc(env, pl, b) : url.pathname === '/v1/notify' ? await notify(env, pl, b) : url.pathname === '/v1/tp' || url.pathname === '/v1/tppt' ? [{ ok: false, off: true, message: 'Hiện tại server đang cho lấy khủng long ra khỏi kho ngay tại chỗ, nên tính năng Dịch chuyển đã tắt.' }, 200] : url.pathname === '/v1/pos' ? await position(env, pl) : url.pathname === '/v1/snap' ? await snap(env, pl, b) : url.pathname === '/v1/psnap' ? await psnap(env, pl) : url.pathname === '/v1/guard' ? await guard(env, pl) : url.pathname === '/v1/pfix' ? await pfix(env, pl) : url.pathname === '/v1/restore' ? await restore(env, pl) : url.pathname === '/v1/del' ? await delDino(env, pl, b) : url.pathname === '/v1/ipskin' ? await ipSkin(env, pl, b) : url.pathname === '/v1/ipsvc' ? await ipSvc(env, pl, b) : url.pathname === '/v1/ipprime' ? await ipPrime(env, pl) : url.pathname === '/v1/ipcombat' ? await ipCombat(env, pl, b, ctx) : url.pathname === '/v1/ipgar' ? await ipGar(env, pl) : url.pathname === '/v1/iprcode' ? await rcRedeem(env, pl, b) : url.pathname === '/v1/ipbp' ? await bpApi(env, pl, b) : url.pathname === '/v1/ippark' ? await ipPark(env, pl) : url.pathname === '/v1/iprestore' ? await ipRestore(env, pl, b) : url.pathname === '/v1/ipstat' ? await ipStat(env, pl): url.pathname === '/v1/ipdiag' ? await ipDiag(env, pl) : url.pathname === '/v1/iphits' ? await ipHitsApi(env, pl, b) : url.pathname === '/v1/iprelay' ? await ipRelay(env, pl) : url.pathname === '/v1/species' ? await spList(env) : url.pathname === '/v1/gift' ? await giftApi(env, pl, b) : url.pathname === '/v1/giftprime' ? await giftPrime(env, pl) : url.pathname === '/v1/me' ? await meInfo(env, pl) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' && env.ISLEPILOT_API_KEY ? await ipZones(env) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
       return out(res, st, origin);
     } catch (e) {
       return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin);
@@ -4182,6 +4182,7 @@ KIẾN THỨC VỀ APP:
 - Tab NHIỆM VỤ: 3 nhiệm vụ trong ngày (đổi đề lúc 0h) + thưởng thêm khi xong 3 cái; Hành trình huyền thoại 6 chương làm 1 lần; điểm danh 7 ngày (bỏ 1 ngày là tính lại); đấu trường tuần (chốt 0h thứ Hai). Phần thưởng là rương Gỗ/Tím/Vàng/Huyền Thoại mở ra ULTRA vào ví; giờ vàng 20h–22h rương lên 1 bậc; mỗi người tối đa 100 ULTRA/ngày từ nhiệm vụ. Bấm nút "?" trên mỗi nhiệm vụ để xem cách làm.
 - Tab BANG HỘI: lập bang miễn phí (tên, tag 2–4 ký tự, huy hiệu, màu) hoặc xin vào bang ở mục Tuyển quân; trưởng bang + tối đa 3 phó bang duyệt đơn. Rời bang xong vào bang khác được ngay. Điểm bang mỗi tuần: hạ người chơi từ 50% trưởng thành +10 (con nhỏ +2, cùng 1 người chỉ tính 2 lần/ngày), mỗi 10 phút chơi +1, hạ người cùng bang −20. Hết tuần (0h thứ Hai) 3 bang đứng đầu: thành viên ở bang từ 3 ngày và có ≥30 điểm tuần nhận 50/30/20 ULTRA. Nhiệm vụ bang tuần xong → XP bang + 100 ULTRA vào quỹ, người góp sức nhận thêm 10 ULTRA. Cấp bang 1–10 theo XP, mỗi cấp thêm 2 chỗ thành viên. Chiến tranh bang: trưởng/phó tuyên chiến (quỹ trả 100 ULTRA), bên kia chấp nhận trong 24 giờ, đánh 7 ngày, hạ người bên kia ×2 điểm, bên thắng +500 XP và 200 ULTRA vào quỹ. Quỹ bang chỉ góp vào và dùng cho việc chung của bang (mở thêm chỗ, đổi tên/huy hiệu, tuyên chiến), không rút về ví ai. Bang từ 3 người có vai trò riêng trên Discord. Tag bang hiện trên popup hạ gục.
 - Ô BUFF FULL ABY ở THÔNG TIN KHỦNG LONG: làm đầy cả 3 chỉ số dinh dưỡng (tinh bột, đạm, béo) ngay, 5 ULTRA mỗi lần.
+- XỔ SỐ (nhấn F3 khi đang chơi, không nằm trong app TAB): vé 10 ULTRA là 1 số có 3 chữ số 000–999, tự chọn hoặc chọn ngẫu nhiên, mỗi người tối đa 20 vé mỗi kỳ. 20:00 mỗi tối quay 3 số: giải nhất 1.000, giải nhì 500, giải ba 300 ULTRA; vé trùng số giải nào nhận đủ giải đó, tiền tự vào ví ULTRA; không ai trúng thì giải bỏ trống. Khoá sổ 19:59, vé mua sau đó tính cho kỳ hôm sau. Kết quả hiện popup trên màn hình game lúc 20:00; nhãn quảng cáo xổ số luôn hiện trên màn hình game.
 - Tab GÓI THÀNH VIÊN ULTRA: mua ô kho (garage), skin nâng cao, Battle Pass Premium, nạp ULTRA (1.000đ = 1 ULTRA) bằng chuyển khoản QR, tiền về tự kích hoạt.
 - Các tab khác: Thông tin khủng long, Kho khủng long, Ngoại hình (skin), Nhật ký chiến đấu, Đột biến (chọn bộ 4 đột biến yêu thích theo loài và đời F0–F3), Bản đồ, Trò chơi, Bảng TAB trong game.
 - Tab THÔNG TIN KHỦNG LONG: chỉ số sinh tồn (máu, thể lực, ô-xy, đói, khát) và dinh dưỡng (tinh bột, chất đạm, chất béo) của con đang chơi; bảng THỨC ĂN của loài (món, chất, tìm ở đâu); thanh giờ trong game. Các nút: Gửi kho, Lấy ra, Hạ sát (tự huỷ con đang chơi), Gỡ kẹt (bị kẹt địa hình), Gỡ thức ăn kẹt, Dịch chuyển (tới chỗ người chơi khác hoặc dùng mã dịch chuyển), Prime, Hồi máu, Tạm dừng/Tiếp tục tăng trưởng (các nút này dùng điểm của web theo giá web).
@@ -5592,6 +5593,7 @@ async function gdJobs(env) {
   await run('fin', () => gdWeekFin(env, db, C));
   await run('war', () => gdWarJobs(db, C, now));
   await run('lv', () => gdLvJobs(db, C));
+  await run('xs', () => xsJobs(env)); // 12/12 tối: quay xổ số 20:00 (trả thưởng qua hàng đợi ngay dưới)
   await run('pay', () => gdPayJobs(env, db));
   await run('dc', () => gdDcSync(env, db, C));
 }
@@ -6027,4 +6029,154 @@ async function gdDisband(env, db, C, g, me, myName, now, done) {
   if (g.role) Q.push(db.prepare("INSERT INTO gd_rq (op, role, at) VALUES ('del', ?, ?)").bind(g.role, now));
   await db.batch(Q);
   return done('Đã giải tán bang [' + g.tag + '] ' + g.name + '.');
+}
+
+// ===================== XỔ SỐ VIỆT NAM ULTRA (12/12 tối) =====================
+// Vé 10 ULTRA = 1 số 000–999 (người chơi tự chọn hoặc chọn ngẫu nhiên). 20:00 giờ Việt Nam mỗi ngày quay 3 số khác nhau
+// cho giải nhất / nhì / ba (1.000 / 500 / 300 ULTRA). Vé trùng số giải nào nhận đủ giải đó, tiền vào ví qua hàng đợi trả thưởng
+// của bang hội (gd_pay, 6 lượt / lần). Không ai trúng thì giải bỏ trống. Khoá sổ 19:59 — vé mua từ 19:59 tính cho kỳ hôm sau.
+// Mỗi người tối đa 20 vé / kỳ, không mua trùng số của chính mình. Quay số bằng crypto (không đoán trước được), mỗi kỳ chỉ quay 1 lần
+// (D1 ghi có điều kiện). Việc quay chạy kèm việc nền của bang hội (gdBg: ≤ 1 lần / 20 giây / máy Cloudflare) khi app hỏi /v1/online.
+// Đổi số qua biến môi trường XS_JSON, ví dụ {"price":10,"max":20,"prize":[1000,500,300],"hh":20}.
+const XS_DEF = { price: 10, max: 20, prize: [1000, 500, 300], hh: 20 };
+const XS_PN = ['Giải nhất', 'Giải nhì', 'Giải ba'];
+function xsCfg(env) { let o = {}; try { o = env.XS_JSON ? JSON.parse(env.XS_JSON) : {}; } catch (e) {} return Object.assign({}, XS_DEF, o); }
+const xsNum = (n) => String(Math.max(0, Math.floor(Number(n) || 0))).padStart(3, '0');
+const xsVnDay = (t) => new Date((t + 7 * 3600) * 1000).toISOString().slice(0, 10); // ngày theo giờ Việt Nam
+const xsDue = (d, C) => Date.parse(d + 'T00:00:00Z') / 1000 + (C.hh - 7) * 3600; // giờ quay của kỳ d (unix giây)
+const xsDd = (d) => d.slice(8, 10) + '/' + d.slice(5, 7);
+function xsOpen(now, C) { const d = xsVnDay(now); return now >= xsDue(d, C) - 60 ? xsVnDay(now + 86400) : d; } // kỳ đang bán vé
+let xsReady = false;
+async function xsDb(env) {
+  const db = await gdDb(env);
+  if (!db) return null;
+  if (!xsReady) {
+    await db.batch([
+      "CREATE TABLE IF NOT EXISTS xs_t (d TEXT NOT NULL, sid TEXT NOT NULL, n INTEGER NOT NULL, name TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL, PRIMARY KEY (d, sid, n))",
+      'CREATE INDEX IF NOT EXISTS xs_t_n ON xs_t (d, n)',
+      "CREATE TABLE IF NOT EXISTS xs_d (d TEXT PRIMARY KEY, due INTEGER NOT NULL, n1 INTEGER, n2 INTEGER, n3 INTEGER, at INTEGER NOT NULL DEFAULT 0, sold INTEGER NOT NULL DEFAULT 0, ppl INTEGER NOT NULL DEFAULT 0, w TEXT NOT NULL DEFAULT '')",
+    ].map((q) => db.prepare(q)));
+    xsReady = true;
+  }
+  return db;
+}
+function xsRand3() { // 3 số khác nhau 000–999, bỏ phần dư để không lệch
+  const out = [];
+  while (out.length < 3) {
+    const a = new Uint32Array(6); crypto.getRandomValues(a);
+    for (const v of a) { if (v >= 4294967000) continue; const n = v % 1000; if (out.length < 3 && !out.includes(n)) out.push(n); }
+  }
+  return out;
+}
+// ---- quay số: kỳ tới giờ mà chưa quay (cả kỳ cũ bị lỡ khi Trạm không có ai hỏi) ----
+let XSJ = { next: 0 }, XSO = { at: 0, v: undefined };
+async function xsJobs(env) {
+  const db = await xsDb(env); if (!db) return;
+  const C = xsCfg(env), now = gdNow();
+  if (now < XSJ.next) return;
+  const today = xsVnDay(now), due = xsDue(today, C);
+  if (now >= due && now < due + 2 * 3600) await db.prepare('INSERT OR IGNORE INTO xs_d (d, due) VALUES (?, ?)').bind(today, due).run(); // ngày nào cũng quay (cả khi chưa ai mua) — trễ quá 2 giờ (Trạm vắng / vừa cập nhật lúc khuya) thì chỉ quay kỳ có vé
+  const L = (await db.prepare('SELECT d FROM xs_d WHERE n1 IS NULL AND due <= ? ORDER BY d LIMIT 3').bind(now).all()).results || [];
+  for (const x of L) await xsDraw(env, db, C, x.d);
+  if (!L.length) XSJ.next = now >= due ? xsDue(xsVnDay(now + 86400), C) : due;
+}
+async function xsDraw(env, db, C, d) {
+  const N = xsRand3(), now = gdNow();
+  const r = await db.prepare('UPDATE xs_d SET n1 = ?, n2 = ?, n3 = ?, at = ? WHERE d = ? AND n1 IS NULL').bind(N[0], N[1], N[2], now, d).run();
+  if (!(r && r.meta && r.meta.changes === 1)) return; // máy khác vừa quay kỳ này
+  const W = (await db.prepare('SELECT sid, n, name FROM xs_t WHERE d = ? AND n IN (?, ?, ?) ORDER BY at').bind(d, N[0], N[1], N[2]).all()).results || [];
+  const st = await db.prepare('SELECT COUNT(*) AS c, COUNT(DISTINCT sid) AS p FROM xs_t WHERE d = ?').bind(d).first();
+  const nm = [[], [], []], cnt = [0, 0, 0], Q = [];
+  for (const t of W) {
+    const p = N.indexOf(Number(t.n)); if (p < 0) continue;
+    cnt[p]++; if (nm[p].length < 6) nm[p].push(gdTxt(t.name, 24) || 'Người chơi');
+    Q.push(db.prepare('INSERT INTO gd_pay (sid, amt, why, idem, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(idem) DO NOTHING')
+      .bind(String(t.sid), C.prize[p], 'Xổ số kỳ ' + xsDd(d) + ' · ' + XS_PN[p] + ' (số ' + xsNum(t.n) + ')', 'vnut-xs-' + d + '-' + (p + 1) + '-' + t.sid, now));
+  }
+  Q.push(db.prepare('UPDATE xs_d SET sold = ?, ppl = ?, w = ? WHERE d = ?').bind(Number(st && st.c) || 0, Number(st && st.p) || 0, JSON.stringify({ c: cnt, nm }), d));
+  for (let i = 0; i < Q.length; i += 100) await db.batch(Q.slice(i, i + 100));
+  XSO.at = 0;
+  try { await payLog(env, { k: 'xs_draw', d, n: N.map(xsNum).join('-'), sold: Number(st && st.c) || 0, win: cnt.join('/') }); } catch (e) {}
+}
+// ---- mua vé ----
+const XSB = new Map(); // đang mua (khoá theo người trong máy này)
+async function xsBuy(env, db, C, sid, name, nums, rid) {
+  const now = gdNow(), d = xsOpen(now, C), due = xsDue(d, C);
+  if (!Array.isArray(nums) || !nums.length) return { e: 'Chưa chọn số nào.' };
+  const L = nums.map((x) => Math.floor(Number(x)));
+  if (L.some((n) => !(n >= 0 && n <= 999)) || new Set(L).size !== L.length) return { e: 'Số vé không hợp lệ (000–999, không trùng nhau).' };
+  if (L.length > C.max) return { e: 'Mỗi kỳ tối đa ' + C.max + ' vé.' };
+  if ((XSB.get(sid) || 0) > Date.now() - 8000) return { e: 'Đang mua vé — chờ chút.' };
+  XSB.set(sid, Date.now());
+  try {
+    const hs = new Set(((await db.prepare('SELECT n FROM xs_t WHERE d = ? AND sid = ?').bind(d, sid).all()).results || []).map((x) => Number(x.n)));
+    const dup = L.filter((n) => hs.has(n));
+    if (dup.length) return { e: 'Bạn đã có vé số ' + dup.map(xsNum).join(', ') + ' ở kỳ ' + xsDd(d) + '.' };
+    if (hs.size + L.length > C.max) return { e: 'Mỗi kỳ tối đa ' + C.max + ' vé — bạn còn mua được ' + Math.max(0, C.max - hs.size) + ' vé.' };
+    const cost = L.length * C.price, key = sid + '-' + (rid || now);
+    const e = await gdTake(env, sid, cost, 'Xổ số kỳ ' + xsDd(d) + ' · ' + L.length + ' vé', 'vnut-xs-buy-' + key);
+    if (e) return { e };
+    const Q = [db.prepare('INSERT OR IGNORE INTO xs_d (d, due) VALUES (?, ?)').bind(d, due)];
+    for (const n of L) Q.push(db.prepare('INSERT OR IGNORE INTO xs_t (d, sid, n, name, at) SELECT ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM xs_t WHERE d = ? AND sid = ?) < ? AND NOT EXISTS (SELECT 1 FROM xs_d WHERE d = ? AND n1 IS NOT NULL) RETURNING n')
+      .bind(d, sid, n, name, now, d, sid, C.max, d));
+    let got = 0;
+    try { const R = await db.batch(Q); for (let i = 1; i < R.length; i++) got += (R[i].results || []).length; } catch (x) { got = 0; }
+    if (got < L.length) { // không ghi được vé (trùng / quá số / kỳ vừa quay) → hoàn phần chưa ghi
+      const back = (L.length - got) * C.price;
+      if (!(await gdGive(env, sid, back, 'Hoàn vé xổ số kỳ ' + xsDd(d), 'vnut-xs-back-' + key)))
+        await db.prepare('INSERT INTO gd_pay (sid, amt, why, idem, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(idem) DO NOTHING').bind(sid, back, 'Hoàn vé xổ số kỳ ' + xsDd(d), 'vnut-xs-back-' + key, now).run();
+      if (!got) return { e: 'Chưa mua được vé — đã hoàn ' + back + ' ULTRA.' };
+      return { n: got, d, m: 'Mua được ' + got + '/' + L.length + ' vé kỳ ' + xsDd(d) + ' · hoàn ' + back + ' ULTRA vé còn lại.' };
+    }
+    XSO.at = 0;
+    return { n: got, d, m: 'Đã mua ' + got + ' vé kỳ ' + xsDd(d) + ' · trừ ' + cost + ' ULTRA. Chúc may mắn!' };
+  } finally { XSB.delete(sid); }
+}
+// ---- trạng thái cho bảng F3 ----
+const xsW = (s) => { let w = {}; try { w = JSON.parse(s || '{}') || {}; } catch (e) {} return { c: Array.isArray(w.c) ? w.c : [0, 0, 0], nm: Array.isArray(w.nm) ? w.nm : [[], [], []] }; };
+async function xsState(env, db, C, sid, wantBal) {
+  const now = gdNow(), d = xsOpen(now, C), due = xsDue(d, C);
+  const mine = ((await db.prepare('SELECT n FROM xs_t WHERE d = ? AND sid = ? ORDER BY at, n').bind(d, sid).all()).results || []).map((x) => Number(x.n));
+  const pot = await db.prepare('SELECT COUNT(*) AS c, COUNT(DISTINCT sid) AS p FROM xs_t WHERE d = ?').bind(d).first();
+  const H = (await db.prepare('SELECT d, n1, n2, n3, at, sold, ppl, w FROM xs_d WHERE n1 IS NOT NULL ORDER BY d DESC LIMIT 6').all()).results || [];
+  let last = null;
+  if (H[0]) {
+    const x = H[0], w = xsW(x.w);
+    const my = ((await db.prepare('SELECT n FROM xs_t WHERE d = ? AND sid = ? ORDER BY n').bind(x.d, sid).all()).results || []).map((t) => Number(t.n));
+    last = { d: x.d, at: x.at, n: [x.n1, x.n2, x.n3], c: w.c, nm: w.nm, sold: x.sold, ppl: x.ppl, my };
+  }
+  const o = { ok: true, d, due, close: due - 60, now, price: C.price, max: C.max, prize: C.prize, mine, sold: Number(pot && pot.c) || 0, ppl: Number(pot && pot.p) || 0, last, hist: H.map((x) => ({ d: x.d, n: [x.n1, x.n2, x.n3] })) };
+  if (wantBal) { const b = await ipBal(env, sid, 15); if (b != null) o.bal = b; }
+  return o;
+}
+async function xsApi(env, pl, b, ctx) {
+  const db = await xsDb(env).catch(() => null);
+  if (!db) return [{ ok: false, message: 'Xổ số đang bảo trì — thử lại sau.' }, 503];
+  gdBg(env, ctx);
+  const C = xsCfg(env), sid = String(pl.s), op = String((b && b.op) || 'state');
+  const tw = throttle('xs:' + (op === 'buy' ? 'b' : 's') + ':' + sid, op === 'buy' ? 2500 : 1200);
+  if (tw) return [{ ok: false, code: 'too_soon', retry_in: tw, message: 'Chậm lại chút — thử lại sau ' + tw + ' giây.' }, 429];
+  const name = gdPname(b && b.name) || gdTxt(pl.n, 32) || ('Người chơi ' + sid.slice(-4));
+  if (op === 'state') return [await xsState(env, db, C, sid, !!(b && b.bal)), 200];
+  if (op === 'buy') {
+    const r = await xsBuy(env, db, C, sid, name, b && b.nums, gdTxt(b && b.rid, 40));
+    const s = await xsState(env, db, C, sid, true);
+    if (r.e) Object.assign(s, { ok: false, code: 'bad', message: r.e }); else Object.assign(s, { bought: r.n, message: r.m });
+    return [s, 200];
+  }
+  return [{ ok: false, message: 'Không có.' }, 404];
+}
+// ---- kèm /v1/online?av=1: giá vé, giải, giờ quay + kết quả kỳ vừa quay (6 giờ) cho nhãn quảng cáo + popup kết quả trên app ----
+async function xsOnline(env) {
+  if (XSO.v !== undefined && Date.now() - XSO.at < 30e3) return XSO.v;
+  const C = xsCfg(env), v = { p: C.price, z: C.prize, h: C.hh };
+  try {
+    const db = await xsDb(env);
+    if (db) {
+      const x = await db.prepare('SELECT d, n1, n2, n3, at, sold, w FROM xs_d WHERE n1 IS NOT NULL ORDER BY d DESC LIMIT 1').first();
+      if (x && gdNow() - x.at < 6 * 3600) { const w = xsW(x.w); v.r = { d: x.d, at: x.at, n: [x.n1, x.n2, x.n3], c: w.c, nm: w.nm, s: x.sold }; }
+    }
+  } catch (e) {}
+  XSO = { at: Date.now(), v };
+  return v;
 }
