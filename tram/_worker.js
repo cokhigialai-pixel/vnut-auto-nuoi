@@ -49,14 +49,9 @@ async function verifyCode(text, env) {
 }
 
 async function api(env, method, path, body, idem) {
-  const r = await fetch(SITE + path, {
-    method,
-    headers: { Authorization: 'Bearer ' + env.SQM_KEY, 'Content-Type': 'application/json', Accept: 'application/json', 'Idempotency-Key': idem || crypto.randomUUID() }, // 6/12: lệnh cộng ULTRA dùng mã cố định theo đơn → Synstack không bao giờ cộng 1 đơn 2 lần
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  let data = null;
-  try { data = await r.json(); } catch (e) {}
-  return { status: r.status, data };
+  // 12/12: API của web cũ (Synstack) đã bỏ hẳn — web đó tắt từ 11/12 — và vietnamultra.com nay do chính Trạm phát, nên KHÔNG gọi ra nữa
+  // (gọi là Trạm tự gọi lại chính mình, tốn lượt vô ích). Trả lỗi 503 như lúc web đang tắt: mọi chỗ gọi cũ đi tiếp nhánh "web lỗi" như mấy ngày nay.
+  return { status: 503, data: null };
 }
 const errMsg = (x) => (x && x.data && (x.data.error && (x.data.error.message || x.data.error.code) || x.data.message)) || ('HTTP ' + x.status);
 
@@ -3525,10 +3520,18 @@ export default {
     const url = new URL(req.url), origin = req.headers.get('Origin') || '';
     if (/^shop\./i.test(url.hostname)) { try { return await webShop(env, req, url, ctx); } catch (e) { return new Response('Lỗi trạm.', { status: 500 }); } } // 8/12: shop.vietnamultra.com
     if (req.method === 'OPTIONS') return new Response(null, { status: ALLOW_ORIGINS.includes(origin) ? 204 : 403, headers: cors(origin) });
+    // 12/12: TÊN MIỀN CHÍNH vietnamultra.com — trang chủ chuyển từ vietnamultra.cloud về đây (web cũ của Synstack đã bỏ hẳn).
+    //  · /api/* → 503: bản app rất cũ còn dò https://vietnamultra.com/api/me, thấy 200 hay 4xx là tưởng web cũ sống lại rồi tải trang thật
+    //    (hỏng app); thấy 5xx thì nó ở yên chế độ không có web.
+    //  · /live, /auth/… (đường dẫn của web cũ) → trả luôn trang chủ, KHÔNG chuyển hướng: cửa sổ đăng nhập Steam của app chờ địa chỉ
+    //    https://vietnamultra.com/live#vnsl=<mã> đứng yên ở đúng tên miền này (steamRoute trả người chơi về địa chỉ đó).
+    const isCom = /^(www\.)?vietnamultra\.com$/i.test(url.hostname);
+    if (isCom && /^\/api(\/|$)/i.test(url.pathname)) return new Response('{"ok":false,"offline":true,"error":"website_offline"}', { status: 503, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
     // 8/12: trang tải đẹp: app.vietnamultra.com (hoặc /tai) → trang 2 nút TẢI LAUNCHER + TẢI OVERLAY; /tai/overlay → bản app mới nhất trên GitHub
     if (req.method === 'GET') {
       const isApp = /^app\./i.test(url.hostname), pth = url.pathname.replace(/\/+$/, '').toLowerCase();
-      if (/^(www\.)?vietnamultra\.cloud$/i.test(url.hostname) && pth === '') return new Response(HOME_PAGE, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300' } }); // 8/12: isHome trang chủ tạm
+      if (/^(www\.)?vietnamultra\.(cloud|com)$/i.test(url.hostname) && pth === '') return new Response(HOME_PAGE, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300' } }); // 8/12: trang chủ (.cloud tạm) · 12/12: vietnamultra.com
+      if (isCom && /^\/(live|auth|games|garage|profile|map|leaderboard|downloads)(\/|$)/.test(pth)) return new Response(HOME_PAGE, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } }); // 12/12: đường dẫn web cũ → trang chủ, không chuyển hướng
       if ((isApp && (pth === '' || pth === '/tai')) || pth === '/tai') return new Response(APP_PAGE, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300' } });
       if ((isApp && pth === '/overlay') || pth === '/tai/overlay') {
         return Response.redirect('https://github.com/cokhigialai-pixel/vnut-auto-nuoi/blob/main/release/VNUT-AutoNuoi.exe', 302); // 9/12: Spamhaus — không phát .exe thẳng từ tên miền, dẫn qua trang GitHub
