@@ -1,8 +1,8 @@
 {
-  "notes": "VNUT Auto Nuôi 7.9.250 · Sửa lỗi app tự tải lại (tự tắt rồi hiện lại) khi máy đang nặng game · Tự động nuôi đang bật thì vẫn bật tiếp khi app tự mở lại hoặc cập nhật · Launcher không còn tự tắt rồi bật lại lúc app cập nhật",
-  "sha256": "314370b9fee996b4264c4b73a2bc3d6ac7d2776e6a459a29747fc56d8ae3e47b",
-  "sig": "Z2mHCEHHMCbpU7w24OJpsPvYQMgY7ReN0AoJ1Oayoxg9XTqjRoUZDlXKdCXOF3aTPz3xaSjeB1XGzbD9_aPWBw",
-  "size": 15063487,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.250.zip",
-  "version": "7.9.250"
+  "notes": "VNUT Auto Nuôi 7.9.251 · Launcher: bấm VÀO SERVER là tự vào thẳng Viet Nam Ultra, không cần tìm trong danh sách · Màn hình chờ lúc đang vào server có vòng xoay ở bước đang chạy, kèm giọng đọc ngắn gọn hơn · Màn hình chờ không còn làm lớp phủ Discord nhấp nháy, mở app khác cũng không bị mất · App nhẹ mạng hơn khi đã tắt game",
+  "sha256": "6e94123d9684d22c000a92efcdf55fb7dfa551cb90a61db01164af974882e11d",
+  "sig": "K1x-WQJQBkTJKILgmy6GFsPom60EfyksuZ61SkljxJuCUGl8sKma-UvR03xBR2fadME1P-wtSbbw21dMu5ZWDw",
+  "size": 15827147,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.251.zip",
+  "version": "7.9.251"
 }
