@@ -229,7 +229,7 @@ async function ipAct(env, sid, action, body) {
   body = body || {};
   const cmd = (c) => ipApi(env, 'POST', '/commands', Object.assign({ steamId: sid }, c));
   const done = (r) => (r.status >= 200 && r.status < 300 && !(r.data && r.data.error)) ? 'ok' : 'fail:' + ipErr(r);
-  if (action === 'garage.park') { await garDrop(sid); return done(await ipApi(env, 'POST', '/players/' + sid + '/garage/park', {})); }
+  if (action === 'garage.park') { const full = await garFull(env, sid); if (full) return 'fail:' + full; await garDrop(sid); return done(await ipApi(env, 'POST', '/players/' + sid + '/garage/park', {})); }
   if (action === 'dino.prime') return done(await cmd({ action: 'setprime', eligible: true }));
   if (action === 'dino.growth_freeze') return done(await cmd({ action: 'setgrowth', frozen: body.freeze !== false }));
   if (action === 'dino.food_pack') return done(await cmd({ action: 'carcass', species: 'Triceratops', growth: 1, aheadM: 4 }));
@@ -4740,6 +4740,44 @@ async function garTtl(sid) {
   if (!u) { try { const h = await caches.default.match(new Request('https://tram-cache.vnut/garfast/' + sid)); u = h ? Number(h.headers.get('x-at') || 0) : 0; GAR_FAST.set(sid, u || 1); } catch (e) {} }
   return Date.now() < u ? 2e3 : 45e3;
 }
+// 12/12: KHÔI PHỤC giới hạn chỗ gara — mặc định 3 chỗ, Gói Mở Rộng Gara: g2 → 5 · g7 → 10 · g17 → 20 (chọn một vé: lấy gói lớn nhất còn hạn); Gói Cao Cấp tính như 20 chỗ.
+// Người đang cất nhiều hơn số chỗ (mấy ngày không giới hạn): giữ nguyên, vẫn lấy ra được, chỉ không cất thêm.
+const GAR_BASE = 3, GAR_ADD = { g2: 2, g7: 7, g17: 17, vip: 17 };
+let GAR_ML = null, GAR_ML_AT = 0;
+const GAR_ROLE = new Map();
+async function garCap(env, sid) {
+  if (!GAR_ML || Date.now() - GAR_ML_AT > 30e3) { GAR_ML = await memListGet(env); GAR_ML_AT = Date.now(); } // đọc danh sách gói tối đa 30 giây một lần
+  const now = Math.floor(Date.now() / 1000); let add = 0;
+  let uid = '';
+  for (const m of GAR_ML) if (m && m.sid === sid && Number(m.e) > now && !m.off) { add = Math.max(add, GAR_ADD[m.k] || 0); uid = uid || String(m.uid || ''); }
+  // người mua gói từ trước (chỉ có vai trò Discord, Trạm không có đơn) → xem vai trò Discord, nhớ 10 phút mỗi người
+  if (add < 17 && env.DISCORD_BOT_TOKEN) {
+    try {
+      let c = GAR_ROLE.get(sid);
+      if (!c || Date.now() - c.at > 600e3) {
+        if (!/^\d{15,21}$/.test(uid) && env.ISLEPILOT_API_KEY) uid = await ipDiscordOf(env, sid);
+        let ra = 0;
+        if (/^\d{15,21}$/.test(uid)) {
+          const M = memCfg(env); await memRoles(env, M);
+          const r = await dc(env, 'GET', '/guilds/' + M.guild + '/members/' + uid), have = r.ok && r.j && Array.isArray(r.j.roles) ? r.j.roles : [];
+          for (const pk of M.pkgs) if (pk.role && GAR_ADD[pk.k] && have.includes(String(pk.role))) ra = Math.max(ra, GAR_ADD[pk.k]);
+        }
+        c = { at: Date.now(), add: ra }; if (GAR_ROLE.size > 5000) GAR_ROLE.clear(); GAR_ROLE.set(sid, c);
+      }
+      add = Math.max(add, c.add);
+    } catch (e) {}
+  }
+  return GAR_BASE + add;
+}
+// trả về câu báo nếu gara đã đầy, null nếu còn chỗ (không đọc được kho → cho cất, không chặn oan)
+async function garFull(env, sid) {
+  try {
+    const cap = await garCap(env, sid);
+    const g = await ipApi(env, 'GET', '/players/' + sid + '/garage'); if (g.status !== 200 || !g.data) return null;
+    const d = g.data, L = Array.isArray(d) ? d : (d.garage || d.dinos || d.slots || []), used = Array.isArray(L) ? L.length : 0;
+    return used >= cap ? 'Gara đã đầy (' + used + '/' + cap + ' chỗ). Lấy bớt khủng long ra hoặc mua Gói Mở Rộng Gara để có thêm chỗ.' : null;
+  } catch (e) { return null; }
+}
 async function ipGar(env, pl) {
   const sid = String(pl.s), old = await garGet(sid);
   if (old && Date.now() - old.at < (await garTtl(sid))) return [old.res, 200]; // z46: thường 45 giây, ngay sau cất / lấy 2 giây
@@ -4762,11 +4800,12 @@ async function ipGar(env, pl) {
       vitals: { health: x.health, hunger: x.hunger, thirst: x.thirst, stamina: x.stamina }
     };
   }).filter((x) => x.dino_id);
-  const res = { ok: true, signed_in: true, garage: true, storage_on: true, source: 'islepilot', slots, slot_count: slots.length, unlimited: true };
+  const res = { ok: true, signed_in: true, garage: true, storage_on: true, source: 'islepilot', slots, slot_count: slots.length, unlimited: false, slots_cap: Math.max(await garCap(env, sid), 1), max_slots: await garCap(env, sid) };
   await garPut(sid, res);
   return [res, 200];
 }
 async function ipPark(env, pl) {
+  const full = await garFull(env, String(pl.s)); if (full) return [{ ok: false, code: 'gar_full', message: full }, 200];
   await garDrop(String(pl.s));
   const r = await ipApi(env, 'POST', '/players/' + String(pl.s) + '/garage/park', {});
   const ok = r.status >= 200 && r.status < 300 && !(r.data && r.data.error);
