@@ -2754,6 +2754,7 @@ async function memSweep(env) {
   if (!env.KV || !env.DISCORD_BOT_TOKEN || Date.now() - memSweptAt < 60e3) return;
   memSweptAt = Date.now();
   const L = await memListGet(env), now = Math.floor(Date.now() / 1000); let ch = false;
+  try { ch = await memJobs(env, L, now); } catch (e) {}
   for (const m of L) {
     if (m.e > now || m.off) continue;
     if (L.some((x) => x !== m && x.uid === m.uid && x.rid === m.rid && x.e > now)) { m.off = now; ch = true; continue; } // còn gói khác cùng vai trò
@@ -2761,6 +2762,51 @@ async function memSweep(env) {
     if (r.ok || r.st === 404) { m.off = now; ch = true; await payLog(env, { k: 'mem_off', sid: m.sid, pk: m.k }); }
   }
   if (ch) await env.KV.put('memlist', JSON.stringify(L.filter((m) => !m.off || now - m.off < 30 * 86400)));
+}
+// 12/12: HẠN CHUNG 30/12 — vai trò gói gắn từ thời Synstack không có ngày hết hạn → tất cả hết vào 30/12 (chủ server quyết định).
+// Đơn mua qua app (memlist) giữ đúng hạn riêng của đơn, kể cả mua sau ngày 12/12.
+const MEM_END = Math.floor(Date.parse('2026-12-30T23:59:00+07:00') / 1000);
+// chủ server cấp thêm gói (vd Song Heo thiếu 8 slot: có Gói Cao Cấp 12 slot → gắn Gói Garage 17 = 20 slot), hết hạn cùng MEM_END
+const MEM_GIFT = [{ id: 'g17-songheo-1212', sid: '76561198821430153', uid: '527841517000196125', k: 'g17' }];
+async function memJobs(env, L, now) {
+  let ch = false; const M = memCfg(env); await memRoles(env, M);
+  for (const G of MEM_GIFT) {
+    if (now >= MEM_END) continue;
+    const jk = 'memjob:' + G.id, a = Number(await env.KV.get(jk)) || 0; if (a < 0 || a >= 5) continue; // xong rồi / thử 5 lần không được
+    const pk = M.pkgs.find((p) => p.k === G.k); if (!pk || !pk.role) continue;
+    let m = L.find((x) => x.sid === G.sid && x.k === G.k && !x.off);
+    if (m) { if (!(Number(m.e) >= MEM_END)) m.e = MEM_END; m.uid = G.uid; } else L.push({ sid: G.sid, uid: G.uid, k: G.k, rid: String(pk.role), e: MEM_END, gift: G.id });
+    ch = true;
+    const r = await memRole(env, G.uid, pk.role, true);
+    await env.KV.put(jk, r.ok ? '-1' : String(a + 1));
+    await payLog(env, { k: 'mem_gift', sid: G.sid, pk: G.k, e: MEM_END, st: r.st });
+  }
+  try { await memEndSweep(env, L, now, M); } catch (e) {}
+  return ch;
+}
+// đến MEM_END: gỡ mọi vai trò gói của ai KHÔNG có đơn mua qua app còn hạn (mỗi lượt tối đa 8 lần gỡ, lượt sau làm tiếp)
+async function memEndSweep(env, L, now, M) {
+  const K = 'memjob:end3012';
+  if (now < MEM_END) { // trước hạn: chỉ thử 1 lần xem bot có đọc được danh sách thành viên không (ghi kết quả để chủ/dev kiểm tra)
+    if (!(await env.KV.get(K + ':probe'))) { const r = await dc(env, 'GET', '/guilds/' + M.guild + '/members?limit=2'); await env.KV.put(K + ':probe', JSON.stringify({ at: Date.now(), st: r.st, n: Array.isArray(r.j) ? r.j.length : -1 })); }
+    return;
+  }
+  const st = (await env.KV.get(K, 'json')) || { after: '0', n: 0, fail: 0, done: false }; if (st.done) return;
+  const R = new Set(M.pkgs.filter((p) => p.role).map((p) => String(p.role)));
+  const r = await dc(env, 'GET', '/guilds/' + M.guild + '/members?limit=1000&after=' + st.after);
+  if (!r.ok || !Array.isArray(r.j)) { st.err = r.st; st.fail++; if (st.fail >= 60) st.done = true; await env.KV.put(K, JSON.stringify(st)); return; }
+  let budget = 8;
+  for (const mb of r.j) {
+    const uid = String(mb && mb.user && mb.user.id || ''); if (!uid) continue;
+    for (const rid of (Array.isArray(mb.roles) ? mb.roles : []).map(String)) {
+      if (!R.has(rid) || L.some((x) => x.uid === uid && String(x.rid) === rid && x.e > now && !x.off)) continue;
+      if (budget-- <= 0) { await env.KV.put(K, JSON.stringify(st)); return; } // hết lượt: lần sau làm tiếp từ người này
+      const d = await memRole(env, uid, rid, false); if (d.ok || d.st === 404) st.n++; else { st.fail++; st.err = d.st; }
+    }
+    st.after = uid;
+  }
+  if (r.j.length < 1000) { st.done = true; st.at = Date.now(); await payLog(env, { k: 'mem_end_all', n: st.n, fail: st.fail }); }
+  await env.KV.put(K, JSON.stringify(st));
 }
 async function memInfo(env, b) {
   const M = memCfg(env), sid = String(b.sid || ''), now = Math.floor(Date.now() / 1000); await memRoles(env, M);
