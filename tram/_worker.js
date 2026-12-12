@@ -2086,6 +2086,80 @@ async function relayPd(env) {
     return { txt: new TextDecoder().decode(body), age: Number((head.match(/x-age:\s*(\d+)/i) || [])[1]) || 0 };
   } finally { try { await w.close(); } catch (e) {} try { sock.close(); } catch (e) {} }
 }
+// 13/12: APP QUẢN LÝ (/ql) → trạm chuyển tiếp trên VPS (relay v18, /adm/*). Ký HMAC-SHA256 bằng khoá /pd (khoá không đi trên mạng),
+// kèm giờ (±120 giây) + mã dùng 1 lần → bắt được gói tin cũng không gửi lại được. Mỗi yêu cầu 1 kết nối TCP ngắn tới cổng 7790;
+// không mở kết nối RCON nào (lệnh RCON chạy trên kết nối cố định của trạm chuyển tiếp).
+async function relayAdm(env, method, path, body, ms) {
+  if (!env.RCON_PASS) throw new Error('Trạm chưa có RCON');
+  if (!pdRelayK) pdRelayK = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(env.RCON_PASS) + '|vnut-pd')))].map((x) => x.toString(16).padStart(2, '0')).join('');
+  const enc = new TextEncoder(), bb = enc.encode(body || ''), t = String(Math.floor(Date.now() / 1000));
+  const rn = new Uint8Array(12); crypto.getRandomValues(rn); const n = [...rn].map((x) => x.toString(16).padStart(2, '0')).join('');
+  const key = await crypto.subtle.importKey('raw', enc.encode(pdRelayK), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = [...new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(method + '\n' + path + '\n' + t + '\n' + n + '\n' + (body || ''))))].map((x) => x.toString(16).padStart(2, '0')).join('');
+  const head = enc.encode(method + ' ' + path + ' HTTP/1.1\r\nHost: ' + RELAY_HOST + ':' + RELAY_PORT + '\r\nX-T: ' + t + '\r\nX-N: ' + n + '\r\nX-S: ' + sig + '\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: ' + bb.length + '\r\nConnection: close\r\n\r\n');
+  const sock = connect({ hostname: RELAY_HOST, port: RELAY_PORT });
+  const w = sock.writable.getWriter(), r = sock.readable.getReader();
+  try {
+    const req = new Uint8Array(head.length + bb.length); req.set(head, 0); req.set(bb, head.length);
+    await w.write(req);
+    const parts = []; let len = 0; const end = Date.now() + (ms || 8000); let pend = null, need = -1, hlen = -1;
+    while (Date.now() < end) {
+      if (!pend) pend = r.read().then((x) => { pend = null; return x; }, (e) => { pend = null; return { done: true, err: e }; });
+      const res = await Promise.race([pend, new Promise((z) => setTimeout(() => z({ timeout: true }), Math.max(1, end - Date.now())))]);
+      if (res.timeout || res.done) break;
+      parts.push(res.value); len += res.value.length;
+      if (hlen < 0) { // có đủ đầu + thân (Content-Length) là thôi, không chờ đóng kết nối
+        const a0 = new Uint8Array(len); let o0 = 0; for (const p of parts) { a0.set(p, o0); o0 += p.length; }
+        for (let k = 0; k + 3 < a0.length; k++) if (a0[k] === 13 && a0[k + 1] === 10 && a0[k + 2] === 13 && a0[k + 3] === 10) { hlen = k + 4; const m = new TextDecoder().decode(a0.subarray(0, k)).match(/content-length:\s*(\d+)/i); need = m ? Number(m[1]) : -1; break; }
+      }
+      if (hlen >= 0 && need >= 0 && len >= hlen + need) break;
+    }
+    const all = new Uint8Array(len); let o = 0; for (const p of parts) { all.set(p, o); o += p.length; }
+    let i = -1; for (let k = 0; k + 3 < all.length; k++) if (all[k] === 13 && all[k + 1] === 10 && all[k + 2] === 13 && all[k + 3] === 10) { i = k; break; }
+    if (i < 0) throw new Error(len ? 'trả lời không đầy đủ' : 'không trả lời (quá ' + Math.round((ms || 8000) / 1000) + ' giây)');
+    const hd = new TextDecoder().decode(all.subarray(0, i)), st = Number((hd.match(/^HTTP\/1\.\d (\d{3})/) || [])[1]) || 0;
+    const txt = new TextDecoder().decode(all.subarray(i + 4, need >= 0 ? i + 4 + need : all.length));
+    let json = null; try { json = JSON.parse(txt); } catch (e) {}
+    return { status: st, json, txt };
+  } finally { try { await w.close(); } catch (e) {} try { sock.close(); } catch (e) {} }
+}
+// lệnh của app quản lý (đã kiểm khoá thiết bị + đăng nhập Steam chủ server ở ktApi)
+async function qlApi(env, cmd, a) {
+  const one = (v) => String(v == null ? '' : v).replace(/[\r\n]+/g, ' ').trim().slice(0, 300);
+  const R = async (m, p, body, ms) => {
+    try {
+      const r = await relayAdm(env, m, p, body || '', ms || 8000);
+      if (r.json) return [r.json, 200];
+      return [{ ok: false, code: 'relay', message: 'Trạm chuyển tiếp trả lời lạ (mã ' + r.status + ')' }, 200];
+    } catch (e) { return [{ ok: false, code: 'relay', message: 'Không nối được trạm chuyển tiếp trên VPS: ' + String(e && e.message || e).slice(0, 80) }, 200]; }
+  };
+  if (cmd === 'st') return R('GET', '/adm/st');
+  if (cmd === 'pl') return R('GET', '/adm/pl');
+  if (cmd === 'lm') return R('GET', '/adm/lm' + (a.id ? '?id=' + encodeURIComponent(one(a.id).slice(0, 40)) : ''));
+  if (cmd === 'rcon') {
+    const L = ['op=' + one(a.op)];
+    if (a.sid) L.push('sid=' + one(a.sid)); if (a.msg) L.push('msg=' + one(a.msg)); if (a.name) L.push('name=' + one(a.name)); if (a.min != null) L.push('min=' + one(a.min));
+    return R('POST', '/adm/rcon', L.join('\n'), 25000);
+  }
+  if (cmd === 'rs') {
+    if (!a.set) return R('GET', '/adm/rs');
+    const s = a.set, L = [];
+    if (s.on != null) L.push('on=' + (s.on ? 1 : 0)); if (s.times != null) L.push('times=' + one(s.times)); if (s.warn != null) L.push('warn=' + one(s.warn));
+    return R('POST', '/adm/rs', L.join('\n'));
+  }
+  if (cmd === 'zx') {
+    if (!a.set) return R('GET', '/adm/zx');
+    const s = a.set, L = ['on=' + (s.on ? 1 : 0)];
+    if (s.k) L.push('nhan=' + one(s.k)); if (s.attr) L.push('attr=' + one(s.attr));
+    (Array.isArray(s.slots) ? s.slots : []).slice(0, 24).forEach((z) => L.push('slot=' + one(z.from) + '-' + one(z.to) + '|' + Math.round(+z.x || 0) + '|' + Math.round(+z.y || 0) + '|' + Math.round(+z.r || 0) + '|' + one(z.n).replace(/\|/g, '/').slice(0, 40)));
+    return R('POST', '/adm/zx', L.join('\n'));
+  }
+  if (cmd === 'lmcfg') {
+    const L = []; ['on', 'diem', 'phut', 'gan', 'danh'].forEach((k) => { if (a[k] != null) L.push(k + '=' + (k === 'on' ? (a[k] ? 1 : 0) : one(a[k]))); });
+    return R('POST', '/adm/lmcfg', L.join('\n'));
+  }
+  return [{ ok: false, message: 'Không có lệnh này.' }, 400];
+}
 let pdS = { at: 0, txt: '', p: null };
 let pdBusy = 0; // 11/12: đang có 1 lần hỏi getplayerdata trong isolate này (lúc bắt đầu)
 async function pdShared(env) {
@@ -2985,6 +3059,7 @@ async function ktApi(env, b) {
   if (bad) return [{ ok: false, code: 'bad_sig', message: bad }, 403];
   const cmd = String(b.cmd || ''), a = b.a || {};
   if (cmd === 'ping') return [{ ok: true, now: Date.now() }, 200];
+  if (cmd.startsWith('q.')) return qlApi(env, cmd.slice(2), a); // 13/12: app quản lý (/ql)
   if (cmd !== 'data') return [{ ok: false, message: 'Không có lệnh này.' }, 400];
   const [h] = await payHistView(env), exp = (await env.KV.get('payexp', 'json')) || [];
   let ord = []; try { const [o] = await payOrdList(env, { days: 30, force: !!a.force }); ord = o.rows || []; } catch (e) {}
@@ -3001,25 +3076,25 @@ async function ktSteamStart(env, b, ip, origin) {
   try { await crypto.subtle.importKey('jwk', { kty: 'EC', crv: 'P-256', x: b.x, y: b.y, ext: true }, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']); } catch (e) { return [{ ok: false, message: 'Khoá điện thoại không hợp lệ.' }, 400]; }
   const r = new Uint8Array(18); crypto.getRandomValues(r); let st = ''; for (const c of r) st += c.toString(16).padStart(2, '0');
   await env.KV.put('kts:' + st, JSON.stringify({ x: b.x, y: b.y, ua: String(b.ua || '').replace(/[\x00-\x1f<>]/g, '').slice(0, 40), at: Date.now() }), { expirationTtl: 900 });
-  const ret = origin + '/kt/steam?st=' + st;
+  const ret = origin + '/kt/steam?st=' + st + (b.b === 'ql' ? '&b=ql' : ''); // 13/12: đăng nhập từ app quản lý → quay về /ql
   const q = new URLSearchParams({ 'openid.ns': 'http://specs.openid.net/auth/2.0', 'openid.mode': 'checkid_setup', 'openid.return_to': ret, 'openid.realm': origin + '/', 'openid.identity': 'http://specs.openid.net/auth/2.0/identifier_select', 'openid.claimed_id': 'http://specs.openid.net/auth/2.0/identifier_select' });
   return [{ ok: true, url: KT_STEAM + '?' + q.toString() }, 200];
 }
 async function ktSteamBack(env, url) {
-  const back = (m) => Response.redirect(url.origin + '/kt/?' + (m ? 'err=' + encodeURIComponent(m) : 'ok=1'), 302);
-  const P = url.searchParams, st = String(P.get('st') || '');
+  const P = url.searchParams, st = String(P.get('st') || ''), ql = P.get('b') === 'ql';
+  const back = (m) => Response.redirect(url.origin + (ql ? '/ql/?' : '/kt/?') + (m ? 'err=' + encodeURIComponent(m) : 'ok=1'), 302);
   if (!env.KV || !/^[0-9a-f]{36}$/.test(st)) return back('Phiên đăng nhập không hợp lệ — thử lại.');
   if (P.get('openid.mode') !== 'id_res') return back('Đã huỷ đăng nhập Steam.');
   const pend = await env.KV.get('kts:' + st, 'json'); if (!pend) return back('Phiên đăng nhập đã hết hạn (15 phút) — thử lại.');
   try { await env.KV.delete('kts:' + st); } catch (e) {}
-  if (P.get('openid.op_endpoint') !== KT_STEAM || P.get('openid.return_to') !== url.origin + '/kt/steam?st=' + st) return back('Phản hồi đăng nhập không khớp — thử lại.');
+  if (P.get('openid.op_endpoint') !== KT_STEAM || P.get('openid.return_to') !== url.origin + '/kt/steam?st=' + st + (ql ? '&b=ql' : '')) return back('Phản hồi đăng nhập không khớp — thử lại.');
   const m = String(P.get('openid.claimed_id') || '').match(/^https:\/\/steamcommunity\.com\/openid\/id\/(7656119\d{10})$/);
   if (!m || P.get('openid.identity') !== P.get('openid.claimed_id')) return back('Steam không trả về tài khoản hợp lệ.');
   // hỏi lại Steam xem phản hồi này có đúng do Steam ký không
   const chk = new URLSearchParams(); for (const [k, v] of P) if (k.startsWith('openid.')) chk.set(k, v); chk.set('openid.mode', 'check_authentication');
   let txt = ''; try { const r = await fetch(KT_STEAM, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: chk.toString() }); txt = await r.text(); } catch (e) { return back('Không kết nối được Steam để xác minh — thử lại.'); }
   if (!/(^|\n)is_valid\s*:\s*true(\n|$)/.test(txt)) return back('Steam không xác nhận lần đăng nhập này — thử lại.');
-  if (m[1] !== KT_OWNER) { try { await payLog(env, { k: 'kt_deny', sid: m[1] }); } catch (e) {} return back('Tài khoản Steam này không phải chủ server — không được xem kế toán.'); }
+  if (m[1] !== KT_OWNER) { try { await payLog(env, { k: 'kt_deny', sid: m[1] }); } catch (e) {} return back(ql ? 'Tài khoản Steam này không phải chủ server — không được vào app quản lý.' : 'Tài khoản Steam này không phải chủ server — không được xem kế toán.'); }
   const id = ktId(pend.x); let L = (await ktDevs(env)).filter((d) => d.id !== id && !(d.exp && Date.now() > d.exp));
   while (L.length >= KT_MAX) { const i = L.findIndex((d) => d.exp); if (i < 0) break; L.splice(i, 1); } // đầy → bỏ lần đăng nhập Steam cũ nhất
   if (L.length >= KT_MAX) return back('Đã ghép đủ ' + KT_MAX + ' máy — xoá bớt trong app máy tính (KẾ TOÁN → Điện thoại).');
@@ -3028,6 +3103,14 @@ async function ktSteamBack(env, url) {
   return back('');
 }
 const KT_FILES = { '/kt': ['app.htm', 'text/html; charset=utf-8', 'no-cache'], '/kt/': ['app.htm', 'text/html; charset=utf-8', 'no-cache'], '/kt/manifest.webmanifest': ['manifest.webmanifest', 'application/manifest+json', 'no-cache'], '/kt/sw.js': ['sw.js', 'text/javascript; charset=utf-8', 'no-cache'], '/kt/i192.png': ['i192.png', 'image/png', 'public, max-age=86400'], '/kt/i512.png': ['i512.png', 'image/png', 'public, max-age=86400'] };
+// 13/12: APP QUẢN LÝ (/ql) — giao diện kiểu iPhone; dùng chung khoá thiết bị + đăng nhập Steam chủ server với Kế toán (/kt)
+const QL_FILES = { '/ql': ['app.htm', 'text/html; charset=utf-8', 'no-cache'], '/ql/': ['app.htm', 'text/html; charset=utf-8', 'no-cache'], '/ql/manifest.webmanifest': ['manifest.webmanifest', 'application/manifest+json', 'no-cache'], '/ql/sw.js': ['sw.js', 'text/javascript; charset=utf-8', 'no-cache'], '/ql/i180.png': ['i180.png', 'image/png', 'public, max-age=86400'], '/ql/i192.png': ['i192.png', 'image/png', 'public, max-age=86400'], '/ql/i512.png': ['i512.png', 'image/png', 'public, max-age=86400'] };
+async function qlFile(env, url) {
+  const f = QL_FILES[url.pathname]; if (!f || !env.ASSETS) return null;
+  let r = await env.ASSETS.fetch(new Request(new URL('/ql/' + f[0], url.origin)));
+  if (r.status >= 300 && r.status < 400 && r.headers.get('location')) r = await env.ASSETS.fetch(new Request(new URL(r.headers.get('location'), url.origin)));
+  return new Response(r.body, { status: r.status, headers: { 'content-type': f[1], 'cache-control': f[2], 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY' } });
+}
 async function ktFile(env, url) {
   const f = KT_FILES[url.pathname]; if (!f || !env.ASSETS) return null;
   let r = await env.ASSETS.fetch(new Request(new URL('/kt/' + f[0], url.origin)));
@@ -3754,7 +3837,7 @@ export default {
       try { const k = await relayKey(env); return out(k ? { ok: true, x: k.x, y: k.y } : { ok: false }, 200, origin); } catch (e) { return out({ ok: false }, 200, origin); }
     }
     if (req.method === 'GET' && url.pathname === '/v1/online') {
-      try { const v = await onlineNow(env); if (url.searchParams.get('av') === '1') { let av = [], gx = null, xs = null; try { av = await onlineAv(env); } catch (e) {} try { gdBg(env, ctx); gx = await gdOnlineTags(env); } catch (e) {} try { xs = await xsOnline(env); } catch (e) {} return out(Object.assign({}, v, { av, gt: gx ? gx.gt : [], gw: gx ? gx.gw : [], xs }), 200, origin); } return out(v, 200, origin); } catch (e) { return out({ ok: false, message: String(e && e.message || e).slice(0, 80) }, 200, origin); }
+      try { const v = await onlineNow(env); if (url.searchParams.get('av') === '1') { let av = [], gx = null, xs = null; try { av = await onlineAv(env); } catch (e) {} try { gdBg(env, ctx); gx = await gdOnlineTags(env); } catch (e) {} try { xs = await xsOnline(env); } catch (e) {} let rs = null; try { rs = await rsOnline(env); } catch (e) {} return out(Object.assign({}, v, { av, gt: gx ? gx.gt : [], gw: gx ? gx.gw : [], xs, rs }), 200, origin); } return out(v, 200, origin); } catch (e) { return out({ ok: false, message: String(e && e.message || e).slice(0, 80) }, 200, origin); }
     }
     if (req.method === 'GET' && url.pathname === '/v1/rconok') {
       if (env.RCON_PASS) { try { const t = await rconQuery(env, 0x40, ''); return out({ ok: true, direct: true, bytes: t.length, n: (t.match(/7656119\d{10}/g) || []).length }, 200, origin); } catch (e) { return out({ ok: false, direct: true, message: String(e && e.message || e).slice(0, 120) }, 200, origin); } }
@@ -3785,10 +3868,11 @@ export default {
     // 8/12: KẾ TOÁN trên điện thoại — trang tĩnh /kt + lệnh /v1/kt (chỉ nhận từ chính trang Trạm)
     if (req.method === 'GET' && url.pathname === '/kt/steam') { try { return await ktSteamBack(env, url); } catch (e) { return Response.redirect(url.origin + '/kt/?err=' + encodeURIComponent('Lỗi trạm khi đăng nhập Steam.'), 302); } }
     if (req.method === 'GET' && (url.pathname === '/kt' || url.pathname.startsWith('/kt/'))) { const r = await ktFile(env, url); if (r) return r; }
+    if (req.method === 'GET' && (url.pathname === '/ql' || url.pathname.startsWith('/ql/'))) { const r = await qlFile(env, url); if (r) return r; } // 13/12: app quản lý
     if (req.method === 'POST' && (url.pathname === '/v1/kt' || url.pathname === '/v1/kt/pair' || url.pathname === '/v1/kt/steam')) {
       if (origin !== url.origin) return out({ ok: false, code: 'bad_origin', message: 'Nguồn gửi không được phép.' }, 403, origin);
       if (ipLimited(req.headers.get('CF-Connecting-IP') || 'x')) return out({ ok: false, code: 'rate', message: 'Gửi quá nhanh — thử lại sau 1 phút.' }, 429, origin);
-      if (Number(req.headers.get('Content-Length') || 0) > 4096) return out({ ok: false, message: 'Dữ liệu quá lớn.' }, 413, origin);
+      if (Number(req.headers.get('Content-Length') || 0) > 12000) return out({ ok: false, message: 'Dữ liệu quá lớn.' }, 413, origin); // 13/12: 4096 → 12000 (lịch vùng x8 của app quản lý)
       let kb = null; try { kb = await req.json(); } catch (e) {} if (!kb || typeof kb !== 'object' || Array.isArray(kb)) return out({ ok: false, message: 'Sai dữ liệu.' }, 400, origin);
       try { const [r, st] = url.pathname === '/v1/kt/pair' ? await ktPairNew(env, kb, req.headers.get('CF-Connecting-IP')) : url.pathname === '/v1/kt/steam' ? await ktSteamStart(env, kb, req.headers.get('CF-Connecting-IP'), url.origin) : await ktApi(env, kb); return new Response(JSON.stringify(r), { status: st, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } }); }
       catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
@@ -5534,6 +5618,17 @@ async function gdQuestCheck(env, db, C, wk, gid) {
     if (r && r.meta && r.meta.changes === 1) await db.batch([db.prepare('UPDATE gd_g SET xp = xp + ?, fund = fund + ? WHERE id = ?').bind(C.qXp, C.qFund, gid),
       gdLogQ(db, gid, '✔ Xong nhiệm vụ tuần "' + q.t + '": +' + C.qXp + ' XP bang, +' + C.qFund + ' ULTRA vào quỹ. Cuối tuần ai góp sức nhận thêm ' + C.qEach + ' ULTRA.', 'quest')]);
   }
+}
+// ---- 13/12: LỊCH KHỞI ĐỘNG LẠI MÁY CHỦ cho popup đếm ngược trong app — KV "restart" = {on, t: [phút kể từ 00:00 giờ VN], w: giây hiện trước}.
+// Chưa đặt / on=false → app không hiện gì. Nhớ 60 giây (1 lần đọc KV / phút / máy Cloudflare). "now" để app chỉnh lệch đồng hồ.
+let RSC = { at: 0, v: null };
+async function rsOnline(env) {
+  if (!RSC.v || Date.now() - RSC.at > 60e3) {
+    let c = null; try { c = env.KV ? await env.KV.get('restart', 'json') : null; } catch (e) {}
+    const t = Array.isArray(c && c.t) ? c.t.filter((x) => Number.isInteger(x) && x >= 0 && x < 1440).slice(0, 12) : [0, 360, 720];
+    RSC = { at: Date.now(), v: { on: !!(c && c.on), t, w: c && Number(c.w) > 0 && Number(c.w) <= 3600 ? Number(c.w) : 900 } };
+  }
+  return Object.assign({}, RSC.v, { now: Math.floor(Date.now() / 1000) });
 }
 // ---- 1) ĐIỂM HẠ GỤC: gọi lúc Trạm vừa đọc bảng tin hạ gục mới (cho popup hạ gục) ----
 let GDK = { last: null, busy: null };
