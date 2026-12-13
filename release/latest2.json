@@ -1,8 +1,8 @@
 {
-  "notes": "VNUT Auto Nuôi 7.9.257 · SKIN BANG: bang tạo bộ màu riêng, thành viên bấm áp lên con đang chơi, xem trước khủng long 3D · NHÓM ĐÔNG: báo cả server khi có nhóm từ 20 người đi cùng nhau, ở gần thì báo riêng kèm giọng đọc · NGOẠI HÌNH: áp skin ngay trong app; Giới tính, Biến thể, Hoạ tiết, Chủ đề, Vùng phai màu dành cho gói Skin Nâng Cao / Cao Cấp · STATUS REPORT: báo đang bị vô sinh / co thắt cơ · Sửa: sai tên loài khi khủng long dưới 25%, tên bang giật khi xoay bản đồ, TAB chậm khi đang có thông báo của server",
-  "sha256": "edc9c94e6407d6cf13b12158dd3a3ee7a3ba46d778bb6d5f303af7baf58affab",
-  "sig": "hYvI0PaeTaKIR-y9ycfnXDIwDbQB1UBkFORKYQYqntX9FAtJX_yATdg5HmPw85C7OBUhRje2nH4VM2DJsV8eDA",
-  "size": 16102920,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.257.zip",
-  "version": "7.9.257"
+  "notes": "VNUT Auto Nuôi 7.9.258 · SÁT THƯƠNG CẮN: hiện đúng số như trong game cho mọi loài · Ô tài khoản mẫu mới (viền hồng, số dư ULTRA) · KHỦNG LONG: phóng to chữ chỉ số, mốc giờ, điều kiện PRIME cho dễ đọc · Số người đang chơi hiện ở góc màn và dòng \"Máy chủ: N người đang chơi\" · Ô THÀNH VIÊN có hiệu ứng ánh sáng · Gói Skin Nâng Cao mở bán lại kèm đặc quyền mới ở tab NGOẠI HÌNH · KHO / NGOẠI HÌNH: báo lỗi đăng nhập hiện giữa màn hình",
+  "sha256": "569fa2fdaabe901cad19e1475a9ad8a24d9dd17610b17a32dc23530410654c36",
+  "sig": "7BEPh4ENLUdbbuhZazYx8XQ7tSjtoqzFpdsDfg5e7ffnduTpEwCH-HqfcPlxj9pNXZ9ZuRb8Wj8uCuHXPRzvBw",
+  "size": 16112629,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.258.zip",
+  "version": "7.9.258"
 }
