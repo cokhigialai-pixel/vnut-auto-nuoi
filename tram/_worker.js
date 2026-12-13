@@ -2587,7 +2587,7 @@ async function payStatus0(env, b) {
   if (!o) return [{ ok: false, code: 'gone', message: 'Không còn đơn này (quá 7 ngày).' }, 404];
   if (o.kind === 'mem') return memStatusOf(env, o, code);
   if (o.kind === 'ultra') return ultraStatusOf(env, o, code);
-  if (o.kind === 'gskin' || o.kind === 'gskinu') return [{ ok: true, kind: o.kind, order: code, st: o.st, vnd: o.vnd, paid: o.paid || 0, days: o.days, pkg: o.k, pname: o.pname, e: o.e || null, err: o.err || undefined }, 200];
+  if (o.kind === 'gskin' || o.kind === 'gskinu' || o.kind === 'gauto') return [{ ok: true, kind: o.kind, order: code, st: o.st, vnd: o.vnd, paid: o.paid || 0, days: o.days, pkg: o.k, pname: o.pname, e: o.e || null, err: o.err || undefined }, 200];
   if (o.st === 'paid' && !o.lic) { // đã nhận tiền nhưng lúc đó chưa cấp được mã → cấp lại
     try { o.lic = await shopIssue(env, o.sid, o.name, o.e); delete o.err; await env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 30 * 86400 }); await env.KV.put('licc:' + o.sid, o.lic); } catch (e) { o.err = String(e && e.message || e); }
   }
@@ -2634,7 +2634,7 @@ async function payApply(env, code, txid, amt) {
   if (o.paid < o.vnd) { o.st = 'short'; await env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 30 * 86400 }); await payLog(env, { k: 'short', tx: txid, amt, code, sid: o.sid, name: o.name, need: o.vnd }); await dsNotify(env, o, code); return; }
   if (o.kind === 'mem') { await memPaid(env, o, code, txid, amt); await dsNotify(env, o, code); return; }
   if (o.kind === 'ultra') { await ultraPaid(env, o, code, txid, amt); await dsNotify(env, o, code); return; }
-  if (o.kind === 'gskin' || o.kind === 'gskinu') { await gskPaid(env, o, code, txid, amt); return; } // 13/12: skin bang
+  if (o.kind === 'gskin' || o.kind === 'gskinu' || o.kind === 'gauto') { await gskPaid(env, o, code, txid, amt); return; } // 13/12: skin bang · z176: gauto (tự động)
   const now = Math.floor(Date.now() / 1000);
   const lastE = Number((await env.KV.get('lice:' + o.sid)) || 0) || 0;
   const base = Math.max(now, Number(o.curE) || 0, lastE);
@@ -4891,7 +4891,7 @@ async function payUndo(env, code, why) {
     try {
       const db = await gdDb(env), sec = Number(o.days || 0) * 86400, ns = gdNow();
       if (o.kind === 'gskin') { await db.prepare('UPDATE gd_skin SET until = MAX(?, until - ?) WHERE gid = ?').bind(ns - 1, sec, o.gid).run(); gskMem.at = 0; note = 'đã trừ ' + o.days + ' ngày skin bang'; }
-      else { await db.prepare('UPDATE gd_skinu SET until = MAX(?, until - ?) WHERE sid = ? AND gid = ?').bind(ns - 1, sec, o.sid, o.gid).run(); note = 'đã trừ ' + o.days + ' ngày vé skin bang'; }
+      else { const tb = o.kind === 'gauto' ? 'gd_skauto' : 'gd_skinu'; await db.prepare('UPDATE ' + tb + ' SET until = MAX(?, until - ?) WHERE sid = ? AND gid = ?').bind(ns - 1, sec, o.sid, o.gid).run(); note = 'đã trừ ' + o.days + ' ngày ' + (o.kind === 'gauto' ? 'tự động áp skin' : 'vé skin bang'); }
     } catch (e) { note = 'chưa trừ được: ' + String(e && e.message || e).slice(0, 60); }
   } else if (o.kind === 'ultra') {
     note = 'ULTRA đã cộng vào ví — cần trừ tay';
@@ -6137,6 +6137,8 @@ async function gdDb(env) {
       "CREATE TABLE IF NOT EXISTS gd_skin (gid INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE, sk TEXT NOT NULL, by TEXT NOT NULL DEFAULT '', byn TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL, until INTEGER NOT NULL DEFAULT 0, upd INTEGER NOT NULL DEFAULT 0)", // 13/12: skin bang
       'CREATE TABLE IF NOT EXISTS gd_skinu (sid TEXT PRIMARY KEY, gid INTEGER NOT NULL, until INTEGER NOT NULL, at INTEGER NOT NULL)',
       'CREATE INDEX IF NOT EXISTS gd_skinu_g ON gd_skinu (gid, until)',
+      'CREATE TABLE IF NOT EXISTS gd_skauto (sid TEXT PRIMARY KEY, gid INTEGER NOT NULL, until INTEGER NOT NULL, at INTEGER NOT NULL)',
+      'CREATE INDEX IF NOT EXISTS gd_skauto_g ON gd_skauto (gid, until)',
       'CREATE TABLE IF NOT EXISTS gd_skinx (sid TEXT PRIMARY KEY, gid INTEGER NOT NULL, cls TEXT NOT NULL, fem INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL, pend INTEGER NOT NULL DEFAULT 0)',
     ];
     await env.DB.batch(S.map((q) => env.DB.prepare(q)));
@@ -6596,6 +6598,7 @@ async function gskState(env, db, sid, me, g) {
   const row = s.results && s.results[0];
   if (row) { let d = null; try { d = gskNorm(JSON.parse(row.sk)); } catch (e) {} o.sk = { code: row.code, d, until: row.until, on: row.until > now, at: row.at, upd: row.upd, by: row.byn || '' }; }
   const uu = u.results && u.results[0]; if (uu && uu.gid === g.id) o.pass = { until: uu.until, on: uu.until > now };
+  const au = await db.prepare('SELECT gid, until FROM gd_skauto WHERE sid = ?').bind(sid).first(); if (au && au.gid === g.id) o.apass = { until: au.until, on: au.until > now }; // z176: gói tự động áp skin
   o.users = (n.results && n.results[0] && n.results[0].c) || 0;
   return o;
 }
@@ -6604,7 +6607,7 @@ async function gskOrder(env, kind, sid, name, g, vnd, extra) {
   const S = await getSec(env); if (S.ban.includes(sid)) return [{ ok: false, code: 'banned', message: 'Steam ID này đã bị chủ server khoá.' }, 200];
   const rnd = new Uint32Array(1); crypto.getRandomValues(rnd);
   const code = 'VNUT' + String(10000000 + (rnd[0] % 90000000));
-  const pname = (kind === 'gskin' ? 'Skin bang [' : 'Vé skin bang [') + g.tag + '] · ' + GSK.days + ' ngày';
+  const pname = (kind === 'gskin' ? 'Skin bang [' : kind === 'gauto' ? 'Tự động áp skin [' : 'Vé skin bang [') + g.tag + '] · ' + GSK.days + ' ngày';
   const ord = Object.assign({ kind, code, sid, name: String(name || '').replace(/[\x00-\x1f<>]/g, '').slice(0, 32), gid: g.id, tag: g.tag, k: kind, pname, days: GSK.days, vnd, at: Date.now(), st: 'pending', paid: 0 }, extra || {});
   await env.KV.put('ord:' + code, JSON.stringify(ord), { expirationTtl: 7 * 86400 });
   const des = 'TIENSINHHOAT2027 ' + code.slice(4);
@@ -6634,9 +6637,10 @@ async function gskPaid(env, o, code, txid, amt) {
     } else {
       const m = await db.prepare('SELECT gid FROM gd_m WHERE sid = ?').bind(o.sid).first();
       if (!m || m.gid !== o.gid) throw new Error('Đã rời bang trước khi tiền về — báo chủ server để hoàn tiền');
-      const u = await db.prepare('SELECT gid, until FROM gd_skinu WHERE sid = ?').bind(o.sid).first();
+      const tbl = o.kind === 'gauto' ? 'gd_skauto' : 'gd_skinu'; // z176: gauto = tự động áp skin (gói riêng)
+      const u = await db.prepare('SELECT gid, until FROM ' + tbl + ' WHERE sid = ?').bind(o.sid).first();
       const until = Math.max(now, u && u.gid === o.gid ? Number(u.until) || 0 : 0) + o.days * 86400;
-      await db.prepare('INSERT INTO gd_skinu (sid, gid, until, at) VALUES (?, ?, ?, ?) ON CONFLICT(sid) DO UPDATE SET gid = excluded.gid, until = excluded.until, at = excluded.at').bind(o.sid, o.gid, until, now).run();
+      await db.prepare('INSERT INTO ' + tbl + ' (sid, gid, until, at) VALUES (?, ?, ?, ?) ON CONFLICT(sid) DO UPDATE SET gid = excluded.gid, until = excluded.until, at = excluded.at').bind(o.sid, o.gid, until, now).run();
       o.e = until;
     }
   } catch (e) { o.err = String(e && e.message || e).slice(0, 140); }
@@ -6795,6 +6799,11 @@ async function gdApi(env, pl, b, ctx) {
     const row = await db.prepare('SELECT until FROM gd_skin WHERE gid = ?').bind(g.id).first();
     if (!row || row.until <= now) return fail('Bang chưa có skin bang (hoặc đã hết hạn) — nhờ trưởng / phó bang mở trước.');
     return gskOrder(env, 'gskinu', sid, myName, g, GSK.use);
+  }
+  if (op === 'skautobuy') { // z176: mua gói TỰ ĐỘNG áp skin (10k/30 ngày, riêng với vé skin bang)
+    const row = await db.prepare('SELECT until FROM gd_skin WHERE gid = ?').bind(g.id).first();
+    if (!row || row.until <= now) return fail('Bang chưa có skin bang (hoặc đã hết hạn) — nhờ trưởng / phó bang mở trước.');
+    return gskOrder(env, 'gauto', sid, myName, g, GSK.use);
   }
   if (op === 'skapply') { // 13/12: áp skin bang lên con đang chơi
     const cls = String(b.cls || ''); if (!/^BP_[A-Za-z0-9]{2,40}_C$/.test(cls)) return fail('Chưa biết loài khủng long đang chơi — vào game rồi bấm lại.');
