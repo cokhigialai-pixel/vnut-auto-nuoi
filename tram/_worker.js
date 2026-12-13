@@ -5777,7 +5777,7 @@ async function ipSkin(env, pl, b) {
   const ok = r.status >= 200 && r.status < 300 && !(r.data && r.data.error);
   if (ok) IPSVC_CD.set(key, Date.now());
   if (ok) { try { const db = await gdDb(env); if (db) { if (gk.own) await db.prepare('INSERT INTO gd_skinx (sid, gid, cls, fem, at, pend) VALUES (?, ?, ?, ?, ?, 0) ON CONFLICT(sid) DO UPDATE SET gid = excluded.gid, cls = excluded.cls, fem = excluded.fem, at = excluded.at, pend = 0').bind(sid, gk.own, cls, out.female ? 1 : 0, gdNow()).run(); else await db.prepare('DELETE FROM gd_skinx WHERE sid = ?').bind(sid).run(); } } catch (e) {} } // 13/12: tự đổi skin khác → khỏi đổi về mặc định khi rời bang
-  return [{ ok, message: ok ? 'Đã áp skin lên khủng long.' : ((r.data && (r.data.message || r.data.error)) || ('Máy chủ từ chối (' + r.status + ').')) }, 200];
+  return [{ ok, message: ok ? 'Đã áp skin lên khủng long.' : gskScopeErr(r) ? 'Chưa áp được skin lúc này — máy chủ chưa mở quyền áp skin. Thử lại sau ít phút.' : ((r.data && (r.data.message || r.data.error)) || ('Máy chủ từ chối (' + r.status + ').')) }, 200];
 }
 // chẩn đoán (chỉ chủ server): xem dạng dữ liệu IslePilot trả về để làm pop-up sát thương / kho xe
 async function ipDiag(env, pl) {
@@ -6636,13 +6636,21 @@ async function gskPaid(env, o, code, txid, amt) {
   await payLog(env, { k: o.kind + '_paid', tx: txid, amt, code, sid: o.sid, name: o.name, pk: o.k, e: o.e, err: o.err });
 }
 // rời bang: mất vé + con đang mang skin bang về skin mặc định (chưa vào game / đang chơi loài khác → đánh dấu chờ)
+// 13/12 23:35: khoá IslePilot của Trạm thiếu quyền skinshop:admin (POST /players/{sid}/skin/apply) → báo người chơi bằng tiếng Việt,
+// việc nền (đưa về skin mặc định) nghỉ 15 phút rồi thử lại — khoá mới có quyền (đã đẩy lại Trạm) là tự chạy lại.
+let GSK_SCOPE_AT = 0;
+function gskScopeErr(r) { return !!r && (r.status === 403 || /missing required scope|skinshop:admin|forbidden/i.test(JSON.stringify(r.data || ''))); }
+const GSK_SCOPE_MSG = 'Chưa áp được skin bang lúc này — máy chủ chưa mở quyền áp skin. Thử lại sau ít phút.';
 async function gskResetNow(env, sid, x) { // 'ok' đã về skin mặc định · 'other' đang chơi loài khác · 'off' chưa thấy trong game
   let P = null; try { P = await ipPlayerNow(env, sid); } catch (e) {}
   const d = P ? (P.dino && typeof P.dino === 'object' ? P.dino : P) : null;
   const live = d ? gskSp(d.species || d.dino_species || d.class || d.dino_class || d.className || '') : '';
   if (!live) return 'off';
   if (live !== gskSp(x.cls)) return 'other';
-  return gskOk(await ipApi(env, 'POST', '/players/' + sid + '/skin/apply', { payload: gskPayload(gskNorm({ c: GSK_DEF }), x.cls, !!x.fem) })) ? 'ok' : 'off';
+  if (Date.now() - GSK_SCOPE_AT < 15 * 60e3) return 'off'; // khoá thiếu quyền áp skin → chờ (không gọi IslePilot vô ích)
+  const r = await ipApi(env, 'POST', '/players/' + sid + '/skin/apply', { payload: gskPayload(gskNorm({ c: GSK_DEF }), x.cls, !!x.fem) });
+  if (gskScopeErr(r)) GSK_SCOPE_AT = Date.now();
+  return gskOk(r) ? 'ok' : 'off';
 }
 async function gskOut(env, db, sid, gid) {
   try {
@@ -6789,6 +6797,7 @@ async function gdApi(env, pl, b, ctx) {
     let d = null; try { d = gskNorm(JSON.parse(row.sk)); } catch (e) {} if (!d) return fail('Skin bang bị lỗi dữ liệu — nhờ trưởng bang lưu lại màu.');
     const key = sid + ':skin', last = IPSVC_CD.get(key) || 0; if (Date.now() - last < 10e3) return fail('Đợi vài giây rồi áp lại.');
     const fem = b.fem === true || b.fem === 1, r = await ipApi(env, 'POST', '/players/' + sid + '/skin/apply', { payload: gskPayload(d, cls, fem) });
+    if (!gskOk(r) && gskScopeErr(r)) { GSK_SCOPE_AT = Date.now(); return fail(GSK_SCOPE_MSG); }
     if (!gskOk(r)) return fail(/offline|not online|no dino|PLAYER_OFFLINE/i.test(JSON.stringify(r.data || '')) ? 'Vào game với khủng long đang sống rồi bấm lại.' : 'Máy chủ chưa áp được skin — ' + ipErr(r));
     IPSVC_CD.set(key, Date.now());
     await db.prepare('INSERT INTO gd_skinx (sid, gid, cls, fem, at, pend) VALUES (?, ?, ?, ?, ?, 0) ON CONFLICT(sid) DO UPDATE SET gid = excluded.gid, cls = excluded.cls, fem = excluded.fem, at = excluded.at, pend = 0').bind(sid, g.id, cls, fem ? 1 : 0, now).run();
