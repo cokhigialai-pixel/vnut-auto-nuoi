@@ -2960,6 +2960,21 @@ async function ipDiscordOf(env, sid) {
     walk(r.data, 0, false); return id;
   } catch (e) { return ''; }
 }
+/* 13/12 tối: MÃ GIẢM GIÁ — chủ server chốt: VNUT30 giảm 30% Gói Cao Cấp 999.000đ → 699.300đ, dùng tới hết 31/12/2026 (giờ VN),
+   mỗi tài khoản Steam 1 lần (tính khi đơn ĐÃ TRẢ TIỀN — đơn chưa trả không tính). Áp cho chuyển khoản (ngân hàng 1, 2) và Visa/PayPal (USD tính theo giá đã giảm). */
+const CP_DEF = { VNUT30: { pkg: 'vip', pct: 30, until: Date.parse('2027-01-01T00:00:00+07:00'), het: '31/12', once: true } };
+async function cpCheck(env, raw, pkg, sid) {
+  const k = String(raw || '').trim().toUpperCase().replace(/\s+/g, ''), c = CP_DEF[k];
+  if (!k) return { ok: false, message: 'Chưa nhập mã giảm giá.' };
+  if (!c) return { ok: false, message: 'Mã giảm giá không đúng.' };
+  if (Date.now() >= c.until) return { ok: false, message: 'Mã ' + k + ' đã hết hạn.' };
+  if (c.pkg && c.pkg !== String(pkg || '')) return { ok: false, message: 'Mã ' + k + ' chỉ dùng cho Gói Cao Cấp.' };
+  if (c.once && env.KV && /^7656119\d{10}$/.test(String(sid || ''))) { try { if (await env.KV.get('cpu:' + k + ':' + sid)) return { ok: false, message: 'Tài khoản này đã dùng mã ' + k + ' rồi (mỗi tài khoản 1 lần).' }; } catch (e) {} }
+  const pk = memCfg(env).pkgs.find((p) => p.k === String(pkg || '')); if (!pk) return { ok: false, message: 'Không có gói này.' };
+  const vnd = Math.round(pk.vnd * (100 - c.pct) / 100);
+  return { ok: true, code: k, pct: c.pct, vnd, base: pk.vnd, het: c.het, usd: ppUsd({ kind: 'cp', vnd }) };
+}
+async function memCoupon(env, b) { const r = await cpCheck(env, b.coupon, b.pkg, String(b.sid || '')); return [r, r.ok ? 200 : 400]; }
 async function memNew(env, b) {
   const M = memCfg(env);
   if (!M.ready) return [{ ok: false, code: 'off', message: 'Chủ server chưa mở bán gói thành viên.' }, 503];
@@ -2992,10 +3007,13 @@ async function memNew(env, b) {
   const rnd = new Uint32Array(1); crypto.getRandomValues(rnd);
   const code = 'VNUT' + String(10000000 + (rnd[0] % 90000000));
   const name = nmStr(b.name).replace(/[\x00-\x1f<>]/g, '').slice(0, 32);
-  const ord = { kind: 'mem', code, sid, uid, name, k: pk.k, pname: pk.name, rid: pk.role, days: pk.days, vnd: pk.vnd, at: Date.now(), st: 'pending', paid: 0 };
+  let vnd = pk.vnd, cp = null; // 13/12 tối: mã giảm giá
+  if (b.coupon != null && String(b.coupon).trim()) { cp = await cpCheck(env, b.coupon, pk.k, sid); if (!cp.ok) return [{ ok: false, code: 'coupon', message: cp.message }, 400]; vnd = cp.vnd; }
+  const ord = { kind: 'mem', code, sid, uid, name, k: pk.k, pname: pk.name, rid: pk.role, days: pk.days, vnd, at: Date.now(), st: 'pending', paid: 0 };
+  if (cp) { ord.cp = cp.code; ord.base = cp.base; ord.usd = cp.usd; }
   await env.KV.put('ord:' + code, JSON.stringify(ord), { expirationTtl: 7 * 86400 });
   const des = 'TIENSINHHOAT2027 ' + code.slice(4);
-  return await payAlt(env, [{ ok: true, order: code, vnd: pk.vnd, days: pk.days, pkg: pk.k, pname: pk.name, bank: M.C.bank, acc: M.C.acc, holder: M.C.name, des, qr: payQr(M.C, pk.vnd, des), ttl: 7 * 86400 }, 200], code);
+  return await payAlt(env, [{ ok: true, order: code, vnd, days: pk.days, pkg: pk.k, pname: pk.name, cp: cp ? cp.code : undefined, base: cp ? cp.base : undefined, pct: cp ? cp.pct : undefined, bank: M.C.bank, acc: M.C.acc, holder: M.C.name, des, qr: payQr(M.C, vnd, des), ttl: 7 * 86400 }, 200], code);
 }
 async function memGrant(env, o) {
   const r = await memRole(env, o.uid, o.rid, true);
@@ -3003,6 +3021,9 @@ async function memGrant(env, o) {
   o.err = 'Chưa gán được quyền lợi (Discord ' + r.st + ')'; return false;
 }
 async function memPaid(env, o, code, txid, amt) {
+  if (o.cp && env.KV) { // 13/12 tối: mã giảm giá mỗi tài khoản 1 lần — lỡ tạo 2 đơn có mã rồi trả cả 2 thì đơn sau tính như giá thường (số ngày theo số tiền đã trả)
+    try { const u = await env.KV.get('cpu:' + o.cp + ':' + o.sid); if (u && u !== String(code)) { o.days = Math.max(1, Math.floor(o.days * o.vnd / (Number(o.base) || o.vnd))); o.cpDup = 1; } else if (!u) await env.KV.put('cpu:' + o.cp + ':' + o.sid, String(code)); } catch (e) {}
+  }
   const now = Math.floor(Date.now() / 1000), L = await memListGet(env);
   let m = L.find((x) => x.sid === o.sid && x.k === o.k && !x.off);
   const base = Math.max(now, m ? Number(m.e) || 0 : 0);
@@ -3671,7 +3692,7 @@ async function webMem(env, v, b) {
     else if (kind === 'mem') {
       let uid = ''; try { uid = String((await steamProfile(env, sid)).discord_id || ''); } catch (e) {}
       if (!uid) return [{ ok: false, code: 'no_discord', link: DC_SHOP, message: 'Tài khoản Steam này chưa liên kết Discord. Gói thành viên gắn quyền lợi vào Discord — bấm LIÊN KẾT DISCORD (khoảng 10 giây) rồi mua.' }, 400];
-      [r, st] = await memNew(env, { sid, name, discord: uid, pkg: k });
+      [r, st] = await memNew(env, { sid, name, discord: uid, pkg: k, coupon: b.coupon });
     } else return [{ ok: false, message: 'Không có gói này.' }, 400];
     if (r && r.ok && r.order) { try { const o = await env.KV.get('ord:' + r.order, 'json'); if (o) { o.via = 'web'; await env.KV.put('ord:' + r.order, JSON.stringify(o), { expirationTtl: 7 * 86400 }); } } catch (e) {} }
     if (r) delete r.license;
@@ -3732,7 +3753,7 @@ async function webShop(env, req, url, ctx) {
   }
   if (req.method === 'GET' && pth === '/me') { const v = await wsSess(env, req); let d = ''; if (v) { try { d = await dcOf(env, String(v.s)); } catch (e) {} } return wsJson(v ? { ok: true, s: v.s, n: v.n || ('Steam ' + v.s.slice(-5)), a: v.a || '', d } : { ok: false }); }
   // 8/12: trang web chạy CHÍNH code tab GÓI THÀNH VIÊN của app (shop.js + mem.js) → nhận đúng các lệnh /v1/mem/* /v1/pay/* của app, Steam ID luôn lấy từ phiên đăng nhập
-  if (req.method === 'POST' && /^\/v1\/(mem\/(info|new)|pay\/(info|new|status|mine|alt|paypal|trial))$/.test(pth)) {
+  if (req.method === 'POST' && /^\/v1\/(mem\/(info|new|coupon)|pay\/(info|new|status|mine|alt|paypal|trial))$/.test(pth)) {
     if ((req.headers.get('Origin') || '') !== url.origin) return wsJson({ ok: false, message: 'Sai nguồn yêu cầu.' }, 403);
     if (ipLimited(ip)) return wsJson({ ok: false, code: 'rate', message: 'Gửi quá nhanh — thử lại sau 1 phút.' }, 429);
     const v = await wsSess(env, req); if (!v) return wsJson({ ok: false, code: 'login', message: 'Phiên đăng nhập hết hạn — đăng nhập Steam lại.' }, 401);
@@ -3750,7 +3771,7 @@ async function webShop(env, req, url, ctx) {
       } else {
         const nb = Object.assign({}, b, { sid, name: v.n || '' });
         if (w === 'mem/new' && !/^u\d+$/.test(String(b.pkg || ''))) { let uid = ''; try { uid = await dcOf(env, sid); } catch (e) {} nb.discord = uid; }
-        [r, st] = w === 'mem/info' ? await memInfo(env, nb) : w === 'mem/new' ? await memNew(env, nb) : w === 'pay/info' ? await payInfo(env, nb) : w === 'pay/new' ? await payNew(env, Object.assign(nb, { cur: (await payMine(env, { sid }))[0].license || '' })) : await payMine(env, nb);
+        [r, st] = w === 'mem/info' ? await memInfo(env, nb) : w === 'mem/new' ? await memNew(env, nb) : w === 'mem/coupon' ? await memCoupon(env, nb) : w === 'pay/info' ? await payInfo(env, nb) : w === 'pay/new' ? await payNew(env, Object.assign(nb, { cur: (await payMine(env, { sid }))[0].license || '' })) : await payMine(env, nb);
         if (w === 'pay/info' && r) r.trial = false;
         if ((w === 'mem/new' || w === 'pay/new') && r && r.ok && r.order) { try { const o = await env.KV.get('ord:' + r.order, 'json'); if (o) { o.via = 'web'; await env.KV.put('ord:' + r.order, JSON.stringify(o), { expirationTtl: 7 * 86400 }); } } catch (e) {} }
       }
@@ -3845,13 +3866,13 @@ export default {
       try { const [r, st] = await rexHeal(env, rb); return out(r, st, origin); } catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
     }
     if (req.method === 'GET' && url.pathname === '/v1/mem/check') { try { const [r, st] = await memCheck(env); return out(r, st, origin); } catch (e) { return out({ ok: false, message: String(e && e.message || e) }, 500, origin); } }
-    if (req.method === 'POST' && /^\/v1\/mem\/(new|info)$/.test(url.pathname)) {
+    if (req.method === 'POST' && /^\/v1\/mem\/(new|info|coupon)$/.test(url.pathname)) {
       if (!ALLOW_ORIGINS.includes(origin)) return out({ ok: false, code: 'bad_origin', message: 'Nguồn gửi không được phép.' }, 403, origin);
       if (ipLimited(req.headers.get('CF-Connecting-IP') || 'x')) return out({ ok: false, code: 'rate', message: 'Gửi quá nhanh — thử lại sau 1 phút.' }, 429, origin);
       let mb = {}; try { mb = await req.json(); } catch (e) { return out({ ok: false, message: 'Sai dữ liệu.' }, 400, origin); }
       if (!mb || typeof mb !== 'object' || Array.isArray(mb)) return out({ ok: false, message: 'Sai dữ liệu.' }, 400, origin);
       try { if (ctx && ctx.waitUntil) ctx.waitUntil(memSweep(env).then(() => ultraProbe(env)).then(() => ultraSweep(env))); } catch (e) {}
-      try { const [r, st] = url.pathname.endsWith('/new') ? await memNew(env, mb) : await memInfo(env, mb); return out(r, st, origin); } catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
+      try { const [r, st] = url.pathname.endsWith('/new') ? await memNew(env, mb) : url.pathname.endsWith('/coupon') ? await memCoupon(env, mb) : await memInfo(env, mb); return out(r, st, origin); } catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
     }
     if (req.method === 'POST' && /^\/v1\/pay\/(new|status|info|mine|trial)$/.test(url.pathname)) {
       if (!ALLOW_ORIGINS.includes(origin)) return out({ ok: false, code: 'bad_origin', message: 'Nguồn gửi không được phép.' }, 403, origin);
@@ -4793,6 +4814,7 @@ const PP_API = 'https://api-m.paypal.com';
 const PP_USD = { auto: { 1: '2.99', 7: '6.99', 30: '17.49' }, mem: { g2: '4.99', g7: '12.99', g17: '21.49', skin: '12.99', bp: '21.49', vip: '41.99' }, ultra: { u20: '1.49', u50: '2.99', u100: '4.99', u200: '8.99', u500: '21.49' } };
 const ppReady = (env) => !!(env.PAYPAL_CLIENT_ID && env.PAYPAL_SECRET && env.KV);
 function ppUsd(o) {
+  if (o.usd) return String(o.usd); // 13/12 tối: đơn dùng mã giảm giá
   let v = o.kind === 'mem' ? PP_USD.mem[o.k] : o.kind === 'ultra' ? PP_USD.ultra[o.k] : o.test ? '' : PP_USD.auto[o.days];
   if (!v && o.vnd >= 20000) v = (Math.ceil(((o.vnd / 25250 + 0.49) / 0.956 + 0.01) * 2) / 2 - 0.01).toFixed(2); // gói chưa có giá USD: tự cộng phí PayPal
   return v || '';
