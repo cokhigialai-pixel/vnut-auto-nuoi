@@ -5143,13 +5143,13 @@ async function garPut(sid, res) {
 }
 async function garDrop(sid) { // z46: vừa cất / lấy / nhận quà → 2 phút tới đọc kho mới liên tục (app đang chờ thấy thay đổi)
   let base = ''; try { const o = await garGet(sid); base = o ? garIds(o.res) : ''; } catch (e) {} // 13/12 tối: nhớ kho TRƯỚC khi cất/lấy để biết lúc nào đã đổi
-  GAR_MEM.delete(sid); GAR_FAST.set(sid, Date.now() + 120e3); GAR_BASE.set(sid, base);
+  GAR_MEM.delete(sid); GAR_FAST.set(sid, Date.now() + 120e3); GAR_PRE.set(sid, base);
   try { await caches.default.delete(garKey(sid)); await caches.default.put(new Request('https://tram-cache.vnut/garfast/' + sid), new Response('1', { headers: { 'Cache-Control': 'max-age=120', 'x-at': String(Date.now() + 120e3), 'x-b': base.slice(0, 3000) } })); } catch (e) {}
 }
-const GAR_FAST = new Map(), GAR_BASE = new Map();
+const GAR_FAST = new Map(), GAR_PRE = new Map();
 async function garTtl(sid) {
   let u = GAR_FAST.get(sid) || 0;
-  if (!u) { try { const h = await caches.default.match(new Request('https://tram-cache.vnut/garfast/' + sid)); u = h ? Number(h.headers.get('x-at') || 0) : 0; GAR_FAST.set(sid, u || 1); if (h && h.headers.has('x-b')) GAR_BASE.set(sid, h.headers.get('x-b') || ''); } catch (e) {} }
+  if (!u) { try { const h = await caches.default.match(new Request('https://tram-cache.vnut/garfast/' + sid)); u = h ? Number(h.headers.get('x-at') || 0) : 0; GAR_FAST.set(sid, u || 1); if (h && h.headers.has('x-b')) GAR_PRE.set(sid, h.headers.get('x-b') || ''); } catch (e) {} }
   return Date.now() < u ? 5e3 : 45e3; // 13/12 tối: sau cất/lấy giữ 5 giây (trước 2 giây) — đỡ quá 120 lần/phút
 }
 async function garFastEnd(sid) { // 13/12 tối: kho đã thay đổi → thôi đọc dày, về 45 giây
@@ -5317,7 +5317,7 @@ async function ipGar(env, pl) {
   }).filter((x) => x.dino_id);
   const res = { ok: true, signed_in: true, garage: true, storage_on: true, source: 'islepilot', slots, slot_count: slots.length, unlimited: true };
   const cap = await garCap(env, sid); if (cap > 0) { res.unlimited = false; res.slots_cap = cap; res.max_slots = cap; }
-  if (Date.now() < (GAR_FAST.get(sid) || 0) && GAR_BASE.get(sid) && GAR_BASE.get(sid) !== garIds(res).slice(0, 3000)) { GAR_BASE.delete(sid); await garFastEnd(sid); }
+  if (Date.now() < (GAR_FAST.get(sid) || 0) && GAR_PRE.get(sid) && GAR_PRE.get(sid) !== garIds(res).slice(0, 3000)) { GAR_PRE.delete(sid); await garFastEnd(sid); }
   await garPut(sid, res);
   return [res, 200];
 }
