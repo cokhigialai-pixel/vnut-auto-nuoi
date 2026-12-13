@@ -2461,7 +2461,7 @@ async function payHistView(env) {
 }
 // tạo đơn: { sid, name, pkg, cur } — không cần mã kích hoạt (người chưa có mã vẫn mua được); mã cấp ra gắn đúng Steam ID trong đơn
 async function payNew(env, b) {
-  if (PKG_MAINT) return [{ ok: false, code: 'off', message: 'Gói này đang bảo trì.' }, 503]; // 11/12: chỉ mở gói Gara
+  // 13/12 tối: mở lại gói Tự Động Nuôi (11/12 khoá cùng các gói khác khi cắt Synstack; cấp mã kích hoạt do Trạm tự ký, không cần Synstack)
   const C = payCfg(env);
   if (!C.ready) return [{ ok: false, code: 'off', message: 'Chủ server chưa mở thanh toán tự động.' }, 503];
   const sid = String(b.sid || '');
