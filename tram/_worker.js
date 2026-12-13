@@ -220,10 +220,12 @@ function ipStatsOf(P) {
 const ipPct = (o) => (o && o.v != null && o.max) ? Math.max(0, Math.min(100, o.v / o.max * 100)) : (o && o.v != null && o.v >= 0 && o.v <= 1.0001 ? o.v * 100 : null);
 async function ipPlayerNow(env, sid) { // con đang chơi: danh sách online (2 giây/lần chung cả server) → thiếu thì hỏi riêng
   let P = null, L = null; try { L = await ipPlayers(env); P = ipFind(L, sid); } catch (e) {}
+  if (!P && !Array.isArray(L) && (await ipIsHot())) return null; // 13/12 tối: đang quá tải → không hỏi riêng từng người (20 app × 6 giây = vượt 120 lần/phút)
   if (!P && Array.isArray(L)) return null; // z46: danh sách online đọc được mà không có → chưa vào game / chưa có khủng long, khỏi hỏi riêng (trước: mỗi app ngoài game hỏi riêng 4 giây/lần)
   if (!P) { const r = await ipGetC(env, '/players/' + sid, 10e3, 60e3); if (r.status === 200 && r.data) P = r.data.data || r.data.player || r.data; }
   return P && typeof P === 'object' ? P : null;
 }
+const IPMAX = new Map(); // 13/12 tối: sid → { at, S } mức tối đa (đói, khát, máu, dinh dưỡng) lần đọc được gần nhất
 async function ipAct(env, sid, action, body) {
   body = body || {};
   const cmd = (c) => ipApi(env, 'POST', '/commands', Object.assign({ steamId: sid }, c));
@@ -248,7 +250,11 @@ async function ipAct(env, sid, action, body) {
     if (!n) return 'fail:4 ô đột biến chính đã đầy.';
     return done(await cmd({ action: 'mutations', active: out.map((x) => (empty(x) ? 'None' : x)) }));
   }
-  const P = await ipPlayerNow(env, sid), S = P && ipStatsOf(P);
+  const P = await ipPlayerNow(env, sid); let S = P && ipStatsOf(P);
+  // 13/12 tối: IslePilot quá tải không đọc được chỉ số → dùng mức tối đa đọc được gần nhất của người này (≤ 30 phút) để lệnh làm đầy vẫn chạy
+  const mk = new Request('https://tram-cache.vnut/ipmax/' + sid);
+  if (S && S.hunger.max) { if (IPMAX.size > 3000) IPMAX.clear(); IPMAX.set(sid, { at: Date.now(), S }); try { await caches.default.put(mk, new Response(JSON.stringify({ at: Date.now(), S }), { headers: { 'Cache-Control': 'max-age=1800', 'content-type': 'application/json' } })); } catch (e) {} }
+  else if (!S) { let m = IPMAX.get(sid); if (!m) { try { const h = await caches.default.match(mk); if (h) m = await h.json(); } catch (e) {} } if (m && m.S && Date.now() - m.at < 1800e3) S = m.S; }
   if (!S) return 'fail:Chưa thấy khủng long của bạn trên máy chủ — vào game với khủng long đang sống rồi thử lại.';
   if (action === 'dino.heal') { if (!S.health.max) return 'fail:Chưa đọc được máu tối đa — vào game rồi thử lại.'; return done(await cmd({ action: 'setstats', health: S.health.max })); }
   if (action === 'dino.fill_diet') {
@@ -4953,6 +4959,7 @@ async function ipGetC(env, path, ttl, stale) {
   if (old && now - old.at < ttl) return { status: 200, data: old.data, cached: true };
   if (!old) { try { const h = await caches.default.match(ck); if (h) { old = { at: Number(h.headers.get('x-at') || 0), data: await h.json() }; IPC_MEM.set(path, old); if (now - old.at < ttl) return { status: 200, data: old.data, cached: true }; } } catch (e) {} }
   if (old && now - old.at < stale && (await ipIsHot())) return { status: 200, data: old.data, cached: true };
+  if (!old && (await ipIsHot())) return { status: 429, data: null }; // 13/12 tối: đang quá tải → không hỏi thêm
   if (IPC_FLY.has(path)) return IPC_FLY.get(path);
   const p = (async () => {
     try {
@@ -4988,7 +4995,7 @@ async function ipCombat(env, pl, b, ctx) {
   const wait = throttle('ipcb:' + m + ':' + sid, m === 'kf' ? 8e3 : 5e3); if (wait) return [{ ok: false, code: 'too_soon', retry_in: wait }, 429];
   if (m === 'kf') {
     const ck = new Request('https://tram-cache.vnut/ip/kf'), c = caches.default;
-    let kold = null; try { const hit = await c.match(ck); if (hit) { const j = await hit.json(); if (Date.now() - j.at < 8000) return [j.v, 200]; if (Date.now() - j.at < 60000) kold = j.v; } } catch (e) {}
+    let kold = null; try { const hit = await c.match(ck); if (hit) { const j = await hit.json(); if (Date.now() - j.at < 10000) return [j.v, 200]; if (Date.now() - j.at < 120000) kold = j.v; } } catch (e) {} // 13/12 tối: 10 giây (trước 8)
     if (kold && ((await ipIsHot()) || !(await ipLock('kf', 3000)))) return [kold, 200]; // z46
     const r = await ipFly('kf', () => ipApi(env, 'GET', '/killfeed'));
     if ((r.status !== 200 || !r.data) && kold) return [kold, 200];
@@ -5505,13 +5512,13 @@ async function ipPlayers(env) { return ipFly('players', () => ipPlayers0(env)); 
 async function ipPlayers0(env) {
   const ck = new Request('https://tram-cache.vnut/ip/players'), c = caches.default;
   let old = null; // 11/12 (z60): 3 giây / lần (trước 2 giây); IslePilot đang báo quá tải → dùng tạm bản cũ (tối đa 30 giây)
-  try { const hit = await c.match(ck); if (hit) { const at = Number(hit.headers.get('x-at') || 0), j = await hit.json(); if (Date.now() - at < 4000) return j; if (Date.now() - at < 30000) old = j; } } catch (e) {}
-  if (old && (await ipIsHot())) return old;
+  try { const hit = await c.match(ck); if (hit) { const at = Number(hit.headers.get('x-at') || 0), j = await hit.json(); if (Date.now() - at < 5000) return j; if (Date.now() - at < 120000) old = j; } } catch (e) {}
+  if (await ipIsHot()) return old; // 13/12 tối: IslePilot báo quá tải (429) → không hỏi thêm, dùng bản cũ (≤ 2 phút) hoặc chịu thiếu — trước: hết bản cũ là hỏi tiếp → quá tải kéo dài
   if (old && !(await ipLock('players', 2500))) return old; // z46: yêu cầu khác đang làm mới
   const r = await ipApi(env, 'GET', '/players');
   if (r.status !== 200 || !r.data) return old;
   const d = r.data, arr = Array.isArray(d) ? d : (d.players || d.data || d.online || []);
-  try { await c.put(ck, new Response(JSON.stringify(arr), { headers: { 'Cache-Control': 'max-age=30', 'x-at': String(Date.now()), 'content-type': 'application/json' } })); } catch (e) {}
+  try { await c.put(ck, new Response(JSON.stringify(arr), { headers: { 'Cache-Control': 'max-age=300', 'x-at': String(Date.now()), 'content-type': 'application/json' } })); } catch (e) {}
   return arr;
 }
 function ipFind(arr, sid) { return (arr || []).find((p) => p && String(p.steamId || p.steam_id || p.id) === String(sid)) || null; }
@@ -5523,9 +5530,9 @@ async function ipHitsShared(env) { return ipFly('hits', () => ipHitsShared0(env)
 async function ipHitsShared0(env) {
   const ck = new Request('https://tram-cache.vnut/ip/hits'), c = caches.default;
   let st = null; try { const hit = await c.match(ck); if (hit) st = await hit.json(); } catch (e) {}
-  if (st && Date.now() - st.at < 5000) return st.rows; // z46: 5 giây (số tức thì đi qua trạm VPS) — 11/12 (z60): 3 giây (trước 1 giây — ăn gần nửa hạn mức IslePilot 120 lần/phút); số tức thì đã có trạm VPS
+  if (st && Date.now() - st.at < 8000) return st.rows; // 13/12 tối: 8 giây (trước 5) // z46: 5 giây (số tức thì đi qua trạm VPS) — 11/12 (z60): 3 giây (trước 1 giây — ăn gần nửa hạn mức IslePilot 120 lần/phút); số tức thì đã có trạm VPS
   if (st && (await ipIsHot())) return st.rows;
-  if (st && Date.now() - st.at < 20000 && !(await ipLock('hits', 2500))) return st.rows; // z46
+  if (st && Date.now() - st.at < 60000 && !(await ipLock('hits', 2500))) return st.rows; // z46 · 13/12: 1 phút
   const rows = (st && st.rows) || [], last = rows.length ? rows[rows.length - 1].id : '';
   const r = await ipApi(env, 'GET', '/combat-log' + (last ? '?after=' + encodeURIComponent(last) : ''));
   if (r.status === 200 && r.data && Array.isArray(r.data.hits)) {
@@ -5948,6 +5955,19 @@ async function gdJobs(env) {
   await run('pay', () => gdPayJobs(env, db));
   await run('dc', () => gdDcSync(env, db, C));
   await run('prn', () => prnRole(env, db)); // 13/12: tạo 1 lần vai trò 🌸 Ultra Princess (chủ tự gắn người trong Discord)
+  await run('clan', () => gdClanSync(env, db)); // 13/12: danh sách thành viên bang → trạm chuyển tiếp VPS (thành viên clan trên bản đồ)
+}
+// 13/12: THÀNH VIÊN CLAN TRÊN BẢN ĐỒ — 5 phút / lần gửi danh sách "SteamID|mã bang|tag|#màu" sang trạm chuyển tiếp (POST /adm/clan).
+// Vị trí thời gian thực đi thẳng trạm chuyển tiếp → app (không qua Trạm). Danh sách đổi thì gửi ngay ở lượt kế (so chữ ký), không đổi thì 30 phút / lần.
+const CLS = { sig: '', at: 0 };
+async function gdClanSync(env, db) {
+  if (!env.RCON_PASS) return;
+  const now = gdNow(); if (!(await gdCas(db, 'clsync', Math.floor(now / 300)))) return;
+  const rows = (await db.prepare('SELECT m.sid AS sid, g.id AS gid, g.tag AS tag, g.col AS col FROM gd_m m JOIN gd_g g ON g.id = m.gid WHERE g.dead = 0 LIMIT 5000').all()).results || [];
+  const body = rows.filter((r) => /^7656119\d{10}$/.test(String(r.sid))).map((r) => String(r.sid) + '|' + r.gid + '|' + String(r.tag || '').replace(/[|\r\n]/g, '').slice(0, 12) + '|' + String((GD_COL[r.col] || GD_COL[2])[1])).join('\n');
+  let h = 2166136261; for (let i = 0; i < body.length; i++) { h ^= body.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } const sig = rows.length + ':' + h;
+  if (sig === CLS.sig && Date.now() - CLS.at < 1800e3) return;
+  try { const r = await relayAdm(env, 'POST', '/adm/clan', body, 5000); if (r && r.json && r.json.ok) { CLS.sig = sig; CLS.at = Date.now(); } } catch (e) {}
 }
 // 13/12: vai trò Discord "🌸 Ultra Princess" — bot tạo đúng 1 lần (đã có vai trò tên Ultra Princess thì chỉ ghi nhớ id), sau đó không làm gì nữa
 const PRN = { at: 0, done: false };
