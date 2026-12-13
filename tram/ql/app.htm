@@ -294,7 +294,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;heigh
 
   // ---------- trạng thái ----------
   var S = { off: 0, dev: null, paired: false, tab: 'srv', stk: { srv: [{ p: 'srv' }], pl: [{ p: 'pl' }], map: [{ p: 'map' }], lm: [{ p: 'lm' }], kt: [{ p: 'kt' }] },
-    st: null, stAt: 0, pl: null, plAt: 0, lm: null, lmAt: 0, rep: {}, kt: null, ktAt: 0, err: '', q: '', plF: 'all', mapMode: 'pl', zx: null, zxD: null, zxDirty: false,
+    st: null, stAt: 0, pl: null, plAt: 0, lm: null, lmAt: 0, rep: {}, dg: null, dgr: {}, dgErr: '', kt: null, ktAt: 0, err: '', q: '', plF: 'all', mapMode: 'pl', zx: null, zxD: null, zxDirty: false,
     per: '7', ktv: 'ov', kq: '', lmBadge: 0, seenLm: '', loginErr: '' };
   try { S.seenLm = localStorage.getItem('ql_seen_lm') || ''; S.per = localStorage.getItem('ql_per') || '7'; } catch (e) {}
   function theme() { var t = ''; try { t = localStorage.getItem('ql_theme') || ''; } catch (e) {} if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; return t; }
@@ -466,7 +466,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;heigh
   function go(tab) { if (S.tab === tab) { if (S.stk[tab].length > 1) { S.stk[tab] = [S.stk[tab][0]]; render(); } else { var pg = A.querySelector('.pg'); if (pg) pg.scrollTo({ top: 0, behavior: 'smooth' }); } return; } S.tab = tab; render(); poll(true); }
   var TABS = [['srv', 'Máy chủ', 'srv', 'srvF'], ['pl', 'Người chơi', 'ppl', 'pplF'], ['map', 'Bản đồ', 'map', 'mapF'], ['lm', 'Liên minh', 'lm', 'lmF'], ['kt', 'Kế toán', 'kt', 'ktF']];
   function tabBar() { return '<nav class="tb">' + TABS.map(function (t) { var on = S.tab === t[0]; return '<button data-a="tab" data-v="' + t[0] + '" class="' + (on ? 'on' : '') + '">' + I[on ? t[3] : t[2]] + t[1] + (t[0] === 'lm' && S.lmBadge ? '<span class="bdg">' + S.lmBadge + '</span>' : '') + '</button>'; }).join('') + '</nav>'; }
-  var PTT = { srv: 'Máy chủ', pl: 'Người chơi', map: 'Bản đồ', lm: 'Liên minh', kt: 'Kế toán', pdet: 'Người chơi', lmrep: 'Báo cáo', set: 'Cài đặt', rtimes: 'Mốc giờ', rwarn: 'Báo trước' };
+  var PTT = { srv: 'Máy chủ', pl: 'Người chơi', map: 'Bản đồ', lm: 'Liên minh', kt: 'Kế toán', pdet: 'Người chơi', lmrep: 'Báo cáo', dgrep: 'Nhóm đông', set: 'Cài đặt', rtimes: 'Mốc giờ', rwarn: 'Báo trước' };
   function navBar(title, o) { o = o || {}; var k = S.stk[S.tab], pv = k.length > 1 ? k[k.length - 2] : null, prev = pv ? (pv.t || PTT[pv.p] || 'Quay lại') : ''; return '<div class="nb' + (o.inl ? ' inl on' : '') + '">' + (k.length > 1 ? '<div class="l"><button class="nbtn back" data-a="back">' + I.back + esc(prev.length > 12 ? 'Quay lại' : prev) + '</button></div>' : '') + '<div class="t">' + esc(title) + '</div><div class="r">' + (o.right || '') + '</div></div>'; }
   function sec(head, rows, foot, hb) { return '<div class="sec">' + (head ? '<div class="sh"><span>' + esc(head) + '</span>' + (hb || '') + '</div>' : '') + '<div class="grp">' + rows + '</div>' + (foot ? '<div class="sf">' + foot + '</div>' : '') + '</div>'; }
   function row(o) { return '<div class="row' + (o.a ? ' tap' : '') + (o.cls ? ' ' + o.cls : '') + '"' + (o.a ? ' data-a="' + o.a + '"' + (o.v != null ? ' data-v="' + esc(o.v) + '"' : '') : '') + '>' + (o.ico || '') + '<div class="bd"><div class="tx"><div class="t1"' + (o.tc ? ' style="color:' + o.tc + '"' : '') + '>' + o.t + '</div>' + (o.s ? '<div class="t2">' + o.s + '</div>' : '') + '</div>' + (o.val != null ? '<span class="v">' + o.val + '</span>' : '') + (o.right || '') + (o.a && !o.nochev ? I.chev : '') + '</div></div>'; }
@@ -514,7 +514,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;heigh
       case 'srv': return vSrv(); case 'rtimes': return vRtimes(); case 'rwarn': return vRwarn(); case 'set': return vSet();
       case 'pl': return vPl(); case 'pdet': return vPdet(p);
       case 'map': return vMap();
-      case 'lm': return vLm(); case 'lmrep': return vLmRep(p);
+      case 'lm': return vLm(); case 'lmrep': return vLmRep(p); case 'dgrep': return vDgRep(p);
       case 'kt': return vKt();
     }
     return '';
@@ -522,6 +522,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;heigh
   function after(p, pg, soft) {
     if (p.p === 'map') mapMount(pg);
     if (p.p === 'lmrep') repMount(pg, p, soft);
+    if (p.p === 'dgrep') dgMount(pg, p, soft);
   }
 
   // ---------- đăng nhập ----------
@@ -748,7 +749,56 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;heigh
       var nw = S.seenLm && r.id > S.seenLm ? '<span class="dot" style="background:var(--blue)"></span>' : '';
       return '<div class="row tap" data-a="lmrep" data-v="' + esc(r.id) + '"><div class="ico" style="background:' + (r.p >= 16 ? IC.red : r.p >= 12 ? IC.orange : IC.purple) + '">' + I.link + '</div><div class="bd"><div class="tx"><div class="t1">' + nw + esc(r.a) + '</div><div class="t2" style="color:var(--lab)">+ ' + esc(r.b) + '</div><div class="t3">' + r.p + ' điểm · ' + r.ev + ' lần · ' + (r.na + r.nb) + ' người · ' + esc(tm(r.at * 1000)) + '</div></div>' + I.chev + '</div></div>';
     }).join('') : '<div class="empty">' + (S.lm ? 'Chưa có báo cáo nào.' : spinSvg().replace('class="spin"', 'class="spin" style="margin:0 auto"')) + '</div>');
+    h += vDgSec();
     return h;
+  }
+  // z159 (13/12 23:04): NHÓM ĐÔNG — ≥ N người đứng / đi sát nhau liên tục 2 phút → cả server được báo trong app; người ở gần được báo riêng.
+  // Nhật ký từ trạm chuyển tiếp (GET /adm/dg): nhóm đang có + 100 nhóm gần nhất, bấm vào xem thành viên + đường đi trên bản đồ.
+  function dgCompTxt(c) { return (c || []).map(function (k) { return k.t ? '[' + k.t + '] ' + k.n : 'không bang ' + k.n; }).join(' · '); }
+  var DGA = { stay: 'đứng tụ tập', move: 'di chuyển', fight: 'giao tranh', hunt: 'đi săn' };
+  function dgDur(a, b) { var m = Math.max(0, Math.round((b - a) / 60)); return m < 60 ? m + ' phút' : Math.floor(m / 60) + ' giờ ' + (m % 60) + ' phút'; }
+  function vDgSec() {
+    var c = (S.st && S.st.lm && S.st.lm.dg) || (S.dg && S.dg.cfg) || {}, D = S.dg || {}, LV = D.live || [], L = D.r || [];
+    var h = sec('Nhóm đông', row({ ico: ico('ppl', 'orange'), t: 'Báo nhóm đông cho cả server', right: '<div class="sw' + (c.on === 0 ? '' : ' on') + '" data-a="dgOn"></div>' }) +
+      row({ t: 'Số người để báo', right: '<span class="v" style="margin-right:10px">' + (c.n || 20) + '</span><div class="stp"><button data-a="dgStep" data-v="dong:-1">−</button><button data-a="dgStep" data-v="dong:1">+</button></div>', cls: 'noic' }) +
+      row({ t: 'Báo riêng người ở gần', right: '<span class="v" style="margin-right:10px">' + (c.bao || 700) + ' m</span><div class="stp"><button data-a="dgStep" data-v="dong_bao:-100">−</button><button data-a="dgStep" data-v="dong_bao:100">+</button></div>', cls: 'noic' }),
+      'Từ ' + (c.n || 20) + ' người đứng hoặc đi sát nhau (cách nhau ≤ ' + (c.gan || 80) + ' m) liên tục ' + Math.round((c.giay || 120) / 60) + ' phút → mọi người trong server thấy popup: bao nhiêu người, gồm bang nào, đang làm gì, cách mình bao xa. Người ở gần nhóm được báo riêng kèm giọng đọc.');
+    if (LV.length) h += sec('Đang có · ' + LV.length, LV.map(function (g) {
+      return '<div class="row tap" data-a="dgrep" data-v="' + esc(g.id) + '"><div class="ico" style="background:' + IC.red + '">' + I.ppl + '</div><div class="bd"><div class="tx"><div class="t1">' + g.n + ' người · ' + esc(DGA[g.act] || g.act) + '</div><div class="t2">' + esc(dgCompTxt(g.c)) + '</div><div class="t3">từ ' + esc(hm(g.t0 * 1000)) + ' · đã hạ ' + (g.kt || 0) + ' · đi ' + esc(String(g.km).replace('.', ',')) + ' km</div></div>' + I.chev + '</div></div>';
+    }).join(''));
+    h += sec('Nhật ký nhóm đông' + (L.length ? ' · ' + L.length : ''), L.length ? L.map(function (g) {
+      return '<div class="row tap" data-a="dgrep" data-v="' + esc(g.id) + '"><div class="ico" style="background:' + (g.max >= 30 ? IC.red : IC.orange) + '">' + I.ppl + '</div><div class="bd"><div class="tx"><div class="t1">Đông nhất ' + g.max + ' người · ' + dgDur(g.t0, g.t2) + '</div><div class="t2">' + esc(dgCompTxt(g.c)) + '</div><div class="t3">' + esc(tm(g.t0 * 1000)) + ' · hạ ' + (g.kt || 0) + ' người · đi ' + esc(String(g.km).replace('.', ',')) + ' km</div></div>' + I.chev + '</div></div>';
+    }).join('') : '<div class="empty">' + (S.dg ? 'Chưa có nhóm đông nào.' : (S.dgErr ? '<span class="red">' + esc(S.dgErr) + '</span>' : spinSvg().replace('class="spin"', 'class="spin" style="margin:0 auto"'))) + '</div>');
+    return h;
+  }
+  function vDgRep(p) {
+    var r = S.dgr[p.id];
+    var h = navBar('Nhóm đông', { inl: 1 });
+    if (!r) return h + '<div class="empty" style="margin-top:40px">' + (p.err ? '<span class="red">' + esc(p.err) + '</span>' : spinSvg().replace('class="spin"', 'class="spin" style="margin:0 auto"')) + '</div>';
+    h += '<div class="sec" style="margin-top:14px;margin-bottom:10px"><div class="grp" style="height:300px;position:relative"><div class="rmap" style="position:absolute;inset:0"></div></div><div class="legend"><span><i style="background:#ff9f0a"></i>Đường đi của nhóm</span><span><i style="background:#ff453a;width:8px;height:8px;border-radius:50%"></i>Chỗ hiện tại / lúc tan</span></div></div>';
+    var end = r.t2 || Math.floor(now() / 1000);
+    h += '<div class="cards"><div class="card"><small>Đông nhất</small><b style="color:var(--red)">' + r.max + '</b><span class="n">người' + (r.t2 ? '' : ' · đang có ' + r.n) + '</span></div><div class="card"><small>Thời gian</small><b>' + esc(dgDur(r.t0, end)) + '</b><span class="n">' + esc(hm(r.t0 * 1000)) + (r.t2 ? ' → ' + esc(hm(r.t2 * 1000)) : ' → đang có') + ' · ' + esc(dmy(r.t0 * 1000)) + '</span></div></div>';
+    h += '<div class="cards"><div class="card"><small>Hạ người ngoài nhóm</small><b>' + (r.kt || 0) + '</b><span class="n">người</span></div><div class="card"><small>Đã đi</small><b>' + esc(String(r.km).replace('.', ',')) + '</b><span class="n">km</span></div></div>';
+    var by = {}; (r.m || []).forEach(function (m) { var k = m.g || ''; (by[k] = by[k] || []).push(m); });
+    Object.keys(by).sort(function (a, b) { return !a ? 1 : !b ? -1 : by[b].length - by[a].length; }).forEach(function (k) {
+      h += sec((k ? '[' + k + ']' : 'Không bang') + ' · ' + by[k].length + ' người', by[k].map(function (m) { return row({ ico: '<div class="av s" style="background:' + (k ? '#ff9f0a' : '#8e8e93') + '">' + esc((m.n || '?')[0].toUpperCase()) + '</div>', t: esc(m.n || m.s), s: esc(sp(m.c)), a: 'pdetDg', v: m.s }); }).join(''));
+    });
+    return h;
+  }
+  function dgMount(pg, p, soft) {
+    var r = S.dgr[p.id], el = pg.querySelector('.rmap'); if (!r || !el) return;
+    if (MV.cur && MV.cur.el === el) { MV.cur.draw(); return; }
+    var T = (r.path || []).slice(); if (!T.length && r.x != null) T.push([r.t0, r.x, r.y]);
+    var all = T.map(function (q) { return [q[1], q[2]]; });
+    if (MV.cur) MV.cur.destroy();
+    MV.cur = new MapView(el, { draw: function (c, mv) {
+      regLabels(c, mv);
+      if (T.length) {
+        c.beginPath(); T.forEach(function (q, i) { var pt = mv.xy(q[1], q[2]); if (i) c.lineTo(pt[0], pt[1]); else c.moveTo(pt[0], pt[1]); }); c.lineWidth = 4; c.lineJoin = 'round'; c.lineCap = 'round'; c.strokeStyle = '#ff9f0a'; c.globalAlpha = .9; c.stroke(); c.globalAlpha = 1;
+        var e = mv.xy(T[T.length - 1][1], T[T.length - 1][2]); c.beginPath(); c.arc(e[0], e[1], 7, 0, Math.PI * 2); c.fillStyle = '#ff453a'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#fff'; c.stroke();
+      }
+    } });
+    MV.cur.fitGame(all.length ? all : [[0, 0]], 400);
   }
   var EVK = { di: ['Đi cùng nhau 5 phút', 'walk', 'blue'], danh: ['Cùng cắn 1 người', 'bite', 'orange'], ha: ['Cùng hạ 1 người', 'skull', 'red'] };
   function vLmRep(p) {
@@ -850,6 +900,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;heigh
   function loadSt() { return call('q.st').then(function (r) { if (r && r.ok) { S.st = r; S.stAt = now(); S.stErr = ''; if (r.zx) { S.zx = r.zx; } } else S.stErr = (r && r.message) || 'Không đọc được trạng thái'; if (S.tab === 'srv' || S.tab === 'lm' || S.tab === 'map') refresh(); }); }
   function loadPl() { return call('q.pl').then(function (r) { if (r && r.ok) { S.pl = r; S.plAt = now(); S.plErr = ''; } else S.plErr = (r && r.message) || 'Không đọc được người chơi'; if (S.tab === 'pl' || S.tab === 'map') refresh(); }); }
   function loadLm() { return call('q.lm').then(function (r) { if (r && r.ok) { S.lm = r; S.lmAt = now(); var L = r.r || []; S.lmBadge = L.filter(function (x) { return !S.seenLm || x.id > S.seenLm; }).length; if (S.tab === 'lm' && top().p === 'lm' && L.length) markSeen(L[0].id); } if (S.tab === 'lm') refresh(); else { var tb = A.querySelector('.tb'); if (tb) tb.outerHTML = tabBar(); } }); }
+  function loadDg() { return call('q.dg').then(function (r) { if (r && r.ok) { S.dg = r; S.dgErr = ''; } else S.dgErr = (r && r.message) || 'Không đọc được nhật ký nhóm đông'; if (S.tab === 'lm') refresh(); }); } // z159
   function markSeen(id) { if (!id || id <= S.seenLm) return; S.seenLm = id; S.lmBadge = 0; try { localStorage.setItem('ql_seen_lm', id); } catch (e) {} }
   function loadKt() { S.ktBusy = 1; if (S.tab === 'kt') refresh(); return call('data', {}).then(function (r) { S.ktBusy = 0; if (r && r.ok) { S.kt = r; S.ktAt = now(); S.ktErr = ''; } else S.ktErr = (r && r.message) || 'Không đọc được số liệu'; if (S.tab === 'kt') refresh(); }); }
   var pollT = 0, pollN = 0;
@@ -861,7 +912,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;heigh
     if (t === 'srv' || now_) ps.push(loadSt());
     if (t === 'pl' || t === 'map') ps.push(loadPl());
     if (t === 'map' && !S.zx) ps.push(loadSt());
-    if (t === 'lm' && (now_ || pollN % 6 === 0 || !S.lm)) { ps.push(loadLm()); if (!now_) ps.push(loadSt()); }
+    if (t === 'lm' && (now_ || pollN % 6 === 0 || !S.lm)) { ps.push(loadLm()); ps.push(loadDg()); if (!now_) ps.push(loadSt()); }
     if (t !== 'lm' && pollN % 20 === 1) ps.push(loadLm()); // số báo cáo mới trên thanh tab
     if (t === 'kt' && (now_ && (!S.kt || now() - S.ktAt > 60e3))) ps.push(loadKt());
     Promise.all(ps).then(function () { pollT = setTimeout(poll, t === 'pl' || t === 'map' ? 3000 : 5000); }, function () { pollT = setTimeout(poll, 6000); });
@@ -910,6 +961,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;heigh
       case 'plF': S.plF = v; return refresh();
       case 'pdet': return push({ p: 'pdet', sid: v });
       case 'pdetMap': S.tab = 'pl'; S.stk.pl = [{ p: 'pl' }, { p: 'pdet', sid: v, title: 'Người chơi' }]; render(); return poll(true);
+      case 'pdetDg': { var m3 = null, r3 = S.dgr[top().id]; ((r3 && r3.m) || []).forEach(function (x) { if (x.s === v) m3 = x; }); return push({ p: 'pdet', sid: v, name: m3 && m3.n, title: 'Nhóm đông' }); }
       case 'pdetRep': { var m = null; var r = S.rep[top().id]; (r.ga || []).concat(r.gb || []).forEach(function (x) { if (x.s === v) m = x; }); return push({ p: 'pdet', sid: v, name: m && m.n, title: 'Báo cáo' }); }
       case 'copy': try { navigator.clipboard.writeText(v); hud('Đã chép'); } catch (x) {} return;
       case 'showmap': S.tab = 'map'; S.mapMode = 'pl'; S.mapSel = v; render(); setTimeout(function () { var p = plBy(v); if (MV.cur && p.x != null) MV.cur.fitGame([[p.x, p.y]], 900); }, 80); return poll(true);
@@ -926,6 +978,9 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;heigh
       case 'zxSave': return zxSave();
       case 'lmOn': { var on2 = !b.classList.contains('on'); b.classList.toggle('on', on2); return call('q.lmcfg', { on: on2 ? 1 : 0 }).then(function (r) { if (r && r.ok) { S.st.lm = Object.assign({}, S.st.lm, r); hud(on2 ? 'Đã bật máy dò' : 'Đã tắt máy dò'); } else hud((r && r.message) || 'Không lưu được', true); refresh(); }); }
       case 'lmStep': { var kv = v.split(':'), c = (S.st && S.st.lm) || {}, o = {}; o[kv[0]] = (c[kv[0]] || (kv[0] === 'diem' ? 8 : 15)) + (+kv[1]); return call('q.lmcfg', o).then(function (r) { if (r && r.ok) { S.st.lm = Object.assign({}, S.st.lm, r); refresh(); } else hud((r && r.message) || 'Không lưu được', true); }); }
+      case 'dgOn': { var on3 = !b.classList.contains('on'); b.classList.toggle('on', on3); return call('q.lmcfg', { dong_on: on3 ? 1 : 0 }).then(function (r) { if (r && r.ok) { if (S.st && S.st.lm) S.st.lm.dg = r.dg; hud(on3 ? 'Đã bật báo nhóm đông' : 'Đã tắt báo nhóm đông'); } else hud((r && r.message) || 'Không lưu được', true); refresh(); }); }
+      case 'dgStep': { var kv2 = v.split(':'), c2 = (S.st && S.st.lm && S.st.lm.dg) || {}, cur2 = kv2[0] === 'dong' ? (c2.n || 20) : (c2.bao || 700), o2 = {}; o2[kv2[0]] = cur2 + (+kv2[1]); return call('q.lmcfg', o2).then(function (r) { if (r && r.ok) { if (S.st && S.st.lm) S.st.lm.dg = r.dg; refresh(); } else hud((r && r.message) || 'Không lưu được', true); }); }
+      case 'dgrep': { var id2 = v; push({ p: 'dgrep', id: id2, title: 'Nhóm đông' }); var live2 = ((S.dg && S.dg.live) || []).some(function (g) { return g.id === id2; }); if (S.dgr[id2] && !live2) return; return call('q.dg', { id: id2 }).then(function (r) { if (r && r.ok) S.dgr[id2] = r.r; else { var tp = top(); if (tp.id === id2) tp.err = (r && r.message) || 'Không đọc được nhóm đông'; } if (top().id === id2) render(); }); }
       case 'lmrep': { var id = v; push({ p: 'lmrep', id: id, title: 'Liên minh' }); if (S.rep[id]) return; return call('q.lm', { id: id }).then(function (r) { if (r && r.ok) S.rep[id] = r.r; else { var tp = top(); if (tp.id === id) tp.err = (r && r.message) || 'Không đọc được báo cáo'; } if (top().id === id) render(); }); }
       case 'lmAct': { var rp = S.rep[top().id]; if (!rp) return; var mem = (rp.ga || []).concat(rp.gb || []), live = mem.filter(function (m) { return ((S.pl && S.pl.p) || []).some(function (x) { return x.s === m.s; }); });
         return actionSheet('Xử lý ' + mem.length + ' người', live.length + ' người còn trong server', [

@@ -2229,6 +2229,7 @@ async function qlApi(env, cmd, a) {
   if (cmd === 'st') return R('GET', '/adm/st');
   if (cmd === 'pl') return R('GET', '/adm/pl');
   if (cmd === 'lm') return R('GET', '/adm/lm' + (a.id ? '?id=' + encodeURIComponent(one(a.id).slice(0, 40)) : ''));
+  if (cmd === 'dg') return R('GET', '/adm/dg' + (a.id ? '?id=' + encodeURIComponent(one(a.id).slice(0, 40)) : '')); // z159: nhật ký nhóm đông (trạm chuyển tiếp v26)
   if (cmd === 'rcon') {
     const L = ['op=' + one(a.op)];
     if (a.sid) L.push('sid=' + one(a.sid)); if (a.msg) L.push('msg=' + one(a.msg)); if (a.name) L.push('name=' + one(a.name)); if (a.min != null) L.push('min=' + one(a.min));
@@ -2248,7 +2249,7 @@ async function qlApi(env, cmd, a) {
     return R('POST', '/adm/zx', L.join('\n'));
   }
   if (cmd === 'lmcfg') {
-    const L = []; ['on', 'diem', 'phut', 'gan', 'danh'].forEach((k) => { if (a[k] != null) L.push(k + '=' + (k === 'on' ? (a[k] ? 1 : 0) : one(a[k]))); });
+    const L = []; ['on', 'diem', 'phut', 'gan', 'danh', 'dong_on', 'dong', 'dong_bao'].forEach((k) => { if (a[k] != null) L.push(k + '=' + (k === 'on' || k === 'dong_on' ? (a[k] ? 1 : 0) : one(a[k]))); }); // z159: + nhóm đông
     return R('POST', '/adm/lmcfg', L.join('\n'));
   }
   return [{ ok: false, message: 'Không có lệnh này.' }, 400];
