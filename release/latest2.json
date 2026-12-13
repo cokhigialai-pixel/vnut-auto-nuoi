@@ -1,8 +1,8 @@
 {
-  "notes": "VNUT Auto Nuôi 7.9.255 · Tab BANG HỘI mới: lập bang miễn phí, xếp hạng tuần, chiến tranh bang, quỹ bang · XỔ SỐ: nhấn F3 trong game, vé 10 ULTRA, quay lúc 20:00 mỗi tối · BUFF FULL ABY: làm đầy dinh dưỡng, 5 ULTRA mỗi lần · Popup HẠ GỤC mới có ảnh đại diện và tag bang · Battle Pass giao diện mới, cuộn mượt hơn · Bản đồ tròn hiện được trên livestream · LIÊN KẾT DISCORD mới: bấm Ủy quyền trên trang Discord là xong",
-  "sha256": "6d5d908d71ca3c7e8514e048d7ddfab08b5897ff7584ee3e50b8d61fea2f87a7",
-  "sig": "419pqBJbgJGMwF68BI58bO6PSklA24JESCpEF0Sn_lVT9ED6TRrr4TYAaN5KltozAjPbv61s7gSZTgcYYtxWCA",
-  "size": 15937646,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.255.zip",
-  "version": "7.9.255"
+  "notes": "VNUT Auto Nuôi 7.9.256 · BẢN ĐỒ: hiện thành viên clan — chấm màu clan trên bản đồ tròn, hiện cả tên trên bản đồ lớn · TỰ ĐỘNG NUÔI: sửa lỗi không tự cho ăn — mở lại app sẽ tự BẬT lại nếu lần trước đang bật, hết khoá combat tự bật lại · ĐỘT BIẾN: bỏ tự cộng theo mốc 25/50/75% khi tự nuôi — chọn sẵn rồi bấm CỘNG, vẫn tự cộng khi cất kho · GÓI CAO CẤP: thêm ô nhập mã giảm giá — mã VNUT30 giảm 30% tới hết 31/12 · Tab Thông tin khủng long chạy nhẹ hơn",
+  "sha256": "bc8c6e055a74cfbaad318a53f9b4098ca176ef59a0d301583e0b689b7924dca6",
+  "sig": "Zw67bqLhK_QxM6mOmUl0F468RJTtYs7O_nzT48dPee23oyRyiMAmb4RA7QoRvQa3MAdFKG7VZ32GtcxJL2AQAg",
+  "size": 16026716,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.256.zip",
+  "version": "7.9.256"
 }
