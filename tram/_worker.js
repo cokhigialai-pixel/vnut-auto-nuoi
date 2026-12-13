@@ -1602,7 +1602,7 @@ async function ipLiveDino(env, sid, noMut) {
       const nm = (a) => (Array.isArray(a) ? a : []).map((x) => { const t = String(x && typeof x === 'object' ? (x.name || x.key || '') : x || '').trim(); return t && !/^none$/i.test(t) ? t : null; });
       if (ms && Array.isArray(ms.active)) {
         const own = nm(ms.active).slice(0, 4); while (own.length < 4) own.push(null);
-        muts = { own, parent: nm(ms.inherited || ms.parent || ms.parents).slice(0, 4), elder: nm(ms.elder || ms.elders || ms.ancestral || ms.ancestors).slice(0, 8) };
+        muts = { own, parent: nm(ms.inherited || ms.parent || ms.parents).slice(0, 4), elder: nm(ms.elder || ms.elders || ms.ancestral || ms.ancestors || [].concat(ms.elderA || [], ms.elderB || [])).slice(0, 8) }; // 13/12: máy chủ trả parent + elderA + elderB
         if (fz == null && Q.dino) for (const k of Object.keys(Q.dino)) if (/frozen|growth_?paused|growthPaused/i.test(k) && typeof Q.dino[k] !== 'object') { fz = Q.dino[k] === true || Q.dino[k] === 1; break; }
       }
     } catch (e) {}
@@ -2584,7 +2584,7 @@ const MEM_DEF = [
   { k: 'g17', name: 'Gói Mở Rộng Garage 17', vnd: 499000, days: 30, role: '1578818075849916626', rname: /garage\s*17/i, perks: ['+17 chỗ gara (tổng 20 chỗ)'] }, // vai trò tìm theo tên "Gói Garage 17"
   { k: 'skin', name: 'Skin Nâng Cao', vnd: 299000, days: 30, role: '1572474835345481850', perks: ['Mở khoá skin nâng cao'] },
   { k: 'bp', name: 'Battle Pass Premium', vnd: 500000, days: 30, role: '1572474748737159270', perks: ['Mở hàng thưởng Premium của Battle Pass'] },
-  { k: 'vip', name: 'Gói Cao Cấp + Battle Pass', vnd: 999000, days: 30, role: '1572475523026653304', perks: ['Battle Pass Premium', 'Gara chứa tổng 12 khủng long', 'Skin nâng cao', '+20% ULTRA thưởng (nhiệm vụ, rương nhiệm vụ, bang hội, top trò chơi tuần)', 'Đổi đột biến miễn phí: 1 lượt mỗi ngày, đổi 1 trong 4 ô đột biến chính của khủng long đang chơi', 'Cảnh báo nguy hiểm: Trợ lý AI nhắc ngay khi có khủng long lạ tới gần trong vòng 500 m (đồng đội đi cùng không bị báo mãi)', 'Khôi phục khủng long khi chết (giao tranh hay môi trường), áp dụng cho con đủ 4 ô đột biến chính: spawn lại con non cùng loài → tự trả lại % trưởng thành + đột biến, 5 lần/ngày', 'Tự khoá tăng trưởng khi khủng long đạt 88% (tối đa 5 lần/ngày)'] }, // 13/12: viết lại theo đúng những gì chạy trên server mới
+  { k: 'vip', name: 'Gói Cao Cấp + Battle Pass', vnd: 999000, days: 30, role: '1572475523026653304', perks: ['Battle Pass Premium', 'Gara chứa tổng 12 khủng long', '+20% ULTRA thưởng (nhiệm vụ, rương nhiệm vụ, bang hội, top trò chơi tuần)', 'Đổi đột biến miễn phí: 1 lượt mỗi ngày, đổi 1 trong 4 ô đột biến chính của khủng long đang chơi', 'Cảnh báo nguy hiểm: Trợ lý AI nhắc ngay khi có khủng long lạ tới gần trong vòng 500 m (đồng đội đi cùng không bị báo mãi)', 'Khôi phục đột biến khi chết (giao tranh hay môi trường), con đủ 4 ô đột biến chính: spawn lại con non cùng loài → tự trả lại đột biến, 5 lần/ngày', 'Tự khoá tăng trưởng khi khủng long đạt 88% (tối đa 5 lần/ngày)', 'Mỗi ngày nhận 1 THẺ LỚN 88%: chọn đột biến rồi đưa khủng long đang chơi lên 88%'] }, // 13/12: viết lại theo đúng những gì chạy trên server mới
 ];
 // ===== 6/12: NẠP ULTRA — 1.000đ = 1 ULTRA (điểm Synstack 'points'), gói lớn có thưởng; tiền về Trạm tự cộng điểm vào ví theo Steam ID (không cần Discord)
 const ULTRA_DEF = [
@@ -3938,7 +3938,7 @@ export default {
     if (S.paused) return out({ ok: false, code: 'paused', message: 'Trạm đang tạm dừng (chủ server bảo trì).' }, 503, origin);
     { const g = await autoGate(env, pl, S, url.pathname); if (g) return out(g[0], g[1], origin); } // z35: hết 5 ngày dùng thử
     try {
-      const [res, st] = url.pathname === '/v1/dc' ? await dcApi(env, pl, b) : url.pathname === '/v1/xs' ? await xsApi(env, pl, b, ctx) : url.pathname === '/v1/guild' ? await gdApi(env, pl, b, ctx) : url.pathname === '/v1/shop' ? await shopApi(env, pl, b) : url.pathname === '/v1/tl' ? await tlApi(env, pl, b) : url.pathname === '/v1/gbet' ? await gBet(env, pl, b) : url.pathname === '/v1/gmine' ? await gMine(env, pl, b) : url.pathname === '/v1/gcrash' ? await gCrash(env, pl, b) : url.pathname === '/v1/gstart' ? await gStart(env, pl, b) : url.pathname === '/v1/gscore' ? await gScore(env, pl, b) : url.pathname === '/v1/gtop' ? await gTop(env, pl, b, ctx) : url.pathname === '/v1/gmis' ? await gMis(env, pl, b) : url.pathname === '/v1/gwal' ? await gWal(env, pl, b) : url.pathname === '/v1/near' ? await nearCheck(env, pl, b) : url.pathname === '/v1/danger' ? await dangerNear(env, pl) : url.pathname === '/v1/winheal' ? await winHeal(env, pl, b) : url.pathname === '/v1/rfsnap' ? await rfSnap(env, pl) : url.pathname === '/v1/refund' ? await refund(env, pl) : url.pathname === '/v1/autofreeze' ? await autoFreeze(env, pl) : url.pathname === '/v1/pvp' ? await pvpNear(env, pl, b) : url.pathname === '/v1/entomb' ? await entomb(env, pl, b) : url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/svc' ? await svc(env, pl, b) : url.pathname === '/v1/notify' ? await notify(env, pl, b) : url.pathname === '/v1/tp' || url.pathname === '/v1/tppt' ? [{ ok: false, off: true, message: 'Hiện tại server đang cho lấy khủng long ra khỏi kho ngay tại chỗ, nên tính năng Dịch chuyển đã tắt.' }, 200] : url.pathname === '/v1/pos' ? await position(env, pl) : url.pathname === '/v1/snap' ? await snap(env, pl, b) : url.pathname === '/v1/psnap' ? await psnap(env, pl) : url.pathname === '/v1/guard' ? await guard(env, pl) : url.pathname === '/v1/pfix' ? await pfix(env, pl) : url.pathname === '/v1/restore' ? await restore(env, pl) : url.pathname === '/v1/del' ? await delDino(env, pl, b) : url.pathname === '/v1/ipskin' ? await ipSkin(env, pl, b) : url.pathname === '/v1/ipsvc' ? await ipSvc(env, pl, b) : url.pathname === '/v1/ipprime' ? await ipPrime(env, pl) : url.pathname === '/v1/ipcombat' ? await ipCombat(env, pl, b, ctx) : url.pathname === '/v1/ipgar' ? await ipGar(env, pl) : url.pathname === '/v1/iprcode' ? await rcRedeem(env, pl, b) : url.pathname === '/v1/ipbp' ? await bpApi(env, pl, b) : url.pathname === '/v1/ippark' ? await ipPark(env, pl) : url.pathname === '/v1/ipcbt' ? await ipCbt(env, pl) : url.pathname === '/v1/ipvipmut' ? await ipVipMut(env, pl, b) : url.pathname === '/v1/iprestore' ? await ipRestore(env, pl, b) : url.pathname === '/v1/ipstat' ? await ipStat(env, pl): url.pathname === '/v1/ipdiag' ? await ipDiag(env, pl) : url.pathname === '/v1/iphits' ? await ipHitsApi(env, pl, b) : url.pathname === '/v1/iprelay' ? await ipRelay(env, pl) : url.pathname === '/v1/species' ? await spList(env) : url.pathname === '/v1/gift' ? await giftApi(env, pl, b) : url.pathname === '/v1/giftprime' ? await giftPrime(env, pl) : url.pathname === '/v1/me' ? await meInfo(env, pl) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' && env.ISLEPILOT_API_KEY ? await ipZones(env) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
+      const [res, st] = url.pathname === '/v1/dc' ? await dcApi(env, pl, b) : url.pathname === '/v1/xs' ? await xsApi(env, pl, b, ctx) : url.pathname === '/v1/guild' ? await gdApi(env, pl, b, ctx) : url.pathname === '/v1/shop' ? await shopApi(env, pl, b) : url.pathname === '/v1/tl' ? await tlApi(env, pl, b) : url.pathname === '/v1/gbet' ? await gBet(env, pl, b) : url.pathname === '/v1/gmine' ? await gMine(env, pl, b) : url.pathname === '/v1/gcrash' ? await gCrash(env, pl, b) : url.pathname === '/v1/gstart' ? await gStart(env, pl, b) : url.pathname === '/v1/gscore' ? await gScore(env, pl, b) : url.pathname === '/v1/gtop' ? await gTop(env, pl, b, ctx) : url.pathname === '/v1/gmis' ? await gMis(env, pl, b) : url.pathname === '/v1/gwal' ? await gWal(env, pl, b) : url.pathname === '/v1/near' ? await nearCheck(env, pl, b) : url.pathname === '/v1/danger' ? await dangerNear(env, pl) : url.pathname === '/v1/winheal' ? await winHeal(env, pl, b) : url.pathname === '/v1/rfsnap' ? await rfSnap(env, pl) : url.pathname === '/v1/refund' ? await refund(env, pl) : url.pathname === '/v1/autofreeze' ? await autoFreeze(env, pl) : url.pathname === '/v1/pvp' ? await pvpNear(env, pl, b) : url.pathname === '/v1/entomb' ? await entomb(env, pl, b) : url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/svc' ? await svc(env, pl, b) : url.pathname === '/v1/notify' ? await notify(env, pl, b) : url.pathname === '/v1/tp' || url.pathname === '/v1/tppt' ? [{ ok: false, off: true, message: 'Hiện tại server đang cho lấy khủng long ra khỏi kho ngay tại chỗ, nên tính năng Dịch chuyển đã tắt.' }, 200] : url.pathname === '/v1/pos' ? await position(env, pl) : url.pathname === '/v1/snap' ? await snap(env, pl, b) : url.pathname === '/v1/psnap' ? await psnap(env, pl) : url.pathname === '/v1/guard' ? await guard(env, pl) : url.pathname === '/v1/pfix' ? await pfix(env, pl) : url.pathname === '/v1/restore' ? await restore(env, pl) : url.pathname === '/v1/del' ? await delDino(env, pl, b) : url.pathname === '/v1/ipskin' ? await ipSkin(env, pl, b) : url.pathname === '/v1/ipsvc' ? await ipSvc(env, pl, b) : url.pathname === '/v1/ipprime' ? await ipPrime(env, pl) : url.pathname === '/v1/ipcombat' ? await ipCombat(env, pl, b, ctx) : url.pathname === '/v1/ipgar' ? await ipGar(env, pl) : url.pathname === '/v1/iprcode' ? await rcRedeem(env, pl, b) : url.pathname === '/v1/ipbp' ? await bpApi(env, pl, b) : url.pathname === '/v1/ippark' ? await ipPark(env, pl) : url.pathname === '/v1/ipcbt' ? await ipCbt(env, pl) : url.pathname === '/v1/ipvipmut' ? await ipVipMut(env, pl, b) : url.pathname === '/v1/ipg88' ? await ipG88(env, pl, b) : url.pathname === '/v1/iprestore' ? await ipRestore(env, pl, b) : url.pathname === '/v1/ipstat' ? await ipStat(env, pl): url.pathname === '/v1/ipdiag' ? await ipDiag(env, pl) : url.pathname === '/v1/iphits' ? await ipHitsApi(env, pl, b) : url.pathname === '/v1/iprelay' ? await ipRelay(env, pl) : url.pathname === '/v1/species' ? await spList(env) : url.pathname === '/v1/gift' ? await giftApi(env, pl, b) : url.pathname === '/v1/giftprime' ? await giftPrime(env, pl) : url.pathname === '/v1/me' ? await meInfo(env, pl) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' && env.ISLEPILOT_API_KEY ? await ipZones(env) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
       return out(res, st, origin);
     } catch (e) {
       return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin);
@@ -4265,13 +4265,7 @@ async function rfIp(env, sid, s, L, used) {
     const g = await ipApi(env, 'GET', '/players/' + sid + '/garage'), d = g.data || {}, G = Array.isArray(d) ? d : (d.garage || d.dinos || d.slots || []);
     if ((Array.isArray(G) ? G : []).some((x) => x && spKeyT(String(x.species || '')) === spKeyT(s.species) && Math.abs((ipGr(x.growth) || 0) - s.growth) < 1.5)) { await rfPut(env, sid, null, true); return [{ ok: true, code: 'in_vault', message: 'Con cũ đang nằm trong kho — không cần khôi phục.' }, 200]; }
   } catch (e) {}
-  const g = Math.min(100, Math.max(5, Math.round(s.growth))), fixed = {};
-  const r = await ipApi(env, 'POST', '/commands', { action: 'setgrowth', steamId: sid, growth: g / 100 });
-  let gOk = false;
-  if (r.status >= 200 && r.status < 300 && !(r.data && r.data.error)) {
-    for (let i = 0; i < 3 && !gOk; i++) { await new Promise((z) => setTimeout(z, 3000)); const N = await ipLiveDino(env, sid, true); if (N && isFinite(N.growth) && Math.abs(N.growth - g) < 2) gOk = true; }
-  }
-  fixed.growth = gOk ? { from: Math.round(L.growth * 10) / 10, to: g } : { error: r.status >= 300 ? ipErr(r) : 'máy chủ chưa đổi %' };
+  const g = 0, fixed = {}, gOk = false; // 13/12: chủ server bỏ phần trả lại % trưởng thành — chỉ trả lại đột biến
   const want = s.muts && (s.muts.own || []).filter(Boolean);
   let mOk = false;
   if (want && want.length) { const res = await ipAct(env, sid, 'dino.mutations', { own: want, pos: s.muts.own }); mOk = res === 'ok'; fixed.muts = mOk ? { own: want } : { error: res.slice(5) }; }
@@ -4589,9 +4583,9 @@ async function dsPost(env, a) {
       components: [{ type: 1, components: P.slice().reverse().map((p) => btn(DS_AUTO[P.indexOf(p)].k, 'MUA ' + (p.days === 1 ? '24 GIỜ' : p.days + ' NGÀY') + ' · ' + dsVnd(p.vnd), p === last ? 3 : 2, p === last ? '🛒' : null)) }] });
   }
   if (pk.vip) {
-    const lone = pk.skin && pk.bp && pk.skin.days === pk.vip.days && pk.bp.days === pk.vip.days ? pk.skin.vnd + pk.bp.vnd : 0;
+    const lone = pk.bp && pk.bp.days === pk.vip.days ? pk.bp.vnd : 0; // 13/12: gói Cao Cấp bỏ skin nâng cao
     msgs.push({ embeds: [{ color: 0xb45cff, image: { url: IMG('c-vip') }, title: '👑 GÓI CAO CẤP + BATTLE PASS — ĐẦY ĐỦ NHẤT',
-      description: perks(pk.vip) + '\n\n# ' + dsVnd(pk.vip.vnd) + '\n**' + pk.vip.days + ' ngày** · chỉ ' + day(pk.vip.vnd, pk.vip.days) + (lone ? '\n\n💡 Mua lẻ Skin + Battle Pass đã **' + dsVnd(lone) + '**. Thêm ' + dsVnd(pk.vip.vnd - lone) + ' là có thêm **slot gara**, **+20% điểm** và **chỉnh đột biến miễn phí**.' : ''),
+      description: perks(pk.vip) + '\n\n# ' + dsVnd(pk.vip.vnd) + '\n**' + pk.vip.days + ' ngày** · chỉ ' + day(pk.vip.vnd, pk.vip.days) + (lone ? '\n\n💡 Mua lẻ Battle Pass đã **' + dsVnd(lone) + '**. Thêm ' + dsVnd(pk.vip.vnd - lone) + ' là có thêm **gara 12 ô**, **+20% ULTRA thưởng**, **đổi đột biến miễn phí**, **cảnh báo nguy hiểm**, **khôi phục khi chết** và **tự khoá 88%**.' : ''),
       footer: { text: TRUST } }],
       components: [{ type: 1, components: [btn('vip', 'MUA GÓI CAO CẤP · ' + dsVnd(pk.vip.vnd), 1, '👑', !!pk.vip.role)] }] });
   }
@@ -5140,6 +5134,7 @@ async function bpApi(env, pl, b) {
     const r = await ipApi(env, 'POST', '/players/' + sid + '/battlepass/claim', { level: lv, track: tr }, 'vnbp:' + sid + ':' + lv + ':' + tr);
     const ok = r.status >= 200 && r.status < 300 && !(r.data && (r.data.ok === false || r.data.error));
     if (!ok) return [{ ok: false, message: 'Chưa nhận được — ' + ipErr(r) }, 200];
+    if (tr === 'premium' && G88_LVS.includes(lv)) { try { const S0 = await bpSeason(env), sk = String((S0 && S0.d && (S0.d.id || S0.d.name)) || ''); b.g88 = await g88Grant(env, sid, 'bp:' + sk + ':' + lv); } catch (e) {} } // 13/12: tặng THẺ LỚN 88%
   }
   const S = await bpSeason(env); if (!S) return [{ ok: false, message: 'Chưa đọc được Battle Pass — thử lại sau ít phút.' }, 502];
   const raw = S.raw || {}, d = S.d || {}, L = bpArr(raw.levels, d.levels, d.rewards, d.track, d.tiers, d.levelRewards, raw.rewards) || [];
@@ -5157,9 +5152,61 @@ async function bpApi(env, pl, b) {
   const xp = Math.max(0, tot - base), need = Math.max(1, next - base);
   const prem = !!(P.premium === true || P.hasPremium || (P.premium && typeof P.premium === 'object' && P.premium.active !== false) || P.premiumSource);
   const out = { ok: true, season: { name: String(d.name || d.title || 'Battle Pass'), ends: d.endsAt || d.ends || d.endDate || null, n: nLv, xh: Number(d.xpPerHourPlaytime) || 0, xk: Number(d.xpPerPlayerKill) || 0, xa: Number(d.xpPerAiKill) || 0 }, rows: rows.map((r) => ({ l: r.l, f: r.f, p: r.p })), me: { lvl, xp, need, prem, cf, cp } };
-  if (op === 'claim') out.message = 'Đã nhận thưởng cấp ' + Math.round(Number(b.level)) + '.';
+  out.g88lv = G88_LVS; try { out.g88 = await g88Count(env, sid); } catch (e) {}
+  if (op === 'claim') out.message = 'Đã nhận thưởng cấp ' + Math.round(Number(b.level)) + '.' + (b.g88 ? ' Tặng thêm 1 THẺ LỚN 88% — dùng ở tab THÔNG TIN KHỦNG LONG.' : '');
   if (sid === KT_OWNER && b && b.raw) out.raw = { s: JSON.stringify(S.raw).slice(0, 2500), m: JSON.stringify(m.data).slice(0, 1500) }; // chủ server xem dữ liệu gốc để chỉnh
   return [out, 200];
+}
+// ===== 13/12: THẺ LỚN 88% — nhận hàng Premium ở cấp 15, 25, 35, 45 (chủ server chọn) trong Battle Pass → Trạm tặng 1 thẻ (mỗi cấp mỗi mùa 1 lần).
+// Dùng ở tab Thông tin: chọn 4 đột biến trước → Trạm đưa con đang chơi lên 88% (kiểm lại), được mới ghi đột biến và trừ thẻ.
+const G88_LVS = [15, 25, 35, 45], G88_PCT = 88;
+// 13/12: Gói Cao Cấp — mỗi ngày tự có 1 THẺ LỚN 88% (không cộng dồn qua ngày); dùng thẻ ngày trước, hết mới trừ thẻ Battle Pass
+async function g88Daily(env, sid) { try { if (!(await dgIsVip(env, sid))) return 0; return (await env.KV.get('g88d:' + sid + ':' + dayKey())) ? 0 : 1; } catch (e) { return 0; } }
+async function g88Count(env, sid) { if (sid === KT_OWNER) return 99; let n = 0; try { n = Number(await env.KV.get('g88:' + sid)) || 0; } catch (e) {} return n + (await g88Daily(env, sid)); }
+async function g88Grant(env, sid, key) {
+  if (!env.KV) return false;
+  const dk = 'g88c:' + sid + ':' + key; if (await env.KV.get(dk)) return false;
+  await env.KV.put(dk, '1', { expirationTtl: 400 * 86400 });
+  await env.KV.put('g88:' + sid, String((Number(await env.KV.get('g88:' + sid)) || 0) + 1));
+  return true;
+}
+async function ipG88(env, pl, b) {
+  const sid = String(pl.s), own = sid === KT_OWNER;
+  const n = await g88Count(env, sid);
+  if (b && b.n) return [{ ok: true, n }, 200]; // app hỏi số thẻ (chỉ đọc KV)
+  const L = await ipLiveDino(env, sid, true);
+  if (b && b.peek) {
+    let cur = null;
+    try { const r0 = await ipGetC(env, '/players/' + sid, 30e3, 300e3), P0 = r0.data && (r0.data.data || r0.data.player || r0.data), ms = P0 && ((P0.dino && P0.dino.mutationSlots) || P0.mutationSlots); if (ms && Array.isArray(ms.active)) cur = ms.active.slice(0, 4).map((x) => { const t = String(x || '').trim(); return t && !/^none$/i.test(t) ? t : ''; }); } catch (e) {}
+    return [{ ok: true, n, species: L ? L.species : '', growth: L ? L.growth : null, cur: cur || ['', '', '', ''] }, 200];
+  }
+  if (!n) return [{ ok: false, code: 'none', message: 'Bạn chưa có THẺ LỚN 88% — nhận ở hàng Premium cấp ' + G88_LVS.join(', ') + ' của Battle Pass.' }, 200];
+  if (!L || !isFinite(L.growth)) return [{ ok: false, code: 'no_dino', message: 'Chưa thấy khủng long đang chơi — vào game với khủng long còn sống rồi thử lại.' }, 200];
+  if (L.growth >= G88_PCT - 0.5) return [{ ok: false, code: 'over', message: 'Khủng long đang chơi đã ' + Math.round(L.growth) + '% — thẻ chỉ dùng cho con dưới ' + G88_PCT + '%.' }, 200];
+  const raw = Array.isArray(b && b.muts) ? b.muts.slice(0, 4).map((x) => String(x || '').trim()) : [];
+  while (raw.length < 4) raw.push('');
+  if (raw.some((x) => x && !/^[A-Za-z][A-Za-z '\-]{1,39}$/.test(x))) return [{ ok: false, message: 'Tên đột biến không hợp lệ.' }, 400];
+  const k = (x) => String(x || '').toLowerCase().replace(/[^a-z]/g, ''), seen = {};
+  for (const x of raw) { if (!x) continue; if (seen[k(x)]) return [{ ok: false, message: 'Một đột biến bị chọn 2 lần.' }, 400]; seen[k(x)] = 1; }
+  const w = throttle('g88:' + sid, 20e3); if (w) return [{ ok: false, code: 'too_soon', retry_in: w, message: 'Thử lại sau ' + w + ' giây.' }, 429];
+  const r = await ipApi(env, 'POST', '/commands', { action: 'setgrowth', steamId: sid, growth: G88_PCT / 100 });
+  let gOk = false, now = null;
+  if (r.status >= 200 && r.status < 300 && !(r.data && r.data.error)) {
+    for (let i = 0; i < 3 && !gOk; i++) { await new Promise((z) => setTimeout(z, 3000)); const N = await ipLiveDino(env, sid, true); now = N && N.growth; if (N && isFinite(N.growth) && N.growth >= G88_PCT - 2) gOk = true; }
+  }
+  if (!gOk) { last.delete('g88:' + sid); try { await env.KV.put('g88err', JSON.stringify({ at: Date.now(), st: r.status, d: JSON.stringify(r.data || null).slice(0, 300), now }), { expirationTtl: 7 * 86400 }); } catch (e) {} return [{ ok: false, code: 'grow_fail', message: 'Máy chủ chưa đưa được lên ' + G88_PCT + '% — thẻ vẫn còn, thử lại sau.' }, 200]; }
+  if (!own) { if (await g88Daily(env, sid)) await env.KV.put('g88d:' + sid + ':' + dayKey(), '1', { expirationTtl: 2 * 86400 }); else await env.KV.put('g88:' + sid, String(Math.max(0, (Number(await env.KV.get('g88:' + sid)) || 0) - 1))); }
+  let mOk = true, mMsg = '';
+  if (raw.some(Boolean)) {
+    let cur = null;
+    try { const r0 = await ipApi(env, 'GET', '/players/' + sid), P0 = r0.data && (r0.data.data || r0.data.player || r0.data), ms = P0 && ((P0.dino && P0.dino.mutationSlots) || P0.mutationSlots); if (ms && Array.isArray(ms.active)) cur = ms.active.slice(0, 4).map((x) => { const t = String(x || '').trim(); return t && !/^none$/i.test(t) ? t : ''; }); } catch (e) {}
+    while (cur && cur.length < 4) cur.push('');
+    const out = (cur || ['', '', '', '']).map((x, i) => raw[i] || x);
+    const rm = await ipApi(env, 'POST', '/commands', { action: 'mutations', steamId: sid, active: out.map((x) => x || 'None') });
+    mOk = rm.status >= 200 && rm.status < 300 && !(rm.data && rm.data.error); if (!mOk) mMsg = ipErr(rm);
+  }
+  await paidAdd(env, sid, { k: 'g88', w: 'dùng THẺ LỚN 88%: ' + L.species + ' ' + Math.round(L.growth) + '% → ' + G88_PCT + '%' + (raw.some(Boolean) ? ' + đột biến ' + raw.filter(Boolean).join(', ') : ''), f: 0 });
+  return [{ ok: true, n: own ? 99 : Math.max(0, n - 1), message: 'Đã đưa ' + L.species + ' lên ' + G88_PCT + '%' + (raw.some(Boolean) ? (mOk ? ' và ghi đột biến đã chọn.' : ' — chưa ghi được đột biến (' + mMsg + ').') : '.') }, 200];
 }
 async function ipGar(env, pl) {
   const sid = String(pl.s), old = await garGet(sid);
