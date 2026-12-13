@@ -5127,15 +5127,25 @@ function cbtHurt(P) {
   walk(P, 0); return hurt;
 }
 async function cbtLock(env, sid) {
-  const now = Date.now(); let last = 0;
-  const pvp = (a, v) => a && v && a !== v && (a === sid || v === sid);
-  try { for (const h of (await ipHitsShared(env)) || []) if (pvp(h.a, h.v) && h.t > last) last = h.t; } catch (e) {}
-  try {
-    const r = await ipGetC(env, '/combat-log?steamId=' + sid, 30e3, 300e3);
-    const hs = r && r.data ? (Array.isArray(r.data.hits) ? r.data.hits : (Array.isArray(r.data) ? r.data : [])) : [];
-    for (const h of hs) { const t = Date.parse(h.at) || 0; if (pvp(String(h.attackerSteamId || ''), String(h.victimSteamId || '')) && t > last) last = t; }
-  } catch (e) {}
-  let hurt = false; try { hurt = cbtHurt(ipFind(await ipPlayers(env), sid)); } catch (e) {}
+  const now = Date.now(), ev = [];
+  const add = (a, v, t, k) => { if (a && v && a !== v && (a === sid || v === sid) && t > 0) ev.push({ t, k: !!k && v === sid }); };
+  const [rows, cl, rl, pls] = await Promise.all([
+    ipHitsShared(env).catch(() => []),
+    ipGetC(env, '/combat-log?steamId=' + sid, 30e3, 300e3).catch(() => null),
+    relayAdm(env, 'POST', '/adm/cbt', 'sid=' + sid, 2500).catch(() => null), // 13/12: trạm chuyển tiếp trên VPS (v20) — biết cú đánh ngay, gãy xương / chảy máu
+    ipPlayers(env).catch(() => null),
+  ]);
+  for (const h of rows || []) add(h.a, h.v, h.t, h.k);
+  const hs = cl && cl.data ? (Array.isArray(cl.data.hits) ? cl.data.hits : (Array.isArray(cl.data) ? cl.data : [])) : [];
+  for (const h of hs) add(String(h.attackerSteamId || ''), String(h.victimSteamId || ''), Date.parse(h.at) || 0, h.killed);
+  let dead = 0; for (const e of ev) if (e.k && e.t > dead) dead = e.t; // chết rồi thì không còn dính giao tranh
+  let last = 0; for (const e of ev) if (!e.k && e.t > dead && e.t > last) last = e.t;
+  let hurt = false; try { hurt = cbtHurt(ipFind(pls, sid)); } catch (e) {}
+  const rj = rl && rl.json;
+  if (rj && rj.ok) {
+    if (rj.pvp >= 0) { const t = now - rj.pvp * 1000; if (t > dead && t > last) last = t; }
+    const fr = Number(rj.fr); if ((fr >= 0 && fr < 100) || fr === 999 || Number(rj.bleed) > 0) hurt = true;
+  }
   const ago = (now - last) / 1000;
   if (last && ago < CBT_S) return { s: Math.ceil(CBT_S - ago), hurt };
   if (last && hurt && ago < CBT_HURT_S) return { s: Math.ceil(CBT_HURT_S - ago), hurt };
