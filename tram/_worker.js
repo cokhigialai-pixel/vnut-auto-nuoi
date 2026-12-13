@@ -3881,6 +3881,7 @@ export default {
     if (req.method === 'GET' && url.pathname === '/v1/relaypub') { // 10/12: khoá CÔNG KHAI để trạm chuyển tiếp sát thương trên VPS kiểm vé (không bí mật)
       try { const k = await relayKey(env); return out(k ? { ok: true, x: k.x, y: k.y } : { ok: false }, 200, origin); } catch (e) { return out({ ok: false }, 200, origin); }
     }
+    if (req.method === 'GET' && url.pathname === '/v1/health') { try { return out(await healthNow(env), 200, origin); } catch (e) { return out({ ok: false, message: String(e && e.message || e).slice(0, 120) }, 200, origin); } } // 13/12 tối: tình trạng tải
     if (req.method === 'GET' && url.pathname === '/v1/online') {
       try { const v = await onlineNow(env); if (url.searchParams.get('av') === '1') { let av = [], gx = null, xs = null; try { av = await onlineAv(env); } catch (e) {} try { gdBg(env, ctx); gx = await gdOnlineTags(env); } catch (e) {} try { xs = await xsOnline(env); } catch (e) {} let rs = null; try { rs = await rsOnline(env); } catch (e) {} return out(Object.assign({}, v, { av, gt: gx ? gx.gt : [], gw: gx ? gx.gw : [], xs, rs }), 200, origin); } return out(v, 200, origin); } catch (e) { return out({ ok: false, message: String(e && e.message || e).slice(0, 80) }, 200, origin); }
     }
@@ -4931,8 +4932,10 @@ async function ipApi(env, method, path, body, idem) {
   // (cùng khoá chống gửi trùng nên không bị làm 2 lần); đồng thời báo "đang quá tải" để các vòng hỏi đọc (danh sách người chơi,
   // nhật ký sát thương) nghỉ vài giây, nhường lượt cho lệnh.
   for (let i = 0; ; i++) {
+    IPSTAT.calls++;
     let r; try { r = await fetch(IP_BASE + path, { method, headers: h, body: body !== undefined ? JSON.stringify(body) : undefined }); } catch (e) { return { status: 0, data: { error: String(e && e.message || e).slice(0, 120) } }; }
     if (r.status === 429) {
+      IPSTAT.r429++; ipC429();
       const ra = Number(r.headers.get('retry-after')), wait = Math.min(2500, Math.max(700, isFinite(ra) && ra > 0 ? ra * 1000 : 900 * (i + 1)));
       await ipHot(wait + 4000);
       if (method !== 'GET' && i < 3) { try { await r.body?.cancel(); } catch (e) {} await new Promise((res) => setTimeout(res, wait)); continue; }
@@ -4942,6 +4945,26 @@ async function ipApi(env, method, path, body, idem) {
   }
 }
 let IP_HOT = 0;
+// 13/12 tối: ĐẾM TẢI IslePilot cho /v1/health — số lần gọi / bị chặn (429) của tiến trình này + số lần bị chặn theo từng 10 phút (chung cả vùng)
+const IPSTAT = { calls: 0, r429: 0, since: Date.now() };
+async function ipC429() {
+  try { const k = new Request('https://tram-cache.vnut/ip/c429/' + Math.floor(Date.now() / 600e3)), h = await caches.default.match(k), n = h ? Number(await h.text()) || 0 : 0; await caches.default.put(k, new Response(String(n + 1), { headers: { 'Cache-Control': 'max-age=7200' } })); } catch (e) {}
+}
+// 13/12 tối: /v1/health — TÌNH TRẠNG TẢI (không có dữ liệu riêng của người chơi). Chủ server nhờ kiểm tra 30 phút/lần. Nhớ 20 giây.
+let HL = null;
+async function healthNow(env) {
+  if (HL && Date.now() - HL.at < 20000) return HL.v;
+  const v = { ok: true, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  try {
+    const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
+    for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
+    v.islepilot = { dang_chan: Date.now() < u, chan_moi_10_phut: c, tien_trinh: { goi: IPSTAT.calls, bi_chan: IPSTAT.r429, giay: Math.round((Date.now() - IPSTAT.since) / 1000) } };
+  } catch (e) { v.islepilot = { err: String(e && e.message || e).slice(0, 80) }; }
+  try { const r = await relayAdm(env, 'GET', '/adm/st', '', 3000), j = r && r.json; v.relay = j && j.ok ? { v: j.v, chay_giay: j.up, app_noi: j.apps, rcon: j.rcon, rcon_tuoi_ms: j.pd_age, nguoi_rcon: j.np, game_chay: j.proc } : { err: r ? r.status : 0 }; } catch (e) { v.relay = { err: String(e && e.message || e).slice(0, 80) }; }
+  try { const o = await onlineNow(env); v.online = o && o.n; } catch (e) {}
+  HL = { at: Date.now(), v };
+  return v;
+}
 async function ipHot(ms) {
   const u = Date.now() + ms; if (u <= IP_HOT) return; IP_HOT = u;
   try { await caches.default.put(new Request('https://tram-cache.vnut/ip/hot'), new Response('1', { headers: { 'Cache-Control': 'max-age=60', 'x-until': String(u) } })); } catch (e) {}
