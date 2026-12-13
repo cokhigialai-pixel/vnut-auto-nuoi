@@ -5734,6 +5734,20 @@ async function gdJobs(env) {
   await run('xs', () => xsJobs(env)); // 12/12 tối: quay xổ số 20:00 (trả thưởng qua hàng đợi ngay dưới)
   await run('pay', () => gdPayJobs(env, db));
   await run('dc', () => gdDcSync(env, db, C));
+  await run('prn', () => prnRole(env, db)); // 13/12: tạo 1 lần vai trò 🌸 Ultra Princess (chủ tự gắn người trong Discord)
+}
+// 13/12: vai trò Discord "🌸 Ultra Princess" — bot tạo đúng 1 lần (đã có vai trò tên Ultra Princess thì chỉ ghi nhớ id), sau đó không làm gì nữa
+const PRN = { at: 0, done: false };
+async function prnRole(env, db) {
+  if (PRN.done || !env.DISCORD_BOT_TOKEN || Date.now() - PRN.at < 600e3) return;
+  PRN.at = Date.now();
+  const d = await db.prepare("SELECT v FROM gd_kv WHERE k = 'prn'").first(); if (d && d.v) { PRN.done = true; return; }
+  if (!(await gdCas(db, 'prnlk', Math.floor(Date.now() / 600e3)))) return; // 10 phút chỉ 1 máy thử
+  const L = await gdDc(env, 'GET', '/guilds/' + MEM_GUILD + '/roles'); if (!L.ok) return;
+  let x = (Array.isArray(L.j) ? L.j : []).find((r) => /ultra\s*princess/i.test(String(r.name || '')));
+  if (!x) { const r = await gdDc(env, 'POST', '/guilds/' + MEM_GUILD + '/roles', { name: '🌸 Ultra Princess', color: 0xF48FB1, hoist: false, mentionable: false, permissions: '0' }); if (!r.ok || !r.j || !r.j.id) return; x = r.j; }
+  await db.prepare("INSERT INTO gd_kv (k, v) VALUES ('prn', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(String(x.id)).run();
+  PRN.done = true;
 }
 async function gdCas(db, k, v) { // khoá chung trong D1: ghi được giá trị mới lớn hơn thì máy này làm
   const r = await db.prepare('INSERT INTO gd_kv (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v WHERE CAST(gd_kv.v AS INTEGER) < CAST(excluded.v AS INTEGER) RETURNING v').bind(k, String(v)).first();
