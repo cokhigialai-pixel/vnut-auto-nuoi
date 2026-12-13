@@ -5211,17 +5211,15 @@ async function ipSvc(env, pl, b) {
     return [{ ok: true, price: PRIME_PRICE, message: 'Đã cấp Prime · trừ ' + PRIME_PRICE + ' ULTRA.' }, 200];
   }
   if (k === 'freeze') { const fz = !!(b && b.frozen); return say(await ipApi(env, 'POST', '/commands', { action: 'setgrowth', steamId: sid, frozen: fz }), fz ? 'Đã dừng tăng trưởng.' : 'Đã cho tăng trưởng tiếp.'); }
-  if (k === 'unstuck') { // gỡ kẹt = dịch chuyển tới điểm dịch chuyển IslePilot gần nhất
-    const [L0, pr] = await Promise.all([ipTpLocs(env), ipApi(env, 'GET', '/players/' + sid)]); // z60: danh sách điểm nhớ 5 phút
-    if (!Array.isArray(L0) || !L0.length) return [{ ok: false, message: 'Server chưa có điểm dịch chuyển nào.' }, 200];
-    const P = pr.data || {}, src = P.location || P.position || (P.dino && (P.dino.location || P.dino.position)) || P;
-    const px = Number(src.x), py = Number(src.y);
-    const xy = (o) => { const q = o.location || o.position || o; return [Number(q.x), Number(q.y)]; };
-    let best = L0[0];
-    if (isFinite(px) && isFinite(py)) { let bd = Infinity; for (const o of L0) { const [x, y] = xy(o); const dd = (x - px) ** 2 + (y - py) ** 2; if (isFinite(dd) && dd < bd) { bd = dd; best = o; } } }
-    const id = best.id || best.locationId;
-    if (!id) return [{ ok: false, message: 'Không đọc được điểm dịch chuyển.' }, 200];
-    return say(await ipApi(env, 'POST', '/players/' + sid + '/teleport', { locationId: String(id) }), 'Đã đưa khủng long tới ' + String(best.name || 'điểm an toàn gần nhất') + '.');
+  if (k === 'unstuck') { // 13/12: GỠ KẸT KIỂU CŨ — trạm chuyển tiếp (v19) nhớ vị trí mọi người 2 giây/lần → đưa khủng long lùi về chỗ chính nó đứng
+    // trước khi kẹt (cách chỗ kẹt >= 6 m, game tự tìm chỗ trống); đứng yên suốt 5 phút thì nâng lên 4 m tại chỗ. Không cần điểm dịch chuyển IslePilot.
+    let r;
+    try { r = await relayAdm(env, 'POST', '/adm/unstuck', 'sid=' + sid, 9000); } catch (e) { return [{ ok: false, message: 'Chưa nối được máy chủ để gỡ kẹt — thử lại sau ít phút.' }, 200]; }
+    const j = r && r.json;
+    if (!j) return [{ ok: false, message: 'Máy chủ chưa gỡ kẹt được (mã ' + (r ? r.status : 0) + ') — thử lại sau ít phút.' }, 200];
+    if (!j.ok) return [{ ok: false, message: String(j.message || 'Máy chủ chưa gỡ kẹt được — thử lại sau vài giây.') }, 200];
+    IPSVC_CD.set(key, Date.now());
+    return [{ ok: true, how: j.how, message: j.how === 'back' ? 'Đã đưa khủng long lùi về chỗ cũ (' + Math.max(1, Number(j.back_s) || 0) + ' giây trước).' : 'Đã nâng khủng long lên khỏi chỗ kẹt.' }, 200];
   }
   if (k === 'food') return [{ ok: false, message: 'Server mới chưa có lệnh gỡ thức ăn kẹt.' }, 200];
   if (k === 'aby') { // 12/12: ô BUFF FULL ABY (thay GỠ THỨC ĂN KẸT) — làm đầy tinh bột / đạm / béo, trừ ABY_PRICE ULTRA; lệnh lỗi → hoàn tiền
