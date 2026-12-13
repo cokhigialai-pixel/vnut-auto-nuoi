@@ -1,8 +1,8 @@
 {
-  "notes": "VNUT Auto Nuôi 7.9.256 · BẢN ĐỒ: hiện thành viên clan — chấm màu clan trên bản đồ tròn, hiện cả tên trên bản đồ lớn · TỰ ĐỘNG NUÔI: sửa lỗi không tự cho ăn — mở lại app sẽ tự BẬT lại nếu lần trước đang bật, hết khoá combat tự bật lại · ĐỘT BIẾN: bỏ tự cộng theo mốc 25/50/75% khi tự nuôi — chọn sẵn rồi bấm CỘNG, vẫn tự cộng khi cất kho · GÓI CAO CẤP: thêm ô nhập mã giảm giá — mã VNUT30 giảm 30% tới hết 31/12 · Tab Thông tin khủng long chạy nhẹ hơn",
-  "sha256": "bc8c6e055a74cfbaad318a53f9b4098ca176ef59a0d301583e0b689b7924dca6",
-  "sig": "Zw67bqLhK_QxM6mOmUl0F468RJTtYs7O_nzT48dPee23oyRyiMAmb4RA7QoRvQa3MAdFKG7VZ32GtcxJL2AQAg",
-  "size": 16026716,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.256.zip",
-  "version": "7.9.256"
+  "notes": "VNUT Auto Nuôi 7.9.257 · SKIN BANG: bang tạo bộ màu riêng, thành viên bấm áp lên con đang chơi, xem trước khủng long 3D · NHÓM ĐÔNG: báo cả server khi có nhóm từ 20 người đi cùng nhau, ở gần thì báo riêng kèm giọng đọc · NGOẠI HÌNH: áp skin ngay trong app; Giới tính, Biến thể, Hoạ tiết, Chủ đề, Vùng phai màu dành cho gói Skin Nâng Cao / Cao Cấp · STATUS REPORT: báo đang bị vô sinh / co thắt cơ · Sửa: sai tên loài khi khủng long dưới 25%, tên bang giật khi xoay bản đồ, TAB chậm khi đang có thông báo của server",
+  "sha256": "edc9c94e6407d6cf13b12158dd3a3ee7a3ba46d778bb6d5f303af7baf58affab",
+  "sig": "hYvI0PaeTaKIR-y9ycfnXDIwDbQB1UBkFORKYQYqntX9FAtJX_yATdg5HmPw85C7OBUhRje2nH4VM2DJsV8eDA",
+  "size": 16102920,
+  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.257.zip",
+  "version": "7.9.257"
 }
