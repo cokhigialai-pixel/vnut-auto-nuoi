@@ -6076,10 +6076,11 @@ const GD_COL = [['Đỏ son', '#e0503f'], ['Cam lửa', '#f08c3c'], ['Vàng kim'
   ['Đỏ máu', '#b3202f'], ['Nâu đồng', '#a8693a'], ['Vàng chanh', '#c9d64a'], ['Xanh rêu', '#6e8b3d'], ['Xanh lục', '#2e9e55'], ['Xanh thẫm', '#2f55b8'], ['Xanh băng', '#8fd8ea'], ['Tím than', '#5a3c9c'], ['Hồng đào', '#f2967c'], ['Đen tuyền', '#33383d']]; // 13/12: 20 màu (app z128)
 const GD_EMB = 32; // 13/12: 32 huy hiệu (app z128)
 const GD_Q = [ // nhiệm vụ bang tuần: mỗi tuần 3 trong 4 loại; mục tiêu theo số thành viên lúc bắt đầu tuần (ít nhất tính như 3 người)
-  { id: 'k', t: 'Săn mồi', d: 'Cả bang hạ {n} người chơi', f: 'k', per: 4, min: 10, max: 80 },
-  { id: 'h', t: 'Chuyên cần', d: 'Cả bang chơi tổng {n} giờ', f: 'mins', per: 6, min: 15, max: 150, div: 60 },
-  { id: 'b', t: 'Săn đầu đàn', d: 'Hạ {n} khủng long cỡ lớn từ 75% (Rex, Giga, Spino, Trike…)', f: 'big', per: 1, min: 3, max: 25 },
-  { id: 'o', t: 'Đối đầu', d: 'Hạ {n} người của bang khác', f: 'ok', per: 2, min: 5, max: 40 },
+  // 14/12: mục tiêu ×3 (per / min / max), phần thưởng giữ nguyên (qXp / qFund / qEach)
+  { id: 'k', t: 'Săn mồi', d: 'Cả bang hạ {n} người chơi', f: 'k', per: 12, min: 30, max: 240 },
+  { id: 'h', t: 'Chuyên cần', d: 'Cả bang chơi tổng {n} giờ', f: 'mins', per: 18, min: 45, max: 450, div: 60 },
+  { id: 'b', t: 'Săn đầu đàn', d: 'Hạ {n} khủng long cỡ lớn từ 75% (Rex, Giga, Spino, Trike…)', f: 'big', per: 3, min: 9, max: 75 },
+  { id: 'o', t: 'Đối đầu', d: 'Hạ {n} người của bang khác', f: 'ok', per: 6, min: 15, max: 120 },
 ];
 const GD_RES = ['VNUT', 'ADM', 'ADMN', 'MOD', 'GM', 'VIP', 'BOT', 'OWNR', 'SV'];
 const GD_BADW = new Set(['vcl', 'vkl', 'clm', 'dcm', 'dkm', 'đcm', 'đkm', 'đmm', 'dmm', 'ditme', 'đitme', 'fuck', 'shit', 'nigga', 'nigger']);
@@ -6721,7 +6722,7 @@ async function gdApi(env, pl, b, ctx) {
     return [{ ok: true, g: Object.assign(gdBase(C, g, now), { w: { pts: w.pts, k: w.k }, wars: wl.map((x) => gdWarOut(x, G, gid)),
       mem: (mem.results || []).map((m) => ({ name: m.name, rk: m.rk, wp: P.get(String(m.sid)) || 0, on: on.has(String(m.sid)) })).sort((x, y) => y.rk - x.rk || y.wp - x.wp) }) }, 200];
   }
-  if (!/^(create|apply|cancel|accept|reject|leave|kick|promote|demote|transfer|disband|set|give|buy|war|waryes|warno|warcancel|del|skpay|sksave|skuse|skapply)$/.test(op)) return fail('Lệnh không hợp lệ.');
+  if (!/^(create|apply|cancel|accept|reject|leave|kick|promote|demote|transfer|disband|set|give|buy|war|waryes|warno|warcancel|del|skpay|sksave|skuse|skapply|skautobuy)$/.test(op)) return fail('Lệnh không hợp lệ.');
   const me = await db.prepare('SELECT * FROM gd_m WHERE sid = ?').bind(sid).first();
   const g = me ? await db.prepare('SELECT * FROM gd_g WHERE id = ? AND dead = 0').bind(me.gid).first() : null;
   const cdOf = async (s) => { if (!(C.cd > 0)) return 0; const r = await db.prepare('SELECT until FROM gd_cd WHERE sid = ?').bind(s).first(); return r && r.until > now ? r.until : 0; };
