@@ -4987,6 +4987,7 @@ async function healthNow(env) {
   } catch (e) { v.islepilot = { err: String(e && e.message || e).slice(0, 80) }; }
   try { const r = await relayAdm(env, 'GET', '/adm/st', '', 3000), j = r && r.json; v.relay = j && j.ok ? { v: j.v, chay_giay: j.up, app_noi: j.apps, rcon: j.rcon, rcon_tuoi_ms: j.pd_age, nguoi_rcon: j.np, game_chay: j.proc } : { err: r ? r.status : 0 }; } catch (e) { v.relay = { err: String(e && e.message || e).slice(0, 80) }; }
   try { const o = await onlineNow(env); v.online = o && o.n; } catch (e) {}
+  try { const f = await relayFeed(env); v.cu_danh_ha_guc = f ? 'tram chuyen tiep VPS' : 'IslePilot'; } catch (e) {} // 13/12 tối: nguồn cú đánh / hạ gục
   HL = { at: Date.now(), v };
   return v;
 }
@@ -5062,10 +5063,50 @@ const IPPR_MAP = [['sanctuary', /sanctuar/i], ['nest_parent', /nest|born|hatch/i
 function ipPick(o, ks) { for (const k of ks) { let v = o; for (const p of k.split('.')) { v = v && typeof v === 'object' ? v[p] : undefined; } if (v !== undefined && v !== null && v !== '') return v; } return null; }
 const ipSp = (x) => x == null ? '' : String(typeof x === 'object' ? (x.species || x.name || x.className || '') : x).replace(/^BP_/, '').replace(/_C$/, '');
 const ipGr = (x) => { const n = Number(x); return isFinite(n) ? (n <= 1.0001 ? n * 100 : n) : null; };
+// 13/12 tối: bảng tin hạ gục dựng từ sổ hạ gục của trạm chuyển tiếp VPS (cùng dạng dòng như bảng tin IslePilot).
+// Điểm BANG HỘI vẫn tính từ bảng tin IslePilot nhưng chỉ hỏi 1 lần / phút (chạy nền).
+function kfFromRelay(env, rf, ctx) {
+  const nm = rf.nm || {}, who = (s) => nm[s] || ['', '', ''];
+  const rows = rf.kills.slice(0, 30).map((k) => {
+    const a = String(k.a || ''), v = String(k.v || ''), A = who(a), V = who(v), pvp = /^7656119\d{10}$/.test(a);
+    return { id: 'r' + String(k.id), at: Math.floor((Number(k.t) || Date.now()) / 1000), cause: pvp ? 'pvp' : 'env', killer_known: pvp,
+      victim_name: String(k.vn || V[0] || ''), victim_species: ipSp(k.vs || V[1] || ''), victim_growth: V[2] ? ipGr(V[2]) : null,
+      killer_name: pvp ? String(k.kn || A[0] || '') : '', killer_species: pvp ? ipSp(k.ks || A[1] || '') : '', killer_growth: pvp && A[2] ? ipGr(A[2]) : null, reason: '' };
+  });
+  try { const gp = kfGuildSlow(env); if (gp && ctx && ctx.waitUntil) ctx.waitUntil(gp); } catch (e) {}
+  return { ok: true, available: true, now: Math.floor(Date.now() / 1000), poll_seconds: 10, rows, src: 'vps' };
+}
+let KFG_AT = 0;
+async function kfGuildSlow(env) {
+  if (!env.DB || Date.now() - KFG_AT < 60000) return;
+  KFG_AT = Date.now();
+  if ((await ipIsHot()) || !(await ipLock('kfguild', 55000))) return;
+  const r = await ipApi(env, 'GET', '/killfeed'); if (r.status !== 200 || !r.data) return;
+  const a = Array.isArray(r.data) ? r.data : (r.data.kills || r.data.killfeed || r.data.items || r.data.data || r.data.rows || []);
+  await gdKills(env, a);
+}
+// 13/12 tối: nhật ký sát thương của 1 người từ sổ cú đánh của trạm chuyển tiếp VPS (nhớ 10 giây mỗi người)
+async function clFromRelay(env, sid) {
+  if (!env.RCON_PASS || Date.now() - RFEED_DOWN < 30000) return null;
+  const ck = new Request('https://tram-cache.vnut/relay/cl/' + sid), c = caches.default;
+  try { const h = await c.match(ck); if (h) { const j = await h.json(); if (Date.now() - j.at < 10000) return j.v; } } catch (e) {}
+  let r; try { r = await relayAdm(env, 'GET', '/adm/feed?sid=' + sid, '', 3000); } catch (e) { RFEED_DOWN = Date.now(); return null; }
+  const j = r && r.json; if (!j || !j.ok || !Array.isArray(j.mine)) { RFEED_DOWN = Date.now(); return null; }
+  const now = Date.now(), sk = now - (Number(j.now) || now), nm = j.nm || {};
+  const events = j.mine.slice(0, 30).map((h) => {
+    const dealt = String(h.a || '') === sid, o = dealt ? String(h.v || '') : String(h.a || ''), O = nm[o] || ['', '', ''];
+    return { dir: dealt ? 'dealt' : 'taken', amount: Number(h.d) || 0, fatal: !!h.k, ts: Math.floor(((Number(h.t) || now - sk) + sk) / 1000), hp_after: null, hp_max: null, kind: null,
+      other: { name: String(O[0] || ''), species: ipSp(O[1] || ''), growth: O[2] ? ipGr(O[2]) : null } };
+  });
+  const v = { ok: true, server_now: Math.floor(now / 1000), events, src: 'vps' };
+  try { await c.put(ck, new Response(JSON.stringify({ at: now, v }), { headers: { 'Cache-Control': 'max-age=60', 'content-type': 'application/json' } })); } catch (e) {}
+  return v;
+}
 async function ipCombat(env, pl, b, ctx) {
   const sid = String(pl.s), m = String((b && b.m) || 'kf');
   const wait = throttle('ipcb:' + m + ':' + sid, m === 'kf' ? 8e3 : 5e3); if (wait) return [{ ok: false, code: 'too_soon', retry_in: wait }, 429];
   if (m === 'kf') {
+    { const rf = await relayFeed(env).catch(() => null); if (rf && Array.isArray(rf.kills)) return [kfFromRelay(env, rf, ctx), 200]; } // 13/12 tối: bảng tin hạ gục từ VPS
     const ck = new Request('https://tram-cache.vnut/ip/kf'), c = caches.default;
     let kold = null; try { const hit = await c.match(ck); if (hit) { const j = await hit.json(); if (Date.now() - j.at < 10000) return [j.v, 200]; if (Date.now() - j.at < 120000) kold = j.v; } } catch (e) {} // 13/12 tối: 10 giây (trước 8)
     if (kold && ((await ipIsHot()) || !(await ipLock('kf', 3000)))) return [kold, 200]; // z46
@@ -5091,6 +5132,7 @@ async function ipCombat(env, pl, b, ctx) {
     try { await c.put(ck, new Response(JSON.stringify({ at: Date.now(), v }), { headers: { 'Cache-Control': 'max-age=60', 'content-type': 'application/json' } })); } catch (e) {}
     return [v, 200];
   }
+  { const v = await clFromRelay(env, sid).catch(() => null); if (v) return [v, 200]; } // 13/12 tối: nhật ký sát thương từ VPS
   const r = await ipGetC(env, '/combat-log?steamId=' + sid, 30e3, 300e3); // z46: nhớ 30 giây
   if (r.status !== 200 || !r.data) return [{ ok: false, message: 'Máy chủ ' + r.status }, 502];
   const hs = Array.isArray(r.data.hits) ? r.data.hits : (Array.isArray(r.data) ? r.data : []);
@@ -5368,11 +5410,12 @@ function cbtHurt(P) {
 async function cbtLock(env, sid) {
   const now = Date.now(), ev = [];
   const add = (a, v, t, k) => { if (a && v && a !== v && (a === sid || v === sid) && t > 0) ev.push({ t, k: !!k && v === sid }); };
+  const rl0 = await relayAdm(env, 'POST', '/adm/cbt', 'sid=' + sid, 2500).catch(() => null), relOk = !!(rl0 && rl0.json && rl0.json.ok); // 13/12 tối: VPS trả lời → khỏi hỏi IslePilot
   const [rows, cl, rl, pls] = await Promise.all([
     ipHitsShared(env).catch(() => []),
-    ipGetC(env, '/combat-log?steamId=' + sid, 30e3, 300e3).catch(() => null),
-    relayAdm(env, 'POST', '/adm/cbt', 'sid=' + sid, 2500).catch(() => null), // 13/12: trạm chuyển tiếp trên VPS (v20) — biết cú đánh ngay, gãy xương / chảy máu
-    ipPlayers(env).catch(() => null),
+    relOk ? null : ipGetC(env, '/combat-log?steamId=' + sid, 30e3, 300e3).catch(() => null),
+    rl0, // 13/12: trạm chuyển tiếp trên VPS (v20) — biết cú đánh ngay, gãy xương / chảy máu
+    relOk ? null : ipPlayers(env).catch(() => null),
   ]);
   for (const h of rows || []) add(h.a, h.v, h.t, h.k);
   const hs = cl && cl.data ? (Array.isArray(cl.data.hits) ? cl.data.hits : (Array.isArray(cl.data) ? cl.data : [])) : [];
@@ -5591,7 +5634,7 @@ async function ipPlayers(env) { return ipFly('players', () => ipPlayers0(env)); 
 async function ipPlayers0(env) {
   const ck = new Request('https://tram-cache.vnut/ip/players'), c = caches.default;
   let old = null; // 11/12 (z60): 3 giây / lần (trước 2 giây); IslePilot đang báo quá tải → dùng tạm bản cũ (tối đa 30 giây)
-  try { const hit = await c.match(ck); if (hit) { const at = Number(hit.headers.get('x-at') || 0), j = await hit.json(); if (Date.now() - at < 5000) return j; if (Date.now() - at < 120000) old = j; } } catch (e) {}
+  try { const hit = await c.match(ck); if (hit) { const at = Number(hit.headers.get('x-at') || 0), j = await hit.json(); if (Date.now() - at < (env.RCON_PASS ? 15000 : 5000)) return j; if (Date.now() - at < 120000) old = j; } } catch (e) {} // 13/12 tối: 15 giây khi có RCON qua VPS (trước 5)
   if (await ipIsHot()) return old; // 13/12 tối: IslePilot báo quá tải (429) → không hỏi thêm, dùng bản cũ (≤ 2 phút) hoặc chịu thiếu — trước: hết bản cũ là hỏi tiếp → quá tải kéo dài
   if (old && !(await ipLock('players', 2500))) return old; // z46: yêu cầu khác đang làm mới
   const r = await ipApi(env, 'GET', '/players');
@@ -5606,7 +5649,31 @@ function ipFind(arr, sid) { return (arr || []).find((p) => p && String(p.steamId
 // Trạm hỏi IslePilot 1 lần / 1,5 giây cho cả server (lấy các cú mới hơn cú cuối đã có), lưu 300 cú gần nhất trong cache Cloudflare;
 // mỗi app chỉ nhận cú đánh có CHÍNH người chơi đó (đánh hoặc bị đánh).
 async function ipHitsShared(env) { return ipFly('hits', () => ipHitsShared0(env)); }
+/* 13/12 tối: SỔ CÚ ĐÁNH + HẠ GỤC lấy từ trạm chuyển tiếp trên VPS (relay v22, GET /adm/feed) thay cho nhật ký combat / bảng tin
+   của IslePilot (IslePilot chỉ cho 120 lần/phút cả server). Trạm chuyển tiếp chưa có (bản cũ trả 404) hoặc lỗi → 30 giây sau mới thử lại,
+   trong lúc đó dùng IslePilot như cũ. Giờ cú đánh đổi sang giờ Trạm (bù lệch đồng hồ VPS). */
+let RFEED_DOWN = 0;
+async function relayFeed(env) {
+  if (!env.RCON_PASS || Date.now() - RFEED_DOWN < 30000) return null;
+  const ck = new Request('https://tram-cache.vnut/relay/feed'), c = caches.default;
+  let st = null; try { const h = await c.match(ck); if (h) st = await h.json(); } catch (e) {}
+  if (st && Date.now() - st.at < 2000) return st;
+  if (st && Date.now() - st.at < 15000 && !(await ipLock('rfeed', 1500))) return st;
+  try {
+    const r = await relayAdm(env, 'GET', '/adm/feed?after=' + encodeURIComponent(String((st && st.last) || 0)), '', 3000), j = r && r.json;
+    if (!j || !j.ok) throw new Error('relay ' + (r ? r.status : 0));
+    const now = Date.now(), sk = now - (Number(j.now) || now);
+    const old = (st && st.rows) || [], seen = new Set(old.map((x) => x.id));
+    const add = (Array.isArray(j.hits) ? j.hits : []).filter((h) => h && h.id != null && !seen.has(String(h.id)))
+      .map((h) => ({ id: String(h.id), t: (Number(h.t) || now - sk) + sk, a: String(h.a || ''), v: String(h.v || ''), d: Math.round(Number(h.d) || 0), k: !!h.k, s: now }));
+    let nm = Object.assign({}, (st && st.nm) || {}, j.nm || {}); if (Object.keys(nm).length > 600) nm = j.nm || {};
+    const st2 = { at: now, last: String(j.last || (st && st.last) || 0), rows: old.concat(add).slice(-300), kills: (Array.isArray(j.kills) ? j.kills : []).map((k) => Object.assign({}, k, { t: (Number(k.t) || now - sk) + sk })), nm };
+    try { await c.put(ck, new Response(JSON.stringify(st2), { headers: { 'Cache-Control': 'max-age=600', 'content-type': 'application/json' } })); } catch (e) {}
+    return st2;
+  } catch (e) { RFEED_DOWN = Date.now(); return null; }
+}
 async function ipHitsShared0(env) {
+  { const rf = await relayFeed(env).catch(() => null); if (rf) return rf.rows; } // 13/12 tối: trạm chuyển tiếp VPS trước, IslePilot chỉ khi VPS lỗi
   const ck = new Request('https://tram-cache.vnut/ip/hits'), c = caches.default;
   let st = null; try { const hit = await c.match(ck); if (hit) st = await hit.json(); } catch (e) {}
   if (st && Date.now() - st.at < 8000) return st.rows; // 13/12 tối: 8 giây (trước 5) // z46: 5 giây (số tức thì đi qua trạm VPS) — 11/12 (z60): 3 giây (trước 1 giây — ăn gần nửa hạn mức IslePilot 120 lần/phút); số tức thì đã có trạm VPS
@@ -5629,7 +5696,7 @@ async function ipHitsApi(env, pl, b) {
   const sid = String(pl.s), after = String((b && b.after) || '');
   const rows = await ipHitsShared(env);
   const big = (x) => { try { return BigInt(x); } catch (e) { return 0n; } };
-  const mine = rows.filter((h) => (h.a === sid || h.v === sid) && (after ? big(h.id) > big(after) : Date.now() - h.t < 8000));
+  const mine = rows.filter((h) => (h.a === sid || h.v === sid) && (after ? big(h.id) > big(after) && Date.now() - h.t < 120000 : Date.now() - h.t < 8000)); // 13/12 tối: đổi nguồn (VPS ↔ IslePilot) không hiện lại cú cũ
   const cur = rows.length ? rows[rows.length - 1].id : after;
   return [{ ok: true, now: Date.now(), cursor: cur, hits: mine.map((h) => ({ id: h.id, t: h.t, s: h.s || null, d: h.d, o: h.a === sid, k: h.k, p: !!(h.a && h.v && h.a !== h.v) })) }, 200]; // z60: p = đánh nhau giữa 2 người chơi
 }
