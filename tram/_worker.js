@@ -2903,7 +2903,8 @@ const MEM_END = Math.floor(Date.parse('2026-12-30T23:59:00+07:00') / 1000);
 const MEM_GIFT = [{ id: 'g17-songheo-1212', sid: '76561198821430153', uid: '527841517000196125', k: 'g17' },
   { id: 'g17-meomiuu-1212', sid: '76561198655817711', uid: '873790555610574859', k: 'g17' }, // Meo Miuu: Gói Garage 17 đến 30/12
   { id: 'g2-copcon98-1212', sid: '76561198637936258', uid: '1550574468504485919', k: 'g2' }, // COP CON 98 (@copcon98): Gói Garage 2 = tổng 5 slot đến 30/12
-  { id: 'g7-khanglo-1312', sid: '76561198695847462', uid: '', k: 'g7' }]; // 13/12: khang Lỏ — chủ server cộng Gói Garage 7 = tổng 10 slot đến 30/12 (Discord ID tự tìm theo Steam ID)
+  { id: 'g7-khanglo-1312', sid: '76561198695847462', uid: '', k: 'g7' }, // 13/12: khang Lỏ — chủ server cộng Gói Garage 7 = tổng 10 slot đến 30/12 (Discord ID tự tìm theo Steam ID)
+  { id: 'g7-s400993-1312', sid: '76561199412400993', uid: '', k: 'g7' }]; // 13/12 22:27: chủ server cộng Gói Garage 7 = tổng 10 slot đến 30/12 (Discord ID tự tìm theo Steam ID)
 async function memJobs(env, L, now) {
   let ch = false; const M = memCfg(env); await memRoles(env, M);
   for (const G of MEM_GIFT) {
