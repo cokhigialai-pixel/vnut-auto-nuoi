@@ -5175,6 +5175,16 @@ async function giftPrime(env, pl) {
 // 10/12 (z30): DỊCH VỤ nút Thông tin khủng long qua IslePilot (thay Synstack): hạ sát · gỡ kẹt · prime (chủ server) · gỡ thức ăn kẹt (chưa có lệnh)
 const IPSVC_CD = new Map();
 const ABY_PRICE = 5; // 12/12: giá ô BUFF FULL ABY (ULTRA / lần)
+const PRIME_PRICE = 10; // 13/12: nút PRIME (Thông tin khủng long) thu 10 ULTRA / lần · chủ server miễn phí · lệnh lỗi → hoàn tiền
+const PRIME_ASK = new Map(); // 13/12: app cũ (nút còn ghi "miễn phí"): bấm lần 1 chỉ báo giá, bấm lại trong 1 phút mới trừ tiền
+async function primeAsked(sid, mark) { // nhớ lần báo giá: trong bộ nhớ + bộ đệm của trạm Cloudflare (không tốn lượt ghi KV)
+  const ck = new Request('https://tram-cache.vnut/primeask/' + sid), c = caches.default;
+  if (mark) { PRIME_ASK.set(sid, Date.now()); try { await c.put(ck, new Response(String(Date.now()), { headers: { 'Cache-Control': 'max-age=120' } })); } catch (e) {} return 0; }
+  let at = PRIME_ASK.get(sid) || 0;
+  if (!(Date.now() - at < 60e3)) { try { const h = await c.match(ck); if (h) at = Number(await h.text()) || 0; } catch (e) {} }
+  if (Date.now() - at < 60e3) { PRIME_ASK.delete(sid); try { await c.delete(ck); } catch (e) {} return 1; }
+  return 0;
+}
 async function ipSvc(env, pl, b) {
   const sid = String(pl.s), k = String((b && b.k) || '');
   const key = sid + ':' + k, gap = k === 'unstuck' ? 180e3 : k === 'freeze' ? 5e3 : k === 'aby' ? 30e3 : 20e3, last = IPSVC_CD.get(key) || 0;
@@ -5182,7 +5192,21 @@ async function ipSvc(env, pl, b) {
   const say = (r, okMsg) => { const ok = r.status >= 200 && r.status < 300 && !(r.data && r.data.error); if (ok) IPSVC_CD.set(key, Date.now()); return [{ ok, message: ok ? okMsg : ((r.data && (r.data.message || r.data.error)) || ('Máy chủ từ chối (' + r.status + ').')) }, 200]; };
   if (k === 'slay') return say(await ipApi(env, 'POST', '/commands', { action: 'slay', steamId: sid }), 'Đã hạ sát khủng long.');
   // 11/12 (z58): PRIME + DỪNG/TIẾP TỤC TĂNG TRƯỞNG miễn phí cho mọi người
-  if (k === 'prime') return say(await ipApi(env, 'POST', '/commands', { action: 'setprime', steamId: sid, eligible: true }), 'Đã cấp Prime.');
+  if (k === 'prime') { // 13/12: thu PRIME_PRICE ULTRA / lần (chủ server miễn phí); app bản mới gửi p = giá (nút đã ghi giá) → trừ luôn
+    const setp = () => ipApi(env, 'POST', '/commands', { action: 'setprime', steamId: sid, eligible: true });
+    if (sid === KT_OWNER) return say(await setp(), 'Đã cấp Prime.');
+    if (Number(b && b.p) !== PRIME_PRICE && !(await primeAsked(sid, false))) {
+      await primeAsked(sid, true);
+      return [{ ok: false, ask: true, price: PRIME_PRICE, message: 'PRIME giờ thu ' + PRIME_PRICE + ' ULTRA mỗi lần. Bấm PRIME lần nữa trong 1 phút để trả ' + PRIME_PRICE + ' ULTRA và cấp Prime.' }, 200];
+    }
+    const rid = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    const bad = await gdTake(env, sid, PRIME_PRICE, 'set Prime', 'vnut-prime-' + sid + '-' + rid);
+    if (bad) return [{ ok: false, code: 'pay', message: bad }, 200];
+    const r = await setp(), ok = r.status >= 200 && r.status < 300 && !(r.data && r.data.error);
+    if (!ok) { const back = await gdGive(env, sid, PRIME_PRICE, 'hoàn tiền set Prime', 'vnut-primeback-' + sid + '-' + rid); return [{ ok: false, message: 'Chưa cấp được Prime — ' + ipErr(r) + (back ? ' · đã hoàn ' + PRIME_PRICE + ' ULTRA.' : ' · Trạm đã ghi lại để hoàn tiền.') }, 200]; }
+    IPSVC_CD.set(key, Date.now());
+    return [{ ok: true, price: PRIME_PRICE, message: 'Đã cấp Prime · trừ ' + PRIME_PRICE + ' ULTRA.' }, 200];
+  }
   if (k === 'freeze') { const fz = !!(b && b.frozen); return say(await ipApi(env, 'POST', '/commands', { action: 'setgrowth', steamId: sid, frozen: fz }), fz ? 'Đã dừng tăng trưởng.' : 'Đã cho tăng trưởng tiếp.'); }
   if (k === 'unstuck') { // gỡ kẹt = dịch chuyển tới điểm dịch chuyển IslePilot gần nhất
     const [L0, pr] = await Promise.all([ipTpLocs(env), ipApi(env, 'GET', '/players/' + sid)]); // z60: danh sách điểm nhớ 5 phút
