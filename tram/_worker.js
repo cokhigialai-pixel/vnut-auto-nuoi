@@ -2654,7 +2654,7 @@ const MEM_DEF = [
   { k: 'g2', name: 'Gói Mở Rộng Garage 2', vnd: 99000, days: 15, role: '1572474229486780546', perks: ['+2 chỗ gara (tổng 5 chỗ)'] },
   { k: 'g7', name: 'Gói Mở Rộng Garage 7', vnd: 299000, days: 30, role: '1572474378359279627', perks: ['+7 chỗ gara (tổng 10 chỗ)'] },
   { k: 'g17', name: 'Gói Mở Rộng Garage 17', vnd: 499000, days: 30, role: '1578818075849916626', rname: /garage\s*17/i, perks: ['+17 chỗ gara (tổng 20 chỗ)'] }, // vai trò tìm theo tên "Gói Garage 17"
-  { k: 'skin', name: 'Skin Nâng Cao', vnd: 299000, days: 30, role: '1572474835345481850', perks: ['Mở khoá skin nâng cao'] },
+  { k: 'skin', name: 'Skin Nâng Cao', vnd: 299000, days: 30, role: '1572474835345481850', perks: ['Mở khoá đủ tuỳ chỉnh tab NGOẠI HÌNH trong app: biến thể, hoạ tiết, chủ đề, vùng phai màu, nhập mã skin'] }, // 14/12: đặc quyền theo app
   { k: 'bp', name: 'Battle Pass Premium', vnd: 500000, days: 30, role: '1572474748737159270', perks: ['Mở hàng thưởng Premium của Battle Pass'] },
   { k: 'vip', name: 'Gói Cao Cấp + Battle Pass', vnd: 999000, days: 30, role: '1572475523026653304', perks: ['Battle Pass Premium', 'Gara chứa tổng 12 khủng long', '+20% ULTRA thưởng (nhiệm vụ, rương nhiệm vụ, bang hội, top trò chơi tuần)', 'Đổi đột biến miễn phí: 1 lượt mỗi ngày, đổi 1 trong 4 ô đột biến chính của khủng long đang chơi', 'Cảnh báo nguy hiểm: Trợ lý AI nhắc ngay khi có khủng long lạ tới gần trong vòng 500 m (đồng đội đi cùng không bị báo mãi)', 'Khôi phục đột biến khi chết (giao tranh hay môi trường), chỉ áp dụng đời F0 đủ 4 ô đột biến chính: spawn lại con non cùng loài → tự trả lại 4 ô đột biến chính, 5 lần/ngày', 'Tự khoá tăng trưởng khi khủng long đạt 88% (tối đa 5 lần/ngày)', 'Mỗi ngày nhận 1 THẺ LỚN 88%: chọn đột biến rồi đưa khủng long đang chơi lên 88%', 'Mỗi ngày nhận 2 khủng long miễn phí bản 88% (người không có gói chỉ nhận bản 75%)'] }, // 13/12: viết lại theo đúng những gì chạy trên server mới
 ];
@@ -3050,7 +3050,7 @@ async function memNew(env, b) {
   let uid = String(b.discord || '');
   if (!/^7656119\d{10}$/.test(sid)) return [{ ok: false, message: 'Steam ID không hợp lệ.' }, 400];
   { const ln = await dcLinked(env, sid); if (ln) uid = ln; } // 12/12: Discord người chơi tự liên kết qua Trạm đi trước Discord app gửi lên
-  if (PKG_MAINT && !/^(g(2|7|17)|bp|vip)$/.test(String(b.pkg || '')) && !ULTRA_DEF.some((p) => p.k === String(b.pkg || ''))) return [{ ok: false, code: 'off', message: 'Gói này đang bảo trì — hiện chỉ mở Gói Mở Rộng Gara, Battle Pass Premium và Nạp ULTRA.' }, 503]; // 12/12: mở lại Battle Pass Premium (IslePilot mở hàng Premium theo vai trò) · 11/12: mở lại Nạp ULTRA (cộng qua IslePilot)
+  if (PKG_MAINT && !/^(g(2|7|17)|bp|vip|skin)$/.test(String(b.pkg || '')) && !ULTRA_DEF.some((p) => p.k === String(b.pkg || ''))) return [{ ok: false, code: 'off', message: 'Gói này đang bảo trì — hiện chỉ mở Gói Mở Rộng Gara, Skin Nâng Cao, Battle Pass Premium và Nạp ULTRA.' }, 503]; // 14/12: mở bán lại Skin Nâng Cao // 12/12: mở lại Battle Pass Premium (IslePilot mở hàng Premium theo vai trò) · 11/12: mở lại Nạp ULTRA (cộng qua IslePilot)
   if (!/^\d{15,21}$/.test(uid) && env.ISLEPILOT_API_KEY) uid = (await ipDiscordOf(env, sid)) || uid; // 11/12: web sập → lấy Discord đã liên kết trên IslePilot
   const up = ULTRA_DEF.find((p) => p.k === String(b.pkg || ''));
   if (up) { // nạp ULTRA: không cần Discord
