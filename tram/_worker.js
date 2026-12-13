@@ -3798,6 +3798,8 @@ async function webShop(env, req, url, ctx) {
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url), origin = req.headers.get('Origin') || '';
+    HOT_PEER.env = env; HOT_PEER.ctx = ctx; HOT_PEER.host = url.hostname; // 13/12 tối: báo "máy chủ đang chặn" sang tên miền còn lại
+    if (req.method === 'POST' && url.pathname === '/v1/iphot') return await hotRecv(env, req);
     if (req.method === 'GET' && (url.pathname === '/favicon.ico' || url.pathname === '/apple-touch-icon.png') && env.ASSETS) { const r = await env.ASSETS.fetch(new Request(new URL(url.pathname, url.origin))); return new Response(r.body, { status: r.status, headers: { 'content-type': url.pathname.endsWith('.ico') ? 'image/x-icon' : 'image/png', 'cache-control': 'public, max-age=86400' } }); } // 13/12: icon tab trình duyệt cho mọi tên miền của Trạm (chữ V lục giác giống icon app)
     if (/^shop\./i.test(url.hostname)) { try { return await webShop(env, req, url, ctx); } catch (e) { return new Response('Lỗi trạm.', { status: 500 }); } } // 8/12: shop.vietnamultra.com
     if (req.method === 'OPTIONS') return new Response(null, { status: ALLOW_ORIGINS.includes(origin) ? 204 : 403, headers: cors(origin) });
@@ -4988,9 +4990,33 @@ async function healthNow(env) {
   HL = { at: Date.now(), v };
   return v;
 }
-async function ipHot(ms) {
+async function ipHot(ms, peer) {
   const u = Date.now() + ms; if (u <= IP_HOT) return; IP_HOT = u;
   try { await caches.default.put(new Request('https://tram-cache.vnut/ip/hot'), new Response('1', { headers: { 'Cache-Control': 'max-age=60', 'x-until': String(u) } })); } catch (e) {}
+  if (!peer) hotSend(u);
+}
+/* 13/12 tối: vnut-tram.pages.dev và vietnamultra.com có bộ nhớ đệm RIÊNG (mỗi tên miền một vùng) → bên này bị IslePilot chặn thì
+   báo sang bên kia cùng nghỉ, khỏi hỏi tiếp rồi bị chặn thêm. Gửi tối đa 1 lần / 5 giây, có mã kiểm (chỉ Trạm biết). */
+const HOT_PEER = { env: null, ctx: null, host: '', tok: '', sent: 0 };
+async function hotTok(env) {
+  if (HOT_PEER.tok) return HOT_PEER.tok;
+  const k = String((env && (env.ISLEPILOT_API_KEY || env.RCON_PASS)) || ''); if (!k) return '';
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('vnut-hot|' + k));
+  HOT_PEER.tok = [...new Uint8Array(h)].slice(0, 16).map((b) => b.toString(16).padStart(2, '0')).join(''); return HOT_PEER.tok;
+}
+function hotSend(u) {
+  try {
+    const env = HOT_PEER.env; if (!env || Date.now() - HOT_PEER.sent < 5000) return; HOT_PEER.sent = Date.now();
+    const peer = /pages\.dev$/i.test(HOT_PEER.host) ? 'https://vietnamultra.com' : 'https://vnut-tram.pages.dev';
+    const p = hotTok(env).then((t) => t && fetch(peer + '/v1/iphot', { method: 'POST', headers: { 'x-k': t }, body: String(u) })).catch(() => {});
+    try { if (HOT_PEER.ctx && HOT_PEER.ctx.waitUntil) HOT_PEER.ctx.waitUntil(p); } catch (e) {}
+  } catch (e) {}
+}
+async function hotRecv(env, req) {
+  const t = await hotTok(env); if (!t || req.headers.get('x-k') !== t) return new Response('', { status: 403 });
+  const u = Number(await req.text()) || 0, ms = Math.min(120e3, u - Date.now());
+  if (ms > 0) await ipHot(ms, true);
+  return new Response('', { status: 204 });
 }
 async function ipIsHot() {
   if (Date.now() < IP_HOT) return true;
@@ -5116,15 +5142,21 @@ async function garPut(sid, res) {
   try { await caches.default.put(garKey(sid), new Response(JSON.stringify(res), { headers: { 'Cache-Control': 'max-age=86400', 'x-at': String(v.at) } })); } catch (e) {}
 }
 async function garDrop(sid) { // z46: vừa cất / lấy / nhận quà → 2 phút tới đọc kho mới liên tục (app đang chờ thấy thay đổi)
-  GAR_MEM.delete(sid); GAR_FAST.set(sid, Date.now() + 120e3);
-  try { await caches.default.delete(garKey(sid)); await caches.default.put(new Request('https://tram-cache.vnut/garfast/' + sid), new Response('1', { headers: { 'Cache-Control': 'max-age=120', 'x-at': String(Date.now() + 120e3) } })); } catch (e) {}
+  let base = ''; try { const o = await garGet(sid); base = o ? garIds(o.res) : ''; } catch (e) {} // 13/12 tối: nhớ kho TRƯỚC khi cất/lấy để biết lúc nào đã đổi
+  GAR_MEM.delete(sid); GAR_FAST.set(sid, Date.now() + 120e3); GAR_BASE.set(sid, base);
+  try { await caches.default.delete(garKey(sid)); await caches.default.put(new Request('https://tram-cache.vnut/garfast/' + sid), new Response('1', { headers: { 'Cache-Control': 'max-age=120', 'x-at': String(Date.now() + 120e3), 'x-b': base.slice(0, 3000) } })); } catch (e) {}
 }
-const GAR_FAST = new Map();
+const GAR_FAST = new Map(), GAR_BASE = new Map();
 async function garTtl(sid) {
   let u = GAR_FAST.get(sid) || 0;
-  if (!u) { try { const h = await caches.default.match(new Request('https://tram-cache.vnut/garfast/' + sid)); u = h ? Number(h.headers.get('x-at') || 0) : 0; GAR_FAST.set(sid, u || 1); } catch (e) {} }
-  return Date.now() < u ? 2e3 : 45e3;
+  if (!u) { try { const h = await caches.default.match(new Request('https://tram-cache.vnut/garfast/' + sid)); u = h ? Number(h.headers.get('x-at') || 0) : 0; GAR_FAST.set(sid, u || 1); if (h && h.headers.has('x-b')) GAR_BASE.set(sid, h.headers.get('x-b') || ''); } catch (e) {} }
+  return Date.now() < u ? 5e3 : 45e3; // 13/12 tối: sau cất/lấy giữ 5 giây (trước 2 giây) — đỡ quá 120 lần/phút
 }
+async function garFastEnd(sid) { // 13/12 tối: kho đã thay đổi → thôi đọc dày, về 45 giây
+  GAR_FAST.set(sid, 1);
+  try { await caches.default.delete(new Request('https://tram-cache.vnut/garfast/' + sid)); } catch (e) {}
+}
+const garIds = (r) => (r && Array.isArray(r.slots) ? r.slots.map((x) => String((x && (x.dino_id || x.id)) || '') + ':' + String((x && (x.growth_percent || x.growth)) || '')).sort().join(',') : '');
 // 12/12: số chỗ gara do IslePilot TỰ giới hạn theo vai trò Discord (cài trong IslePilot → Garage → Limits):
 // mặc định 3 · Gói Garage 2 → 5 · Gói Garage 7 → 10 · Gói Garage 17 → 20 · Gói Cao Cấp → 12 (app ghi "Gara chứa tổng 12 khủng long").
 // Trạm KHÔNG chặn cất kho — chỉ tính lại đúng con số đó để app hiện "số slot của bạn", cùng cách IslePilot tính:
@@ -5285,6 +5317,7 @@ async function ipGar(env, pl) {
   }).filter((x) => x.dino_id);
   const res = { ok: true, signed_in: true, garage: true, storage_on: true, source: 'islepilot', slots, slot_count: slots.length, unlimited: true };
   const cap = await garCap(env, sid); if (cap > 0) { res.unlimited = false; res.slots_cap = cap; res.max_slots = cap; }
+  if (Date.now() < (GAR_FAST.get(sid) || 0) && GAR_BASE.get(sid) && GAR_BASE.get(sid) !== garIds(res).slice(0, 3000)) { GAR_BASE.delete(sid); await garFastEnd(sid); }
   await garPut(sid, res);
   return [res, 200];
 }
