@@ -62,7 +62,6 @@ const errMsg = (x) => (x && x.data && (x.data.error && (x.data.error.message || 
 const SHOP_ACTS = { 'dino.vitals': 1, 'dino.fill_diet': 1, 'dino.fracture': 1, 'dino.prime': 1, 'dino.body_drop': 1, 'dino.heal': 1 };
 const SHOP_DEF = [
   { id: 'water', cat: 'care', name: 'Nước', price: 5, on: true, a: 'dino.vitals', b: { thirst: 100 } },
-  { id: 'stam', cat: 'care', name: 'Thể lực', price: 5, on: true, a: 'dino.vitals', b: { stamina: 100 } },
   { id: 'diet', cat: 'care', name: 'Dinh dưỡng', price: 15, on: true, a: 'dino.fill_diet', b: {} },
   { id: 'bone', cat: 'care', name: 'Chữa gãy xương', price: 20, on: true, a: 'dino.fracture', b: { target: 'both', clear: true } },
   { id: 'prime', cat: 'care', name: 'Prime', price: 50, on: true, a: 'dino.prime', b: { prime: true } },
@@ -112,7 +111,7 @@ async function shopCfg(env) {
   if (shopCfgMem && Date.now() - shopCfgAt < 20e3) return shopCfgMem;
   let L = null;
   if (env.KV) { try { L = await env.KV.get('shopcfg', 'json'); } catch (e) {} }
-  shopCfgMem = (Array.isArray(L) ? L : SHOP_DEF).map(shopClean).filter(Boolean); shopCfgAt = Date.now();
+  shopCfgMem = (Array.isArray(L) ? L : SHOP_DEF).map(shopClean).filter((x) => x && x.id !== 'stam'); shopCfgAt = Date.now(); // 13/12: chủ server bỏ món THỂ LỰC khỏi Cửa hàng
   return shopCfgMem;
 }
 const SHOP_SP_DEF = ['Tyrannosaurus', 'Allosaurus', 'Carnotaurus', 'Ceratosaurus', 'Deinosuchus', 'Dilophosaurus', 'Herrerasaurus', 'Omniraptor', 'Pteranodon', 'Troodon', 'Beipiaosaurus', 'Gallimimus', 'Dryosaurus', 'Hypsilophodon', 'Maiasaura', 'Pachycephalosaurus', 'Stegosaurus', 'Tenontosaurus', 'Triceratops', 'Diabloceratops'];
@@ -2584,7 +2583,7 @@ const MEM_DEF = [
   { k: 'g17', name: 'Gói Mở Rộng Garage 17', vnd: 499000, days: 30, role: '1578818075849916626', rname: /garage\s*17/i, perks: ['+17 chỗ gara (tổng 20 chỗ)'] }, // vai trò tìm theo tên "Gói Garage 17"
   { k: 'skin', name: 'Skin Nâng Cao', vnd: 299000, days: 30, role: '1572474835345481850', perks: ['Mở khoá skin nâng cao'] },
   { k: 'bp', name: 'Battle Pass Premium', vnd: 500000, days: 30, role: '1572474748737159270', perks: ['Mở hàng thưởng Premium của Battle Pass'] },
-  { k: 'vip', name: 'Gói Cao Cấp + Battle Pass', vnd: 999000, days: 30, role: '1572475523026653304', perks: ['Battle Pass Premium', 'Gara chứa tổng 12 khủng long', '+20% ULTRA thưởng (nhiệm vụ, rương nhiệm vụ, bang hội, top trò chơi tuần)', 'Đổi đột biến miễn phí: 1 lượt mỗi ngày, đổi 1 trong 4 ô đột biến chính của khủng long đang chơi', 'Cảnh báo nguy hiểm: Trợ lý AI nhắc ngay khi có khủng long lạ tới gần trong vòng 500 m (đồng đội đi cùng không bị báo mãi)', 'Khôi phục đột biến khi chết (giao tranh hay môi trường), chỉ áp dụng đời F0 đủ 4 ô đột biến chính: spawn lại con non cùng loài → tự trả lại 4 ô đột biến chính, 5 lần/ngày', 'Tự khoá tăng trưởng khi khủng long đạt 88% (tối đa 5 lần/ngày)', 'Mỗi ngày nhận 1 THẺ LỚN 88%: chọn đột biến rồi đưa khủng long đang chơi lên 88%'] }, // 13/12: viết lại theo đúng những gì chạy trên server mới
+  { k: 'vip', name: 'Gói Cao Cấp + Battle Pass', vnd: 999000, days: 30, role: '1572475523026653304', perks: ['Battle Pass Premium', 'Gara chứa tổng 12 khủng long', '+20% ULTRA thưởng (nhiệm vụ, rương nhiệm vụ, bang hội, top trò chơi tuần)', 'Đổi đột biến miễn phí: 1 lượt mỗi ngày, đổi 1 trong 4 ô đột biến chính của khủng long đang chơi', 'Cảnh báo nguy hiểm: Trợ lý AI nhắc ngay khi có khủng long lạ tới gần trong vòng 500 m (đồng đội đi cùng không bị báo mãi)', 'Khôi phục đột biến khi chết (giao tranh hay môi trường), chỉ áp dụng đời F0 đủ 4 ô đột biến chính: spawn lại con non cùng loài → tự trả lại 4 ô đột biến chính, 5 lần/ngày', 'Tự khoá tăng trưởng khi khủng long đạt 88% (tối đa 5 lần/ngày)', 'Mỗi ngày nhận 1 THẺ LỚN 88%: chọn đột biến rồi đưa khủng long đang chơi lên 88%', 'Mỗi ngày nhận 2 khủng long miễn phí bản 88% (người không có gói chỉ nhận bản 75%)'] }, // 13/12: viết lại theo đúng những gì chạy trên server mới
 ];
 // ===== 6/12: NẠP ULTRA — 1.000đ = 1 ULTRA (điểm Synstack 'points'), gói lớn có thưởng; tiền về Trạm tự cộng điểm vào ví theo Steam ID (không cần Discord)
 const ULTRA_DEF = [
