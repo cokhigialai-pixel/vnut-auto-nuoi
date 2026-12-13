@@ -5773,6 +5773,13 @@ async function ipSkin(env, pl, b) {
     if (!a) continue;
     out[k] = [0, 1, 2].map((i) => Math.max(0, Math.min(1, Number(a[i]) || 0))).concat([1]);
   }
+  // 14/12 (z163): VÙNG PHAI MÀU của trình chỉnh skin (anim) — màu vùng đó đổi qua lại giữa a ↔ b theo chu kỳ periodMs
+  const an = p.anim;
+  if (an && typeof an === 'object' && /^(body|markings|flank|underbelly|detail|display|eyes|teeth|mouth|claws)$/.test(String(an.channel || ''))) {
+    const col = (x) => (Array.isArray(x) ? [0, 1, 2].map((i) => Math.max(0, Math.min(1, Number(x[i]) || 0))).concat([1]) : null);
+    const A = col(an.a), B = col(an.b);
+    if (A && B) out.anim = { channel: String(an.channel), a: A, b: B, periodMs: Math.max(200, Math.min(20000, Math.round(Number(an.periodMs) || 2000))) };
+  }
   const gk = await gskCheck(env, sid, out); if (gk.m) return [{ ok: false, code: 'gskin', message: gk.m }, 200]; // 13/12: bộ màu skin bang độc quyền
   const r = await ipApi(env, 'POST', '/players/' + sid + '/skin/apply', { payload: out });
   const ok = r.status >= 200 && r.status < 300 && !(r.data && r.data.error);
@@ -6549,7 +6556,7 @@ function gskSame(a, b) { // 5 vùng màu chính lệch không quá 14/255 mỗi 
 const gskLin = (h) => gskRgb(h).map((v) => { const c = v / 255; return Math.round((c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)) * 1e6) / 1e6; }).concat([1]);
 const gskHex = (a) => '#' + [0, 1, 2].map((i) => { const l = Math.max(0, Math.min(1, Number(a && a[i]) || 0)), c = l <= 0.0031308 ? l * 12.92 : 1.055 * Math.pow(l, 1 / 2.4) - 0.055; return ('0' + Math.round(c * 255).toString(16)).slice(-2); }).join('');
 function gskPayload(d, cls, fem) {
-  const out = { class: cls, female: !!fem, variation: d.variation, pattern: d.pattern, theme: d.theme };
+  const out = { class: cls, female: !!fem, variation: 0, pattern: 0, theme: 0 }; // 14/12 (z163, chủ server): skin bang bỏ Biến thể · Hoạ tiết · Chủ đề → luôn mặc định 0
   for (const k of GSK_REG) out[k] = gskLin(d.c[k]);
   return out;
 }
