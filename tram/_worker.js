@@ -5528,8 +5528,9 @@ const GD_DEF = {
   roleMin: 3, giveMin: 10, giveMax: 5000,
 };
 function gdCfg(env) { let o = {}; try { o = env.GUILD_JSON ? JSON.parse(env.GUILD_JSON) : {}; } catch (e) {} return Object.assign({}, GD_DEF, o); }
-const GD_COL = [['Đỏ son', '#e0503f'], ['Cam lửa', '#f08c3c'], ['Vàng kim', '#e8b54e'], ['Lục bảo', '#3fbf8c'], ['Ngọc lam', '#43bcc8'], ['Xanh trời', '#4f97e8'], ['Chàm', '#7377ea'], ['Tím', '#a865e6'], ['Hồng', '#e866a6'], ['Bạc', '#c3ccd3']];
-const GD_EMB = 16;
+const GD_COL = [['Đỏ son', '#e0503f'], ['Cam lửa', '#f08c3c'], ['Vàng kim', '#e8b54e'], ['Lục bảo', '#3fbf8c'], ['Ngọc lam', '#43bcc8'], ['Xanh trời', '#4f97e8'], ['Chàm', '#7377ea'], ['Tím', '#a865e6'], ['Hồng', '#e866a6'], ['Bạc', '#c3ccd3'],
+  ['Đỏ máu', '#b3202f'], ['Nâu đồng', '#a8693a'], ['Vàng chanh', '#c9d64a'], ['Xanh rêu', '#6e8b3d'], ['Xanh lục', '#2e9e55'], ['Xanh thẫm', '#2f55b8'], ['Xanh băng', '#8fd8ea'], ['Tím than', '#5a3c9c'], ['Hồng đào', '#f2967c'], ['Đen tuyền', '#33383d']]; // 13/12: 20 màu (app z128)
+const GD_EMB = 32; // 13/12: 32 huy hiệu (app z128)
 const GD_Q = [ // nhiệm vụ bang tuần: mỗi tuần 3 trong 4 loại; mục tiêu theo số thành viên lúc bắt đầu tuần (ít nhất tính như 3 người)
   { id: 'k', t: 'Săn mồi', d: 'Cả bang hạ {n} người chơi', f: 'k', per: 4, min: 10, max: 80 },
   { id: 'h', t: 'Chuyên cần', d: 'Cả bang chơi tổng {n} giờ', f: 'mins', per: 6, min: 15, max: 150, div: 60 },
