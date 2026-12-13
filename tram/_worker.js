@@ -2421,7 +2421,7 @@ async function payLog(env, row) {
   // 6/12: sổ thanh toán riêng (chỉ tiền vào + giao quyền lợi) cho tab NHẬT KÝ THANH TOÁN của chủ — giữ 2.000 dòng
   if (PAYHIST_K.has(row.k)) { try { let H = await env.KV.get('payhist', 'json'); if (H) H.unshift(Object.assign({ at: Date.now() }, row)); else H = await payHistGet(env); /* lần đầu: nhật ký cũ đã có dòng này */ await env.KV.put('payhist', JSON.stringify(H.slice(0, 2000))); } catch (e) {} }
 }
-const PAYHIST_K = new Set(['pp_fail', 'alt_on', 'alt_off', 'paid', 'mem_paid', 'ultra_paid', 'short', 'extra', 'no_code', 'no_order', 'other_acc', 'trial', 'ultra_owner_give', 'ultra_regive', 'ultra_hold_amb', 'ultra_owner_fail', 'ultra_regive_fail', 'ultra_api_down', 'ultra_api_back', 'ultra_auto_on']);
+const PAYHIST_K = new Set(['alt_undo', 'alt_claim', 'pp_fail', 'alt_on', 'alt_off', 'paid', 'mem_paid', 'ultra_paid', 'short', 'extra', 'no_code', 'no_order', 'other_acc', 'trial', 'ultra_owner_give', 'ultra_regive', 'ultra_hold_amb', 'ultra_owner_fail', 'ultra_regive_fail', 'ultra_api_down', 'ultra_api_back', 'ultra_auto_on']);
 async function payHistGet(env) {
   let H = await env.KV.get('payhist', 'json');
   if (!H) { H = ((await env.KV.get('paylog', 'json')) || []).filter((r) => r && PAYHIST_K.has(r.k)); } // lần đầu: lấy từ nhật ký cũ (300 dòng gần nhất)
@@ -3700,7 +3700,7 @@ async function webMem(env, v, b) {
   }
   if (op === 'status' || op === 'alt' || op === 'pp') {
     const code = await mineOrd(); if (!code) return [{ ok: false, code: 'gone', message: 'Không thấy đơn này.' }, 404];
-    if (op === 'alt') return await payAltPick(env, { order: code });
+    if (op === 'alt') return await payAltPick(env, { order: code, paid: b.paid, pick: b.pick });
     if (op === 'pp') return await ppCreate(env, { order: code });
     const [r, st] = await payStatus(env, { order: code }); if (r) { r.license = r.license ? 1 : null; } return [r, st];
   }
@@ -3767,7 +3767,7 @@ async function webShop(env, req, url, ctx) {
       if (w === 'pay/status' || w === 'pay/alt' || w === 'pay/paypal') {
         const code = String(b.order || '').toUpperCase(), o = /^VNUT\d{8}$/.test(code) ? await env.KV.get('ord:' + code, 'json') : null;
         if (!o || String(o.sid) !== sid) return wsJson({ ok: false, code: 'gone', message: 'Không thấy đơn này.' }, 404);
-        [r, st] = w === 'pay/status' ? await payStatus(env, { order: code }) : w === 'pay/alt' ? await payAltPick(env, { order: code }) : await ppCreate(env, { order: code });
+        [r, st] = w === 'pay/status' ? await payStatus(env, { order: code }) : w === 'pay/alt' ? await payAltPick(env, { order: code, paid: b.paid, pick: b.pick }) : await ppCreate(env, { order: code });
       } else {
         const nb = Object.assign({}, b, { sid, name: v.n || '' });
         if (w === 'mem/new' && !/^u\d+$/.test(String(b.pkg || ''))) { let uid = ''; try { uid = await dcOf(env, sid); } catch (e) {} nb.discord = uid; }
@@ -3798,6 +3798,7 @@ async function webShop(env, req, url, ctx) {
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url), origin = req.headers.get('Origin') || '';
+    if (!altUndoChk && ctx && ctx.waitUntil) { try { ctx.waitUntil(altUndoOnce(env).catch(() => {})); } catch (e) {} } // 13/12 20:10: huỷ đơn NH2 duyệt nhầm (1 lần)
     HOT_PEER.env = env; HOT_PEER.ctx = ctx; HOT_PEER.host = url.hostname; // 13/12 tối: báo "máy chủ đang chặn" sang tên miền còn lại
     if (req.method === 'POST' && url.pathname === '/v1/iphot') return await hotRecv(env, req);
     if (req.method === 'GET' && (url.pathname === '/favicon.ico' || url.pathname === '/apple-touch-icon.png') && env.ASSETS) { const r = await env.ASSETS.fetch(new Request(new URL(url.pathname, url.origin))); return new Response(r.body, { status: r.status, headers: { 'content-type': url.pathname.endsWith('.ico') ? 'image/x-icon' : 'image/png', 'cache-control': 'public, max-age=86400' } }); } // 13/12: icon tab trình duyệt cho mọi tên miền của Trạm (chữ V lục giác giống icon app)
@@ -4753,11 +4754,24 @@ function payCfg2(env) {
 }
 const payQr2 = (C, vnd, des) => 'https://img.vietqr.io/image/' + encodeURIComponent(C.bank) + '-' + encodeURIComponent(C.acc) + '-qr_only.png?amount=' + vnd + '&addInfo=' + encodeURIComponent(des) + '&accountName=' + encodeURIComponent(C.name);
 async function payAltOn(env) { try { return !!env.KV && payCfg2(env).ready && (await env.KV.get('pay_alt')) === '1'; } catch (e) { return false; } }
-async function payAltMark(env, code) {
+async function payAltMark(env, code, mode) {
+  // 13/12 20:10: CHỌN ngân hàng 2 không có nghĩa là đã trả (chủ server từng duyệt nhầm đơn chưa chuyển tiền).
+  // App mới: chọn NH2 gửi pick → KHÔNG vào danh sách duyệt; bấm "TÔI ĐÃ CHUYỂN KHOẢN" gửi paid (claim) → vào danh sách duyệt.
+  // App cũ (chưa có nút báo): vẫn vào danh sách nhưng ghi rõ "chưa báo đã chuyển" và duyệt phải xác nhận thêm 1 lần.
   const o = await env.KV.get('ord:' + code, 'json'); if (!o) return null;
-  if (!o.alt) { o.alt = 1; await env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 7 * 86400 }); const L = (await env.KV.get('pay_alt_list', 'json')) || []; if (!L.includes(code)) { L.push(code); await env.KV.put('pay_alt_list', JSON.stringify(L.slice(-150))); } }
+  let ch = false, list = false;
+  if (!o.alt) { o.alt = 1; ch = true; }
+  if (mode === 'claim') { if (!o.altClaim && o.st !== 'paid') { o.altClaim = Date.now(); ch = true; } list = true; }
+  else if (mode === 'pick') { if (!o.altNew) { o.altNew = 1; ch = true; } }
+  else list = true;
+  if (ch) await env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 7 * 86400 });
+  if (list) { const L = (await env.KV.get('pay_alt_list', 'json')) || []; if (!L.includes(code)) { L.push(code); await env.KV.put('pay_alt_list', JSON.stringify(L.slice(-150))); } }
   return o;
 }
+// đơn hiện trong danh sách "chờ duyệt ngân hàng 2": chưa trả, chưa huỷ, và (người chơi đã báo đã chuyển, hoặc đơn từ app cũ)
+const altPend = (o) => !!o && o.alt && o.st !== 'paid' && o.st !== 'void' && (!!o.altClaim || !o.altNew);
+const vndTxt = (n) => String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + 'đ';
+const ALT_CONF = new Map();
 const PAY_ALT_NOTE = 'Ngân hàng 2: admin duyệt ngay khi nhận được tiền vào tài khoản.';
 // mọi đơn: gửi kèm thông tin ngân hàng 2 để người chơi tự chọn. Chủ bật "ngân hàng 1 bảo trì" → mặc định ngân hàng 2.
 async function payAlt(env, res, code) {
@@ -4778,8 +4792,75 @@ async function payAlt(env, res, code) {
 async function payAltPick(env, b) {
   const code = String(b.order || '').toUpperCase(); if (!/^VNUT\d{8}$/.test(code)) return [{ ok: false, message: 'Mã đơn sai.' }, 400];
   if (!payCfg2(env).ready) return [{ ok: false, message: 'Chưa có ngân hàng 2.' }, 409];
-  const o = await payAltMark(env, code); if (!o) return [{ ok: false, code: 'gone', message: 'Đơn đã hết hạn — tạo đơn mới.' }, 404];
-  return [{ ok: true }, 200];
+  const mode = b && (b.paid === true || b.paid === 1 || b.paid === '1') ? 'claim' : b && b.pick ? 'pick' : 'old';
+  const o = await payAltMark(env, code, mode); if (!o) return [{ ok: false, code: 'gone', message: 'Đơn đã hết hạn — tạo đơn mới.' }, 404];
+  if (mode === 'claim' && o.st !== 'paid' && o.altClaim > Date.now() - 5000) await payLog(env, { k: 'alt_claim', code, sid: o.sid, name: o.name, amt: o.vnd });
+  return [{ ok: true, claimed: !!o.altClaim, st: o.st }, 200];
+}
+/* 13/12 20:10: HUỶ ĐƠN ĐÃ KÍCH HOẠT NHƯNG CHỦ SERVER CHƯA NHẬN ĐƯỢC TIỀN (ngân hàng 2 duyệt nhầm).
+   Gói thành viên: trừ lại số ngày của đơn — hết hạn thì gỡ vai trò Discord ngay (không gỡ được thì vòng quét gói tự gỡ) · trả lại lượt dùng mã giảm giá.
+   Tự Động Nuôi: thu hồi mã kích hoạt cấp cho đơn · ULTRA: chỉ ghi chú (điểm đã cộng phải trừ tay). Đơn chuyển sang "void" (sổ đơn hiện ĐÃ HUỶ). */
+async function payUndo(env, code, why) {
+  const o = await env.KV.get('ord:' + code, 'json');
+  if (!o) return { ok: false, message: 'Không thấy đơn ' + code + '.' };
+  if (o.st !== 'paid') return { ok: false, message: 'Đơn ' + code + ' chưa kích hoạt (' + o.st + ') — không cần huỷ.' };
+  const now = Math.floor(Date.now() / 1000); let note = '';
+  if (o.kind === 'mem') {
+    const L = await memListGet(env), m = L.find((x) => x.sid === o.sid && x.k === o.k && !x.off);
+    if (m && !(m.und || []).includes(code)) {
+      m.und = (m.und || []).concat(code).slice(-5);
+      m.e = Math.max(now - 1, (Number(m.e) || 0) - Number(o.days || 0) * 86400);
+      if (m.e <= now) {
+        const other = L.some((x) => x !== m && String(x.uid) === String(m.uid) && String(x.rid) === String(m.rid) && x.e > now && !x.off);
+        if (other) { m.off = now; note = 'hết gói (vai trò Discord còn từ gói khác)'; }
+        else { const r = await memRole(env, m.uid, m.rid, false); if (r.ok || r.st === 404) { m.off = now; note = 'hết gói, đã gỡ vai trò Discord'; } else note = 'hết gói, chưa gỡ được vai trò Discord (' + r.st + ') — Trạm tự gỡ lại'; }
+      } else note = 'đã trừ ' + o.days + ' ngày (vẫn còn hạn từ đơn khác)';
+      await env.KV.put('memlist', JSON.stringify(L));
+    } else note = m ? 'đã trừ trước đó' : 'không thấy gói đang chạy';
+    if (o.cp) { try { const ck = 'cpu:' + o.cp + ':' + o.sid; if ((await env.KV.get(ck)) === String(code)) await env.KV.delete(ck); } catch (e) {} }
+  } else if (o.kind === 'ultra') {
+    note = 'ULTRA đã cộng vào ví — cần trừ tay';
+  } else {
+    const mm = /VNUT1\.([A-Za-z0-9_-]+)\./.exec(String(o.lic || ''));
+    if (mm) {
+      try {
+        const pl = JSON.parse(new TextDecoder().decode(unb64u(mm[1]))), key = String(pl.s) + ':' + Number(pl.i);
+        const k = (await env.KV.get('sec', 'json')) || {}; k.rev = [...new Set([...(k.rev || []), key])]; await env.KV.put('sec', JSON.stringify(k)); secCache = null;
+        note = 'đã thu hồi mã Tự Động Nuôi';
+      } catch (e) { note = 'chưa thu hồi được mã: ' + String(e && e.message || e).slice(0, 60); }
+    } else note = 'đơn chưa có mã';
+  }
+  o.st = 'void'; o.voidAt = Date.now(); o.voidWhy = why; o.voidNote = note; o.paidVoid = o.paid; o.paid = 0;
+  await env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 30 * 86400 });
+  await payLog(env, { k: 'alt_undo', code, sid: o.sid, name: o.name, amt: o.vnd, pk: o.k, note });
+  payOrdMem = null;
+  return { ok: true, note, name: o.name || '', sid: o.sid };
+}
+// 13/12 20:05 chủ server báo: chiều nay duyệt ngân hàng 2 cho 2 người nhưng tiền không về → huỷ NGAY mọi đơn duyệt tay qua NH2 từ 12:00 tới 20:15 hôm nay
+// (bỏ qua đơn thử của chính chủ server, đơn có giao dịch thật khác). Chạy 1 lần duy nhất; kết quả ghi ở KV altundo:1312.
+const ALT_UNDO_FROM = Date.parse('2026-12-13T12:00:00+07:00'), ALT_UNDO_TO = Date.parse('2026-12-13T20:15:00+07:00');
+let altUndoChk = 0;
+async function altUndoOnce(env) {
+  if (altUndoChk || !env.KV || Date.now() > ALT_UNDO_TO + 3 * 86400e3) return; altUndoChk = 1;
+  const K = 'altundo:1312'; if (await env.KV.get(K)) return;
+  const me = Math.random().toString(36).slice(2);
+  await env.KV.put(K, JSON.stringify({ at: Date.now(), st: 'run', me }));
+  await new Promise((r) => setTimeout(r, 1500));
+  const chk = await env.KV.get(K, 'json'); if (chk && chk.me !== me) return; // isolate khác cùng nơi đang làm
+  const codes = new Set();
+  try { for (const c of (await env.KV.get('pay_alt_list', 'json')) || []) codes.add(String(c)); } catch (e) {}
+  for (const lk of ['paylog', 'payhist']) { try { for (const r of (await env.KV.get(lk, 'json')) || []) if (r && r.code && (r.k === 'alt_ok' || /^alt-manual-/.test(String(r.tx || '')))) codes.add(String(r.code)); } catch (e) {} }
+  const done = [];
+  for (const code of codes) {
+    if (!/^VNUT\d{8}$/.test(code)) continue;
+    const o = await env.KV.get('ord:' + code, 'json'); if (!o || o.st !== 'paid' || String(o.sid) === KT_OWNER) continue;
+    const tx = (o.tx || []).map(String), hit = tx.some((x) => /^alt-manual-\d{13}$/.test(x) && Number(x.slice(11)) >= ALT_UNDO_FROM && Number(x.slice(11)) <= ALT_UNDO_TO);
+    if (!hit) continue;
+    if (tx.some((x) => !/^alt-manual-/.test(x))) { done.push({ code, name: o.name || '', skip: 'có giao dịch tiền thật khác' }); continue; }
+    let x; try { x = await payUndo(env, code, 'Ngân hàng 2 duyệt nhầm — chủ server chưa nhận được tiền (13/12)'); } catch (e) { x = { ok: false, message: String(e && e.message || e) }; }
+    done.push({ code, name: o.name || '', amt: o.vnd, pkg: o.pname || o.k || (o.days ? 'auto ' + o.days + 'd' : ''), ok: x.ok, note: x.note || x.message });
+  }
+  await env.KV.put(K, JSON.stringify({ at: Date.now(), st: 'done', me, done }));
 }
 async function payAltCmd(env, a) {
   if (!env.KV) return [{ ok: false, message: 'Trạm chưa có KV.' }, 503];
@@ -4792,16 +4873,28 @@ async function payAltCmd(env, a) {
     const code = String(a.code || '').toUpperCase(); if (!/^VNUT\d{8}$/.test(code)) return [{ ok: false, message: 'Mã đơn sai.' }, 400];
     const o = await env.KV.get('ord:' + code, 'json'); if (!o) return [{ ok: false, message: 'Không thấy đơn ' + code + ' (đơn quá 7 ngày đã tự xoá).' }, 404];
     if (o.st === 'paid') return [{ ok: false, message: 'Đơn này đã kích hoạt rồi.' }, 409];
+    if (!o.altClaim) { // 13/12: người chơi chưa báo đã chuyển → nhắc chủ server mở app ngân hàng kiểm tra, bấm duyệt thêm 1 lần nữa mới kích hoạt
+      let t = ALT_CONF.get(code) || 0; try { t = Math.max(t, Number(await env.KV.get('altconf:' + code)) || 0); } catch (e) {}
+      if (!(Date.now() - t < 180e3)) {
+        ALT_CONF.set(code, Date.now()); try { await env.KV.put('altconf:' + code, String(Date.now()), { expirationTtl: 600 }); } catch (e) {}
+        const due = o.st === 'void' ? o.vnd : Math.max(0, o.vnd - (o.paid || 0));
+        return [{ ok: false, message: '⚠️ ' + code + ': người chơi CHƯA báo đã chuyển khoản. Mở app ngân hàng 2 — chỉ duyệt khi thấy đúng ' + vndTxt(due) + ' với nội dung TIENSINHHOAT2027 ' + code.slice(4) + '. Đã thấy tiền thì bấm ĐÃ NHẬN TIỀN thêm 2 lần nữa (trong 3 phút).' }, 409];
+      }
+      ALT_CONF.delete(code);
+    }
+    if (o.st === 'void') { o.st = 'pending'; o.paid = 0; await env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 30 * 86400 }); } // 13/12: đơn đã huỷ vì chưa có tiền, sau đó chủ thấy tiền → duyệt lại
     await payApply(env, code, 'alt-manual-' + Date.now(), Math.max(0, o.vnd - (o.paid || 0)));
     const o2 = await env.KV.get('ord:' + code, 'json');
     await payLog(env, { k: 'alt_ok', code, sid: o.sid, name: o.name, amt: o.vnd });
     return [{ ok: true, message: o2 && o2.st === 'paid' ? '✓ Đã kích hoạt đơn ' + code + ' (' + (o.pname || (o.days ? 'Tự động nuôi ' + o.days + ' ngày' : '')) + ').' : 'Đã ghi nhận, nhưng đơn chưa kích hoạt — xem Nhật ký.', st: o2 && o2.st }, 200];
   }
+  if (op === 'undo') { const code = String(a.code || '').toUpperCase(); if (!/^VNUT\d{8}$/.test(code)) return [{ ok: false, message: 'Mã đơn sai.' }, 400]; const x = await payUndo(env, code, 'chủ server huỷ (chưa nhận được tiền)'); return [Object.assign({}, x, { message: x.ok ? '✓ Đã huỷ đơn ' + code + ' — ' + x.note : x.message }), x.ok ? 200 : 409]; }
+  if (op === 'undoinfo') return [{ ok: true, r: (await env.KV.get('altundo:1312', 'json')) || null }, 200];
   if (op === 'drop') { const code = String(a.code || '').toUpperCase(); const L = ((await env.KV.get('pay_alt_list', 'json')) || []).filter((c) => c !== code); await env.KV.put('pay_alt_list', JSON.stringify(L)); }
   const L = (await env.KV.get('pay_alt_list', 'json')) || [], pend = [];
   for (const c of L.slice().reverse()) {
-    const o = await env.KV.get('ord:' + c, 'json'); if (!o || o.st === 'paid') continue;
-    pend.push({ code: c, sid: o.sid, name: o.name || '', what: o.kind === 'ultra' ? 'Nạp ' + o.pts + ' ULTRA' : o.pname || (o.days === 1 ? 'Tự động nuôi 24 giờ' : 'Tự động nuôi ' + o.days + ' ngày'), vnd: o.vnd, paid: o.paid || 0, at: o.at, des: 'TIENSINHHOAT2027 ' + c.slice(4) });
+    const o = await env.KV.get('ord:' + c, 'json'); if (!altPend(o)) continue; // 13/12: bỏ đơn chỉ chọn NH2 (app mới) / đơn đã huỷ
+    pend.push({ code: c, sid: o.sid, name: o.name || '', what: (o.altClaim ? '✅ Người chơi báo ĐÃ CHUYỂN · ' : '⚠️ CHƯA BÁO ĐÃ CHUYỂN — xem tài khoản NH2 trước · ') + (o.kind === 'ultra' ? 'Nạp ' + o.pts + ' ULTRA' : o.pname || (o.days === 1 ? 'Tự động nuôi 24 giờ' : 'Tự động nuôi ' + o.days + ' ngày')), vnd: o.vnd, paid: o.paid || 0, at: o.at, des: 'TIENSINHHOAT2027 ' + c.slice(4) });
     if (pend.length >= 40) break;
   }
   return [{ ok: true, on: (await env.KV.get('pay_alt')) === '1', ready: C2.ready, bank: C2.bank, acc: C2.acc ? C2.acc.slice(0, 3) + '…' + C2.acc.slice(-3) : '', name: C2.name, pend }, 200];
@@ -4932,8 +5025,8 @@ async function payOrdList(env, a) {
     const tx = (o.tx || []).join(' ');
     const via = /pp-/.test(tx) ? 'pp' : /alt-manual/.test(tx) ? 'nh2' : o.st === 'paid' || o.st === 'short' ? 'nh1' : o.alt ? 'nh2' : o.pp ? 'pp' : '';
     const kind = o.kind === 'mem' ? 'mem' : o.kind === 'ultra' ? 'ultra' : 'auto';
-    const pkg = kind === 'auto' ? 'Tự Động Nuôi · ' + (o.days === 1 ? '24 giờ' : o.days + ' ngày') : kind === 'ultra' ? 'Nạp ' + (o.pts || '') + ' ULTRA' : (o.pname || o.k || 'Gói thành viên');
-    const st = o.st === 'paid' ? 'paid' : o.st === 'short' ? 'short' : o.alt ? 'alt' : 'wait';
+    const pkg = (kind === 'auto' ? 'Tự Động Nuôi · ' + (o.days === 1 ? '24 giờ' : o.days + ' ngày') : kind === 'ultra' ? 'Nạp ' + (o.pts || '') + ' ULTRA' : (o.pname || o.k || 'Gói thành viên')) + (o.st === 'void' ? ' · ĐÃ HUỶ (chưa nhận được tiền)' : o.alt && !o.altClaim && o.st !== 'paid' ? ' · chọn NH2, chưa báo đã chuyển' : '');
+    const st = o.st === 'paid' ? 'paid' : o.st === 'short' ? 'short' : o.alt && o.altClaim && o.st !== 'void' ? 'alt' : 'wait'; // 13/12: chỉ chọn NH2 (chưa báo đã chuyển) = Chưa trả
     rows.push({ code: k.slice(4), at: o.at, sid: String(o.sid || ''), name: String(o.name || ''), kind, pkg, vnd: o.vnd || 0, paid: o.paid || 0, st, via, paidAt: o.paidAt || 0, src: o.via === 'discord' ? 'discord' : 'app' });
   }
   rows.sort((x, y) => y.at - x.at);
@@ -4988,6 +5081,7 @@ async function healthNow(env) {
   try { const r = await relayAdm(env, 'GET', '/adm/st', '', 3000), j = r && r.json; v.relay = j && j.ok ? { v: j.v, chay_giay: j.up, app_noi: j.apps, rcon: j.rcon, rcon_tuoi_ms: j.pd_age, nguoi_rcon: j.np, game_chay: j.proc } : { err: r ? r.status : 0 }; } catch (e) { v.relay = { err: String(e && e.message || e).slice(0, 80) }; }
   try { const o = await onlineNow(env); v.online = o && o.n; } catch (e) {}
   try { const f = await relayFeed(env); v.cu_danh_ha_guc = f ? 'tram chuyen tiep VPS' : 'IslePilot'; } catch (e) {} // 13/12 tối: nguồn cú đánh / hạ gục
+  try { const u = await env.KV.get('altundo:1312', 'json'); if (u) v.huy_nh2 = { st: u.st, n: (u.done || []).filter((x) => x.ok).length, bo_qua: (u.done || []).filter((x) => !x.ok).length, ma: (u.done || []).map((x) => String(x.code).slice(-4) + (x.ok ? '' : '?')) }; } catch (e) {}
   HL = { at: Date.now(), v };
   return v;
 }
