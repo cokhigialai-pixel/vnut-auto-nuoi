@@ -1,8 +1,1 @@
-{
-  "notes": "VNUT Auto Nuôi 7.9.258 · SÁT THƯƠNG CẮN: hiện đúng số như trong game cho mọi loài · Ô tài khoản mẫu mới (viền hồng, số dư ULTRA) · KHỦNG LONG: phóng to chữ chỉ số, mốc giờ, điều kiện PRIME cho dễ đọc · Số người đang chơi hiện ở góc màn và dòng \"Máy chủ: N người đang chơi\" · Ô THÀNH VIÊN có hiệu ứng ánh sáng · Gói Skin Nâng Cao mở bán lại kèm đặc quyền mới ở tab NGOẠI HÌNH · KHO / NGOẠI HÌNH: báo lỗi đăng nhập hiện giữa màn hình",
-  "sha256": "569fa2fdaabe901cad19e1475a9ad8a24d9dd17610b17a32dc23530410654c36",
-  "sig": "7BEPh4ENLUdbbuhZazYx8XQ7tSjtoqzFpdsDfg5e7ffnduTpEwCH-HqfcPlxj9pNXZ9ZuRb8Wj8uCuHXPRzvBw",
-  "size": 16112629,
-  "url": "https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.258.zip",
-  "version": "7.9.258"
-}
+{"version":"7.9.259","url":"https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VNUT-AutoNuoi-7.9.259.zip","sha256":"370ecbe6b989636e5073f7328820e6da9beaa2f97a0c26647c9fa8619e687e13","size":16114110,"notes":"VNUT Auto Nuôi 7.9.259 · Tự động áp lại skin bang: bật 1 lần, đổi con khác hay chết là tự áp lại skin bang (gói riêng 10.000đ / 30 ngày, nằm cùng hàng với nút Áp skin & Gia hạn vé) · Hiện lại bảng CHỈ SỐ SINH TỒN & DINH DƯỠNG trong tab TỰ ĐỘNG NUÔI · Thêm Chế độ nhẹ / tiết kiệm hiệu năng cho máy yếu (tự nhận máy yếu, có công tắc TỰ ĐỘNG/BẬT/TẮT trong tab GIỌNG NÓI)","sig":"RwCpNG-Zbqx0V4XPgEOtg7aroPQlaStA5oq9wa1WNRDFgdFe6Pe90N6pBNzMrKT6bqbSM-jfF2Z5lS3opSkgBg"}
