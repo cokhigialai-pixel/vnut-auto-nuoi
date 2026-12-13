@@ -1575,6 +1575,7 @@ async function restore(env, pl) {
 // Sau khi cất: /v1/pfix → tìm con mới vào Kho (mã chưa có lúc lưu, cùng loài); tụt % / mất đột biến → sửa thẳng bản ghi trong Kho.
 const PSNAP_TTL = 10 * 60e3;
 async function liveDino(env, sid) {
+  if (env.ISLEPILOT_API_KEY) return ipLiveDino(env, sid); // 13/12: web cũ (Synstack) đã tắt → đọc từ IslePilot
   let sp = '', gr = NaN, lm = null, fz = null; // 8/12: sửa lỗi "fz is not defined" (thiếu khai báo → hàm luôn lỗi khi đọc được khủng long)
   const r = await api(env, 'GET', '/dino/' + sid);
   if (r.status < 300 && r.data) {
@@ -1584,6 +1585,29 @@ async function liveDino(env, sid) {
   }
   if (!sp || !isFinite(gr)) { try { const L = await rconLive(env, sid); if (L) { sp = sp || L.species; if (!isFinite(gr)) gr = Number(L.growth); } } catch (e) {} }
   return sp ? { species: sp, growth: gr, muts: lm, frozen: fz } : null;
+}
+// 13/12: con đang chơi theo IslePilot — loài, % trưởng thành (danh sách online chung, không tốn thêm), đột biến (hỏi riêng, nhớ 60 giây),
+// đã dừng tăng trưởng chưa (nếu máy chủ có báo). muts = { own: 4 ô chính, parent, elder } — ô cha mẹ / tổ tiên chỉ có nếu máy chủ trả.
+async function ipLiveDino(env, sid, noMut) {
+  const P = await ipPlayerNow(env, sid); if (!P) return null;
+  const d = P.dino && typeof P.dino === 'object' ? Object.assign({}, P, P.dino) : P;
+  const sp = ipSp(ipPick(d, ['species', 'class', 'dino'])), gr = ipGr(ipPick(d, ['growth', 'growthPercent']));
+  if (!sp) return null;
+  let fz = null; for (const k of Object.keys(d)) if (/frozen|growth_?paused|growthPaused/i.test(k) && typeof d[k] !== 'object') { fz = d[k] === true || d[k] === 1 || d[k] === 'true'; break; }
+  let muts = null;
+  if (!noMut) {
+    try {
+      const r = await ipGetC(env, '/players/' + sid, 60e3, 300e3), Q = r && r.data && (r.data.data || r.data.player || r.data);
+      const ms = Q && ((Q.dino && Q.dino.mutationSlots) || Q.mutationSlots);
+      const nm = (a) => (Array.isArray(a) ? a : []).map((x) => { const t = String(x && typeof x === 'object' ? (x.name || x.key || '') : x || '').trim(); return t && !/^none$/i.test(t) ? t : null; });
+      if (ms && Array.isArray(ms.active)) {
+        const own = nm(ms.active).slice(0, 4); while (own.length < 4) own.push(null);
+        muts = { own, parent: nm(ms.inherited || ms.parent || ms.parents).slice(0, 4), elder: nm(ms.elder || ms.elders || ms.ancestral || ms.ancestors).slice(0, 8) };
+        if (fz == null && Q.dino) for (const k of Object.keys(Q.dino)) if (/frozen|growth_?paused|growthPaused/i.test(k) && typeof Q.dino[k] !== 'object') { fz = Q.dino[k] === true || Q.dino[k] === 1; break; }
+      }
+    } catch (e) {}
+  }
+  return { species: sp, growth: gr == null ? NaN : Math.round(gr * 10) / 10, muts, frozen: fz };
 }
 async function psnap(env, pl) {
   const sid = String(pl.s);
@@ -2560,7 +2584,7 @@ const MEM_DEF = [
   { k: 'g17', name: 'Gói Mở Rộng Garage 17', vnd: 499000, days: 30, role: '1578818075849916626', rname: /garage\s*17/i, perks: ['+17 chỗ gara (tổng 20 chỗ)'] }, // vai trò tìm theo tên "Gói Garage 17"
   { k: 'skin', name: 'Skin Nâng Cao', vnd: 299000, days: 30, role: '1572474835345481850', perks: ['Mở khoá skin nâng cao'] },
   { k: 'bp', name: 'Battle Pass Premium', vnd: 500000, days: 30, role: '1572474748737159270', perks: ['Mở hàng thưởng Premium của Battle Pass'] },
-  { k: 'vip', name: 'Gói Cao Cấp + Battle Pass', vnd: 999000, days: 30, role: '1572475523026653304', perks: ['Battle Pass Premium', 'Thêm chỗ gara', 'Skin nâng cao', '+20% điểm kiếm được', 'Chỉnh đột biến miễn phí ở gara (1 lượt/ngày)', 'Cảnh báo nguy hiểm: Trợ lý AI nhắc ngay khi có khủng long lạ tới gần trong vòng 500 m (đồng đội đi cùng không bị báo mãi)', 'Khôi phục khủng long khi chết (giao tranh hay môi trường), áp dụng cho con có từ 8 đột biến trở lên: spawn lại con non cùng loài → tự trả lại % trưởng thành + đột biến, 5 lần/ngày', 'Tự khoá tăng trưởng khi khủng long đạt 88% (tối đa 5 lần/ngày)'] }
+  { k: 'vip', name: 'Gói Cao Cấp + Battle Pass', vnd: 999000, days: 30, role: '1572475523026653304', perks: ['Battle Pass Premium', 'Gara chứa tổng 12 khủng long', 'Skin nâng cao', '+20% ULTRA thưởng (nhiệm vụ, rương nhiệm vụ, bang hội, top trò chơi tuần)', 'Đổi đột biến miễn phí: 1 lượt mỗi ngày, đổi 1 trong 4 ô đột biến chính của khủng long đang chơi', 'Cảnh báo nguy hiểm: Trợ lý AI nhắc ngay khi có khủng long lạ tới gần trong vòng 500 m (đồng đội đi cùng không bị báo mãi)', 'Khôi phục khủng long khi chết (giao tranh hay môi trường), áp dụng cho con đủ 4 ô đột biến chính: spawn lại con non cùng loài → tự trả lại % trưởng thành + đột biến, 5 lần/ngày', 'Tự khoá tăng trưởng khi khủng long đạt 88% (tối đa 5 lần/ngày)'] }, // 13/12: viết lại theo đúng những gì chạy trên server mới
 ];
 // ===== 6/12: NẠP ULTRA — 1.000đ = 1 ULTRA (điểm Synstack 'points'), gói lớn có thưởng; tiền về Trạm tự cộng điểm vào ví theo Steam ID (không cần Discord)
 const ULTRA_DEF = [
@@ -2650,15 +2674,16 @@ async function qstGrant(env, P, sid, name, tier, src, now) { // quay rương →
   const left = Math.max(0, QST_USER_DAY - (P.got || 0)); if (left <= 0) return { err: 'Bạn đã nhận đủ ' + QST_USER_DAY + ' ULTRA hôm nay — mai quay lại nhé.' };
   if (srv + Math.min(pts, left) > QST_SRV_DAY) return { err: 'Quỹ thưởng hôm nay của server đã hết — mai quay lại nhé.' };
   const cut = pts > left; if (cut) pts = left;
+  let vb = 0; try { if (await dgIsVip(env, String(sid)) && String(sid) !== KT_OWNER) vb = Math.max(1, Math.round(pts * VIP_BONUS)); } catch (x) {} // 13/12: Gói Cao Cấp +20% (ngoài trần ngày)
   const rn = new Uint32Array(1); crypto.getRandomValues(rn);
   const code = 'Q' + now.toString(36) + rn[0].toString(36).slice(0, 4);
-  const g = { code, sid, name: String(name || '').slice(0, 40), pts, tier, src, at: now, kind: 'quest' };
+  const g = { code, sid, name: String(name || '').slice(0, 40), pts: pts + vb, tier, src, at: now, kind: 'quest', vb };
   if (tier === 'ht') g.review = 1; // rương Huyền Thoại: chủ duyệt rồi mới cộng
   await env.KV.put('qg:' + code, JSON.stringify(g), { expirationTtl: 60 * 86400 });
   await env.KV.put(dk, String(srv + pts), { expirationTtl: 3 * 86400 });
   if (!g.review) await ultraDue(env, code, true); else { const R = (await env.KV.get('qst_review', 'json')) || []; R.push(code); await env.KV.put('qst_review', JSON.stringify(R.slice(-200))); }
   P.got = (P.got || 0) + pts; P.log = [{ code, pts, tier, src, at: now }].concat(P.log || []).slice(0, 12);
-  return { code, pts, tier, cut, review: !!g.review };
+  return { code, pts: pts + vb, vip: vb, tier, cut, review: !!g.review };
 }
 async function qstBoard(env, wk, sid, name, S, P, write) { // bảng xếp hạng tuần (hạ, sống lâu nhất, km)
   const k = 'qb:' + wk; let B = (await env.KV.get(k, 'json')) || {};
@@ -2937,7 +2962,7 @@ async function memNew(env, b) {
   let uid = String(b.discord || '');
   if (!/^7656119\d{10}$/.test(sid)) return [{ ok: false, message: 'Steam ID không hợp lệ.' }, 400];
   { const ln = await dcLinked(env, sid); if (ln) uid = ln; } // 12/12: Discord người chơi tự liên kết qua Trạm đi trước Discord app gửi lên
-  if (PKG_MAINT && !/^(g(2|7|17)|bp)$/.test(String(b.pkg || '')) && !ULTRA_DEF.some((p) => p.k === String(b.pkg || ''))) return [{ ok: false, code: 'off', message: 'Gói này đang bảo trì — hiện chỉ mở Gói Mở Rộng Gara, Battle Pass Premium và Nạp ULTRA.' }, 503]; // 12/12: mở lại Battle Pass Premium (IslePilot mở hàng Premium theo vai trò) · 11/12: mở lại Nạp ULTRA (cộng qua IslePilot)
+  if (PKG_MAINT && !/^(g(2|7|17)|bp|vip)$/.test(String(b.pkg || '')) && !ULTRA_DEF.some((p) => p.k === String(b.pkg || ''))) return [{ ok: false, code: 'off', message: 'Gói này đang bảo trì — hiện chỉ mở Gói Mở Rộng Gara, Battle Pass Premium và Nạp ULTRA.' }, 503]; // 12/12: mở lại Battle Pass Premium (IslePilot mở hàng Premium theo vai trò) · 11/12: mở lại Nạp ULTRA (cộng qua IslePilot)
   if (!/^\d{15,21}$/.test(uid) && env.ISLEPILOT_API_KEY) uid = (await ipDiscordOf(env, sid)) || uid; // 11/12: web sập → lấy Discord đã liên kết trên IslePilot
   const up = ULTRA_DEF.find((p) => p.k === String(b.pkg || ''));
   if (up) { // nạp ULTRA: không cần Discord
@@ -3146,6 +3171,17 @@ async function gGive(env, sid, amt, why, idem) {
   for (let i = 0; i < 3; i++) { const r = await ipApi(env, 'POST', '/players/' + sid + '/currency', { amount: Math.floor(amt), reason: 'Overlay Vietnam Ultra · trò chơi · ' + why }, idem); if (r.status < 300) return true; if (r.status < 500 && r.status !== 429 && r.status !== 0) return false; await new Promise((res) => setTimeout(res, 600)); }
   return false;
 }
+// 13/12: GÓI CAO CẤP +20% ULTRA THƯỞNG — nhiệm vụ hằng ngày, rương nhiệm vụ, thưởng bang hội, top trò chơi kỹ năng tuần (không áp cho cược / xổ số / hoàn tiền).
+// Trả thêm thành 1 khoản riêng, cùng mã chống trùng + ':vip' (trả 2 lần không bị cộng 2 lần).
+const VIP_BONUS = 0.2;
+async function vipBonus(env, sid, amt, why, idem) {
+  try {
+    if (!(amt > 0) || !(await dgIsVip(env, String(sid))) || String(sid) === KT_OWNER) return 0;
+    const x = Math.max(1, Math.round(amt * VIP_BONUS));
+    const r = await ipApi(env, 'POST', '/players/' + sid + '/currency', { amount: x, reason: 'Overlay Vietnam Ultra · Gói Cao Cấp +20% · ' + String(why || '').slice(0, 60) }, idem ? idem + ':vip' : undefined);
+    return r.status < 300 ? x : 0;
+  } catch (e) { return 0; }
+}
 const gStat = { day: '', bet: 0, win: 0, n: 0, fl: 0 };
 async function gStatAdd(env, bet, win, sid) {
   if (sid) { try { await gNetAdd(env, String(sid), win - bet, bet > 0 ? 1 : 0); } catch (e) {} } // 8/12: bảng thắng / thua nhiều nhất
@@ -3238,7 +3274,7 @@ async function gTopPay(env) { // trả thưởng top 3 tuần trước (chạy 1
   if (!env.KV || String(env.SKILL_PRIZE || 'off') === 'off') return; // 8/12: trò kỹ năng chơi miễn phí, không thưởng ULTRA const pw = gWeek(1), fk = 'gtoppaid:' + pw;
   try { if (await env.KV.get(fk)) return; await env.KV.put(fk, '1', { expirationTtl: 60 * 86400 }); } catch (e) { return; }
   const C = gCfg(env), T = await gTopGet(env, pw);
-  for (const g in G_SKILL) (T[g] || []).slice(0, C.top.length).forEach((x, i) => { gGive(env, x.sid, C.top[i], 'thưởng top ' + (i + 1) + ' ' + G_SKILL[g].n + ' tuần ' + pw, 'vnut-gtop-' + pw + '-' + g + '-' + (i + 1)).catch(() => {}); });
+  for (const g in G_SKILL) (T[g] || []).slice(0, C.top.length).forEach((x, i) => { gGive(env, x.sid, C.top[i], 'thưởng top ' + (i + 1) + ' ' + G_SKILL[g].n + ' tuần ' + pw, 'vnut-gtop-' + pw + '-' + g + '-' + (i + 1)).catch(() => {}).then((ok) => ok && vipBonus(env, x.sid, C.top[i], 'thưởng top tuần ' + pw, 'vnut-gtop-' + pw + '-' + g + '-' + x.sid)); });
 }
 let gRichMem = { at: 0, L: null };
 async function gRich(env, me) { // 8/12: bảng ĐẠI GIA (nhiều ULTRA nhất) cho cột xếp hạng của trang trò chơi
@@ -3310,6 +3346,7 @@ async function gMis(env, pl, b) {
   }
   if (n < m.need) return [{ ok: false, code: 'not_done', have: n, need: m.need, message: 'Chưa xong: ' + n + '/' + m.need + '.' }, 200];
   const paid = await gGive(env, sid, C.mis, 'nhiệm vụ ' + day + ' · ' + m.t, 'vnut-gmis-' + day + '-' + sid + '-' + m.id);
+  if (paid) await vipBonus(env, sid, C.mis, 'nhiệm vụ ' + day + ' · ' + m.t, 'vnut-gmis-' + day + '-' + sid + '-' + m.id);
   return [{ ok: paid, reward: C.mis, bal: await gBal(env, sid), message: paid ? 'Đã nhận ' + C.mis + ' điểm.' : 'Chưa cộng được điểm — thử lại sau.' }, 200];
 }
 async function gWal(env, pl, b) {
@@ -3901,7 +3938,7 @@ export default {
     if (S.paused) return out({ ok: false, code: 'paused', message: 'Trạm đang tạm dừng (chủ server bảo trì).' }, 503, origin);
     { const g = await autoGate(env, pl, S, url.pathname); if (g) return out(g[0], g[1], origin); } // z35: hết 5 ngày dùng thử
     try {
-      const [res, st] = url.pathname === '/v1/dc' ? await dcApi(env, pl, b) : url.pathname === '/v1/xs' ? await xsApi(env, pl, b, ctx) : url.pathname === '/v1/guild' ? await gdApi(env, pl, b, ctx) : url.pathname === '/v1/shop' ? await shopApi(env, pl, b) : url.pathname === '/v1/tl' ? await tlApi(env, pl, b) : url.pathname === '/v1/gbet' ? await gBet(env, pl, b) : url.pathname === '/v1/gmine' ? await gMine(env, pl, b) : url.pathname === '/v1/gcrash' ? await gCrash(env, pl, b) : url.pathname === '/v1/gstart' ? await gStart(env, pl, b) : url.pathname === '/v1/gscore' ? await gScore(env, pl, b) : url.pathname === '/v1/gtop' ? await gTop(env, pl, b, ctx) : url.pathname === '/v1/gmis' ? await gMis(env, pl, b) : url.pathname === '/v1/gwal' ? await gWal(env, pl, b) : url.pathname === '/v1/near' ? await nearCheck(env, pl, b) : url.pathname === '/v1/danger' ? await dangerNear(env, pl) : url.pathname === '/v1/winheal' ? await winHeal(env, pl, b) : url.pathname === '/v1/rfsnap' ? await rfSnap(env, pl) : url.pathname === '/v1/refund' ? await refund(env, pl) : url.pathname === '/v1/autofreeze' ? await autoFreeze(env, pl) : url.pathname === '/v1/pvp' ? await pvpNear(env, pl, b) : url.pathname === '/v1/entomb' ? await entomb(env, pl, b) : url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/svc' ? await svc(env, pl, b) : url.pathname === '/v1/notify' ? await notify(env, pl, b) : url.pathname === '/v1/tp' || url.pathname === '/v1/tppt' ? [{ ok: false, off: true, message: 'Hiện tại server đang cho lấy khủng long ra khỏi kho ngay tại chỗ, nên tính năng Dịch chuyển đã tắt.' }, 200] : url.pathname === '/v1/pos' ? await position(env, pl) : url.pathname === '/v1/snap' ? await snap(env, pl, b) : url.pathname === '/v1/psnap' ? await psnap(env, pl) : url.pathname === '/v1/guard' ? await guard(env, pl) : url.pathname === '/v1/pfix' ? await pfix(env, pl) : url.pathname === '/v1/restore' ? await restore(env, pl) : url.pathname === '/v1/del' ? await delDino(env, pl, b) : url.pathname === '/v1/ipskin' ? await ipSkin(env, pl, b) : url.pathname === '/v1/ipsvc' ? await ipSvc(env, pl, b) : url.pathname === '/v1/ipprime' ? await ipPrime(env, pl) : url.pathname === '/v1/ipcombat' ? await ipCombat(env, pl, b, ctx) : url.pathname === '/v1/ipgar' ? await ipGar(env, pl) : url.pathname === '/v1/iprcode' ? await rcRedeem(env, pl, b) : url.pathname === '/v1/ipbp' ? await bpApi(env, pl, b) : url.pathname === '/v1/ippark' ? await ipPark(env, pl) : url.pathname === '/v1/ipcbt' ? await ipCbt(env, pl) : url.pathname === '/v1/iprestore' ? await ipRestore(env, pl, b) : url.pathname === '/v1/ipstat' ? await ipStat(env, pl): url.pathname === '/v1/ipdiag' ? await ipDiag(env, pl) : url.pathname === '/v1/iphits' ? await ipHitsApi(env, pl, b) : url.pathname === '/v1/iprelay' ? await ipRelay(env, pl) : url.pathname === '/v1/species' ? await spList(env) : url.pathname === '/v1/gift' ? await giftApi(env, pl, b) : url.pathname === '/v1/giftprime' ? await giftPrime(env, pl) : url.pathname === '/v1/me' ? await meInfo(env, pl) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' && env.ISLEPILOT_API_KEY ? await ipZones(env) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
+      const [res, st] = url.pathname === '/v1/dc' ? await dcApi(env, pl, b) : url.pathname === '/v1/xs' ? await xsApi(env, pl, b, ctx) : url.pathname === '/v1/guild' ? await gdApi(env, pl, b, ctx) : url.pathname === '/v1/shop' ? await shopApi(env, pl, b) : url.pathname === '/v1/tl' ? await tlApi(env, pl, b) : url.pathname === '/v1/gbet' ? await gBet(env, pl, b) : url.pathname === '/v1/gmine' ? await gMine(env, pl, b) : url.pathname === '/v1/gcrash' ? await gCrash(env, pl, b) : url.pathname === '/v1/gstart' ? await gStart(env, pl, b) : url.pathname === '/v1/gscore' ? await gScore(env, pl, b) : url.pathname === '/v1/gtop' ? await gTop(env, pl, b, ctx) : url.pathname === '/v1/gmis' ? await gMis(env, pl, b) : url.pathname === '/v1/gwal' ? await gWal(env, pl, b) : url.pathname === '/v1/near' ? await nearCheck(env, pl, b) : url.pathname === '/v1/danger' ? await dangerNear(env, pl) : url.pathname === '/v1/winheal' ? await winHeal(env, pl, b) : url.pathname === '/v1/rfsnap' ? await rfSnap(env, pl) : url.pathname === '/v1/refund' ? await refund(env, pl) : url.pathname === '/v1/autofreeze' ? await autoFreeze(env, pl) : url.pathname === '/v1/pvp' ? await pvpNear(env, pl, b) : url.pathname === '/v1/entomb' ? await entomb(env, pl, b) : url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/svc' ? await svc(env, pl, b) : url.pathname === '/v1/notify' ? await notify(env, pl, b) : url.pathname === '/v1/tp' || url.pathname === '/v1/tppt' ? [{ ok: false, off: true, message: 'Hiện tại server đang cho lấy khủng long ra khỏi kho ngay tại chỗ, nên tính năng Dịch chuyển đã tắt.' }, 200] : url.pathname === '/v1/pos' ? await position(env, pl) : url.pathname === '/v1/snap' ? await snap(env, pl, b) : url.pathname === '/v1/psnap' ? await psnap(env, pl) : url.pathname === '/v1/guard' ? await guard(env, pl) : url.pathname === '/v1/pfix' ? await pfix(env, pl) : url.pathname === '/v1/restore' ? await restore(env, pl) : url.pathname === '/v1/del' ? await delDino(env, pl, b) : url.pathname === '/v1/ipskin' ? await ipSkin(env, pl, b) : url.pathname === '/v1/ipsvc' ? await ipSvc(env, pl, b) : url.pathname === '/v1/ipprime' ? await ipPrime(env, pl) : url.pathname === '/v1/ipcombat' ? await ipCombat(env, pl, b, ctx) : url.pathname === '/v1/ipgar' ? await ipGar(env, pl) : url.pathname === '/v1/iprcode' ? await rcRedeem(env, pl, b) : url.pathname === '/v1/ipbp' ? await bpApi(env, pl, b) : url.pathname === '/v1/ippark' ? await ipPark(env, pl) : url.pathname === '/v1/ipcbt' ? await ipCbt(env, pl) : url.pathname === '/v1/ipvipmut' ? await ipVipMut(env, pl, b) : url.pathname === '/v1/iprestore' ? await ipRestore(env, pl, b) : url.pathname === '/v1/ipstat' ? await ipStat(env, pl): url.pathname === '/v1/ipdiag' ? await ipDiag(env, pl) : url.pathname === '/v1/iphits' ? await ipHitsApi(env, pl, b) : url.pathname === '/v1/iprelay' ? await ipRelay(env, pl) : url.pathname === '/v1/species' ? await spList(env) : url.pathname === '/v1/gift' ? await giftApi(env, pl, b) : url.pathname === '/v1/giftprime' ? await giftPrime(env, pl) : url.pathname === '/v1/me' ? await meInfo(env, pl) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' && env.ISLEPILOT_API_KEY ? await ipZones(env) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
       return out(res, st, origin);
     } catch (e) {
       return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin);
@@ -3977,7 +4014,7 @@ async function rexHeal(env, b) {
 // Chỉ trả "có / không" — KHÔNG trả toạ độ, tên, loài của ai. Vị trí cả server lấy từ Synstack /map/positions,
 // giữ lại 15 giây (Synstack bị hỏi tối đa ~4 lần/phút mỗi máy Cloudflare). Mỗi người hỏi tối đa 1 lần / 20 giây.
 // Tự TẮT khi cả server đã hỏi quá DG_DAY lượt trong ngày (giữ suất miễn phí Cloudflare cho các tính năng khác) → mai bật lại.
-const DG_OFF = true; // 8/12: tạm tắt cảnh báo khủng long ở gần (báo sai) — kiểm tra toạ độ bằng /v1/dgdbg rồi sửa
+const DG_OFF = false; // 13/12: bật lại — vị trí từ trạm chuyển tiếp VPS (mét). 8/12: tạm tắt cảnh báo khủng long ở gần (báo sai) — kiểm tra toạ độ bằng /v1/dgdbg rồi sửa
 const DG_R = 500, DG_CACHE = 15e3, DG_GAP = 18e3, DG_DAY = 30000, DG_NEW = 150e3;
 const dgSeen = new Map(); // sid → (sid con ở gần → lần đầu / lần cuối thấy trong 500 m)
 let dgPos = { at: 0, L: null, busy: null }, dgCnt = { day: '', n: 0, flushed: 0, off: false };
@@ -3985,6 +4022,17 @@ async function dgList(env, maxAge) {
   if (dgPos.L && Date.now() - dgPos.at < (maxAge || DG_CACHE)) return dgPos.L;
   if (dgPos.busy) return dgPos.busy;
   dgPos.busy = (async () => {
+    // 13/12: web cũ đã tắt → vị trí từ trạm chuyển tiếp trên VPS (/adm/pl: mét, kèm nhóm trong game); lỗi thì đọc RCON getplayerdata chung (cm → m)
+    if (env.ISLEPILOT_API_KEY) {
+      let L = null;
+      try { const r = await relayAdm(env, 'GET', '/adm/pl', '', 3000); const a = r && r.json && r.json.ok && Array.isArray(r.json.p) ? r.json.p : null; if (a) L = a.filter((q) => q && /^7656119\d{10}$/.test(String(q.s)) && isFinite(q.x) && isFinite(q.y)).map((q) => ({ sid: String(q.s), x: Number(q.x), y: Number(q.y), g: /^g:/.test(String(q.g || '')) ? String(q.g).slice(2) : '', sp: String(q.c || '') })); } catch (e) {}
+      if (!L) {
+        L = []; const txt = String(await pdShared(env) || '');
+        for (const line of txt.split(/\r?\n/)) { const id = line.match(/PlayerID:\s*(7656119\d{10})/), loc = line.match(/Location:\s*X=(-?[\d.]+)\s+Y=(-?[\d.]+)/); if (id && loc) L.push({ sid: id[1], x: +loc[1] / 100, y: +loc[2] / 100, g: '', sp: '' }); }
+      }
+      dgPos = { at: Date.now(), L, busy: null };
+      return L;
+    }
     const r = await api(env, 'GET', '/map/positions');
     if (r.status >= 300) throw new Error(errMsg(r));
     const d = r.data, arr = Array.isArray(d) ? d : (d && (Array.isArray(d.data) ? d.data : Array.isArray(d.positions) ? d.positions : Array.isArray(d.players) ? d.players : Array.isArray(d.items) ? d.items : null));
@@ -4115,6 +4163,8 @@ async function winHeal(env, pl, b) {
 const RF_DAY = 5, RF_TTL = 3 * 3600e3, RF_SNAP_GAP = 60e3;
 const RF_MUTS = 8; // 7/12: chỉ khôi phục con có từ 8 đột biến trở lên (tính cả ô chính, cha mẹ, tổ tiên)
 const rfMutN = (m) => !m ? 0 : [].concat(m.own || [], m.parent || [], m.elder || []).filter((x) => x && String(x).trim()).length;
+// 13/12: máy chủ mới chỉ cho đọc / ghi 4 ô đột biến chính → đủ 4 ô chính cũng được khôi phục (hoặc tổng ≥ 8 nếu máy chủ trả cả ô cha mẹ / tổ tiên)
+const rfOk = (m) => rfMutN(m) >= RF_MUTS || (!!m && (m.own || []).filter((x) => x && String(x).trim()).length >= 4);
 const rfMem = new Map();
 async function rfGet(env, sid) { const m = rfMem.get(sid); if (m) return m; if (!env.KV) return null; try { return await env.KV.get('rf:' + sid, 'json'); } catch (e) { return null; } }
 async function rfPut(env, sid, v, kv) {
@@ -4131,7 +4181,7 @@ async function rfSnap(env, pl) {
   const L = await liveDino(env, sid);
   if (!L || !isFinite(L.growth)) return [{ ok: true, code: 'no_dino' }, 200];
   const old = await rfGet(env, sid), now = Date.now();
-  if (rfMutN(L.muts) < RF_MUTS && !(old && spKeyT(old.species) === spKeyT(L.species) && L.growth < old.growth - 1)) return [{ ok: true, code: 'few_muts', n: rfMutN(L.muts) }, 200]; // dưới 8 đột biến → không lưu (đỡ ghi KV)
+  if (!rfOk(L.muts) && !(old && spKeyT(old.species) === spKeyT(L.species) && L.growth < old.growth - 1)) return [{ ok: true, code: 'few_muts', n: rfMutN(L.muts) }, 200]; // dưới 8 đột biến → không lưu (đỡ ghi KV)
   const v = { species: L.species, growth: Math.round(L.growth * 10) / 10, muts: L.muts, at: now };
   if (old && spKeyT(old.species) === spKeyT(v.species) && v.growth < old.growth - 1 && now - old.at < RF_TTL) return [{ ok: true, code: 'keep', saved: old.growth }, 200]; // vừa chết / con mới nhỏ hơn → giữ bản lưu cũ để hoàn
   // ghi KV ít thôi (gói miễn phí giới hạn số lần ghi): đổi loài, lớn thêm ≥ 3%, hoặc bản cũ đã quá 30 phút
@@ -4149,11 +4199,12 @@ async function refund(env, pl) {
   if (used >= RF_DAY) return [{ ok: false, code: 'day_limit', message: 'Hôm nay đã khôi phục đủ ' + RF_DAY + ' lần — mai tiếp nhé.' }, 200];
   const s = await rfGet(env, sid);
   if (!s || Date.now() - s.at > RF_TTL) return [{ ok: true, code: 'none' }, 200];
-  if (rfMutN(s.muts) < RF_MUTS) return [{ ok: true, code: 'few_muts', n: rfMutN(s.muts), message: 'Chỉ khôi phục con có từ ' + RF_MUTS + ' đột biến trở lên.' }, 200];
+  if (!rfOk(s.muts)) return [{ ok: true, code: 'few_muts', n: rfMutN(s.muts), message: 'Chỉ khôi phục con đủ 4 ô đột biến chính.' }, 200];
   const L = await liveDino(env, sid);
   if (!L || !isFinite(L.growth)) return [{ ok: true, code: 'wait', why: 'no_dino' }, 200];
   if (spKeyT(L.species) !== spKeyT(s.species)) return [{ ok: true, code: 'other_species', want: s.species, species: L.species }, 200];
   if (L.growth >= s.growth - 1) return [{ ok: true, code: 'nothing' }, 200];
+  if (env.ISLEPILOT_API_KEY) return rfIp(env, sid, s, L, used); // 13/12: web cũ đã tắt → khôi phục bằng lệnh IslePilot
   const rows = await garageAll(env, sid);
   if (rows && rows.some((x) => x && spKeyT(x.species) === spKeyT(s.species) && Math.abs(pctOf(x.growth_percent) - s.growth) < 1.5)) { await rfPut(env, sid, null, true); return [{ ok: true, code: 'in_vault', message: 'Con cũ đang nằm trong Kho — không khôi phục.' }, 200]; }
   const fixed = {};
@@ -4178,6 +4229,57 @@ async function refund(env, pl) {
   return [{ ok: true, code: 'done', species: s.species, growth: g, left: Math.max(0, RF_DAY - used - 1), fixed }, 200];
 }
 
+// 13/12: GÓI CAO CẤP — ĐỔI 1 ĐỘT BIẾN MIỄN PHÍ MỖI NGÀY: thay 1 trong 4 ô đột biến chính của con đang chơi (máy chủ mới chỉ cho ghi 4 ô chính).
+// b.peek → trả 4 ô hiện có + còn lượt không. Đọc 4 ô thật ngay lúc đổi (không dùng bản nhớ), không cho trùng tên với ô khác.
+const VM_DAY = 1;
+async function ipVipMut(env, pl, b) {
+  const sid = String(pl.s), own = sid === KT_OWNER;
+  if (!(await dgIsVip(env, sid))) return [{ ok: false, code: 'not_vip', message: 'Đổi đột biến miễn phí chỉ dành cho Gói Cao Cấp.' }, 200];
+  const used = await usedToday(env, 'vipmut', sid), left = own ? 1 : Math.max(0, VM_DAY - used);
+  const r0 = await ipApi(env, 'GET', '/players/' + sid), P0 = r0.data && (r0.data.data || r0.data.player || r0.data);
+  const ms = P0 && ((P0.dino && P0.dino.mutationSlots) || P0.mutationSlots);
+  const cur = ms && Array.isArray(ms.active) ? ms.active.slice(0, 4).map((x) => { const t = String(x || '').trim(); return t && !/^none$/i.test(t) ? t : ''; }) : null;
+  const L = await ipLiveDino(env, sid, true);
+  if (!cur || !L) return [{ ok: false, code: 'no_dino', message: 'Chưa đọc được khủng long đang chơi — vào game với khủng long còn sống rồi thử lại.' }, 200];
+  while (cur.length < 4) cur.push('');
+  if (b && b.peek) return [{ ok: true, cur, left, species: L.species }, 200];
+  if (!left) return [{ ok: false, code: 'day_limit', message: 'Hôm nay đã dùng lượt đổi đột biến miễn phí — mai đổi tiếp nhé.' }, 200];
+  const slot = Number(b && b.slot), name = String((b && b.name) || '').trim();
+  if (!(slot >= 0 && slot <= 3 && Math.floor(slot) === slot)) return [{ ok: false, message: 'Chưa chọn ô.' }, 400];
+  if (!/^[A-Za-z][A-Za-z '\-]{1,39}$/.test(name)) return [{ ok: false, message: 'Tên đột biến không hợp lệ.' }, 400];
+  const k = (x) => String(x || '').toLowerCase().replace(/[^a-z]/g, '');
+  if (k(cur[slot]) === k(name)) return [{ ok: false, message: 'Ô này đã là đột biến đó rồi.' }, 200];
+  if (cur.some((x, i) => i !== slot && x && k(x) === k(name))) return [{ ok: false, message: 'Đột biến này đã có ở ô khác.' }, 200];
+  const w = throttle('vipmut:' + sid, 8e3); if (w) return [{ ok: false, code: 'too_soon', retry_in: w, message: 'Thử lại sau ' + w + ' giây.' }, 429];
+  const out = cur.slice(); out[slot] = name;
+  const r = await ipApi(env, 'POST', '/commands', { action: 'mutations', steamId: sid, active: out.map((x) => x || 'None') });
+  if (!(r.status >= 200 && r.status < 300 && !(r.data && r.data.error))) { last.delete('vipmut:' + sid); return [{ ok: false, message: 'Máy chủ chưa đổi được: ' + ipErr(r) }, 200]; }
+  if (!own) await useAdd(env, 'vipmut', sid);
+  await paidAdd(env, sid, { k: 'vipmut', w: 'đổi đột biến miễn phí (Gói Cao Cấp): ô ' + (slot + 1) + ' ' + (cur[slot] || 'trống') + ' → ' + name, f: 0 });
+  return [{ ok: true, cur: out, left: own ? 1 : 0, message: 'Đã đổi ô ' + (slot + 1) + ' thành ' + name + '.' }, 200];
+}
+// 13/12: KHÔI PHỤC KHI CHẾT qua IslePilot — con cũ đang nằm trong kho thì thôi; trả % trưởng thành (lệnh setgrowth, kiểm lại sau vài giây)
+// và 4 ô đột biến chính (chỉ điền ô trống). Có trả được ít nhất 1 thứ mới tính 1 lượt.
+async function rfIp(env, sid, s, L, used) {
+  try {
+    const g = await ipApi(env, 'GET', '/players/' + sid + '/garage'), d = g.data || {}, G = Array.isArray(d) ? d : (d.garage || d.dinos || d.slots || []);
+    if ((Array.isArray(G) ? G : []).some((x) => x && spKeyT(String(x.species || '')) === spKeyT(s.species) && Math.abs((ipGr(x.growth) || 0) - s.growth) < 1.5)) { await rfPut(env, sid, null, true); return [{ ok: true, code: 'in_vault', message: 'Con cũ đang nằm trong kho — không cần khôi phục.' }, 200]; }
+  } catch (e) {}
+  const g = Math.min(100, Math.max(5, Math.round(s.growth))), fixed = {};
+  const r = await ipApi(env, 'POST', '/commands', { action: 'setgrowth', steamId: sid, growth: g / 100 });
+  let gOk = false;
+  if (r.status >= 200 && r.status < 300 && !(r.data && r.data.error)) {
+    for (let i = 0; i < 3 && !gOk; i++) { await new Promise((z) => setTimeout(z, 3000)); const N = await ipLiveDino(env, sid, true); if (N && isFinite(N.growth) && Math.abs(N.growth - g) < 2) gOk = true; }
+  }
+  fixed.growth = gOk ? { from: Math.round(L.growth * 10) / 10, to: g } : { error: r.status >= 300 ? ipErr(r) : 'máy chủ chưa đổi %' };
+  const want = s.muts && (s.muts.own || []).filter(Boolean);
+  let mOk = false;
+  if (want && want.length) { const res = await ipAct(env, sid, 'dino.mutations', { own: want, pos: s.muts.own }); mOk = res === 'ok'; fixed.muts = mOk ? { own: want } : { error: res.slice(5) }; }
+  if (!gOk && !mOk) { last.delete('rf:' + sid); return [{ ok: false, code: 'fail', message: 'Chưa khôi phục được — thử lại sau ít phút.', fixed }, 502]; }
+  await rfPut(env, sid, null, true); await useAdd(env, 'refund', sid);
+  await paidAdd(env, sid, { k: 'refund', w: 'khôi phục khi chết: ' + s.species + (gOk ? ' ' + g + '%' : '') + (mOk ? ' + đột biến' : ''), f: 0, r: JSON.stringify(fixed).slice(0, 180) });
+  return [{ ok: true, code: 'done', species: s.species, growth: gOk ? g : null, muts_only: !gOk, left: Math.max(0, RF_DAY - used - 1), fixed }, 200];
+}
 // ===== 7/12: TỰ KHOÁ TĂNG TRƯỞNG Ở 88% (Gói Cao Cấp 999.000đ) — 5 lần / ngày. Trạm tự đọc % từ Synstack (không tin số app gửi).
 const AF_PCT = 88, AF_DAY = 5;
 async function autoFreeze(env, pl) {
@@ -4192,9 +4294,13 @@ async function autoFreeze(env, pl) {
   if (L.growth < AF_PCT - 0.5) { last.delete('af:' + sid); return [{ ok: true, code: 'not_yet', growth: L.growth }, 200]; }
   if (L.frozen === true) { last.delete('af:' + sid); return [{ ok: true, code: 'already', message: 'Con này đã tạm dừng tăng trưởng sẵn — không khoá thêm.' }, 200]; } // 8/12: kiểm tra trước khi khoá
   if (L.growth > AF_PCT + 2) { last.delete('af:' + sid); return [{ ok: true, code: 'over', growth: L.growth, message: 'Con đang chơi đã lớn quá 88% (có thể lấy từ kho / đã khoá trước) — không tự khoá.' }, 200]; } // 8/12: không khoá con 100%
-  const r = await api(env, 'POST', '/actions/dino.growth_freeze', { steam_id: sid, freeze: true, reason: 'Overlay Vietnam Ultra · tự khoá tăng trưởng ở ' + AF_PCT + '% (Gói Cao Cấp)' });
-  if (r.status >= 300) { last.delete('af:' + sid); return [{ ok: false, message: errMsg(r) }, 502]; }
-  const res = await actionResult(env, r.data && r.data.id);
+  let r = { data: null }, res;
+  if (env.ISLEPILOT_API_KEY) res = await ipAct(env, sid, 'dino.growth_freeze', { freeze: true }); // 13/12: lệnh dừng tăng trưởng của IslePilot
+  else {
+    r = await api(env, 'POST', '/actions/dino.growth_freeze', { steam_id: sid, freeze: true, reason: 'Overlay Vietnam Ultra · tự khoá tăng trưởng ở ' + AF_PCT + '% (Gói Cao Cấp)' });
+    if (r.status >= 300) { last.delete('af:' + sid); return [{ ok: false, message: errMsg(r) }, 502]; }
+    res = await actionResult(env, r.data && r.data.id);
+  }
   if (res.startsWith('fail')) { last.delete('af:' + sid); return [{ ok: false, message: res.slice(5) }, 502]; }
   await useAdd(env, 'afreeze', sid);
   await paidAdd(env, sid, { k: 'afreeze', w: 'tự khoá tăng trưởng ở ' + AF_PCT + '%: ' + L.species, f: 0, r: res, a: r.data && r.data.id });
@@ -5878,6 +5984,7 @@ async function gdPayJobs(env, db) { // hàng đợi trả thưởng ULTRA: 6 lư
   const r = (await db.prepare('UPDATE gd_pay SET st = 3, lk = ? WHERE id IN (SELECT id FROM gd_pay WHERE st = 0 ORDER BY id LIMIT 6) RETURNING id, sid, amt, why, idem, tries').bind(now).all()).results || [];
   for (const p of r) {
     const ok = await gdGive(env, p.sid, p.amt, p.why, p.idem);
+    if (ok && !/xổ số|hoàn/i.test(String(p.why || ''))) await vipBonus(env, p.sid, p.amt, p.why, p.idem); // 13/12: +20% Gói Cao Cấp (không áp xổ số / hoàn tiền)
     if (ok) await db.prepare('UPDATE gd_pay SET st = 1, at = ? WHERE id = ?').bind(gdNow(), p.id).run();
     else { await db.prepare('UPDATE gd_pay SET st = CASE WHEN tries >= 7 THEN 2 ELSE 0 END, tries = tries + 1 WHERE id = ?').bind(p.id).run(); if (p.tries >= 7) { try { await payLog(env, { k: 'gd_owe', sid: p.sid, amt: p.amt, why: p.why }); } catch (e) {} } }
   }
