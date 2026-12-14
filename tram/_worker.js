@@ -2718,7 +2718,7 @@ const MEM_DEF = [
   { k: 'g17', name: 'Gói Mở Rộng Garage 17', vnd: 499000, days: 30, role: '1578818075849916626', rname: /garage\s*17/i, perks: ['+17 chỗ gara (tổng 20 chỗ)'] }, // vai trò tìm theo tên "Gói Garage 17"
   { k: 'skin', name: 'Skin Nâng Cao', vnd: 299000, days: 30, role: '1572474835345481850', perks: ['Mở khoá đủ tuỳ chỉnh tab NGOẠI HÌNH trong app: biến thể, hoạ tiết, chủ đề, vùng phai màu, nhập mã skin'] }, // 14/12: đặc quyền theo app
   { k: 'bp', name: 'Battle Pass Premium', vnd: 500000, days: 30, role: '1572474748737159270', perks: ['Mở hàng thưởng Premium của Battle Pass'] },
-  { k: 'vip', name: 'Gói Cao Cấp + Battle Pass', vnd: 999000, days: 30, role: '1572475523026653304', perks: ['Battle Pass Premium', 'Gara chứa tổng 12 khủng long', '+20% ULTRA thưởng (nhiệm vụ, rương nhiệm vụ, bang hội, top trò chơi tuần)', 'Đổi đột biến miễn phí: 3 lượt mỗi ngày, mỗi lượt đổi được cả 4 ô đột biến chính của khủng long đang chơi', 'Cảnh báo nguy hiểm: Trợ lý AI nhắc ngay khi có khủng long lạ tới gần trong vòng 500 m (đồng đội đi cùng không bị báo mãi)', 'Khôi phục khủng long khi chết (giao tranh hay môi trường), con có từ 8 đột biến trở xuống (đời F0, F1): spawn lại con non cùng loài → lên 88% và nhận lại đột biến cũ, 5 lần/ngày', 'Tự khoá tăng trưởng khi khủng long đạt 88% (tối đa 5 lần/ngày)', 'Mỗi ngày nhận 1 THẺ LỚN 88%: chọn đột biến rồi đưa khủng long đang chơi lên 88%', 'Mỗi ngày nhận 2 khủng long miễn phí bản 88% (người không có gói chỉ nhận bản 75%)'] }, // 13/12: viết lại theo đúng những gì chạy trên server mới
+  { k: 'vip', name: 'Gói Cao Cấp + Battle Pass', vnd: 999000, days: 30, role: '1572475523026653304', perks: ['Battle Pass Premium', 'Gara chứa tổng 12 khủng long', '+20% ULTRA thưởng (nhiệm vụ, rương nhiệm vụ, bang hội, top trò chơi tuần)', 'Đổi đột biến miễn phí: 3 lượt mỗi ngày, mỗi lượt đổi được cả 4 ô đột biến chính của khủng long đang chơi', 'Cảnh báo nguy hiểm: Trợ lý AI nhắc ngay khi có khủng long lạ tới gần trong vòng 500 m (đồng đội đi cùng không bị báo mãi)', 'Khôi phục khủng long khi chết (giao tranh hay môi trường), mọi đời F0 → F3: spawn lại con non cùng loài → lên 88% và nhận lại toàn bộ đột biến cũ, 5 lần/ngày', 'Tự khoá tăng trưởng khi khủng long đạt 88% (tối đa 5 lần/ngày)', 'Mỗi ngày nhận 1 THẺ LỚN 88%: chọn đột biến rồi đưa khủng long đang chơi lên 88%', 'Mỗi ngày nhận 2 khủng long miễn phí bản 88% (người không có gói chỉ nhận bản 75%)'] }, // 13/12: viết lại theo đúng những gì chạy trên server mới
 ];
 // ===== 6/12: NẠP ULTRA — 1.000đ = 1 ULTRA (điểm Synstack 'points'), gói lớn có thưởng; tiền về Trạm tự cộng điểm vào ví theo Steam ID (không cần Discord)
 const ULTRA_DEF = [
@@ -4444,7 +4444,7 @@ const RF_DAY = 5, RF_TTL = 3 * 3600e3, RF_SNAP_GAP = 60e3;
 const RF_MUTS = 8; // 7/12: chỉ khôi phục con có từ 8 đột biến trở lên (tính cả ô chính, cha mẹ, tổ tiên)
 const rfMutN = (m) => !m ? 0 : [].concat(m.own || [], m.parent || [], m.elder || []).filter((x) => x && String(x).trim()).length;
 // 13/12: máy chủ mới chỉ cho đọc / ghi 4 ô đột biến chính → đủ 4 ô chính cũng được khôi phục (hoặc tổng ≥ 8 nếu máy chủ trả cả ô cha mẹ / tổ tiên)
-const rfOk = (m) => { const n = !m ? 0 : [].concat(m.own || [], m.parent || []).filter((x) => x && String(x).trim()).length; return n >= 1 && n <= RF_MUTS && !(m.elder || []).some((x) => x && String(x).trim()); }; // 15/12 00:01 (chủ server): con có từ 8 đột biến trở xuống (F0, F1 — 4 ô chính + 4 ô cha mẹ), không có ô tổ tiên
+const rfOk = (m) => rfMutN(m) >= 1; // 15/12 01:23 (chủ server): mọi đời F0 → F3 (4 ô chính + 4 ô cha mẹ + 8 ô tổ tiên), chỉ cần có ít nhất 1 đột biến
 const RF_PCT = 88; // 15/12: con non mới luôn lên 88% (chủ server chọn cách b)
 const rfMem = new Map();
 async function rfGet(env, sid) { const m = rfMem.get(sid); if (m) return m; if (!env.KV) return null; try { return await env.KV.get('rf:' + sid, 'json'); } catch (e) { return null; } }
@@ -4480,7 +4480,7 @@ async function refund(env, pl, b) {
   if (used >= RF_DAY) return [{ ok: false, code: 'day_limit', message: 'Hôm nay đã khôi phục đủ ' + RF_DAY + ' lần — mai tiếp nhé.' }, 200];
   const s = await rfGet(env, sid);
   if (!s || Date.now() - s.at > RF_TTL) return [{ ok: true, code: 'none' }, 200];
-  if (!rfOk(s.muts)) return [{ ok: true, code: 'few_muts', n: rfMutN(s.muts), message: 'Chỉ khôi phục con có từ 1 đến 8 đột biến (đời F0, F1).' }, 200];
+  if (!rfOk(s.muts)) return [{ ok: true, code: 'few_muts', n: rfMutN(s.muts), message: 'Chỉ khôi phục con có ít nhất 1 đột biến.' }, 200];
   const L = await liveDino(env, sid);
   if (!L || !isFinite(L.growth)) return [{ ok: true, code: 'wait', why: 'no_dino' }, 200];
   if (spKeyT(L.species) !== spKeyT(s.species)) return [{ ok: true, code: 'other_species', want: s.species, species: L.species }, 200];
@@ -4562,10 +4562,10 @@ async function rfIp(env, sid, s, L, used) {
   const rg = await relayGrow(env, sid, g); gOk = !!rg.ok;
   fixed.growth = gOk ? { to: g } : { error: String(rg.message || '').slice(0, 60) };
   const slot = (a, n) => { const o = (Array.isArray(a) ? a : []).slice(0, n).map((x) => (x && String(x).trim()) || 'None'); while (o.length < n) o.push('None'); return o; };
-  const own4 = slot(s.muts && s.muts.own, 4), par4 = slot(s.muts && s.muts.parent, 4);
-  if (own4.concat(par4).some((x) => x !== 'None')) {
-    const rm = await ipApi(env, 'POST', '/commands', { action: 'mutations', steamId: sid, active: own4, parent: par4, elderA: slot([], 4), elderB: slot([], 4) });
-    mOk = rm.status >= 200 && rm.status < 300 && !(rm.data && rm.data.error); fixed.muts = mOk ? { own: own4, parent: par4 } : { error: ipErr(rm) };
+  const own4 = slot(s.muts && s.muts.own, 4), par4 = slot(s.muts && s.muts.parent, 4), el = (s.muts && Array.isArray(s.muts.elder) ? s.muts.elder : []), elA = slot(el.slice(0, 4), 4), elB = slot(el.slice(4, 8), 4);
+  if (own4.concat(par4, elA, elB).some((x) => x !== 'None')) {
+    const rm = await ipApi(env, 'POST', '/commands', { action: 'mutations', steamId: sid, active: own4, parent: par4, elderA: elA, elderB: elB });
+    mOk = rm.status >= 200 && rm.status < 300 && !(rm.data && rm.data.error); fixed.muts = mOk ? { own: own4, parent: par4, elder: elA.concat(elB) } : { error: ipErr(rm) };
   }
   if (!gOk && !mOk) { last.delete('rf:' + sid); return [{ ok: false, code: 'fail', message: 'Chưa khôi phục được — thử lại sau ít phút.', fixed }, 502]; }
   await rfPut(env, sid, null, true); await useAdd(env, 'refund', sid);
