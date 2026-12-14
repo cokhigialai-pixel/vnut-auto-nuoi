@@ -4551,7 +4551,7 @@ async function rfIp(env, sid, s, L, used) {
   } catch (e) {}
   // 15/12 (chủ server): con non mới lên RF_PCT % + nhận lại đúng đột biến lúc chưa chết (4 ô chính + 4 ô cha mẹ)
   const g = RF_PCT, fixed = {}; let gOk = false, mOk = false;
-  const rg = await ipApi(env, 'POST', '/commands', { action: 'setgrowth', steamId: sid, growth: g / 100 });
+  const rg = await ipApi(env, 'POST', '/commands', { action: 'setgrowth', steamId: sid, frozen: L.frozen === true, growth: g / 100 });
   if (rg.status >= 200 && rg.status < 300 && !(rg.data && rg.data.error)) {
     for (let i = 0; i < 3 && !gOk; i++) { await new Promise((z) => setTimeout(z, 3000)); const N = await ipLiveDino(env, sid, true); if (N && isFinite(N.growth) && N.growth >= g - 2) gOk = true; }
   }
@@ -5761,7 +5761,7 @@ async function ipG88(env, pl, b) {
   const k = (x) => String(x || '').toLowerCase().replace(/[^a-z]/g, ''), seen = {};
   for (const x of raw) { if (!x) continue; if (seen[k(x)]) return [{ ok: false, message: 'Một đột biến bị chọn 2 lần.' }, 400]; seen[k(x)] = 1; }
   const w = throttle('g88:' + sid, 20e3); if (w) return [{ ok: false, code: 'too_soon', retry_in: w, message: 'Thử lại sau ' + w + ' giây.' }, 429];
-  const r = await ipApi(env, 'POST', '/commands', { action: 'setgrowth', steamId: sid, growth: P / 100 });
+  const r = await ipApi(env, 'POST', '/commands', { action: 'setgrowth', steamId: sid, frozen: L.frozen === true, growth: P / 100 });
   let gOk = false, now = null;
   if (r.status >= 200 && r.status < 300 && !(r.data && r.data.error)) {
     for (let i = 0; i < 3 && !gOk; i++) { await new Promise((z) => setTimeout(z, 3000)); const N = await ipLiveDino(env, sid, true); now = N && N.growth; if (N && isFinite(N.growth) && N.growth >= P - 2) gOk = true; }
