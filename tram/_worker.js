@@ -3229,6 +3229,34 @@ async function ktOwnerCmd(env, cmd, a) {
   if (cmd === 'cf') return cfUse(env, a);
   if (cmd === 'ds') return dsPost(env, a);
   if (cmd === 'dev') return ktPairCmd(env, a);
+  if (cmd === 'ult') return ktUltCmd(env, a);
+  return [{ ok: false, message: 'Không có lệnh này.' }, 400];
+}
+// 14/12 (chủ server): CỘNG / TRỪ ULTRA cho người chơi từ app Quản lý — ví IslePilot (tiền chính "Ultra"), khoá chống trùng theo mã lệnh của app.
+async function ktUltCmd(env, a) {
+  const op = String(a.op || '');
+  const logGet = async () => { try { return JSON.parse((env.KV && await env.KV.get('ult_log')) || '[]'); } catch (e) { return []; } };
+  if (op === 'log') return [{ ok: true, log: (await logGet()).slice(0, 200) }, 200];
+  const sid = String(a.sid || '').trim(); if (!/^7656119\d{10}$/.test(sid)) return [{ ok: false, message: 'Steam ID không đúng (17 số, bắt đầu 7656119).' }, 200];
+  if (!env.ISLEPILOT_API_KEY) return [{ ok: false, message: 'Trạm chưa có khoá IslePilot.' }, 503];
+  if (op === 'look') {
+    const [p, bal] = await Promise.all([ipApi(env, 'GET', '/players/' + sid), ipBal(env, sid)]);
+    const d = p.status === 200 && p.data ? (p.data.player || p.data.data || p.data) : null;
+    if (!d && bal == null) return [{ ok: false, sid, message: p.status === 404 ? 'Máy chủ chưa thấy người chơi này bao giờ.' : 'Chưa tra được — ' + ipErr(p) }, 200];
+    return [{ ok: true, sid, name: String((d && (d.name || d.persona || d.displayName)) || '').slice(0, 40), online: !!(d && d.online), bal }, 200];
+  }
+  if (op === 'give') {
+    const amt = Math.trunc(Number(a.amt)); if (!amt || Math.abs(amt) > 10000000) return [{ ok: false, message: 'Số Ultra không hợp lệ (1 – 10.000.000).' }, 200];
+    const oid = String(a.oid || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40); if (oid.length < 8) return [{ ok: false, message: 'Thiếu mã lệnh — tải lại app.' }, 400];
+    const note = String(a.note || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 80), name = String(a.name || '').replace(/[\r\n]+/g, ' ').slice(0, 40);
+    if (amt < 0) { const b0 = await ipBal(env, sid); if (b0 != null && b0 + amt < 0) return [{ ok: false, message: 'Ví chỉ còn ' + b0.toLocaleString('vi-VN') + ' Ultra — không trừ được ' + (-amt).toLocaleString('vi-VN') + '.' }, 200]; }
+    const r = await ipApi(env, 'POST', '/players/' + sid + '/currency', { amount: amt, reason: 'Chủ server ' + (amt > 0 ? 'cộng' : 'trừ') + (note ? ' · ' + note : '') }, 'vnql-ult-' + oid);
+    const ok = r.status >= 200 && r.status < 300 && !(r.data && (r.data.ok === false || r.data.error));
+    if (!ok) return [{ ok: false, message: 'Chưa ' + (amt > 0 ? 'cộng' : 'trừ') + ' được — ' + ipErr(r) }, 200];
+    const bal = await ipBal(env, sid);
+    try { if (env.KV) { const L = await logGet(); if (!L.some((x) => x.oid === oid)) { L.unshift({ at: Date.now(), sid, name, amt, note, bal, oid }); await env.KV.put('ult_log', JSON.stringify(L.slice(0, 300))); } } } catch (e) {}
+    return [{ ok: true, sid, amt, bal, message: 'Đã ' + (amt > 0 ? 'cộng ' : 'trừ ') + Math.abs(amt).toLocaleString('vi-VN') + ' Ultra' + (name ? (amt > 0 ? ' cho ' : ' của ') + name : '') + '.' }, 200];
+  }
   return [{ ok: false, message: 'Không có lệnh này.' }, 400];
 }
 // 8/12: đăng nhập bằng Steam (OpenID 2.0 chính thức của Steam) — chỉ đúng Steam ID chủ server; giữ 30 ngày
