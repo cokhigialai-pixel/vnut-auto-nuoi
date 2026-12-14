@@ -5476,7 +5476,7 @@ async function ipCombat(env, pl, b, ctx) {
 async function ipPrime(env, pl) {
   const sid = String(pl.s);
   const wait = throttle('ippr:' + sid, 20e3); if (wait) return [{ ok: false, code: 'too_soon', retry_in: wait }, 429];
-  const r = await ipGetC(env, '/players/' + sid, 600e3, 3600e3); // z46: tiến độ Prime đổi chậm → nhớ 10 phút
+  const r = await ipGetC(env, '/players/' + sid, 120e3, 3600e3); // z46: tiến độ Prime đổi chậm → nhớ · 14/12: 2 phút (đổi con thì app thấy dữ liệu con mới sớm)
   if (r.status !== 200 || !r.data) return [{ ok: false, message: 'Máy chủ ' + r.status }, 502];
   let found = null, path = '';
   const walk = (o, pth, dep) => { if (found || !o || typeof o !== 'object' || dep > 5) return; for (const k of Object.keys(o)) { if (/prime|quest/i.test(k) && o[k] && typeof o[k] === 'object') { found = o[k]; path = pth + '.' + k; return; } walk(o[k], pth + '.' + k, dep + 1); } };
@@ -5491,12 +5491,15 @@ async function ipPrime(env, pl) {
     const m = IPPR_MAP.find((x) => x[1].test(nm)); if (!m || conds.find((c) => c.key === m[0])) continue;
     const st = it.state || it.status;
     const done = it.done === true || it.completed === true || it.met === true || it.complete === true || /^(met|done|complete|completed)$/i.test(String(st || ''));
-    const bad = it.blocked === true || it.failed === true || /block|fail/i.test(String(st || ''));
+    // 14/12 (chủ server): "Never be Infertile / Never get spasms" CHƯA ĐẠT ≠ đang vô sinh. Chỉ coi là HỎNG khi IslePilot báo
+    // blockedInfertile / blockedSpasms (hoặc mục đó bị khoá / thất bại) → state 'failed'; còn lại 'unmet' như các mục khác.
+    const bad = it.blocked === true || it.failed === true || /block|fail/i.test(String(st || '')) || (m[0] === 'fertility' && found.blockedInfertile === true) || (m[0] === 'no_spasms' && found.blockedSpasms === true);
     if (bad && !blocked) blocked = m[0];
     if (done) score++;
-    conds.push({ key: m[0], state: done ? 'met' : 'unmet', count: it.progress ?? it.count ?? null, cap: it.goal ?? it.target ?? it.cap ?? null });
+    conds.push({ key: m[0], state: done ? 'met' : bad ? 'failed' : 'unmet', count: it.progress ?? it.count ?? null, cap: it.goal ?? it.target ?? it.cap ?? null });
   }
-  return [{ ok: true, path, conds, score, blocked, raw }, 200];
+  const D = r.data && typeof r.data === 'object' ? (r.data.player && typeof r.data.player === 'object' ? r.data.player : r.data) : {}; // con đang chơi lúc đọc (app so với con hiện tại — đổi con thì bỏ dữ liệu cũ)
+  return [{ ok: true, path, conds, score, blocked, sp: String(D.species || ''), g: Number(D.growth), at: Date.now(), raw }, 200];
 }
 // z41: kho đọc nhiều (mọi app hỏi liên tục) → nhớ 8 giây; máy chủ báo quá tải (429) / lỗi → trả bản đọc được gần nhất thay vì "KHO ĐANG TẮT"
 const GAR_MEM = new Map();
