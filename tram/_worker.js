@@ -226,6 +226,26 @@ async function ipPlayerNow(env, sid) { // con đang chơi: danh sách online (2 
   return P && typeof P === 'object' ? P : null;
 }
 const IPMAX = new Map(); // 13/12 tối: sid → { at, S } mức tối đa (đói, khát, máu, dinh dưỡng) lần đọc được gần nhất
+// 14/12 (trạm chuyển tiếp v28 /adm/fill): LÀM ĐẦY BẰNG PLUGIN TRÊN VPS thay lệnh IslePilot — chủ server: "đẩy hết qua bên plugin".
+//   máu (heal) · thể lực (stamina) · đói (hunger) · khát (thirst) · dinh dưỡng (diet: plugin gọi hàm SetNutrientsStruct của game → hiện lên
+//   máy người chơi). Trả { ok: true } · { ok: false, hard: true, message } (plugin trả lời: không có khủng long đang sống) · null (trạm
+//   chuyển tiếp / plugin chưa sẵn sàng → nơi gọi dùng IslePilot như cũ). Không tốn lượt IslePilot (giới hạn 120 lệnh/phút cả server).
+function fillWs(action, body) {
+  body = body || {};
+  if (action === 'dino.heal') return ['heal'];
+  if (action === 'dino.fill_diet') return ['diet'];
+  if (action === 'dino.vitals') return body.stamina != null ? ['stamina'] : [body.hunger != null ? 'hunger' : '', body.thirst != null ? 'thirst' : '', body.health != null ? 'heal' : ''].filter(Boolean);
+  return null;
+}
+async function relayFill(env, sid, ws) {
+  if (!ws || !ws.length || !env.RCON_PASS) return null;
+  let j = null;
+  try { const r = await relayAdm(env, 'POST', '/adm/fill', 'sid=' + sid + '\nw=' + ws.join(','), 7000); j = r && r.json; } catch (e) { return null; }
+  if (!j) return null;
+  if (j.ok) return { ok: true };
+  if (/khong thay khung long|da chet/i.test(String(j.message || ''))) return { ok: false, hard: true, message: 'Chưa thấy khủng long đang sống của bạn trên máy chủ — vào game rồi thử lại.' };
+  return null;
+}
 async function ipAct(env, sid, action, body) {
   body = body || {};
   const cmd = (c) => ipApi(env, 'POST', '/commands', Object.assign({ steamId: sid }, c));
@@ -250,6 +270,7 @@ async function ipAct(env, sid, action, body) {
     if (!n) return 'fail:4 ô đột biến chính đã đầy.';
     return done(await cmd({ action: 'mutations', active: out.map((x) => (empty(x) ? 'None' : x)) }));
   }
+  { const ws = fillWs(action, body); if (ws && ws.length) { const rf = await relayFill(env, sid, ws); if (rf && rf.ok) return 'ok'; if (rf && rf.hard) return 'fail:' + rf.message; } } // 14/12: plugin trước, IslePilot dự phòng
   const P = await ipPlayerNow(env, sid); let S = P && ipStatsOf(P);
   // 13/12 tối: IslePilot quá tải không đọc được chỉ số → dùng mức tối đa đọc được gần nhất của người này (≤ 30 phút) để lệnh làm đầy vẫn chạy
   const mk = new Request('https://tram-cache.vnut/ipmax/' + sid);
@@ -354,9 +375,13 @@ async function shopBuyIP(env, sid, own, it, b) {
     await shopLog(env, { s: sid, i: it.id, n: label, f: it.price, r: 'ok ip' });
     return [{ ok: true, fee: it.price, state: 'delivered', item: it.id, name: label, cd: 0, bal: await ipBal(env, sid), message: 'Đã mua ' + label + ' — khủng long đã vào kho (Garage).' }, 200];
   }
-  const C = await ipCareCmd(env, sid, it);
-  if (C.maint) { last.delete('shop:' + sid); return [{ ok: false, code: 'maint', message: C.maint }, 503]; }
-  if (C.err) { last.delete('shop:' + sid); return [{ ok: false, message: C.err }, 409]; }
+  const FW = fillWs(it.a, it.b); // 14/12: món làm đầy (máu, thể lực, đói, khát, dinh dưỡng) → plugin trên VPS trước, IslePilot dự phòng
+  let C = null;
+  if (!FW || !FW.length) {
+    C = await ipCareCmd(env, sid, it);
+    if (C.maint) { last.delete('shop:' + sid); return [{ ok: false, code: 'maint', message: C.maint }, 503]; }
+    if (C.err) { last.delete('shop:' + sid); return [{ ok: false, message: C.err }, 409]; }
+  }
   const fee = own ? 0 : it.price;
   if (fee > 0) {
     const bal = await ipBal(env, sid);
@@ -365,14 +390,24 @@ async function shopBuyIP(env, sid, own, it, b) {
     const t = await ipApi(env, 'POST', '/players/' + sid + '/currency', { amount: -fee, reason: 'Overlay Vietnam Ultra · Cửa hàng · ' + label }, 'vnsht:' + oid);
     if (t.status >= 300) { last.delete('shop:' + sid); return [{ ok: false, code: 'pay_failed', message: 'Không trừ được ' + fee + ' ULTRA: ' + ipErr(t) }, 502]; }
   }
-  const r = await ipApi(env, 'POST', '/commands', C.cmd, 'vnshc:' + oid);
-  if (r.status >= 300) {
+  const shopBack = async (why) => {
     if (fee > 0) await ipApi(env, 'POST', '/players/' + sid + '/currency', { amount: fee, reason: 'Overlay Vietnam Ultra · hoàn tiền Cửa hàng · ' + label }, 'vnshr:' + oid);
-    last.delete('shop:' + sid); await shopLog(env, { s: sid, i: it.id, n: label, f: fee, r: 'fail ' + ipErr(r) });
-    return [{ ok: false, refunded: fee > 0, message: ipErr(r) + (fee ? ' (đã hoàn ' + fee + ' ULTRA)' : '') }, 502];
+    last.delete('shop:' + sid); await shopLog(env, { s: sid, i: it.id, n: label, f: fee, r: 'fail ' + why });
+    return [{ ok: false, refunded: fee > 0, message: why + (fee ? ' (đã hoàn ' + fee + ' ULTRA)' : '') }, 502];
+  };
+  let via = 'ip';
+  if (FW && FW.length) {
+    const rf = await relayFill(env, sid, FW);
+    if (rf && rf.ok) via = 'vps';
+    else if (rf && rf.hard) return shopBack(rf.message);
+    else { C = await ipCareCmd(env, sid, it); if (C.maint || C.err) return shopBack(C.maint || C.err); }
+  }
+  if (via !== 'vps') {
+    const r = await ipApi(env, 'POST', '/commands', C.cmd, 'vnshc:' + oid);
+    if (r.status >= 300) return shopBack(ipErr(r));
   }
   if (!own) { await useAdd(env, 'shop', sid); if (shopGapOn(it)) await kvMark(env, 'shop:' + it.id + ':' + sid, SHOP_GAP); }
-  await shopLog(env, { s: sid, i: it.id, n: label, f: fee, r: 'ok ip' });
+  await shopLog(env, { s: sid, i: it.id, n: label, f: fee, r: 'ok ' + via });
   return [{ ok: true, fee, state: 'delivered', item: it.id, name: label, cd: !own && shopGapOn(it) ? SHOP_GAP / 1000 : 0, bal: await ipBal(env, sid), message: 'Đã mua ' + label + '.' }, 200];
 }
 async function shopApi(env, pl, b) {
@@ -472,7 +507,8 @@ const ALLOW_ORIGINS = ['https://vietnamultra.com', 'https://www.vietnamultra.com
 const PAID_DAY_MAX = 40;
 const waitTxt = (s) => s >= 60 ? Math.ceil(s / 60) + ' phút' : s + ' giây';
 const PRIME_DAY = 100;        // 8/12: set Prime (gói Tự động nuôi) — 100 lần / ngày, hạn riêng (không tính vào 40 lần chung)
-const DIET_DAY = 60;          // 6/12: làm đầy dinh dưỡng — 60 lần / ngày
+const DIET_DAY = 0;           // 6/12: làm đầy dinh dưỡng — 60 lần / ngày · 14/12 (chủ server): bỏ giới hạn (không còn dùng)
+const DIET_GAP = 60e3;        // 14/12: làm đầy dinh dưỡng giờ do plugin trên VPS làm → gói Tự động nuôi cách nhau 1 phút (chủ server: vùng x8 tụt nhanh; trước 10 phút qua IslePilot)
 const MEM_GAP = 600e3;        // 6/12: gói Tự động nuôi miễn phí — mỗi lệnh (cùng loại) cách nhau 10 phút        // mỗi Steam ID tối đa 40 lệnh trả phí / ngày (chống bị phá ví khi lộ mã)
 const IP_PER_MIN = 300; // 10/12: 90 → 300 (pop-up sát thương 1 giây + bản đồ 2 giây; nhiều người chung 1 mạng)          // mỗi IP tối đa 90 yêu cầu / phút
 const ipHits = new Map();
@@ -1048,20 +1084,27 @@ async function paid0(env, sid, key, what, action, body, gap, fee) {
     await paidAdd(env, sid, { k: key, w: what + ' (chủ)', f: 0, r: res1, a: a1.id });
     return [{ ok: true, fee: 0, free: true, owner: true, state: res1, action: a1.id }, 200];
   }
-  gap = Math.max(gap, MEM_GAP); // 6/12: mỗi lệnh cách nhau tối thiểu 10 phút
+  gap = Math.max(gap, key === 'diet' ? DIET_GAP : MEM_GAP); // 6/12: mỗi lệnh cách nhau tối thiểu 10 phút · 14/12: dinh dưỡng 1 phút
+  const gapTxt = key === 'diet' ? '1 phút' : '10 phút';
   { // 6/12: người dùng gói Tự động nuôi (có mã kích hoạt) → MIỄN PHÍ mọi dịch vụ, không trừ Ultra; vẫn giữ khoảng chờ + tối đa PAID_DAY_MAX lệnh/ngày chống phá
     const kwm = await kvWait(env, key + ':' + sid, gap);
-    if (kwm) return [{ ok: false, code: 'too_soon', retry_in: kwm, message: 'Mỗi lệnh cách nhau 10 phút — thử lại sau ' + waitTxt(kwm) + '.' }, 429];
-    const own60 = key === 'diet' || key === 'prime'; // 6/12: làm đầy dinh dưỡng có hạn riêng 60 lần/ngày · 8/12: set Prime hạn riêng 100 lần/ngày (không tính vào 40 lần chung)
-    const ownK = key === 'prime' ? 'prime100' : 'diet60', ownMax = key === 'prime' ? PRIME_DAY : DIET_DAY, ownTxt = key === 'prime' ? 'Set Prime' : 'Làm đầy dinh dưỡng';
-    if (own60 ? (await usedToday(env, ownK, sid)) >= ownMax : (await paidCount(env, sid)) >= PAID_DAY_MAX) return [{ ok: false, code: 'day_limit', message: own60 ? ownTxt + ' tối đa ' + ownMax + ' lần mỗi ngày — mai thử lại.' : 'Hôm nay bạn đã dùng hết ' + PAID_DAY_MAX + ' lần miễn phí — mai thử lại.' }, 429];
+    if (kwm) return [{ ok: false, code: 'too_soon', retry_in: kwm, message: 'Mỗi lệnh cách nhau ' + gapTxt + ' — thử lại sau ' + waitTxt(kwm) + '.' }, 429];
+    const noCap = key === 'diet'; // 14/12 (chủ server): làm đầy dinh dưỡng KHÔNG giới hạn lượt / ngày (trước 60 lần) — không tính vào 40 lần chung
+    const own60 = key === 'prime'; // 8/12: set Prime hạn riêng 100 lần/ngày (không tính vào 40 lần chung)
+    const ownK = 'prime100', ownMax = PRIME_DAY, ownTxt = 'Set Prime';
+    if (!noCap && (own60 ? (await usedToday(env, ownK, sid)) >= ownMax : (await paidCount(env, sid)) >= PAID_DAY_MAX)) return [{ ok: false, code: 'day_limit', message: own60 ? ownTxt + ' tối đa ' + ownMax + ' lần mỗi ngày — mai thử lại.' : 'Hôm nay bạn đã dùng hết ' + PAID_DAY_MAX + ' lần miễn phí — mai thử lại.' }, 429];
     const wm = throttle(key + ':' + sid, gap);
-    if (wm) return [{ ok: false, code: 'too_soon', retry_in: wm, message: 'Mỗi lệnh cách nhau 10 phút — thử lại sau ' + waitTxt(wm) + '.' }, 429];
-    const am = await actRun(env, sid, action, body, 'Overlay Vietnam Ultra · ' + what + ' (gói Tự động nuôi · miễn phí)'), resm = am.res; // 11/12: IslePilot khi có khoá
+    if (wm) return [{ ok: false, code: 'too_soon', retry_in: wm, message: 'Mỗi lệnh cách nhau ' + gapTxt + ' — thử lại sau ' + waitTxt(wm) + '.' }, 429];
+    let resm = null, amId = null, viaVps = false;
+    if (key === 'diet') { const rf = await relayFill(env, sid, ['diet']); if (rf && rf.ok) { resm = 'ok'; viaVps = true; } else if (rf && rf.hard) resm = 'fail:' + rf.message; } // 14/12: plugin trên VPS trước
+    if (!resm) { const am = await actRun(env, sid, action, body, 'Overlay Vietnam Ultra · ' + what + ' (gói Tự động nuôi · miễn phí)'); resm = am.res; amId = am.id; } // 11/12: IslePilot khi có khoá
     if (resm.startsWith('fail')) { last.delete(key + ':' + sid); return [{ ok: false, message: resm.slice(5) }, 502]; }
-    await kvMark(env, key + ':' + sid, gap);
-    if (own60) await useAdd(env, ownK, sid); else await paidAdd(env, sid, { k: key, w: what + ' (gói)', f: 0, r: resm, a: am.id });
-    return [{ ok: true, fee: 0, free: true, member: true, state: resm, action: am.id }, 200];
+    if (key === 'diet' && !viaVps) { // 14/12: plugin chưa sẵn sàng → làm bằng IslePilot (dự phòng) thì vẫn chờ 10 phút như cũ, không làm nặng IslePilot
+      const extra = MEM_GAP - gap; last.set(key + ':' + sid, Date.now() + extra);
+      if (env.KV) { try { await env.KV.put('cd:' + key + ':' + sid, String(Date.now() + extra), { expirationTtl: Math.ceil(MEM_GAP / 1000) }); } catch (e) {} }
+    } else await kvMark(env, key + ':' + sid, gap);
+    if (own60) await useAdd(env, ownK, sid); else if (!noCap) await paidAdd(env, sid, { k: key, w: what + ' (gói)', f: 0, r: resm, a: amId });
+    return [{ ok: true, fee: 0, free: true, member: true, state: resm, action: amId, vps: viaVps || undefined }, 200]; // 14/12: vps → app cũ (≤ z213) chờ 2 phút thay vì 10 phút; z215 chờ 1 phút
   }
   if (S.free) { // MIỄN PHÍ (Synstack chưa cho trừ điểm qua API) — giới hạn số lượt / người / ngày do chủ server đặt
     const kw0 = await kvWait(env, key + ':' + sid, gap);
@@ -1099,7 +1142,7 @@ async function info(env, pl) {
   const S = await getSec(env), sid = String(pl.s), fees = { grow: GROW_FEE, sex: GROW_FEE, tp: TP_FEE }, out = { ok: true, free: S.free, owner: S.owners.includes(sid), f: {} };
   const usedAll = out.owner ? 0 : await paidCount(env, sid); out.member = true;
   for (const k of ['grow', 'sex', 'tp', 'supply', 'diet', 'prime', 'heal', 'pause']) out.f[k] = out.owner ? { fee: 0, owner: true, max: 0, left: 9999 } : true ? { fee: 0, member: true, max: PAID_DAY_MAX, left: Math.max(0, PAID_DAY_MAX - usedAll) } : S.free ? { fee: 0, max: Number(S.lim[k]) || 0, left: Math.max(0, (Number(S.lim[k]) || 0) - (await usedToday(env, k, sid))) } : { fee: fees[k] };
-  if (!out.owner) out.f.diet = { fee: 0, member: true, max: DIET_DAY, left: Math.max(0, DIET_DAY - (await usedToday(env, 'diet60', sid))) };
+  if (!out.owner) out.f.diet = { fee: 0, member: true, unlimited: true }; // 14/12: làm đầy dinh dưỡng không giới hạn lượt
   if (!out.owner) out.f.prime = { fee: 0, member: true, max: PRIME_DAY, left: Math.max(0, PRIME_DAY - (await usedToday(env, 'prime100', sid))) };
   if (!out.owner) out.f.grow = { fee: 0, member: true, max: GROW_DAY, left: Math.max(0, GROW_DAY - (await usedToday(env, 'grow1', sid))), day1: true };
   return [out, 200];
@@ -4616,7 +4659,7 @@ KIẾN THỨC VỀ APP:
 - Mở/ẩn app: bấm TAB trong game. App chỉ chạy khi bạn đang ở trong server Viet Nam Ultra.
 - Tab TỰ ĐỘNG NUÔI (cần mã kích hoạt; mua trong app bằng chuyển khoản QR: 49.000đ/1 ngày, 149.000đ/7 ngày, 399.000đ/30 ngày, có dùng thử 1 giờ miễn phí 1 lần):
   bấm vào từng ô để BẬT/TẮT, sửa số trong ô để đặt mức, rồi bấm "▶ BẬT TỰ ĐỘNG" ở góc dưới phải. Các ô: làm đầy khát, cho ăn no, làm đầy dinh dưỡng, gọi tiếp tế thịt, cảnh báo ngạt nước (ô-xy thấp thì kêu), hồi máu (tối đa 50%), hồi thể lực, chữa gãy xương, tự Set Prime, thoát hiểm khi treo máy (treo máy mà bị cắn thì tự cất kho cứu con), tự gửi kho khi lớn tới % đặt, tự cộng đột biến khi cất kho (bộ 4 ô chọn bằng nút CHỌN), tự ngủ khi đầy kho, tự spawn con non (chọn loài ở bảng bên phải, bấm GHI THAO TÁC 1 lần), báo về điện thoại (bot Discord nhắn riêng; bấm GỬI THỬ; cần liên kết Discord trên vietnamultra.com).
-  Dịch vụ cho người có gói là MIỄN PHÍ, không trừ ULTRA: tối đa 40 lần/ngày tính chung, mỗi lệnh cách nhau 10 phút; làm đầy dinh dưỡng riêng 60 lần/ngày; sửa % trưởng thành 1 lần/ngày.
+  Dịch vụ cho người có gói là MIỄN PHÍ, không trừ ULTRA: tối đa 40 lần/ngày tính chung, mỗi lệnh cách nhau 10 phút; làm đầy dinh dưỡng không giới hạn lượt, cách nhau 1 phút; sửa % trưởng thành 1 lần/ngày.
   Dính đánh nhau với người chơi khác thì Tự động nuôi tạm khoá 15 phút (các tab khác vẫn dùng được). Đứng yên trong game khi app cất kho hoặc sửa %.
   Dịch chuyển tới khu vực trên bản đồ hiện đang BẢO TRÌ.
 - Tab NHIỆM VỤ: 3 nhiệm vụ trong ngày (đổi đề lúc 0h) + thưởng thêm khi xong 3 cái; Hành trình huyền thoại 6 chương làm 1 lần; điểm danh 7 ngày (bỏ 1 ngày là tính lại); đấu trường tuần (chốt 0h thứ Hai). Phần thưởng là rương Gỗ/Tím/Vàng/Huyền Thoại mở ra ULTRA vào ví; giờ vàng 20h–22h rương lên 1 bậc; mỗi người tối đa 100 ULTRA/ngày từ nhiệm vụ. Bấm nút "?" trên mỗi nhiệm vụ để xem cách làm.
@@ -5941,13 +5984,18 @@ async function ipSvc(env, pl, b) {
   }
   if (k === 'food') return [{ ok: false, message: 'Server mới chưa có lệnh gỡ thức ăn kẹt.' }, 200];
   if (k === 'aby') { // 12/12: ô BUFF FULL ABY (thay GỠ THỨC ĂN KẸT) — làm đầy tinh bột / đạm / béo, trừ ABY_PRICE ULTRA; lệnh lỗi → hoàn tiền
-    const c = await ipCareCmd(env, sid, { a: 'dino.fill_diet', b: {} });
-    if (!c || c.err || c.maint || !c.cmd) return [{ ok: false, message: (c && (c.err || c.maint)) || 'Chưa đọc được khủng long của bạn.' }, 200];
+    // 14/12: làm đầy bằng plugin trên VPS (trạm chuyển tiếp v28) — IslePilot chỉ còn dự phòng khi trạm chuyển tiếp / plugin chưa sẵn sàng
     const rid = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
     const bad = await gdTake(env, sid, ABY_PRICE, 'buff full ABY (làm đầy dinh dưỡng)', 'vnut-aby-' + sid + '-' + rid);
     if (bad) return [{ ok: false, code: 'pay', message: bad }, 200];
-    const r = await ipApi(env, 'POST', '/commands', c.cmd), ok = r.status >= 200 && r.status < 300 && !(r.data && r.data.error);
-    if (!ok) { const back = await gdGive(env, sid, ABY_PRICE, 'hoàn tiền buff full ABY', 'vnut-abyback-' + sid + '-' + rid); return [{ ok: false, message: 'Chưa làm đầy được — ' + ipErr(r) + (back ? ' · đã hoàn ' + ABY_PRICE + ' ULTRA.' : ' · Trạm đã ghi lại để hoàn tiền.') }, 200]; }
+    const rf = await relayFill(env, sid, ['diet']);
+    let ok = !!(rf && rf.ok), why = rf && rf.hard ? rf.message : '';
+    if (!ok && !why) {
+      const c = await ipCareCmd(env, sid, { a: 'dino.fill_diet', b: {} });
+      if (!c || c.err || c.maint || !c.cmd) why = (c && (c.err || c.maint)) || 'Chưa đọc được khủng long của bạn.';
+      else { const r = await ipApi(env, 'POST', '/commands', c.cmd); ok = r.status >= 200 && r.status < 300 && !(r.data && r.data.error); if (!ok) why = ipErr(r); }
+    }
+    if (!ok) { const back = await gdGive(env, sid, ABY_PRICE, 'hoàn tiền buff full ABY', 'vnut-abyback-' + sid + '-' + rid); return [{ ok: false, message: 'Chưa làm đầy được — ' + why + (back ? ' · đã hoàn ' + ABY_PRICE + ' ULTRA.' : ' · Trạm đã ghi lại để hoàn tiền.') }, 200]; }
     IPSVC_CD.set(key, Date.now());
     return [{ ok: true, price: ABY_PRICE, message: 'Đã làm đầy dinh dưỡng (tinh bột, đạm, béo) · trừ ' + ABY_PRICE + ' ULTRA.' }, 200];
   }
