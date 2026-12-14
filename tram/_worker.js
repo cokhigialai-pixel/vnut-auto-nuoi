@@ -2338,9 +2338,9 @@ let onMem = null, onBusy = null;
 // (app vẫn hỏi 1 lần/phút như cũ → không thêm lượt hỏi Trạm). Danh sách tính lại tối đa 1 lần/phút mỗi vùng (bộ nhớ đệm);
 // ảnh mỗi người lấy từ hồ sơ Steam công khai 1 lần rồi giữ 7 ngày; mỗi lần tính chỉ hỏi Steam thêm tối đa 6 người còn thiếu.
 const AV_MEM = new Map();
-async function steamAvatar(sid) {
+async function steamAvatar(sid, env) {
   try {
-    const r = await fetch('https://steamcommunity.com/profiles/' + sid + '/?xml=1', { headers: { 'user-agent': 'VNUT-Tram' } }); if (r.status !== 200) return null;
+    const r = await steamFetch(env, 'https://steamcommunity.com/profiles/' + sid + '/?xml=1', { headers: { 'user-agent': 'VNUT-Tram' } }); if (r.status !== 200) return null;
     const t = await r.text(), g = (tag) => { const m = t.match(new RegExp('<' + tag + '>(?:<!\\[CDATA\\[)?([\\s\\S]*?)(?:\\]\\]>)?</' + tag + '>')); return m ? m[1].trim() : ''; };
     const a = g('avatarFull') || g('avatarMedium'); return /^https:\/\/[a-z0-9.-]+\.(steamstatic\.com|akamaihd\.net)\//i.test(a) ? a : '';
   } catch (e) { return null; }
@@ -2354,7 +2354,7 @@ async function onlineAv(env) {
     if (!/^7656119\d{10}$/.test(sid) || !nm) continue;
     let a = AV_MEM.get(sid);
     if (a === undefined && env.KV) { try { const v = await env.KV.get('stav:' + sid); if (v !== null) { a = v === '-' ? '' : v; AV_MEM.set(sid, a); } } catch (e) {} }
-    if (a === undefined && miss < 6) { miss++; const r = await steamAvatar(sid); if (r !== null) { a = r; AV_MEM.set(sid, a); try { if (env.KV) await env.KV.put('stav:' + sid, a || '-', { expirationTtl: a ? 7 * 86400 : 6 * 3600 }); } catch (e) {} } }
+    if (a === undefined && miss < 6) { miss++; const r = await steamAvatar(sid, env); if (r !== null) { a = r; AV_MEM.set(sid, a); try { if (env.KV) await env.KV.put('stav:' + sid, a || '-', { expirationTtl: a ? 7 * 86400 : 6 * 3600 }); } catch (e) {} } }
     if (a) out.push([nm.slice(0, 64), a]);
   }
   if (AV_MEM.size > 5000) AV_MEM.clear();
@@ -3219,7 +3219,7 @@ async function ktSteamBack(env, url) {
   if (!m || P.get('openid.identity') !== P.get('openid.claimed_id')) return back('Steam không trả về tài khoản hợp lệ.');
   // hỏi lại Steam xem phản hồi này có đúng do Steam ký không
   const chk = new URLSearchParams(); for (const [k, v] of P) if (k.startsWith('openid.')) chk.set(k, v); chk.set('openid.mode', 'check_authentication');
-  let txt = ''; try { const r = await fetch(KT_STEAM, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: chk.toString() }); txt = await r.text(); } catch (e) { return back('Không kết nối được Steam để xác minh — thử lại.'); }
+  let txt = ''; try { const r = await steamFetch(env, KT_STEAM, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: chk.toString() }); txt = await r.text(); } catch (e) { return back('Không kết nối được Steam để xác minh — thử lại.'); }
   if (!/(^|\n)is_valid\s*:\s*true(\n|$)/.test(txt)) return back('Steam không xác nhận lần đăng nhập này — thử lại.');
   if (m[1] !== KT_OWNER) { try { await payLog(env, { k: 'kt_deny', sid: m[1] }); } catch (e) {} return back(ql ? 'Tài khoản Steam này không phải chủ server — không được vào app quản lý.' : 'Tài khoản Steam này không phải chủ server — không được xem kế toán.'); }
   const id = ktId(pend.x); let L = (await ktDevs(env)).filter((d) => d.id !== id && !(d.exp && Date.now() > d.exp));
@@ -3809,7 +3809,7 @@ async function webShop(env, req, url, ctx) {
     const m = String(P.get('openid.claimed_id') || '').match(/^https:\/\/steamcommunity\.com\/openid\/id\/(7656119\d{10})$/);
     if (!m || P.get('openid.identity') !== P.get('openid.claimed_id')) return back('Steam không trả về tài khoản hợp lệ.');
     const chk = new URLSearchParams(); for (const [k, v] of P) if (k.startsWith('openid.')) chk.set(k, v); chk.set('openid.mode', 'check_authentication');
-    const vr = await fetch(KT_STEAM, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: chk.toString() });
+    const vr = await steamFetch(env, KT_STEAM, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: chk.toString() });
     if (!/is_valid\s*:\s*true/.test(await vr.text())) return back('Steam không xác nhận lần đăng nhập này — thử lại.');
     try { await env.KV.delete('wst:' + st); } catch (e) {}
     const S = await getSec(env); if (S.ban.includes(m[1])) return back('Tài khoản Steam này đã bị khoá.');
@@ -3874,6 +3874,7 @@ export default {
     if (env.TRAM_LOCAL_HOST && RCON_HOST !== env.TRAM_LOCAL_HOST) { RCON_HOST = env.TRAM_LOCAL_HOST; RELAY_HOST = env.TRAM_LOCAL_HOST; } // 14/12: chỉ Trạm VPS
     if (url.pathname === '/v1/_mig' && req.method === 'POST') return migApi(env, req); // 14/12: chuyển nhà sang Trạm VPS
     if (url.pathname === '/v1/_airun' && req.method === 'POST') return aiRelayApi(env, req); // 14/12: Trạm VPS nhờ chạy AI
+    if (url.pathname === '/v1/_steam' && req.method === 'POST') return steamRelayApi(env, req); // 14/12: Trạm VPS nhờ hỏi Steam
     { const mm = await migMode(env); if (mm) { const r = await migGate(env, req, url, mm); if (r) return r; } }
     if (!altUndoChk && ctx && ctx.waitUntil) { try { ctx.waitUntil(altUndoOnce(env).catch(() => {})); } catch (e) {} } // 13/12 20:10: huỷ đơn NH2 duyệt nhầm (1 lần)
     HOT_PEER.env = env; HOT_PEER.ctx = ctx; HOT_PEER.host = url.hostname; // 13/12 tối: báo "máy chủ đang chặn" sang tên miền còn lại
@@ -4515,6 +4516,28 @@ const AI_MUT = "- Tái tạo tế bào: Hồi máu nhanh hơn mọi lúc, mọi 
 // 14/12: Trạm VPS không có Workers AI riêng → nhờ Trạm Cloudflare chạy hộ (vẫn là phần AI miễn phí 10.000 neuron/ngày của tài khoản).
 // Hai bên dùng chung biến bí mật (chuyển nhà chép y nguyên) → cùng mã kiểm hotTok, không cần tạo thêm mã API nào.
 const AI_RELAY = 'https://vnut-tram.pages.dev/v1/_airun';
+// 14/12: nhà mạng Việt Nam chặn steamcommunity.com → Trạm VPS (máy ở VN) không tự xác minh đăng nhập Steam được.
+// Nhờ Trạm Cloudflare hỏi Steam hộ — chỉ 2 loại: xác minh đăng nhập (OpenID) và hồ sơ công khai (ảnh đại diện / tên).
+async function steamFetch(env, u, init) {
+  if (!env || !env.TRAM_LOCAL_HOST) return fetch(u, init);
+  const t = await hotTok(env); if (!t) return fetch(u, init);
+  const h = {}; for (const [k, v] of Object.entries((init && init.headers) || {})) h[k] = String(v);
+  const r = await fetch('https://vnut-tram.pages.dev/v1/_steam', { method: 'POST', headers: { 'content-type': 'application/json', 'x-k': t },
+    body: JSON.stringify({ u, m: (init && init.method) || 'GET', h, b: init && init.body != null ? String(init.body) : null }) });
+  const j = await r.json().catch(() => null);
+  if (!r.ok || !j || !j.ok) throw new Error('Steam relay ' + r.status + ' ' + String(j && j.message || ''));
+  return new Response(j.body, { status: j.status, headers: { 'content-type': j.ct || 'text/plain; charset=utf-8' } });
+}
+async function steamRelayApi(env, req) {
+  const J = (o, st) => new Response(JSON.stringify(o), { status: st || 200, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+  const t = await hotTok(env); if (!t || req.headers.get('x-k') !== t) return J({ ok: false, message: 'forbidden' }, 403);
+  let b; try { b = await req.json(); } catch (e) { return J({ ok: false }, 400); }
+  const u = String(b && b.u || ''), post = b && b.m === 'POST';
+  if (!(post ? u === 'https://steamcommunity.com/openid/login' : /^https:\/\/steamcommunity\.com\/profiles\/7656119\d{10}\/\?xml=1$/.test(u))) return J({ ok: false, message: 'url' }, 400);
+  const h = {}; for (const k of ['content-type', 'user-agent']) { const v = b.h && (b.h[k] || b.h[k.replace(/(^|-)./g, (x) => x.toUpperCase())]); if (v) h[k] = String(v); }
+  try { const r = await fetch(u, { method: post ? 'POST' : 'GET', headers: h, body: post ? String(b.b || '') : undefined }); return J({ ok: true, status: r.status, ct: r.headers.get('content-type') || '', body: await r.text() }); }
+  catch (e) { return J({ ok: false, message: String(e && e.message || e).slice(0, 200) }, 502); }
+}
 function aiOn(env) { return !!(env.AI && typeof env.AI.run === 'function') || !!(env.TRAM_LOCAL_HOST && (env.ISLEPILOT_API_KEY || env.RCON_PASS)); }
 async function aiRun(env, model, input) {
   if (env.AI && typeof env.AI.run === 'function') return env.AI.run(model, input);
@@ -4783,7 +4806,7 @@ function steamFindDiscord(o, d) {
 async function steamProfile(env, sid) {
   const me = { steam_id: sid, persona: '', avatar: '', discord_id: '' };
   try { // tên + ảnh: hồ sơ Steam công khai
-    const r = await fetch('https://steamcommunity.com/profiles/' + sid + '/?xml=1', { headers: { 'user-agent': 'VNUT-Tram' } });
+    const r = await steamFetch(env, 'https://steamcommunity.com/profiles/' + sid + '/?xml=1', { headers: { 'user-agent': 'VNUT-Tram' } });
     const t = await r.text();
     const g = (tag) => { const m = t.match(new RegExp('<' + tag + '>(?:<!\\[CDATA\\[)?([\\s\\S]*?)(?:\\]\\]>)?</' + tag + '>')); return m ? m[1].trim() : ''; };
     me.persona = g('steamID').slice(0, 64); me.avatar = /^https:\/\//.test(g('avatarMedium')) ? g('avatarMedium') : '';
@@ -4828,7 +4851,7 @@ async function steamRoute(env, req, url, origin) {
     if (P.get('openid.mode') !== 'id_res' || !m || String(P.get('openid.return_to') || '') !== TRAM_URL + '/v1/steam/cb?r=' + r || String(P.get('openid.op_endpoint') || '') !== 'https://steamcommunity.com/openid/login')
       return steamHtml('Đăng nhập không thành công', 'Steam không trả về đúng thông tin. Thử lại trong app.', false);
     const body = new URLSearchParams(); for (const [k, v] of P) if (k.startsWith('openid.')) body.set(k, v); body.set('openid.mode', 'check_authentication');
-    const vr = await fetch('https://steamcommunity.com/openid/login', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: body.toString() });
+    const vr = await steamFetch(env, 'https://steamcommunity.com/openid/login', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: body.toString() });
     if (!/is_valid\s*:\s*true/.test(await vr.text())) return steamHtml('Đăng nhập không thành công', 'Steam không xác nhận lần đăng nhập này. Thử lại trong app.', false);
     const me = await steamProfile(env, m[1]);
     await env.KV.put('sl:' + r, JSON.stringify(me), { expirationTtl: 600 });
