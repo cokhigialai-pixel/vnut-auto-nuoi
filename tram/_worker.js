@@ -249,7 +249,8 @@ async function relayFill(env, sid, ws) {
 // 15/12 (chủ server): đặt % trưởng thành qua plugin trên VPS (trạm chuyển tiếp v29 /adm/grow → SetGrowth của game). Máy chủ quản lý không có lệnh đặt %.
 async function relayGrow(env, sid, pct) {
   if (!env.RCON_PASS) return { ok: false, message: 'chưa nối trạm chuyển tiếp' };
-  try { const r = await relayAdm(env, 'POST', '/adm/grow', 'sid=' + sid + '\ng=' + (pct / 100).toFixed(2), 9000), j = r && r.json; if (j && j.ok) return { ok: true }; return { ok: false, message: String((j && (j.message || j.code)) || 'trạm chuyển tiếp không trả lời') }; }
+  try { const r = await relayAdm(env, 'POST', '/adm/grow', 'sid=' + sid + '\ng=' + (pct / 100).toFixed(2), 9000), j = r && r.json; if (j && j.ok) { try { await new Promise((z) => setTimeout(z, 600)); await relayFill(env, sid, ['diet', 'hunger', 'thirst']); } catch (e) {} return { ok: true }; } // 15/12 01:14 (chủ server): vừa lên 88% thì dinh dưỡng / đói / khát tụt về gần 0% (mức tối đa tăng theo cỡ) → làm đầy luôn
+    return { ok: false, message: String((j && (j.message || j.code)) || 'trạm chuyển tiếp không trả lời') }; }
   catch (e) { return { ok: false, message: String(e && e.message || e) }; }
 }
 async function ipAct(env, sid, action, body) {
