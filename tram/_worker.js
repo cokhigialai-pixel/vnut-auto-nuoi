@@ -4082,6 +4082,7 @@ export default {
     if (S.rev.includes(String(pl.s) + ':' + Number(pl.i))) return out({ ok: false, code: 'bad_code', message: 'Mã kích hoạt này đã bị thu hồi.' }, 403, origin);
     if (S.paused) return out({ ok: false, code: 'paused', message: 'Trạm đang tạm dừng (chủ server bảo trì).' }, 503, origin);
     { const g = await autoGate(env, pl, S, url.pathname); if (g) return out(g[0], g[1], origin); } // z35: hết 5 ngày dùng thử
+    gskWatchBg(env, ctx); // z185: Trạm tự áp lại skin bang khi người có gói TỰ ĐỘNG chết / đổi con
     try {
       const [res, st] = url.pathname === '/v1/dc' ? await dcApi(env, pl, b) : url.pathname === '/v1/xs' ? await xsApi(env, pl, b, ctx) : url.pathname === '/v1/guild' ? await gdApi(env, pl, b, ctx) : url.pathname === '/v1/shop' ? await shopApi(env, pl, b) : url.pathname === '/v1/tl' ? await tlApi(env, pl, b) : url.pathname === '/v1/gbet' ? await gBet(env, pl, b) : url.pathname === '/v1/gmine' ? await gMine(env, pl, b) : url.pathname === '/v1/gcrash' ? await gCrash(env, pl, b) : url.pathname === '/v1/gstart' ? await gStart(env, pl, b) : url.pathname === '/v1/gscore' ? await gScore(env, pl, b) : url.pathname === '/v1/gtop' ? await gTop(env, pl, b, ctx) : url.pathname === '/v1/gmis' ? await gMis(env, pl, b) : url.pathname === '/v1/gwal' ? await gWal(env, pl, b) : url.pathname === '/v1/near' ? await nearCheck(env, pl, b) : url.pathname === '/v1/danger' ? await dangerNear(env, pl) : url.pathname === '/v1/winheal' ? await winHeal(env, pl, b) : url.pathname === '/v1/rfsnap' ? await rfSnap(env, pl) : url.pathname === '/v1/refund' ? await refund(env, pl) : url.pathname === '/v1/autofreeze' ? await autoFreeze(env, pl) : url.pathname === '/v1/pvp' ? await pvpNear(env, pl, b) : url.pathname === '/v1/entomb' ? await entomb(env, pl, b) : url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/svc' ? await svc(env, pl, b) : url.pathname === '/v1/notify' ? await notify(env, pl, b) : url.pathname === '/v1/tp' || url.pathname === '/v1/tppt' ? [{ ok: false, off: true, message: 'Hiện tại server đang cho lấy khủng long ra khỏi kho ngay tại chỗ, nên tính năng Dịch chuyển đã tắt.' }, 200] : url.pathname === '/v1/pos' ? await position(env, pl) : url.pathname === '/v1/snap' ? await snap(env, pl, b) : url.pathname === '/v1/psnap' ? await psnap(env, pl) : url.pathname === '/v1/guard' ? await guard(env, pl) : url.pathname === '/v1/pfix' ? await pfix(env, pl) : url.pathname === '/v1/restore' ? await restore(env, pl) : url.pathname === '/v1/del' ? await delDino(env, pl, b) : url.pathname === '/v1/ipskin' ? await ipSkin(env, pl, b) : url.pathname === '/v1/ipsvc' ? await ipSvc(env, pl, b) : url.pathname === '/v1/ipprime' ? await ipPrime(env, pl) : url.pathname === '/v1/ipcombat' ? await ipCombat(env, pl, b, ctx) : url.pathname === '/v1/ipgar' ? await ipGar(env, pl) : url.pathname === '/v1/iprcode' ? await rcRedeem(env, pl, b) : url.pathname === '/v1/ipbp' ? await bpApi(env, pl, b) : url.pathname === '/v1/ippark' ? await ipPark(env, pl) : url.pathname === '/v1/ipcbt' ? await ipCbt(env, pl) : url.pathname === '/v1/ipvipmut' ? await ipVipMut(env, pl, b) : url.pathname === '/v1/ipg88' ? await ipG88(env, pl, b) : url.pathname === '/v1/iprestore' ? await ipRestore(env, pl, b) : url.pathname === '/v1/ipstat' ? await ipStat(env, pl): url.pathname === '/v1/ipdiag' ? await ipDiag(env, pl) : url.pathname === '/v1/iphits' ? await ipHitsApi(env, pl, b) : url.pathname === '/v1/iprelay' ? await ipRelay(env, pl) : url.pathname === '/v1/species' ? await spList(env) : url.pathname === '/v1/gift' ? await giftApi(env, pl, b) : url.pathname === '/v1/giftprime' ? await giftPrime(env, pl) : url.pathname === '/v1/me' ? await meInfo(env, pl) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' && env.ISLEPILOT_API_KEY ? await ipZones(env) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
       return out(res, st, origin);
@@ -6771,7 +6772,7 @@ async function gskPaid(env, o, code, txid, amt) {
       const u = await db.prepare('SELECT gid, until FROM ' + tbl + ' WHERE sid = ?').bind(o.sid).first();
       const until = Math.max(now, u && u.gid === o.gid ? Number(u.until) || 0 : 0) + o.days * 86400;
       await db.prepare('INSERT INTO ' + tbl + ' (sid, gid, until, at) VALUES (?, ?, ?, ?) ON CONFLICT(sid) DO UPDATE SET gid = excluded.gid, until = excluded.until, at = excluded.at').bind(o.sid, o.gid, until, now).run();
-      o.e = until;
+      o.e = until; GSKW.actAt = 0; // z185: danh sách tự áp skin đọc lại ngay
     }
   } catch (e) { o.err = String(e && e.message || e).slice(0, 140); }
   await env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 30 * 86400 });
@@ -6816,6 +6817,66 @@ async function gskJobs(env, db) { // 2 phút / lần: người đang chờ về 
   let on = null; try { const L = await ipPlayers(env); if (Array.isArray(L)) on = new Set(L.map((p) => String(p.steamId || p.steam_id || p.id))); } catch (e) {}
   if (!on) return;
   let n = 0; for (const x of R) { if (!on.has(String(x.sid))) continue; await gskRetry(env, db, String(x.sid)); if (++n >= 5) break; }
+}
+
+
+// 14/12 (z185): TỰ ĐỘNG ÁP LẠI SKIN BANG chạy thẳng trên Trạm (VPS) — không cần app đang mở, không phụ thuộc công tắc trong app.
+// Mỗi ~4 giây đọc getplayerdata (trạm chuyển tiếp, 2 giây/lần) cho người còn: gói TỰ ĐỘNG + vé dùng skin bang + skin bang còn hạn + còn ở trong bang.
+// Con mới = biến khỏi danh sách (chết / thoát) rồi có lại · đổi loài / giới tính · độ lớn tụt hoặc nhảy vọt (lấy con khác từ kho).
+// Chờ con đứng yên 7 giây rồi áp; áp lại thêm 1 lần sau ~30 giây (kho IslePilot có thể đè skin cũ của con vừa lấy ra).
+const GSKW = { at: 0, busy: null, err: '', act: null, actAt: 0, st: new Map(), n: 0, last: '' };
+function gskWatchBg(env, ctx) {
+  if (!env.DB || !env.ISLEPILOT_API_KEY || GSKW.busy || Date.now() - GSKW.at < 4000) return;
+  GSKW.at = Date.now();
+  GSKW.busy = gskWatch(env).catch((e) => { GSKW.err = String(e && e.message || e).slice(0, 200); }).finally(() => { GSKW.busy = null; });
+  try { if (ctx && ctx.waitUntil) ctx.waitUntil(GSKW.busy); } catch (e) {}
+}
+function gskMark(sid, cls, fem, auto) { // vừa áp xong (bấm tay hoặc app tự áp) → Trạm không áp trùng cho cùng con
+  const s = GSKW.st.get(sid) || {}; Object.assign(s, { gone: false, cls, fem: !!fem, pend: 0, tries: 0, okAt: Date.now(), conf: auto ? Date.now() + 30e3 : 0 }); GSKW.st.set(sid, s);
+}
+async function gskWatch(env) {
+  const db = await gdDb(env); if (!db) return;
+  const now = gdNow();
+  if (!GSKW.act || Date.now() - GSKW.actAt > 60e3) {
+    const R = (await db.prepare('SELECT a.sid AS sid, a.gid AS gid FROM gd_skauto a JOIN gd_skinu u ON u.sid = a.sid AND u.gid = a.gid AND u.until > ? JOIN gd_skin k ON k.gid = a.gid AND k.until > ? JOIN gd_m m ON m.sid = a.sid AND m.gid = a.gid WHERE a.until > ?').bind(now, now, now).all()).results || [];
+    GSKW.act = new Map(R.map((r) => [String(r.sid), Number(r.gid)])); GSKW.actAt = Date.now();
+    for (const k of [...GSKW.st.keys()]) if (!GSKW.act.has(k)) GSKW.st.delete(k);
+  }
+  if (!GSKW.act.size) return;
+  const txt = String(await pdShared(env) || ''); if (!txt.trim()) return; // không đọc được / máy chủ trống → giữ nguyên trạng thái
+  const lines = txt.split(/\r?\n/), T = Date.now();
+  for (const [sid, gid] of GSKW.act) {
+    const line = lines.find((l) => l.indexOf(sid) >= 0) || '', f = line ? rcFields(line) : null;
+    const raw = f ? kfClean(f.Class || f.Dino || f.Species || '') : '';
+    let s = GSKW.st.get(sid);
+    if (!raw) { if (s) { s.gone = true; s.pend = 0; s.conf = 0; } else GSKW.st.set(sid, { gone: true }); continue; }
+    const cls = 'BP_' + raw.replace(/\s+/g, '') + '_C', fem = /^f/i.test(f.Gender || ''), gx = parseFloat(f.Growth), g = isFinite(gx) ? (gx <= 1.0001 ? gx * 100 : gx) : null;
+    if (!s || (!s.cls && !s.gone)) { GSKW.st.set(sid, { cls, fem, g, okAt: 0 }); continue; } // lần đầu thấy (Trạm vừa khởi động) → coi con đang chơi đã có skin
+    const fresh = s.gone || s.cls !== cls || s.fem !== fem || (g != null && s.g != null && (g < s.g - 0.5 || g > s.g + 4));
+    s.g = g;
+    if (fresh) { Object.assign(s, { gone: false, cls, fem, pend: T, tries: 0, conf: 0, next: 0 }); continue; }
+    if (s.pend && T - s.pend >= 7000 && T >= (s.next || 0)) await gskAutoApply(env, db, sid, gid, s, cls, fem, false);
+    else if (!s.pend && s.conf && T >= s.conf) await gskAutoApply(env, db, sid, gid, s, cls, fem, true);
+  }
+}
+async function gskAutoApply(env, db, sid, gid, s, cls, fem, conf) {
+  if (!conf && s.okAt && s.okAt >= s.pend) { s.pend = 0; return; } // app / người chơi vừa áp cho con này rồi
+  const key = sid + ':skin', last = IPSVC_CD.get(key) || 0; if (Date.now() - last < 10e3) { s.next = last + 10e3; return; }
+  const row = await db.prepare('SELECT sk, until FROM gd_skin WHERE gid = ?').bind(gid).first();
+  let d = null; try { d = row && row.until > gdNow() ? gskNorm(JSON.parse(row.sk)) : null; } catch (e) {}
+  if (!d) { s.pend = 0; s.conf = 0; return; }
+  const r = await ipApi(env, 'POST', '/players/' + sid + '/skin/apply', { payload: gskPayload(d, cls, fem) });
+  IPSVC_CD.set(key, Date.now()); GSKW.n++;
+  if (gskOk(r)) {
+    Object.assign(s, { pend: 0, tries: 0, okAt: Date.now(), conf: conf ? 0 : Date.now() + 30e3 });
+    GSKW.last = new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) + ' …' + sid.slice(-4) + ' ' + kfClean(cls) + (conf ? ' (lần 2)' : '') + ' ✓';
+    try { await db.prepare('INSERT INTO gd_skinx (sid, gid, cls, fem, at, pend) VALUES (?, ?, ?, ?, ?, 0) ON CONFLICT(sid) DO UPDATE SET gid = excluded.gid, cls = excluded.cls, fem = excluded.fem, at = excluded.at, pend = 0').bind(sid, gid, cls, fem ? 1 : 0, gdNow()).run(); } catch (e) {}
+  } else {
+    if (gskScopeErr(r)) GSK_SCOPE_AT = Date.now();
+    GSKW.last = new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) + ' …' + sid.slice(-4) + ' ' + kfClean(cls) + ' ✗ ' + String(ipErr(r)).slice(0, 80);
+    if (conf) { s.conf = 0; return; }
+    s.tries = (s.tries || 0) + 1; s.next = Date.now() + 15e3; if (s.tries >= 4) s.pend = 0;
+  }
 }
 
 // ---- 5) LỆNH CỦA NGƯỜI CHƠI: /v1/guild {op, ...} ----
@@ -6933,6 +6994,7 @@ async function gdApi(env, pl, b, ctx) {
   if (op === 'skautobuy') { // z176: mua gói TỰ ĐỘNG áp skin (10k/30 ngày, riêng với vé skin bang)
     const row = await db.prepare('SELECT until FROM gd_skin WHERE gid = ?').bind(g.id).first();
     if (!row || row.until <= now) return fail('Bang chưa có skin bang (hoặc đã hết hạn) — nhờ trưởng / phó bang mở trước.');
+    { const u = await db.prepare('SELECT gid, until FROM gd_skinu WHERE sid = ?').bind(sid).first(); if (!u || u.gid !== g.id || u.until <= now) return fail('Mua vé dùng skin bang (' + GSK.use.toLocaleString('vi-VN') + 'đ / ' + GSK.days + ' ngày) trước — gói Tự động chỉ áp lại skin khi còn vé dùng.', 'pass'); } // z185
     return gskOrder(env, 'gauto', sid, myName, g, GSK.use);
   }
   if (op === 'skapply') { // 13/12: áp skin bang lên con đang chơi
@@ -6942,11 +7004,12 @@ async function gdApi(env, pl, b, ctx) {
     if (!row || row.until <= now) return fail('Skin bang chưa mở hoặc đã hết hạn.');
     if (!uu || uu.gid !== g.id || uu.until <= now) return fail('Bạn chưa có vé dùng skin bang — mua vé ' + GSK.use.toLocaleString('vi-VN') + 'đ / ' + GSK.days + ' ngày.', 'pass');
     let d = null; try { d = gskNorm(JSON.parse(row.sk)); } catch (e) {} if (!d) return fail('Skin bang bị lỗi dữ liệu — nhờ trưởng bang lưu lại màu.');
+    { const w = GSKW.st.get(sid); if (b.auto && w && w.cls === cls && w.okAt && Date.now() - w.okAt < 120e3) return [Object.assign(await gskState(env, db, sid, me, g), { message: 'Máy chủ đã tự áp skin bang [' + g.tag + '] cho khủng long này.' }), 200]; } // z185: Trạm đã tự áp → app khỏi áp trùng
     const key = sid + ':skin', last = IPSVC_CD.get(key) || 0; if (Date.now() - last < 10e3) return fail('Đợi vài giây rồi áp lại.');
     const fem = b.fem === true || b.fem === 1, r = await ipApi(env, 'POST', '/players/' + sid + '/skin/apply', { payload: gskPayload(d, cls, fem) });
     if (!gskOk(r) && gskScopeErr(r)) { GSK_SCOPE_AT = Date.now(); return fail(GSK_SCOPE_MSG); }
     if (!gskOk(r)) return fail(/offline|not online|no dino|PLAYER_OFFLINE/i.test(JSON.stringify(r.data || '')) ? 'Vào game với khủng long đang sống rồi bấm lại.' : 'Máy chủ chưa áp được skin — ' + ipErr(r));
-    IPSVC_CD.set(key, Date.now());
+    IPSVC_CD.set(key, Date.now()); gskMark(sid, cls, fem, !!b.auto); // z185
     await db.prepare('INSERT INTO gd_skinx (sid, gid, cls, fem, at, pend) VALUES (?, ?, ?, ?, ?, 0) ON CONFLICT(sid) DO UPDATE SET gid = excluded.gid, cls = excluded.cls, fem = excluded.fem, at = excluded.at, pend = 0').bind(sid, g.id, cls, fem ? 1 : 0, now).run();
     return [Object.assign(await gskState(env, db, sid, me, g), { message: 'Đã áp skin bang [' + g.tag + '] lên khủng long của bạn.' }), 200];
   }
