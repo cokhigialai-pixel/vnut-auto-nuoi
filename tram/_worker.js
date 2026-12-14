@@ -2642,7 +2642,7 @@ async function payStatus0(env, b) {
   if (!o) return [{ ok: false, code: 'gone', message: 'Không còn đơn này (quá 7 ngày).' }, 404];
   if (o.kind === 'mem') return memStatusOf(env, o, code);
   if (o.kind === 'ultra') return ultraStatusOf(env, o, code);
-  if (o.kind === 'gskin' || o.kind === 'gskinu' || o.kind === 'gauto') return [{ ok: true, kind: o.kind, order: code, st: o.st, vnd: o.vnd, paid: o.paid || 0, days: o.days, pkg: o.k, pname: o.pname, e: o.e || null, err: o.err || undefined }, 200];
+  if (o.kind === 'gskin' || o.kind === 'gskinu' || o.kind === 'gauto') return [{ ok: true, kind: o.kind, order: code, st: o.st, vnd: o.vnd, paid: o.paid || 0, days: o.days, perm: !!(o.perm || GSK.perm), pkg: o.k, pname: o.pname, e: o.e || null, err: o.err || undefined }, 200];
   if (o.st === 'paid' && !o.lic) { // đã nhận tiền nhưng lúc đó chưa cấp được mã → cấp lại
     try { o.lic = await shopIssue(env, o.sid, o.name, o.e); delete o.err; await env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 30 * 86400 }); await env.KV.put('licc:' + o.sid, o.lic); } catch (e) { o.err = String(e && e.message || e); }
   }
@@ -5133,11 +5133,11 @@ async function payUndo(env, code, why) {
       await env.KV.put('memlist', JSON.stringify(L));
     } else note = m ? 'đã trừ trước đó' : 'không thấy gói đang chạy';
     if (o.cp) { try { const ck = 'cpu:' + o.cp + ':' + o.sid; if ((await env.KV.get(ck)) === String(code)) await env.KV.delete(ck); } catch (e) {} }
-  } else if (o.kind === 'gskin' || o.kind === 'gskinu') { // 13/12: skin bang
+  } else if (o.kind === 'gskin' || o.kind === 'gskinu' || o.kind === 'gauto') { // 13/12: skin bang · 14/12: + tự động áp skin
     try {
-      const db = await gdDb(env), sec = Number(o.days || 0) * 86400, ns = gdNow();
-      if (o.kind === 'gskin') { await db.prepare('UPDATE gd_skin SET until = MAX(?, until - ?) WHERE gid = ?').bind(ns - 1, sec, o.gid).run(); gskMem.at = 0; note = 'đã trừ ' + o.days + ' ngày skin bang'; }
-      else { const tb = o.kind === 'gauto' ? 'gd_skauto' : 'gd_skinu'; await db.prepare('UPDATE ' + tb + ' SET until = MAX(?, until - ?) WHERE sid = ? AND gid = ?').bind(ns - 1, sec, o.sid, o.gid).run(); note = 'đã trừ ' + o.days + ' ngày ' + (o.kind === 'gauto' ? 'tự động áp skin' : 'vé skin bang'); }
+      const db = await gdDb(env), ns = gdNow(), sec = (o.perm || GSK.perm || !(Number(o.days) > 0)) ? 9e9 : Number(o.days) * 86400; // 14/12: đơn vĩnh viễn → trừ là gỡ hẳn
+      if (o.kind === 'gskin') { await db.prepare('UPDATE gd_skin SET until = MAX(?, until - ?) WHERE gid = ?').bind(ns - 1, sec, o.gid).run(); gskMem.at = 0; note = sec > 1e9 ? 'đã gỡ skin bang' : 'đã trừ ' + o.days + ' ngày skin bang'; }
+      else { const tb = o.kind === 'gauto' ? 'gd_skauto' : 'gd_skinu'; await db.prepare('UPDATE ' + tb + ' SET until = MAX(?, until - ?) WHERE sid = ? AND gid = ?').bind(ns - 1, sec, o.sid, o.gid).run(); note = (sec > 1e9 ? 'đã gỡ ' : 'đã trừ ' + o.days + ' ngày ') + (o.kind === 'gauto' ? 'tự động áp skin' : 'vé skin bang'); }
     } catch (e) { note = 'chưa trừ được: ' + String(e && e.message || e).slice(0, 60); }
   } else if (o.kind === 'ultra') {
     note = 'ULTRA đã cộng vào ví — cần trừ tay';
@@ -6410,6 +6410,10 @@ async function gdDb(env) {
       'CREATE INDEX IF NOT EXISTS gd_skinu_g ON gd_skinu (gid, until)',
       'CREATE TABLE IF NOT EXISTS gd_skauto (sid TEXT PRIMARY KEY, gid INTEGER NOT NULL, until INTEGER NOT NULL, at INTEGER NOT NULL)',
       'CREATE INDEX IF NOT EXISTS gd_skauto_g ON gd_skauto (gid, until)',
+      // 14/12 22:57 (chủ server): skin bang / vé dùng / tự động áp skin → vĩnh viễn — ai đang còn hạn thì thành vĩnh viễn luôn
+      "UPDATE gd_skin SET until = 4102444800 WHERE until > CAST(strftime('%s', 'now') AS INTEGER) AND until < 4102444800",
+      "UPDATE gd_skinu SET until = 4102444800 WHERE until > CAST(strftime('%s', 'now') AS INTEGER) AND until < 4102444800",
+      "UPDATE gd_skauto SET until = 4102444800 WHERE until > CAST(strftime('%s', 'now') AS INTEGER) AND until < 4102444800",
       'CREATE TABLE IF NOT EXISTS gd_skinx (sid TEXT PRIMARY KEY, gid INTEGER NOT NULL, cls TEXT NOT NULL, fem INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL, pend INTEGER NOT NULL DEFAULT 0)',
     ];
     await env.DB.batch(S.map((q) => env.DB.prepare(q)));
@@ -6807,10 +6811,13 @@ async function gdOnlineTags(env) {
 // ===================== 13/12 21:46 (chủ server): SKIN BANG =====================
 // Trưởng / phó bang chỉnh bộ màu ngay trong tab BANG HỘI (mục SKIN BANG) → trả 300.000đ → Trạm cấp MÃ SKIN BANG và KHOÁ bộ màu đó
 // cho riêng bang 30 ngày (hết hạn thì gia hạn 300.000đ). Người ngoài bang không áp được bộ màu này (kể cả tự chỉnh giống ở tab Ngoại hình).
+// 14/12 22:57 chủ server: cả 3 (skin bang 300.000đ, vé dùng 10.000đ, tự động áp 10.000đ) thành VĨNH VIỄN, trả 1 lần.
 // Thành viên muốn dùng: 10.000đ / người / 30 ngày → bấm ÁP SKIN BANG là lên con đang chơi (mọi loài).
 // Rời bang / bị mời ra / bang giải tán → mất quyền ngay + con đang mang skin bang về skin mặc định (đang trong game thì đổi liền,
 // chưa vào game / đang chơi loài khác thì đổi khi người đó chơi lại đúng loài đó). Thanh toán tự động như gói thành viên.
-const GSK = { fee: 300000, use: 10000, days: 30 };
+const GSK = { fee: 300000, use: 10000, days: 30, perm: true }; // days = 30 chỉ còn để app cũ (≤ 8.4) hiện chữ như trước, app mới đọc perm // 14/12 22:57 (chủ server): skin bang, vé dùng, tự động áp skin → VĨNH VIỄN, trả 1 lần
+const GSK_FOREVER = 4102444800; // 1/1/2100 — app coi > 4e9 là vĩnh viễn
+const gskName = () => GSK.perm ? 'vĩnh viễn' : GSK.days + ' ngày';
 const GSK_REG = ['body', 'markings', 'flank', 'underbelly', 'detail1', 'eyes', 'male_display', 'teeth', 'mouth', 'claws'];
 const GSK_MAIN = ['body', 'markings', 'flank', 'underbelly', 'detail1'];
 const GSK_DEF = { body: '#ab8053', markings: '#423e38', flank: '#69584c', underbelly: '#c0a97d', detail1: '#141414', eyes: '#ffffff', male_display: '#d86b34', teeth: '#e8e1d0', mouth: '#7a3a3a', claws: '#3a3a3a' };
@@ -6856,12 +6863,12 @@ async function gskCheck(env, sid, out) {
     const db = await gdDb(env), now = gdNow();
     const [m, u] = await db.batch([db.prepare('SELECT gid FROM gd_m WHERE sid = ?').bind(sid), db.prepare('SELECT gid, until FROM gd_skinu WHERE sid = ?').bind(sid)]);
     const mg = m.results && m.results[0], uu = u.results && u.results[0];
-    if (mg && mg.gid === hit.gid) return uu && uu.gid === hit.gid && uu.until > now ? { m: '', own: hit.gid } : { m: 'Đây là skin độc quyền của bang bạn — mua vé dùng skin bang (' + GSK.use.toLocaleString('vi-VN') + 'đ / ' + GSK.days + ' ngày) ở tab BANG HỘI → SKIN BANG.' };
+    if (mg && mg.gid === hit.gid) return uu && uu.gid === hit.gid && uu.until > now ? { m: '', own: hit.gid } : { m: 'Đây là skin độc quyền của bang bạn — mua vé dùng skin bang (' + GSK.use.toLocaleString('vi-VN') + 'đ · ' + gskName() + ') ở tab BANG HỘI → SKIN BANG.' };
     return { m: 'Bộ màu này là skin độc quyền của bang [' + hit.tag + '] — chọn màu khác nhé.' };
   } catch (e) { return { m: '' }; }
 }
 async function gskState(env, db, sid, me, g) {
-  const now = gdNow(), o = { ok: true, fee: GSK.fee, use: GSK.use, days: GSK.days, now, g: null, rk: -1, sk: null, pass: null, users: 0, def: GSK_DEF };
+  const now = gdNow(), o = { ok: true, fee: GSK.fee, use: GSK.use, days: GSK.days, perm: !!GSK.perm, now, g: null, rk: -1, sk: null, pass: null, users: 0, def: GSK_DEF };
   if (!me || !g) return o;
   o.g = { id: g.id, tag: g.tag, name: g.name, col: g.col }; o.rk = me.rk;
   const [s, u, n] = await db.batch([db.prepare('SELECT * FROM gd_skin WHERE gid = ?').bind(g.id), db.prepare('SELECT gid, until FROM gd_skinu WHERE sid = ?').bind(sid),
@@ -6878,11 +6885,11 @@ async function gskOrder(env, kind, sid, name, g, vnd, extra) {
   const S = await getSec(env); if (S.ban.includes(sid)) return [{ ok: false, code: 'banned', message: 'Steam ID này đã bị chủ server khoá.' }, 200];
   const rnd = new Uint32Array(1); crypto.getRandomValues(rnd);
   const code = 'VNUT' + String(10000000 + (rnd[0] % 90000000));
-  const pname = (kind === 'gskin' ? 'Skin bang [' : kind === 'gauto' ? 'Tự động áp skin [' : 'Vé skin bang [') + g.tag + '] · ' + GSK.days + ' ngày';
-  const ord = Object.assign({ kind, code, sid, name: String(name || '').replace(/[\x00-\x1f<>]/g, '').slice(0, 32), gid: g.id, tag: g.tag, k: kind, pname, days: GSK.days, vnd, at: Date.now(), st: 'pending', paid: 0 }, extra || {});
+  const pname = (kind === 'gskin' ? 'Skin bang [' : kind === 'gauto' ? 'Tự động áp skin [' : 'Vé skin bang [') + g.tag + '] · ' + gskName();
+  const ord = Object.assign({ kind, code, sid, name: String(name || '').replace(/[\x00-\x1f<>]/g, '').slice(0, 32), gid: g.id, tag: g.tag, k: kind, pname, days: GSK.days, perm: !!GSK.perm, vnd, at: Date.now(), st: 'pending', paid: 0 }, extra || {});
   await env.KV.put('ord:' + code, JSON.stringify(ord), { expirationTtl: 7 * 86400 });
   const des = 'TIENSINHHOAT2027 ' + code.slice(4);
-  return await payAlt(env, [{ ok: true, order: code, kind, vnd, days: GSK.days, pkg: kind, pname, bank: C.bank, acc: C.acc, holder: C.name, des, qr: payQr(C, vnd, des), ttl: 7 * 86400 }, 200], code);
+  return await payAlt(env, [{ ok: true, order: code, kind, vnd, days: GSK.days, perm: !!GSK.perm, pkg: kind, pname, bank: C.bank, acc: C.acc, holder: C.name, des, qr: payQr(C, vnd, des), ttl: 7 * 86400 }, 200], code);
 }
 // tiền về (SePay / ngân hàng 2 admin duyệt / PayPal) → mở / gia hạn skin bang hoặc vé thành viên
 async function gskPaid(env, o, code, txid, amt) {
@@ -6893,16 +6900,16 @@ async function gskPaid(env, o, code, txid, amt) {
       const g = await db.prepare('SELECT id, tag FROM gd_g WHERE id = ? AND dead = 0').bind(o.gid).first();
       if (!g) throw new Error('Bang đã giải tán trước khi tiền về — báo chủ server để hoàn tiền');
       const row = await db.prepare('SELECT * FROM gd_skin WHERE gid = ?').bind(o.gid).first();
-      const until = Math.max(now, row ? Number(row.until) || 0 : 0) + o.days * 86400, sk = o.sk || (row && row.sk) || null;
+      const until = (o.perm || GSK.perm) ? GSK_FOREVER : Math.max(now, row ? Number(row.until) || 0 : 0) + o.days * 86400, sk = o.sk || (row && row.sk) || null;
       if (!sk) throw new Error('Đơn thiếu bộ màu skin');
       if (row) {
         await db.batch([db.prepare('UPDATE gd_skin SET sk = ?, until = ?, upd = ?, by = ?, byn = ? WHERE gid = ?').bind(sk, until, now, o.sid, o.name || '', o.gid),
-          gdLogQ(db, o.gid, '🎨 ' + (o.name || 'Trưởng bang') + (row.until > now ? ' gia hạn' : ' mở lại') + ' skin bang · độc quyền tới ' + gskDate(until), 'skin')]);
+          gdLogQ(db, o.gid, '🎨 ' + (o.name || 'Trưởng bang') + (row.until > now ? ' gia hạn' : ' mở lại') + ' skin bang · ' + (until >= GSK_FOREVER ? 'độc quyền vĩnh viễn' : 'độc quyền tới ' + gskDate(until)), 'skin')]);
       } else {
         let ok = false;
         for (let i = 0; i < 5 && !ok; i++) ok = !!(await db.prepare('INSERT INTO gd_skin (gid, code, sk, by, byn, at, until, upd) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING gid').bind(o.gid, gskCode(), sk, o.sid, o.name || '', now, until, now).first());
         if (!ok) throw new Error('Chưa tạo được mã skin bang');
-        await gdLogQ(db, o.gid, '🎨 ' + (o.name || 'Trưởng bang') + ' mở skin bang · độc quyền tới ' + gskDate(until), 'skin').run();
+        await gdLogQ(db, o.gid, '🎨 ' + (o.name || 'Trưởng bang') + ' mở skin bang · ' + (until >= GSK_FOREVER ? 'độc quyền vĩnh viễn' : 'độc quyền tới ' + gskDate(until)), 'skin').run();
       }
       o.e = until; gskMem.at = 0;
     } else {
@@ -6910,7 +6917,7 @@ async function gskPaid(env, o, code, txid, amt) {
       if (!m || m.gid !== o.gid) throw new Error('Đã rời bang trước khi tiền về — báo chủ server để hoàn tiền');
       const tbl = o.kind === 'gauto' ? 'gd_skauto' : 'gd_skinu'; // z176: gauto = tự động áp skin (gói riêng)
       const u = await db.prepare('SELECT gid, until FROM ' + tbl + ' WHERE sid = ?').bind(o.sid).first();
-      const until = Math.max(now, u && u.gid === o.gid ? Number(u.until) || 0 : 0) + o.days * 86400;
+      const until = (o.perm || GSK.perm) ? GSK_FOREVER : Math.max(now, u && u.gid === o.gid ? Number(u.until) || 0 : 0) + o.days * 86400;
       await db.prepare('INSERT INTO ' + tbl + ' (sid, gid, until, at) VALUES (?, ?, ?, ?) ON CONFLICT(sid) DO UPDATE SET gid = excluded.gid, until = excluded.until, at = excluded.at').bind(o.sid, o.gid, until, now).run();
       o.e = until; GSKW.actAt = 0; // z185: danh sách tự áp skin đọc lại ngay
     }
@@ -7124,17 +7131,20 @@ async function gdApi(env, pl, b, ctx) {
       return [Object.assign(await gskState(env, db, sid, me, g), { message: 'Đã lưu màu skin bang — thành viên bấm ÁP SKIN BANG để lên màu mới.' }), 200];
     }
     if (!on && !d) return fail('Chọn bộ màu cho skin bang trước.');
+    if (on && row.until >= GSK_FOREVER) return fail('Skin bang của bang đã là vĩnh viễn — không cần gia hạn.'); // 14/12
     return gskOrder(env, 'gskin', sid, myName, g, GSK.fee, { sk: !on && d ? JSON.stringify(d) : null, renew: on ? 1 : 0 });
   }
   if (op === 'skuse') { // 13/12: thành viên mua vé dùng skin bang
     const row = await db.prepare('SELECT until FROM gd_skin WHERE gid = ?').bind(g.id).first();
     if (!row || row.until <= now) return fail('Bang chưa có skin bang (hoặc đã hết hạn) — nhờ trưởng / phó bang mở trước.');
+    { const u = await db.prepare('SELECT gid, until FROM gd_skinu WHERE sid = ?').bind(sid).first(); if (u && u.gid === g.id && u.until >= GSK_FOREVER) return fail('Bạn đã có vé dùng skin bang vĩnh viễn.'); } // 14/12
     return gskOrder(env, 'gskinu', sid, myName, g, GSK.use);
   }
   if (op === 'skautobuy') { // z176: mua gói TỰ ĐỘNG áp skin (10k/30 ngày, riêng với vé skin bang)
     const row = await db.prepare('SELECT until FROM gd_skin WHERE gid = ?').bind(g.id).first();
     if (!row || row.until <= now) return fail('Bang chưa có skin bang (hoặc đã hết hạn) — nhờ trưởng / phó bang mở trước.');
-    { const u = await db.prepare('SELECT gid, until FROM gd_skinu WHERE sid = ?').bind(sid).first(); if (!u || u.gid !== g.id || u.until <= now) return fail('Mua vé dùng skin bang (' + GSK.use.toLocaleString('vi-VN') + 'đ / ' + GSK.days + ' ngày) trước — gói Tự động chỉ áp lại skin khi còn vé dùng.', 'pass'); } // z185
+    { const u = await db.prepare('SELECT gid, until FROM gd_skinu WHERE sid = ?').bind(sid).first(); if (!u || u.gid !== g.id || u.until <= now) return fail('Mua vé dùng skin bang (' + GSK.use.toLocaleString('vi-VN') + 'đ · ' + gskName() + ') trước — gói Tự động chỉ áp lại skin khi còn vé dùng.', 'pass'); } // z185
+    { const a = await db.prepare('SELECT gid, until FROM gd_skauto WHERE sid = ?').bind(sid).first(); if (a && a.gid === g.id && a.until >= GSK_FOREVER) return fail('Bạn đã có gói tự động áp skin vĩnh viễn.'); } // 14/12
     return gskOrder(env, 'gauto', sid, myName, g, GSK.use);
   }
   if (op === 'skapply') { // 13/12: áp skin bang lên con đang chơi
@@ -7142,7 +7152,7 @@ async function gdApi(env, pl, b, ctx) {
     const [s0, u0] = await db.batch([db.prepare('SELECT * FROM gd_skin WHERE gid = ?').bind(g.id), db.prepare('SELECT gid, until FROM gd_skinu WHERE sid = ?').bind(sid)]);
     const row = s0.results && s0.results[0], uu = u0.results && u0.results[0];
     if (!row || row.until <= now) return fail('Skin bang chưa mở hoặc đã hết hạn.');
-    if (!uu || uu.gid !== g.id || uu.until <= now) return fail('Bạn chưa có vé dùng skin bang — mua vé ' + GSK.use.toLocaleString('vi-VN') + 'đ / ' + GSK.days + ' ngày.', 'pass');
+    if (!uu || uu.gid !== g.id || uu.until <= now) return fail('Bạn chưa có vé dùng skin bang — mua vé ' + GSK.use.toLocaleString('vi-VN') + 'đ · ' + gskName() + '.', 'pass');
     let d = null; try { d = gskNorm(JSON.parse(row.sk)); } catch (e) {} if (!d) return fail('Skin bang bị lỗi dữ liệu — nhờ trưởng bang lưu lại màu.');
     { const w = GSKW.st.get(sid); if (b.auto && w && w.cls === cls && w.okAt && Date.now() - w.okAt < 120e3) return [Object.assign(await gskState(env, db, sid, me, g), { message: 'Máy chủ đã tự áp skin bang [' + g.tag + '] cho khủng long này.' }), 200]; } // z185: Trạm đã tự áp → app khỏi áp trùng
     const key = sid + ':skin', last = IPSVC_CD.get(key) || 0; if (Date.now() - last < 10e3) return fail('Đợi vài giây rồi áp lại.');
