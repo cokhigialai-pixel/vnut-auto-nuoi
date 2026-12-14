@@ -394,8 +394,8 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
   // ---------- trạng thái ----------
   var S = { ultB: {}, ult: null, ultLog: null, off: 0, dev: null, paired: false, tab: 'srv', stk: { srv: [{ p: 'srv' }], pl: [{ p: 'pl' }], map: [{ p: 'map' }], lm: [{ p: 'lm' }], kt: [{ p: 'kt' }] },
     st: null, stAt: 0, pl: null, plAt: 0, lm: null, lmAt: 0, rep: {}, dg: null, dgr: {}, dgErr: '', kt: null, ktAt: 0, err: '', q: '', plF: 'all', mapMode: 'pl', zx: null, zxD: null, zxDirty: false,
-    per: '7', ktv: 'ov', kq: '', lmBadge: 0, seenLm: '', loginErr: '' };
-  try { S.seenLm = localStorage.getItem('ql_seen_lm') || ''; S.per = localStorage.getItem('ql_per') || '7'; } catch (e) {}
+    per: '7', ktv: 'ov', kq: '', lmBadge: 0, seenLm: '', loginErr: '', xr: null, xrr: {}, xrErr: '', xrBadge: 0, seenXrAt: 0, xrTx: null, xrTxV: 0 };
+  try { S.seenLm = localStorage.getItem('ql_seen_lm') || ''; S.per = localStorage.getItem('ql_per') || '7'; S.seenXrAt = +(localStorage.getItem('ql_seen_xr') || 0) || 0; } catch (e) {}
   function theme() { var t = ''; try { t = localStorage.getItem('ql_theme') || ''; } catch (e) {} if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; return t; }
   function applyTheme() { var d = theme() === 'dark'; document.documentElement.classList.toggle('dark', d); var m = document.querySelector('meta[name=theme-color]'); if (m) m.content = d ? '#000000' : '#f2f2f7'; }
   applyTheme();
@@ -565,31 +565,32 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
   function pop() { if (S.stk[S.tab].length > 1) { S.stk[S.tab].pop(); render('pop'); } }
   function go(tab) { if (S.tab === tab) { if (S.stk[tab].length > 1) { S.stk[tab] = [S.stk[tab][0]]; render(); } else { var pg = A.querySelector('.pg'); if (pg) pg.scrollTo({ top: 0, behavior: 'smooth' }); } return; } S.tab = tab; render(); poll(true); }
   var TABS = [['srv', 'Máy chủ', 'srv', 'srvF'], ['pl', 'Người chơi', 'ppl', 'pplF'], ['map', 'Bản đồ', 'map', 'mapF'], ['lm', 'Liên minh', 'lm', 'lmF'], ['kt', 'Kế toán', 'kt', 'ktF']];
-  function tabBar() { return '<nav class="tb">' + TABS.map(function (t) { var on = S.tab === t[0]; return '<button data-a="tab" data-v="' + t[0] + '" class="' + (on ? 'on' : '') + '">' + I[on ? t[3] : t[2]] + t[1] + (t[0] === 'lm' && S.lmBadge ? '<span class="bdg">' + S.lmBadge + '</span>' : '') + (t[0] === 'kt' && ktBadge() ? '<span class="bdg">' + ktBadge() + '</span>' : '') + '</button>'; }).join('') + '</nav>'; }
-  var PTT = { srv: 'Máy chủ', pl: 'Người chơi', map: 'Bản đồ', lm: 'Liên minh', kt: 'Kế toán', ktord: 'Đơn mua', kttx: 'Doanh thu', ktwho: 'Người mua', ktexp: 'Khoản chi', ktnh2: 'Ngân hàng 2', ktds: 'Discord', ktdev: 'Thiết bị', ktcf: 'Cloudflare', ktult: 'Cộng Ultra', ktmem: 'Cộng gói', pdet: 'Người chơi', lmrep: 'Báo cáo', dgrep: 'Nhóm đông', set: 'Cài đặt', perf: 'Hiệu năng', rtimes: 'Mốc giờ', rwarn: 'Báo trước' };
+  function tabBar() { return '<nav class="tb">' + TABS.map(function (t) { var on = S.tab === t[0]; return '<button data-a="tab" data-v="' + t[0] + '" class="' + (on ? 'on' : '') + '">' + I[on ? t[3] : t[2]] + t[1] + (t[0] === 'lm' && (S.lmBadge || S.xrBadge) ? '<span class="bdg">' + ((S.lmBadge || 0) + (S.xrBadge || 0)) + '</span>' : '') + (t[0] === 'kt' && ktBadge() ? '<span class="bdg">' + ktBadge() + '</span>' : '') + '</button>'; }).join('') + '</nav>'; }
+  var PTT = { xr: '', xrrep: 'Bản ghi', srv: 'Máy chủ', pl: 'Người chơi', map: 'Bản đồ', lm: 'Liên minh', kt: 'Kế toán', ktord: 'Đơn mua', kttx: 'Doanh thu', ktwho: 'Người mua', ktexp: 'Khoản chi', ktnh2: 'Ngân hàng 2', ktds: 'Discord', ktdev: 'Thiết bị', ktcf: 'Cloudflare', ktult: 'Cộng Ultra', ktmem: 'Cộng gói', pdet: 'Người chơi', lmrep: 'Báo cáo', dgrep: 'Nhóm đông', set: 'Cài đặt', perf: 'Hiệu năng', rtimes: 'Mốc giờ', rwarn: 'Báo trước' };
   function navBar(title, o) { o = o || {}; var k = S.stk[S.tab], pv = k.length > 1 ? k[k.length - 2] : null, prev = pv ? (pv.t || PTT[pv.p] || 'Quay lại') : ''; return '<div class="nb' + (o.inl ? ' inl on' : '') + '">' + (k.length > 1 ? '<div class="l"><button class="nbtn back" data-a="back">' + I.back + esc(prev.length > 12 ? 'Quay lại' : prev) + '</button></div>' : '') + '<div class="t">' + esc(title) + '</div><div class="r">' + (o.right || '') + '</div></div>'; }
   function sec(head, rows, foot, hb) { return '<div class="sec">' + (head ? '<div class="sh"><span>' + esc(head) + '</span>' + (hb || '') + '</div>' : '') + '<div class="grp">' + rows + '</div>' + (foot ? '<div class="sf">' + foot + '</div>' : '') + '</div>'; }
   function row(o) { return '<div class="row' + (o.a ? ' tap' : '') + (o.cls ? ' ' + o.cls : '') + '"' + (o.a ? ' data-a="' + o.a + '"' + (o.v != null ? ' data-v="' + esc(o.v) + '"' : '') : '') + '>' + (o.ico || '') + '<div class="bd"><div class="tx"><div class="t1"' + (o.tc ? ' style="color:' + o.tc + '"' : '') + '>' + o.t + '</div>' + (o.s ? '<div class="t2">' + o.s + '</div>' : '') + '</div>' + (o.val != null ? '<span class="v">' + o.val + '</span>' : '') + (o.right || '') + (o.a && !o.nochev ? I.chev : '') + '</div></div>'; }
 
   // ---------- 14/12: thanh mục bên trái (máy tính) ----------
   var SIDE = [
-    ['Điều hành', [['srv', 'srv', 'Máy chủ', 'srv'], ['pl', 'pl', 'Người chơi', 'ppl'], ['map', 'map', 'Bản đồ', 'map'], ['lm', 'lm', 'Liên minh', 'lm']]],
+    ['Điều hành', [['srv', 'srv', 'Máy chủ', 'srv'], ['pl', 'pl', 'Người chơi', 'ppl'], ['map', 'map', 'Bản đồ', 'map'], ['lm', 'lm', 'Liên minh', 'lm'], ['lm', 'xr', '', 'pin']]], // mục 'xr': tên do trạm chuyển tiếp gửi (chưa có thì ẩn)
     ['Kế toán', [['kt', 'kt', 'Tổng quan', 'kt'], ['kt', 'ktord', 'Đơn mua', 'cal'], ['kt', 'kttx', 'Doanh thu', 'bolt'], ['kt', 'ktwho', 'Người mua', 'ppl'], ['kt', 'ktexp', 'Khoản chi', 'trash'], ['kt', 'ktnh2', 'Ngân hàng 2', 'check'], ['kt', 'ktult', 'Cộng / trừ Ultra', 'coin'], ['kt', 'ktmem', 'Cộng gói thành viên', 'plus']]],
     ['Hệ thống', [['kt', 'ktds', 'Cửa hàng Discord', 'msg'], ['kt', 'ktdev', 'Thiết bị', 'phone'], ['kt', 'ktcf', 'Cloudflare', 'srv'], ['srv', 'perf', 'Hiệu năng máy người chơi', 'bolt'], ['srv', 'set', 'Cài đặt', 'gear']]]
   ];
-  var ONE = { pl: 1, ktord: 1, kttx: 1, ktwho: 1, ktnh2: 1, rtimes: 1, rwarn: 1, lmrep: 1, dgrep: 1 };
+  var ONE = { pl: 1, ktord: 1, kttx: 1, ktwho: 1, ktnh2: 1, rtimes: 1, rwarn: 1, lmrep: 1, dgrep: 1, xrrep: 1 };
   function sideKey() {
     if (S.tab === 'srv') return S.stk.srv.some(function (x) { return x.p === 'perf'; }) ? 'perf' : S.stk.srv.some(function (x) { return x.p === 'set'; }) ? 'set' : 'srv';
+    if (S.tab === 'lm') return S.stk.lm.some(function (x) { return x.p === 'xr' || x.p === 'xrrep'; }) ? 'xr' : 'lm';
     if (S.tab !== 'kt') return S.tab;
     var k = S.stk.kt; for (var i = k.length - 1; i > 0; i--) if (/^kt/.test(k[i].p)) return k[i].p;
     return 'kt';
   }
   function sideHTML() {
     var cur = sideKey(), t = S.st, on = t && t.proc;
-    var bd = function (v) { if (v === 'lm' && S.lmBadge) return S.lmBadge; if (v === 'ktnh2') return ((S.ktAlt && S.ktAlt.pend) || []).length; if (v === 'ktcf' && cfRed()) return '!'; return 0; };
+    var bd = function (v) { if (v === 'xr' && S.xrBadge) return S.xrBadge; if (v === 'lm' && S.lmBadge) return S.lmBadge; if (v === 'ktnh2') return ((S.ktAlt && S.ktAlt.pend) || []).length; if (v === 'ktcf' && cfRed()) return '!'; return 0; };
     return '<div class="brand"><img src="/ql/i180.png" alt=""><div><b>Quản lý Viet Nam Ultra</b><span>Bảng điều khiển máy chủ</span></div></div>' +
       '<div class="stat"><span class="dot" style="margin:0;background:' + (t ? (on ? IC.green : IC.red) : IC.gray) + '"></span>' + (t ? (on ? 'Đang chạy' : 'Máy chủ tắt') + (t.np != null ? ' · ' + t.np + ' người online' : '') : 'Đang đọc máy chủ…') + '</div>' +
-      SIDE.map(function (g) { return '<div class="gh">' + esc(g[0]) + '</div>' + g[1].map(function (x) { var b = bd(x[1]); return '<button class="it' + (cur === x[1] ? ' on' : '') + '" data-a="nav" data-v="' + x[0] + ':' + x[1] + '">' + (I[x[3]] || '') + '<span>' + esc(x[2]) + '</span>' + (b ? '<span class="n2">' + b + '</span>' : '') + '</button>'; }).join(''); }).join('') +
+      SIDE.map(function (g) { return '<div class="gh">' + esc(g[0]) + '</div>' + g[1].map(function (x) { var b = bd(x[1]), lab = x[1] === 'xr' ? xR(1) : x[2]; if (!lab) return ''; return '<button class="it' + (cur === x[1] ? ' on' : '') + '" data-a="nav" data-v="' + x[0] + ':' + x[1] + '">' + (I[x[3]] || '') + '<span>' + esc(lab) + '</span>' + (b ? '<span class="n2">' + b + '</span>' : '') + '</button>'; }).join(''); }).join('') +
       '<div class="ft">Màn hình nhỏ (điện thoại) tự chuyển về giao diện thanh tab dưới.</div>';
   }
   function sideUpd() {
@@ -601,7 +602,7 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
   function navTo(tab, pp) {
     S.tab = tab; S.stk[tab] = pp === tab ? [{ p: tab }] : [{ p: tab }, { p: pp, title: PTT[tab] }];
     S.kq = ''; S.ktLim = 0; render(); poll(true);
-    if (pp === 'ktdev') loadDev(); if (pp === 'ktnh2') loadAlt(); if (pp === 'ktcf') loadCf(true); if (pp === 'ktult') ultLogLoad(); if (pp === 'ktmem') memLoad();
+    if (pp === 'xr') { xrOpen(); loadXr(); } if (pp === 'ktdev') loadDev(); if (pp === 'ktnh2') loadAlt(); if (pp === 'ktcf') loadCf(true); if (pp === 'ktult') ultLogLoad(); if (pp === 'ktmem') memLoad();
   }
 
   // ---------- vẽ ----------
@@ -636,6 +637,7 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
     var p = top(), f = document.activeElement, fk = f && f.getAttribute && f.getAttribute('data-k2'), pos = fk ? f.selectionStart : 0;
     if (p.p === 'map') { mapRefresh(pg); return; }
     if (p.p === 'lmrep' && MV.cur) { var box = pg.querySelector('.repinfo'); if (box) box.innerHTML = repInfo(p); return; }
+    if (p.p === 'xrrep' && MV.cur) { var bx2 = pg.querySelector('.repinfo'); if (bx2) { bx2.innerHTML = xrInfo(p); xrChart(pg, S.xrr[p.id]); } return; }
     var st = pg.scrollTop; pg.innerHTML = view(p); pg.scrollTop = st;
     var nb = pg.querySelector('.nb:not(.inl)'); if (nb) nb.classList.toggle('on', pg.scrollTop > 38);
     if (fk) { var i = pg.querySelector('[data-k2="' + fk + '"]'); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch (e) {} } }
@@ -648,7 +650,7 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
       case 'srv': return vSrv(); case 'rtimes': return vRtimes(); case 'rwarn': return vRwarn(); case 'set': return vSet(); case 'perf': return vPerf();
       case 'pl': return vPl(); case 'pdet': return vPdet(p);
       case 'map': return vMap();
-      case 'lm': return vLm(); case 'lmrep': return vLmRep(p); case 'dgrep': return vDgRep(p);
+      case 'lm': return vLm(); case 'lmrep': return vLmRep(p); case 'dgrep': return vDgRep(p); case 'xr': return vXr(); case 'xrrep': return vXrRep(p);
       case 'kt': return vKt(); case 'ktord': return vOrd(); case 'kttx': return vTx(); case 'ktwho': return vWho(); case 'ktexp': return vExp(); case 'ktnh2': return vNh2(); case 'ktds': return vDs(); case 'ktdev': return vDev(); case 'ktcf': return vCf(); case 'ktult': return vUlt(); case 'ktmem': return vMem();
     }
     return '';
@@ -657,6 +659,7 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
     if (p.p === 'map') mapMount(pg);
     if (p.p === 'lmrep') repMount(pg, p, soft);
     if (p.p === 'dgrep') dgMount(pg, p, soft);
+    if (p.p === 'xrrep') xrMount(pg, p, soft);
     if (p.p === 'pdet' && !soft && !(S.ultB[p.sid] && now() - S.ultB[p.sid].at < 60e3)) ultLook(p.sid, true);
     if (p.p === 'pdet' && !soft) { var mt = S.memLT || (S.memLT = {}); if (!(now() - (mt[p.sid] || 0) < 60e3)) { mt[p.sid] = now(); memLoad(p.sid); } }
   }
@@ -781,6 +784,8 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
     var mgL = (S.memL || {})[x.s];
     h += sec('Gói thành viên', (mgL ? (mgL.length ? mgL.map(function (m) { return row({ ico: ico('check', 'indigo'), t: esc(m.name), s: 'Hết hạn ' + esc(memDay(m.e)) + (m.man ? ' · cộng tay' : '') }); }).join('') : row({ t: '<span class="gray">Chưa có gói nào còn hạn</span>' })) : '') +
       row({ ico: ico('plus', 'green'), t: 'Cộng gói thành viên', s: 'Gói 999, gara, skin, Battle Pass', a: 'pMem', v: x.s }));
+    if (!off && S.xrTx && S.xr) { var isM = ((S.xr.cfg || {}).m || []).indexOf(x.s) >= 0; // 15/12: trang mở rộng xr
+      h += sec(xR(116), (isM ? '' : row({ ico: ico('check', 'blue'), t: xT(117), s: xT(118), a: 'xrTest', v: x.s })) + row({ ico: ico('pin', 'purple'), t: xT(isM ? 119 : 120), a: isM ? 'xrMDel' : 'xrMAdd', v: x.s, nochev: 1 }), isM ? xT(121) : ''); }
     h += sec('Hành động', row({ ico: ico('msg', 'blue'), t: 'Nhắn riêng', a: 'dm', v: x.s }) + row({ ico: ico('door', 'orange'), t: 'Kick khỏi server', a: 'kick', v: x.s }) + row({ ico: ico('ban', 'red'), t: 'Cấm (ban)', a: 'ban', v: x.s }),
       'Kick: người chơi vào lại được ngay. Ban: chặn vào server theo thời gian chọn.');
     return h;
@@ -893,6 +898,7 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
   function vLm() {
     var c = (S.st && S.st.lm) || {}, L = (S.lm && S.lm.r) || [];
     var h = navBar('Liên minh') + '<div class="lt">Liên minh</div>';
+    if (S.xrTx) h += sec('', row({ ico: ico('pin', 'purple'), t: xT(1) + (S.xrBadge ? ' <span class="pill bad">' + xT(6, S.xrBadge) + '</span>' : ''), s: S.xr ? xT((S.xr.cfg || {}).h1 ? 3 : 4) + ' · ' + xT(5, (S.xr.sp || []).length) : xT(2), a: 'xr' })); // 15/12: trang mở rộng xr
     h += sec('Máy dò', row({ ico: ico('link', 'purple'), t: 'Máy dò liên minh', right: '<div class="sw' + (c.on ? ' on' : '') + '" data-a="lmOn"></div>' }) +
       row({ t: 'Điểm để báo', right: '<span class="v" style="margin-right:10px">' + (c.diem || 8) + '</span><div class="stp"><button data-a="lmStep" data-v="diem:-1">−</button><button data-a="lmStep" data-v="diem:1">+</button></div>', cls: 'noic' }) +
       row({ t: 'Cửa sổ tính điểm', right: '<span class="v" style="margin-right:10px">' + (c.phut || 15) + ' phút</span><div class="stp"><button data-a="lmStep" data-v="phut:-5">−</button><button data-a="lmStep" data-v="phut:5">+</button></div>', cls: 'noic' }),
@@ -1011,6 +1017,247 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
       evs.forEach(function (e) { if (e.k === 'di') return; var q = mv.xy(e.x, e.y); c.beginPath(); c.arc(q[0], q[1], 6, 0, Math.PI * 2); c.fillStyle = '#ff453a'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#fff'; c.stroke(); });
     } });
     MV.cur.fitGame(all, 300);
+  }
+
+  // ===================== TRANG MỞ RỘNG "xr" (15/12 — cần trạm chuyển tiếp v31 trở lên) =====================
+  // Trang này không có câu chữ riêng: mọi chữ do trạm chuyển tiếp trên VPS gửi kèm (mảng tx, gọi theo số bằng xT / xR).
+  // q.xr → { cfg, pg, gd, m[], tt, sp[], r[], txv, tx? } · q.xr {id} → 1 bản ghi đầy đủ · q.xrp {to, kv} → chuyển khoá=giá trị sang trạm chuyển tiếp
+  var XRK = { a: [38, 'pin'], b: [39, 'check'], c: [40, 'walk'] };
+  function xR(n) { var t = String((S.xrTx && S.xrTx[n]) || ''); for (var i = 1; i < arguments.length; i++) t = t.split('{' + i + '}').join(arguments[i]); return t; } // chữ thô (hàm nhận sẽ tự esc)
+  function xT(n) { var t = esc((S.xrTx && S.xrTx[n]) || ''); for (var i = 1; i < arguments.length; i++) t = t.split('{' + i + '}').join(arguments[i]); return t; } // chữ đã esc, tham số chèn nguyên dạng
+  function xrTxSet(t, v, save) { if (!t || !t.length) return; S.xrTx = t; S.xrTxV = v || 0; PTT.xr = xR(1); if (save) { try { localStorage.setItem('ql_xr_tx', JSON.stringify({ v: S.xrTxV, t: t })); } catch (e) {} } }
+  try { var xc0 = JSON.parse(localStorage.getItem('ql_xr_tx') || 'null'); if (xc0 && xc0.t) xrTxSet(xc0.t, xc0.v, false); } catch (e) {}
+  function xrLvCol(lv) { return lv >= 3 ? IC.red : lv === 2 ? IC.orange : lv === 1 ? IC.yellow : IC.green; }
+  function xrCol(r) { return r.k === 'b' ? xrLvCol(r.lv) : (r.p >= 16 ? IC.red : r.p >= 10 ? IC.orange : IC.purple); }
+  function xrSpin() { return spinSvg().replace('class="spin"', 'class="spin" style="margin:0 auto"'); }
+  function xrAd(a, b) { var d = (a - b) % 360; if (d > 180) d -= 360; if (d < -180) d += 360; return d; }
+  function xrCap(t) { t = String(t || ''); return t.charAt(0).toUpperCase() + t.slice(1); }
+  function xrNum(v) { return String(v).replace('.', ','); }
+  function xrMins(c) { return xrNum(Math.round((c.tlan || 5) * ((c.tgiay || 20) + 8) / 6) / 10); }
+  function xrSw(on, a) { return '<div class="sw' + (on ? ' on' : '') + '" data-a="' + a + '"></div>'; }
+  function xrOpen() { S.xrMark = S.seenXrAt || 0; }
+  function xrRounds(T) {
+    var R = T.rounds || []; if (!R.length) return '';
+    return '<div class="row noic"><div class="bd" style="flex-wrap:wrap;gap:6px;padding:10px 16px 10px 0">' + R.map(function (r) { return '<span class="pill ' + (r.bad ? 'wait' : r.hit ? 'bad' : 'ok') + '" style="margin:0">' + xT(21, r.i) + ' · ' + xT(r.bad ? 22 : r.hit ? 23 : 24) + '</span>'; }).join('') + '</div></div>';
+  }
+  function vXr() {
+    var X = S.xr, h = navBar(xR(1) || '…') + '<div class="lt">' + (xT(1) || '&nbsp;') + '</div>';
+    if (!X || !S.xrTx) return h + '<div class="empty" style="margin-top:40px">' + (S.xrErr ? '<span class="red">' + esc(S.xrErr) + '</span>' : xrSpin()) + '</div>';
+    var c = X.cfg || {}, B = X.m || [], T = X.tt, L = X.r || [], SU = X.sp || [], plug = X.pg && X.pg.ready, mark = S.xrMark != null ? S.xrMark : (S.seenXrAt || 0);
+    if (!plug) h += '<div class="sec"><div class="grp"><div class="row"><div class="ico" style="background:' + IC.orange + '">' + I.bolt + '</div><div class="bd"><div class="tx"><div class="t1" style="white-space:normal">' + xT(7) + '</div><div class="t2" style="white-space:normal">' + xT(8) + '</div></div></div></div></div></div>';
+    var bh = row({ ico: ico('pin', 'purple'), t: xT(9), right: xrSw(c.h1, 'xrH1') });
+    bh += B.map(function (b) {
+      var st = !b.on ? '<span class="gray">' + xT(10) + '</span>' : b.hd ? '<span class="green">' + xT(11) + '</span> · ' + xT(12, b.nr) : c.h1 ? '<span class="orange">' + xT(13) + (b.msg ? ' (' + esc(b.msg) + ')' : '') + '</span>' : xT(14);
+      return row({ ico: avatar(b.n || '?', b.s, 's'), t: esc(b.n || b.s) + (b.tn && b.tn !== b.n ? ' <span class="gray">→ ' + esc(b.tn) + '</span>' : ''), s: '<span style="white-space:normal">' + (b.c ? esc(sp(b.c)) + ' · ' : '') + st + '</span>' + (b.nm ? '<br><span class="orange" style="white-space:normal">' + esc(b.nm) + '</span>' : ''), a: 'xrM', v: b.s });
+    }).join('');
+    bh += row({ ico: ico('plus', 'green'), t: xT(15), s: xT(16), a: 'xrAdd' });
+    h += sec(xR(17), bh, xT(18));
+    if (T && !T.done) {
+      h += sec(xR(19), row({ ico: avatar(T.n || '?', T.s, 's'), t: esc(T.n || T.s), s: esc(T.msg), right: '<button class="nbtn red" data-a="xrStop" style="margin-right:8px">Dừng</button>' }) + xrRounds(T), xT(20, T.of));
+    } else {
+      h += sec(xR(25), row({ ico: ico('check', 'blue'), t: xT(26), s: '<span style="white-space:normal">' + xT(27, c.tlan || 5, xrMins(c)) + '</span>', a: 'xrPick' }) +
+        (T && T.done ? row({ ico: '<div class="ico" style="background:' + (T.err ? IC.gray : xrLvCol(T.level)) + '">' + I.check + '</div>', t: xT(28, esc(T.n || T.s)), s: '<span style="white-space:normal">' + esc(T.msg) + '</span>', a: T.err ? null : 'xrRep', v: T.id }) : ''), xT(29));
+    }
+    h += sec(xR(30) + (SU.length ? ' · ' + SU.length : ''), SU.length ? SU.map(function (u) {
+      return row({ ico: avatar(u.n || '?', u.s, 's'), t: esc(u.n || u.s) + (u.on ? '' : ' <span class="gray">· ' + xT(33) + '</span>'), s: '<b style="color:' + (u.p >= 16 ? 'var(--red)' : 'var(--orange)') + '">' + xT(31, u.p) + '</b> · ' + xT(32, u.cnt) + ' · ' + esc(tm(u.at * 1000)), a: 'xrRep', v: u.id });
+    }).join('') : '<div class="empty">' + xT(34) + '</div>', xT(35));
+    h += sec(xR(36) + (L.length ? ' · ' + L.length : ''), L.length ? L.map(function (r) {
+      var k = XRK[r.k] || [0, 'bolt'], nw = r.p > 0 && r.at > mark ? '<span class="dot" style="background:var(--blue)"></span>' : '';
+      return '<div class="row tap" data-a="xrRep" data-v="' + esc(r.id) + '"><div class="ico" style="background:' + xrCol(r) + '">' + I[k[1]] + '</div><div class="bd"><div class="tx"><div class="t1">' + nw + esc(r.n || r.s) + '</div><div class="t2" style="white-space:normal;color:var(--lab)">' + esc(xrCap(r.t)) + '</div><div class="t3">' + xT(k[0]) + (r.p ? ' · ' + xT(31, r.p) : '') + ' · ' + esc(tm(r.at * 1000)) + '</div></div>' + I.chev + '</div></div>';
+    }).join('') : '<div class="empty">' + xT(37) + '</div>');
+    h += sec(xR(41), row({ ico: ico('bolt', 'indigo'), t: xT(42), right: xrSw(c.on, 'xrOn') }) +
+      row({ t: xT(43), right: xrSw(c.h2, 'xrH2'), cls: 'noic' }) +
+      row({ t: xT(44), right: '<span class="v" style="margin-right:10px">' + (c.diem || 8) + '</span><div class="stp"><button data-a="xrStep" data-v="diem:-1">−</button><button data-a="xrStep" data-v="diem:1">+</button></div>', cls: 'noic' }),
+      xT(45) + (plug ? xT(46) + (X.gd ? xT(47, Number(X.gd).toLocaleString('vi-VN')) : '') + '.' : ''));
+    return h;
+  }
+  function vXrRep(p) {
+    var r = S.xrr[p.id];
+    var h = navBar('Bản ghi', { inl: 1, right: r ? '<button class="nbtn" data-a="xrAct"><b>Xử lý</b></button>' : '' });
+    if (!r) return h + '<div class="empty" style="margin-top:40px">' + (p.err ? '<span class="red">' + esc(p.err) + '</span>' : xrSpin()) + '</div>';
+    h += '<div class="sec" style="margin-top:14px;margin-bottom:10px"><div class="grp" style="height:300px;position:relative"><div class="rmap" style="position:absolute;inset:0"></div></div><div class="legend"><span><i style="background:#ff9f0a"></i>' + xT(48) + '</span>' + (r.k === 'c' ? '' : '<span><i style="background:#ff453a"></i>' + xT(49) + '</span>') + '<span><i style="background:#bf5af2;width:9px;height:9px;border-radius:50%"></i>' + xT(r.k === 'c' ? 50 : 38) + '</span></div></div>';
+    h += '<div class="repinfo">' + xrInfo(p) + '</div>';
+    return h;
+  }
+  function xrInfo(p) {
+    var r = S.xrr[p.id]; if (!r) return '';
+    var k = XRK[r.k] || [0, 'bolt'], live = ((S.pl && S.pl.p) || []).some(function (x) { return x.s === r.s; });
+    var big = r.k === 'b' ? xT(r.lv >= 3 ? 53 : r.lv === 2 ? 54 : r.lv === 1 ? 55 : 56) : String(r.p);
+    var h = '<div class="cards"><div class="card"><small>' + xT(r.k === 'b' ? 51 : 52) + '</small><b style="color:' + xrCol(r) + ';' + (r.k === 'b' ? 'font-size:22px' : '') + '">' + big + '</b><span class="n">' + xT(k[0]) + '</span></div><div class="card"><small>' + xT(57) + '</small><b>' + esc(hm(r.at * 1000)) + '</b><span class="n">' + esc(dmy(r.at * 1000)) + '</span></div></div>';
+    h += sec(xR(58), row({ ico: avatar(r.n || '?', r.s, 's'), t: esc(r.n || r.s), s: esc(sp(r.c)) + (live ? '' : ' · ' + xT(33)), a: 'pdetXr', v: r.s }), esc(xrCap(r.t)));
+    if (r.k === 'b' && r.tt) {
+      var T = r.tt, R = T.rounds || [];
+      h += sec(xR(59, T.hits, T.valid), R.map(function (x) {
+        var t1 = xT(60, x.i, xT(Math.abs(x.off) < 50 ? 61 : Math.abs(x.off) > 150 ? 62 : x.off > 0 ? 63 : 64), Math.abs(x.off), x.d);
+        var t2 = x.bad ? xT(65, esc(x.why)) : x.hit ? (x.lat != null ? xT(66, xrNum(x.lat), xrNum(x.hold)) : xT(67, xrNum(x.hold))) + (x.app >= 15 ? xT(68, x.app) : '') : xT(69);
+        return '<div class="row"><div class="ico" style="background:' + (x.bad ? IC.gray : x.hit ? IC.red : IC.green) + ';border-radius:15px">' + (x.hit && !x.bad ? I.check : I.xmark) + '</div><div class="bd"><div class="tx"><div class="t1" style="white-space:normal">' + t1 + '</div><div class="t2" style="white-space:normal">' + t2 + '</div><div class="t3">' + xT(70, x.ph, x.pk, Math.round(x.p * 100)) + '</div></div></div></div>';
+      }).join(''), xT(71));
+    }
+    if (r.k === 'a') {
+      var EV = r.ev || [], only1 = EV.length > 0 && EV.every(function (e) { return e.k === 'e1' || e.k === 'e2'; });
+      h += sec(xR(72, EV.length), EV.map(function (e) {
+        var ic = e.k === 'e1' || e.k === 'e2' ? ['bite', 'red'] : e.k === 'e3' || e.k === 'e4' ? ['loc', 'orange'] : ['walk', 'purple'];
+        return '<div class="row"><div class="ico" style="background:' + IC[ic[1]] + ';border-radius:15px">' + I[ic[0]] + '</div><div class="bd"><div class="tx"><div class="t1" style="white-space:normal">' + esc(xrCap(e.x)) + '</div><div class="t2">' + xT(73, e.p) + ' · ' + esc(hm(e.t * 1000)) + '</div></div></div></div>';
+      }).join(''), xT(74, esc(r.bn || r.b), r.d0, r.dmin, xrNum(r.lk), xrNum(r.ctl), xrNum(r.ctlmax)) + (only1 ? xT(75) : ''));
+    }
+    if (r.k === 'c') {
+      h += sec(xR(76, (r.hs || []).length), (r.hs || []).map(function (x) {
+        return '<div class="row"><div class="ico" style="background:' + IC.orange + ';border-radius:15px">' + I.bite + '</div><div class="bd"><div class="tx"><div class="t1" style="white-space:normal">' + xT(77, x.d0, esc(x.vn || x.v), x.dur) + '</div><div class="t2" style="white-space:normal">' + (x.lc ? xT(78, x.lb, x.lc) : xT(79)) + (x.ng ? xT(80) : '') + (x.sl ? xT(81) : '') + '</div><div class="t3">' + xT(73, x.p) + ' · ' + esc(tm(x.t * 1000)) + '</div></div></div></div>';
+      }).join(''), xT(82));
+    }
+    if (r.k !== 'c') h += '<div class="sec"><div class="sh"><span>' + xT(83) + '</span></div><div class="grp" style="padding:10px 12px 8px"><canvas class="xrch" style="width:100%;height:150px;display:block"></canvas></div><div class="sf">' + xT(84) + (r.k === 'b' ? xT(85) : '') + '</div></div>';
+    return h;
+  }
+  function xrRefAt(bt, t) { var b = bt[0]; for (var i = 0; i < bt.length; i++) { if (bt[i][0] <= t) b = bt[i]; else break; } return b ? [b[1], b[2]] : null; }
+  function xrSegs(r) {
+    var segs = [];
+    if (r.k === 'b' && r.tt) (r.tt.rounds || []).forEach(function (rd) { segs.push({ tr: rd.tr || [], bx: rd.bx, by: rd.by, lab: String(rd.i), hit: rd.hit && !rd.bad, bad: rd.bad }); });
+    else segs.push({ tr: r.tr || [], bt: r.bt || [], lab: '', hit: true });
+    return segs;
+  }
+  function xrErrs(sg) { // [[t, |lệch góc so với điểm mốc|]...] của 1 đoạn
+    var out = [];
+    (sg.tr || []).forEach(function (q) { if (q[3] == null) return; var b = sg.bt ? xrRefAt(sg.bt, q[0]) : [sg.bx, sg.by]; if (!b) return; out.push([q[0], Math.abs(xrAd(q[3], Math.atan2(b[1] - q[2], b[0] - q[1]) * 180 / Math.PI))]); });
+    return out;
+  }
+  function xrChart(pg, r) {
+    var cv = pg.querySelector('.xrch'); if (!cv || !r) return;
+    var W = cv.clientWidth || 600, H = 150, dpr = Math.min(2, window.devicePixelRatio || 1); cv.width = W * dpr; cv.height = H * dpr;
+    var c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+    var cs = getComputedStyle(document.documentElement), lab = cs.getPropertyValue('--lab2') || '#888', sepc = cs.getPropertyValue('--sep') || 'rgba(128,128,128,.3)';
+    var segs = xrSegs(r), n = segs.length, padL = 30, padB = 16, pw = (W - padL - 4) / n, ph = H - padB - 6;
+    var Y = function (e) { return 6 + ph - Math.sqrt(Math.min(180, e) / 180) * ph; }; // trục căn: nhìn rõ vùng gần 0°
+    c.font = '11px -apple-system,Segoe UI,sans-serif'; c.fillStyle = lab; c.textAlign = 'right'; c.textBaseline = 'middle';
+    [0, 8, 45, 90, 180].forEach(function (v) { c.fillText(v + '°', padL - 5, Y(v)); c.beginPath(); c.moveTo(padL, Y(v)); c.lineTo(W - 4, Y(v)); c.lineWidth = .5; c.strokeStyle = sepc; c.stroke(); });
+    c.fillStyle = 'rgba(255,69,58,.16)'; c.fillRect(padL, Y(8), W - padL - 4, Y(0) - Y(8));
+    segs.forEach(function (sg, i) {
+      var E = xrErrs(sg), x0 = padL + i * pw; if (i) { c.beginPath(); c.moveTo(x0, 6); c.lineTo(x0, 6 + ph); c.lineWidth = 1; c.strokeStyle = sepc; c.stroke(); }
+      if (sg.lab) { c.fillStyle = sg.bad ? lab : sg.hit ? '#ff453a' : lab; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillText(xR(21, sg.lab) + (sg.bad ? xR(86) : sg.hit ? ' ✓' : ''), x0 + pw / 2, H - 3); }
+      if (E.length < 2) return;
+      var t0 = E[0][0], t1 = E[E.length - 1][0], span = Math.max(1, t1 - t0);
+      c.beginPath(); E.forEach(function (e, j) { var x = x0 + 3 + (e[0] - t0) / span * (pw - 6), y = Y(e[1]); if (j) c.lineTo(x, y); else c.moveTo(x, y); });
+      c.lineWidth = 1.8; c.lineJoin = 'round'; c.strokeStyle = '#ff9f0a'; c.stroke();
+      E.forEach(function (e) { if (e[1] > 8) return; var x = x0 + 3 + (e[0] - t0) / span * (pw - 6); c.beginPath(); c.arc(x, Y(e[1]), 2.2, 0, Math.PI * 2); c.fillStyle = '#ff453a'; c.fill(); });
+    });
+  }
+  function xrMount(pg, p, soft) {
+    var r = S.xrr[p.id]; if (!r) return;
+    xrChart(pg, r);
+    var el = pg.querySelector('.rmap'); if (!el) return;
+    if (MV.cur && MV.cur.el === el) { MV.cur.draw(); return; }
+    var segs = xrSegs(r), all = [], refs = [];
+    segs.forEach(function (sg) {
+      sg.tr.forEach(function (q) { all.push([q[1], q[2]]); });
+      if (sg.bt) { sg.bt.forEach(function (q) { all.push([q[1], q[2]]); }); if (sg.bt.length) refs.push([sg.bt[sg.bt.length - 1][1], sg.bt[sg.bt.length - 1][2], '']); }
+      else { refs.push([sg.bx, sg.by, sg.lab]); all.push([sg.bx, sg.by]); }
+    });
+    if (MV.cur) MV.cur.destroy();
+    MV.cur = new MapView(el, { draw: function (c, mv) {
+      regLabels(c, mv);
+      segs.forEach(function (sg) {
+        var T = sg.tr; if (!T.length) return;
+        c.beginPath(); T.forEach(function (q, i) { var pt = mv.xy(q[1], q[2]); if (i) c.lineTo(pt[0], pt[1]); else c.moveTo(pt[0], pt[1]); });
+        c.lineWidth = 3; c.lineJoin = 'round'; c.lineCap = 'round'; c.strokeStyle = '#ff9f0a'; c.globalAlpha = .9; c.stroke(); c.globalAlpha = 1;
+        if (r.k !== 'c') {
+          var stepN = Math.max(1, Math.round(T.length / (r.k === 'b' ? 12 : 36)));
+          for (var i = 0; i < T.length; i += stepN) {
+            var q = T[i]; if (q[3] == null) continue;
+            var b = sg.bt ? xrRefAt(sg.bt, q[0]) : [sg.bx, sg.by]; if (!b) continue;
+            var e = Math.abs(xrAd(q[3], Math.atan2(b[1] - q[2], b[0] - q[1]) * 180 / Math.PI)), on = e <= 8, pt = mv.xy(q[1], q[2]), len = on ? (r.k === 'b' ? 22 : 30) : 10, a = q[3] * Math.PI / 180;
+            c.beginPath(); c.moveTo(pt[0], pt[1]); c.lineTo(pt[0] + Math.cos(a) * len, pt[1] + Math.sin(a) * len); c.lineWidth = on ? 2 : 1; c.strokeStyle = on ? '#ff453a' : 'rgba(255,255,255,.45)'; c.stroke();
+          }
+        }
+        var en = mv.xy(T[T.length - 1][1], T[T.length - 1][2]); c.beginPath(); c.arc(en[0], en[1], 5, 0, Math.PI * 2); c.fillStyle = '#ff9f0a'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#000'; c.stroke();
+      });
+      if (r.k === 'c' && r.bt) { var V = r.bt; c.beginPath(); V.forEach(function (q, i) { var pt = mv.xy(q[1], q[2]); if (i) c.lineTo(pt[0], pt[1]); else c.moveTo(pt[0], pt[1]); }); c.lineWidth = 3; c.strokeStyle = '#bf5af2'; c.stroke(); }
+      refs.forEach(function (b) {
+        var pt = mv.xy(b[0], b[1]); c.beginPath(); c.arc(pt[0], pt[1], b[2] ? 9 : 7, 0, Math.PI * 2); c.fillStyle = '#bf5af2'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#fff'; c.stroke();
+        if (b[2]) { c.fillStyle = '#fff'; c.font = '700 11px -apple-system,Segoe UI,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(b[2], pt[0], pt[1] + .5); }
+      });
+    } });
+    MV.cur.fitGame(all.length ? all : [[0, 0]], 260);
+  }
+  function loadXr(needTx) {
+    return call('q.xr', needTx || !S.xrTx ? { tx: 1 } : {}).then(function (r) {
+      if (r && r.ok) {
+        if (r.tx) { xrTxSet(r.tx, r.txv, true); delete r.tx; }
+        else if (r.txv && r.txv !== S.xrTxV && !needTx) return loadXr(true); // bảng chữ trên VPS đã đổi → lấy lại
+        S.xr = r; S.xrErr = '';
+        var L = r.r || [], mx = 0; L.forEach(function (x) { if (x.at > mx) mx = x.at; });
+        if (S.tab === 'lm' && top().p === 'xr' && mx > (S.seenXrAt || 0)) { if (S.xrMark == null) S.xrMark = S.seenXrAt || 0; S.seenXrAt = mx; try { localStorage.setItem('ql_seen_xr', String(mx)); } catch (e) {} }
+        S.xrBadge = L.filter(function (x) { return x.p > 0 && x.at > (S.seenXrAt || 0); }).length;
+      } else if (!S.xr) S.xrErr = (r && r.code === 'relay' && /\(mã 404\)/.test(r.message || '') ? 'Trạm chuyển tiếp trên VPS chưa có phần này (cần bản v31).' : (r && r.message) || 'Không đọc được');
+      if (S.tab === 'lm' && (top().p === 'xr' || top().p === 'lm')) refresh(); else { var tb = A.querySelector('.tb'); if (tb) tb.outerHTML = tabBar(); sideUpd(); }
+    });
+  }
+  function xrCfg(o, okText) {
+    return call('q.xrp', { to: 'c', kv: o }).then(function (r) {
+      if (r && r.ok) { if (S.xr) S.xr.cfg = r.cfg; if (okText) hud(okText); loadXr(); }
+      else { hud((r && r.message) || 'Không lưu được', true); loadXr(); }
+    });
+  }
+  function xrStart(sid) {
+    var p = plBy(sid), c = (S.xr && S.xr.cfg) || {};
+    alertBox(xR(87, p.n || sid), xR(88, c.tlan || 5, xrMins(c)), [{ t: 'Huỷ' }, { t: xR(89), style: 'b', fn: function () {
+      hud('Đang bắt đầu…');
+      call('q.xrp', { to: 't', kv: { op: 'start', sid: sid } }).then(function (r) {
+        if (r && r.ok) { hud(xR(90)); if (!(S.tab === 'lm' && top().p === 'xr')) navTo('lm', 'xr'); loadXr(); poll(true); }
+        else hud((r && r.message) || 'Không bắt đầu được', true);
+      });
+    } }]);
+  }
+  function xrAsk(sid) {
+    var p = plBy(sid);
+    alertBox(xR(110, p.n || sid), xR(111), [{ t: 'Huỷ' }, { t: xR(112), style: 'b', fn: function () { xrCfg({ m_add: sid }, xR(113)); } }]);
+  }
+  // bảng chọn 1 người đang chơi (có ô lọc tên)
+  function xrPlPick(title, fn) {
+    S.xrPkFn = fn;
+    var draw = function (q) {
+      var L = ((S.pl && S.pl.p) || []).slice().sort(function (a, b) { return String(a.n || '').localeCompare(String(b.n || '')); });
+      var skip = {}; ((S.xr && S.xr.cfg && S.xr.cfg.m) || []).forEach(function (b) { skip[b] = 1; });
+      q = String(q || '').toLowerCase();
+      L = L.filter(function (x) { return !skip[x.s] && (!q || String(x.n || '').toLowerCase().indexOf(q) >= 0 || x.s.indexOf(q) >= 0); });
+      return L.length ? L.slice(0, 120).map(function (x) { return row({ ico: avatar(x.n, x.s, 's'), t: esc(x.n || x.s), s: esc(sp(x.c)) + (x.gr != null ? ' · ' + Math.round(x.gr * 100) + '%' : ''), a: 'xrPk', v: x.s, nochev: 1 }); }).join('') : '<div class="empty">' + (S.pl ? 'Không có ai khớp.' : xrSpin()) + '</div>';
+    };
+    var s = openSheet({ title: title, body: '<div style="padding:4px 16px 12px"><input data-xq="1" placeholder="Lọc theo tên…" style="width:100%;height:38px;border:0;border-radius:10px;padding:0 12px;background:var(--fill);color:inherit;font:inherit;outline:none;box-sizing:border-box"></div><div class="sec"><div class="grp xrpl">' + draw('') + '</div></div>' });
+    var inp = s.querySelector('[data-xq]'); if (inp) inp.oninput = function () { var g = s.querySelector('.xrpl'); if (g) g.innerHTML = draw(inp.value); };
+    if (!S.pl || now() - (S.plAt || 0) > 8000) loadPl().then(function () { var g = s.querySelector('.xrpl'); if (g && s.parentNode) g.innerHTML = draw(inp ? inp.value : ''); });
+  }
+  function xrClick(a, v, b) {
+    switch (a) {
+      case 'xr': xrOpen(); push({ p: 'xr', title: PTT.lm }); loadXr(); return true;
+      case 'xrH1': { var on0 = !b.classList.contains('on'); if (on0 && !((S.xr && S.xr.m) || []).length) { hud(xR(91), true); return true; } b.classList.toggle('on', on0); xrCfg({ h1: on0 ? 1 : 0 }, xR(on0 ? 92 : 93)); return true; }
+      case 'xrOn': { var on1 = !b.classList.contains('on'); b.classList.toggle('on', on1); xrCfg({ on: on1 ? 1 : 0 }, xR(on1 ? 94 : 95)); return true; }
+      case 'xrH2': { var on2 = !b.classList.contains('on'); b.classList.toggle('on', on2); xrCfg({ h2: on2 ? 1 : 0 }, xR(on2 ? 96 : 97)); return true; }
+      case 'xrStep': { var kv = v.split(':'), cur = (S.xr && S.xr.cfg && S.xr.cfg[kv[0]]) || 8, o = {}; o[kv[0]] = cur + (+kv[1]); xrCfg(o); return true; }
+      case 'xrAdd': xrPlPick(xR(98), function (sid) { xrAsk(sid); }); return true;
+      case 'xrPick': xrPlPick(xR(26), function (sid) { xrStart(sid); }); return true;
+      case 'xrPk': { var fn = S.xrPkFn; S.xrPkFn = null; closeSheet(); if (fn) setTimeout(function () { fn(v); }, 60); return true; }
+      case 'xrM': {
+        var it = ((S.xr && S.xr.m) || []).filter(function (x) { return x.s === v; })[0] || { s: v };
+        actionSheet(it.n || v, xR(99), [
+          { t: 'Xem trên bản đồ', fn: function () { S.tab = 'map'; S.mapMode = 'pl'; S.mapSel = v; render(); setTimeout(function () { if (MV.cur && it.x != null) MV.cur.fitGame([[it.x, it.y]], 900); }, 80); poll(true); } },
+          { t: xR(100), fn: function () { textSheet(xR(101), xR(102), 'Lưu', function (m) { xrCfg({ tn_set: v + ':' + (m || '') }, xR(m ? 103 : 104)); }, '<i data-opt="1" style="display:none"></i><div class="sf" style="padding:8px 16px">' + xT(105) + '</div>'); } },
+          { t: xR(106), dz: true, fn: function () { alertBox(xR(107, it.n || v), xR(108), [{ t: 'Huỷ' }, { t: 'Bỏ', style: 'dz b', fn: function () { xrCfg({ m_del: v }, xR(109)); } }]); } }
+        ]); return true; }
+      case 'xrMAdd': xrAsk(v); return true;
+      case 'xrMDel': xrCfg({ m_del: v }, xR(109)); return true;
+      case 'xrTest': xrStart(v); return true;
+      case 'xrStop': call('q.xrp', { to: 't', kv: { op: 'stop' } }).then(function () { hud(xR(114)); loadXr(); }); return true;
+      case 'xrRep': { var id = v; push({ p: 'xrrep', id: id, title: xR(1) }); if (S.xrr[id]) return true; call('q.xr', { id: id }).then(function (r) { if (r && r.ok) S.xrr[id] = r.r; else { var tp = top(); if (tp.id === id) tp.err = (r && r.message) || 'Không đọc được bản ghi'; } if (top().id === id) render(); }); return true; }
+      case 'pdetXr': push({ p: 'pdet', sid: v, name: (S.xrr[top().id] || {}).n, title: 'Bản ghi' }); return true;
+      case 'xrAct': {
+        var rp = S.xrr[top().id]; if (!rp) return true;
+        var liveP = ((S.pl && S.pl.p) || []).some(function (x) { return x.s === rp.s; });
+        actionSheet(rp.n || rp.s, liveP ? 'Còn trong server' : 'Đã thoát', [
+          { t: xR(115), fn: function () { xrStart(rp.s); } },
+          { t: 'Xem người chơi này', fn: function () { push({ p: 'pdet', sid: rp.s, name: rp.n, title: 'Bản ghi' }); } },
+          { t: 'Kick khỏi server', dz: true, fn: function () { textSheet('Kick ' + (rp.n || ''), 'Lý do (người chơi thấy khi bị kick)', 'Kick', function (m) { rcon('kick', { sid: rp.s, msg: m }, 'Đã kick'); }); } },
+          { t: 'Cấm (ban)', dz: true, fn: function () { banFlow(rp.s); } }
+        ]); return true; }
+    }
+    return false;
   }
 
   // ===================== TAB KẾ TOÁN (14/12: toàn bộ KẾ TOÁN của Overlay chuyển sang đây — máy tính + điện thoại) =====================
@@ -1413,10 +1660,13 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
     if (t === 'map' && !S.zx) ps.push(loadSt());
     if (t === 'lm' && (now_ || pollN % 6 === 0 || !S.lm)) { ps.push(loadLm()); ps.push(loadDg()); if (!now_) ps.push(loadSt()); }
     if (t !== 'lm' && pollN % 20 === 1) ps.push(loadLm()); // số báo cáo mới trên thanh tab
+    var xrPg = t === 'lm' && (top().p === 'xr' || top().p === 'xrrep'), xrRun = S.xr && S.xr.tt && !S.xr.tt.done; // 15/12: trang mở rộng xr
+    if (xrPg || (t === 'lm' && (now_ || pollN % 6 === 0)) || pollN % 20 === 3 || (!S.xr && !S.xrErr)) ps.push(loadXr());
+    if (xrPg && !S.pl) ps.push(loadPl());
     if (t === 'kt' && (now_ && (!S.kt || now() - S.ktAt > 60e3))) ps.push(loadKt());
     if (t === 'kt' && !now_ && pollN % 6 === 0) { ps.push(loadAlt()); if (top().p === 'ktdev') ps.push(loadDev()); }
     if (t !== 'kt' && pollN % 24 === 2) { ps.push(loadAlt()); ps.push(loadCf(false)); } // chấm đỏ trên tab Kế toán (đơn NH2 chờ duyệt / Cloudflare)
-    Promise.all(ps).then(function () { pollT = setTimeout(poll, t === 'pl' || t === 'map' ? 3000 : 5000); }, function () { pollT = setTimeout(poll, 6000); });
+    Promise.all(ps).then(function () { pollT = setTimeout(poll, xrPg && xrRun ? 2000 : t === 'pl' || t === 'map' ? 3000 : 5000); }, function () { pollT = setTimeout(poll, 6000); });
   }
   document.addEventListener('visibilitychange', function () { if (!document.hidden) poll(true); else clearTimeout(pollT); });
 
@@ -1443,6 +1693,7 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
     var b = e.target.closest && e.target.closest('[data-a]'); if (!b) return;
     var a = b.getAttribute('data-a'), v = b.getAttribute('data-v');
     if (a === 'q' || a === 'kq' || a === 'uin' || a === 'ua' || a === 'un' || a === 'ua2') return;
+    if (xrClick(a, v, b)) return; // 15/12: trang mở rộng xr
     switch (a) {
       case 'steam': return steamLogin();
       case 'tab': return go(v);

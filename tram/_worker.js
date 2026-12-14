@@ -2309,6 +2309,14 @@ async function qlApi(env, cmd, a) {
     (Array.isArray(s.slots) ? s.slots : []).slice(0, 24).forEach((z) => L.push('slot=' + one(z.from) + '-' + one(z.to) + '|' + Math.round(+z.x || 0) + '|' + Math.round(+z.y || 0) + '|' + Math.round(+z.r || 0) + '|' + one(z.n).replace(/\|/g, '/').slice(0, 40)));
     return R('POST', '/adm/zx', L.join('\n'));
   }
+  // 15/12: nhóm lệnh "xr" của trạm chuyển tiếp v31 (chỉ chủ server — đã kiểm ở ktApi). Trạm chỉ chuyển tiếp khoá=giá trị; trạm chuyển tiếp tự kiểm từng khoá.
+  if (cmd === 'xr') { const q = []; if (a.id) q.push('id=' + encodeURIComponent(one(a.id).slice(0, 40))); if (a.tx) q.push('tx=1'); return R('GET', '/adm/xr' + (q.length ? '?' + q.join('&') : '')); }
+  if (cmd === 'xrp') {
+    const to = { c: 'xrcfg', t: 'xrtest', m: 'xrcmd' }[one(a.to)]; if (!to) return [{ ok: false, message: 'Không có lệnh này.' }, 400];
+    const kv = a.kv && typeof a.kv === 'object' ? a.kv : {}, L = [];
+    Object.keys(kv).slice(0, 24).forEach((k) => { if (/^[a-z0-9_]{1,12}$/.test(k)) L.push(k + '=' + one(kv[k]).slice(0, 60)); });
+    return R('POST', '/adm/' + to, L.join('\n'), 9000);
+  }
   if (cmd === 'lmcfg') {
     const L = []; ['on', 'diem', 'phut', 'gan', 'danh', 'dong_on', 'dong', 'dong_bao'].forEach((k) => { if (a[k] != null) L.push(k + '=' + (k === 'on' || k === 'dong_on' ? (a[k] ? 1 : 0) : one(a[k]))); }); // z159: + nhóm đông
     return R('POST', '/adm/lmcfg', L.join('\n'));
