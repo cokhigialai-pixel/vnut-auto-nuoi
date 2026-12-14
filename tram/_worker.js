@@ -2711,7 +2711,7 @@ const MEM_DEF = [
   { k: 'g17', name: 'Gói Mở Rộng Garage 17', vnd: 499000, days: 30, role: '1578818075849916626', rname: /garage\s*17/i, perks: ['+17 chỗ gara (tổng 20 chỗ)'] }, // vai trò tìm theo tên "Gói Garage 17"
   { k: 'skin', name: 'Skin Nâng Cao', vnd: 299000, days: 30, role: '1572474835345481850', perks: ['Mở khoá đủ tuỳ chỉnh tab NGOẠI HÌNH trong app: biến thể, hoạ tiết, chủ đề, vùng phai màu, nhập mã skin'] }, // 14/12: đặc quyền theo app
   { k: 'bp', name: 'Battle Pass Premium', vnd: 500000, days: 30, role: '1572474748737159270', perks: ['Mở hàng thưởng Premium của Battle Pass'] },
-  { k: 'vip', name: 'Gói Cao Cấp + Battle Pass', vnd: 999000, days: 30, role: '1572475523026653304', perks: ['Battle Pass Premium', 'Gara chứa tổng 12 khủng long', '+20% ULTRA thưởng (nhiệm vụ, rương nhiệm vụ, bang hội, top trò chơi tuần)', 'Đổi đột biến miễn phí: 3 lượt mỗi ngày, mỗi lượt đổi được cả 4 ô đột biến chính của khủng long đang chơi', 'Cảnh báo nguy hiểm: Trợ lý AI nhắc ngay khi có khủng long lạ tới gần trong vòng 500 m (đồng đội đi cùng không bị báo mãi)', 'Khôi phục đột biến khi chết (giao tranh hay môi trường), chỉ áp dụng đời F0 đủ 4 ô đột biến chính: spawn lại con non cùng loài → tự trả lại 4 ô đột biến chính, 5 lần/ngày', 'Tự khoá tăng trưởng khi khủng long đạt 88% (tối đa 5 lần/ngày)', 'Mỗi ngày nhận 1 THẺ LỚN 88%: chọn đột biến rồi đưa khủng long đang chơi lên 88%', 'Mỗi ngày nhận 2 khủng long miễn phí bản 88% (người không có gói chỉ nhận bản 75%)'] }, // 13/12: viết lại theo đúng những gì chạy trên server mới
+  { k: 'vip', name: 'Gói Cao Cấp + Battle Pass', vnd: 999000, days: 30, role: '1572475523026653304', perks: ['Battle Pass Premium', 'Gara chứa tổng 12 khủng long', '+20% ULTRA thưởng (nhiệm vụ, rương nhiệm vụ, bang hội, top trò chơi tuần)', 'Đổi đột biến miễn phí: 3 lượt mỗi ngày, mỗi lượt đổi được cả 4 ô đột biến chính của khủng long đang chơi', 'Cảnh báo nguy hiểm: Trợ lý AI nhắc ngay khi có khủng long lạ tới gần trong vòng 500 m (đồng đội đi cùng không bị báo mãi)', 'Khôi phục khủng long khi chết (giao tranh hay môi trường), con có từ 8 đột biến trở xuống (đời F0, F1): spawn lại con non cùng loài → lên 88% và nhận lại đột biến cũ, 5 lần/ngày', 'Tự khoá tăng trưởng khi khủng long đạt 88% (tối đa 5 lần/ngày)', 'Mỗi ngày nhận 1 THẺ LỚN 88%: chọn đột biến rồi đưa khủng long đang chơi lên 88%', 'Mỗi ngày nhận 2 khủng long miễn phí bản 88% (người không có gói chỉ nhận bản 75%)'] }, // 13/12: viết lại theo đúng những gì chạy trên server mới
 ];
 // ===== 6/12: NẠP ULTRA — 1.000đ = 1 ULTRA (điểm Synstack 'points'), gói lớn có thưởng; tiền về Trạm tự cộng điểm vào ví theo Steam ID (không cần Discord)
 const ULTRA_DEF = [
@@ -4437,7 +4437,8 @@ const RF_DAY = 5, RF_TTL = 3 * 3600e3, RF_SNAP_GAP = 60e3;
 const RF_MUTS = 8; // 7/12: chỉ khôi phục con có từ 8 đột biến trở lên (tính cả ô chính, cha mẹ, tổ tiên)
 const rfMutN = (m) => !m ? 0 : [].concat(m.own || [], m.parent || [], m.elder || []).filter((x) => x && String(x).trim()).length;
 // 13/12: máy chủ mới chỉ cho đọc / ghi 4 ô đột biến chính → đủ 4 ô chính cũng được khôi phục (hoặc tổng ≥ 8 nếu máy chủ trả cả ô cha mẹ / tổ tiên)
-const rfOk = (m) => !!m && (m.own || []).filter((x) => x && String(x).trim()).length >= 4 && ![].concat(m.parent || [], m.elder || []).some((x) => x && String(x).trim()); // 13/12: chủ server — chỉ đời F0 (không có đột biến cha mẹ / tổ tiên), đủ 4 ô chính
+const rfOk = (m) => { const n = !m ? 0 : [].concat(m.own || [], m.parent || []).filter((x) => x && String(x).trim()).length; return n >= 1 && n <= RF_MUTS && !(m.elder || []).some((x) => x && String(x).trim()); }; // 15/12 00:01 (chủ server): con có từ 8 đột biến trở xuống (F0, F1 — 4 ô chính + 4 ô cha mẹ), không có ô tổ tiên
+const RF_PCT = 88; // 15/12: con non mới luôn lên 88% (chủ server chọn cách b)
 const rfMem = new Map();
 async function rfGet(env, sid) { const m = rfMem.get(sid); if (m) return m; if (!env.KV) return null; try { return await env.KV.get('rf:' + sid, 'json'); } catch (e) { return null; } }
 async function rfPut(env, sid, v, kv) {
@@ -4472,11 +4473,12 @@ async function refund(env, pl) {
   if (used >= RF_DAY) return [{ ok: false, code: 'day_limit', message: 'Hôm nay đã khôi phục đủ ' + RF_DAY + ' lần — mai tiếp nhé.' }, 200];
   const s = await rfGet(env, sid);
   if (!s || Date.now() - s.at > RF_TTL) return [{ ok: true, code: 'none' }, 200];
-  if (!rfOk(s.muts)) return [{ ok: true, code: 'few_muts', n: rfMutN(s.muts), message: 'Chỉ khôi phục con đời F0 đủ 4 ô đột biến chính.' }, 200];
+  if (!rfOk(s.muts)) return [{ ok: true, code: 'few_muts', n: rfMutN(s.muts), message: 'Chỉ khôi phục con có từ 1 đến 8 đột biến (đời F0, F1).' }, 200];
   const L = await liveDino(env, sid);
   if (!L || !isFinite(L.growth)) return [{ ok: true, code: 'wait', why: 'no_dino' }, 200];
   if (spKeyT(L.species) !== spKeyT(s.species)) return [{ ok: true, code: 'other_species', want: s.species, species: L.species }, 200];
   if (L.growth >= s.growth - 1) return [{ ok: true, code: 'nothing' }, 200];
+  if (env.ISLEPILOT_API_KEY && L.growth >= RF_PCT - 0.5) return [{ ok: true, code: 'nothing' }, 200];
   if (env.ISLEPILOT_API_KEY) return rfIp(env, sid, s, L, used); // 13/12: web cũ đã tắt → khôi phục bằng lệnh IslePilot
   const rows = await garageAll(env, sid);
   if (rows && rows.some((x) => x && spKeyT(x.species) === spKeyT(s.species) && Math.abs(pctOf(x.growth_percent) - s.growth) < 1.5)) { await rfPut(env, sid, null, true); return [{ ok: true, code: 'in_vault', message: 'Con cũ đang nằm trong Kho — không khôi phục.' }, 200]; }
@@ -4547,10 +4549,19 @@ async function rfIp(env, sid, s, L, used) {
     const g = await ipApi(env, 'GET', '/players/' + sid + '/garage'), d = g.data || {}, G = Array.isArray(d) ? d : (d.garage || d.dinos || d.slots || []);
     if ((Array.isArray(G) ? G : []).some((x) => x && spKeyT(String(x.species || '')) === spKeyT(s.species) && Math.abs((ipGr(x.growth) || 0) - s.growth) < 1.5)) { await rfPut(env, sid, null, true); return [{ ok: true, code: 'in_vault', message: 'Con cũ đang nằm trong kho — không cần khôi phục.' }, 200]; }
   } catch (e) {}
-  const g = 0, fixed = {}, gOk = false; // 13/12: chủ server bỏ phần trả lại % trưởng thành — chỉ trả lại đột biến
-  const want = s.muts && (s.muts.own || []).filter(Boolean);
-  let mOk = false;
-  if (want && want.length) { const res = await ipAct(env, sid, 'dino.mutations', { own: want, pos: s.muts.own }); mOk = res === 'ok'; fixed.muts = mOk ? { own: want } : { error: res.slice(5) }; }
+  // 15/12 (chủ server): con non mới lên RF_PCT % + nhận lại đúng đột biến lúc chưa chết (4 ô chính + 4 ô cha mẹ)
+  const g = RF_PCT, fixed = {}; let gOk = false, mOk = false;
+  const rg = await ipApi(env, 'POST', '/commands', { action: 'setgrowth', steamId: sid, growth: g / 100 });
+  if (rg.status >= 200 && rg.status < 300 && !(rg.data && rg.data.error)) {
+    for (let i = 0; i < 3 && !gOk; i++) { await new Promise((z) => setTimeout(z, 3000)); const N = await ipLiveDino(env, sid, true); if (N && isFinite(N.growth) && N.growth >= g - 2) gOk = true; }
+  }
+  fixed.growth = gOk ? { to: g } : { error: String(rg.status) };
+  const slot = (a, n) => { const o = (Array.isArray(a) ? a : []).slice(0, n).map((x) => (x && String(x).trim()) || 'None'); while (o.length < n) o.push('None'); return o; };
+  const own4 = slot(s.muts && s.muts.own, 4), par4 = slot(s.muts && s.muts.parent, 4);
+  if (own4.concat(par4).some((x) => x !== 'None')) {
+    const rm = await ipApi(env, 'POST', '/commands', { action: 'mutations', steamId: sid, active: own4, parent: par4, elderA: slot([], 4), elderB: slot([], 4) });
+    mOk = rm.status >= 200 && rm.status < 300 && !(rm.data && rm.data.error); fixed.muts = mOk ? { own: own4, parent: par4 } : { error: ipErr(rm) };
+  }
   if (!gOk && !mOk) { last.delete('rf:' + sid); return [{ ok: false, code: 'fail', message: 'Chưa khôi phục được — thử lại sau ít phút.', fixed }, 502]; }
   await rfPut(env, sid, null, true); await useAdd(env, 'refund', sid);
   await paidAdd(env, sid, { k: 'refund', w: 'khôi phục khi chết: ' + s.species + (gOk ? ' ' + g + '%' : '') + (mOk ? ' + đột biến' : ''), f: 0, r: JSON.stringify(fixed).slice(0, 180) });
