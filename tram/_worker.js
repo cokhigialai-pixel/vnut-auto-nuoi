@@ -246,6 +246,12 @@ async function relayFill(env, sid, ws) {
   if (/khong thay khung long|da chet/i.test(String(j.message || ''))) return { ok: false, hard: true, message: 'Chưa thấy khủng long đang sống của bạn trên máy chủ — vào game rồi thử lại.' };
   return null;
 }
+// 15/12 (chủ server): đặt % trưởng thành qua plugin trên VPS (trạm chuyển tiếp v29 /adm/grow → SetGrowth của game). Máy chủ quản lý không có lệnh đặt %.
+async function relayGrow(env, sid, pct) {
+  if (!env.RCON_PASS) return { ok: false, message: 'chưa nối trạm chuyển tiếp' };
+  try { const r = await relayAdm(env, 'POST', '/adm/grow', 'sid=' + sid + '\ng=' + (pct / 100).toFixed(2), 9000), j = r && r.json; if (j && j.ok) return { ok: true }; return { ok: false, message: String((j && (j.message || j.code)) || 'trạm chuyển tiếp không trả lời') }; }
+  catch (e) { return { ok: false, message: String(e && e.message || e) }; }
+}
 async function ipAct(env, sid, action, body) {
   body = body || {};
   const cmd = (c) => ipApi(env, 'POST', '/commands', Object.assign({ steamId: sid }, c));
@@ -4551,11 +4557,8 @@ async function rfIp(env, sid, s, L, used) {
   } catch (e) {}
   // 15/12 (chủ server): con non mới lên RF_PCT % + nhận lại đúng đột biến lúc chưa chết (4 ô chính + 4 ô cha mẹ)
   const g = RF_PCT, fixed = {}; let gOk = false, mOk = false;
-  const rg = await ipApi(env, 'POST', '/commands', { action: 'setgrowth', steamId: sid, frozen: L.frozen === true, growth: g / 100 });
-  if (rg.status >= 200 && rg.status < 300 && !(rg.data && rg.data.error)) {
-    for (let i = 0; i < 3 && !gOk; i++) { await new Promise((z) => setTimeout(z, 3000)); const N = await ipLiveDino(env, sid, true); if (N && isFinite(N.growth) && N.growth >= g - 2) gOk = true; }
-  }
-  fixed.growth = gOk ? { to: g } : { error: String(rg.status) };
+  const rg = await relayGrow(env, sid, g); gOk = !!rg.ok;
+  fixed.growth = gOk ? { to: g } : { error: String(rg.message || '').slice(0, 60) };
   const slot = (a, n) => { const o = (Array.isArray(a) ? a : []).slice(0, n).map((x) => (x && String(x).trim()) || 'None'); while (o.length < n) o.push('None'); return o; };
   const own4 = slot(s.muts && s.muts.own, 4), par4 = slot(s.muts && s.muts.parent, 4);
   if (own4.concat(par4).some((x) => x !== 'None')) {
@@ -5761,12 +5764,8 @@ async function ipG88(env, pl, b) {
   const k = (x) => String(x || '').toLowerCase().replace(/[^a-z]/g, ''), seen = {};
   for (const x of raw) { if (!x) continue; if (seen[k(x)]) return [{ ok: false, message: 'Một đột biến bị chọn 2 lần.' }, 400]; seen[k(x)] = 1; }
   const w = throttle('g88:' + sid, 20e3); if (w) return [{ ok: false, code: 'too_soon', retry_in: w, message: 'Thử lại sau ' + w + ' giây.' }, 429];
-  const r = await ipApi(env, 'POST', '/commands', { action: 'setgrowth', steamId: sid, frozen: L.frozen === true, growth: P / 100 });
-  let gOk = false, now = null;
-  if (r.status >= 200 && r.status < 300 && !(r.data && r.data.error)) {
-    for (let i = 0; i < 3 && !gOk; i++) { await new Promise((z) => setTimeout(z, 3000)); const N = await ipLiveDino(env, sid, true); now = N && N.growth; if (N && isFinite(N.growth) && N.growth >= P - 2) gOk = true; }
-  }
-  if (!gOk) { last.delete('g88:' + sid); try { await env.KV.put('g88err', JSON.stringify({ at: Date.now(), st: r.status, d: JSON.stringify(r.data || null).slice(0, 300), now }), { expirationTtl: 7 * 86400 }); } catch (e) {} return [{ ok: false, code: 'grow_fail', message: 'Máy chủ chưa đưa được lên ' + P + '% — thẻ vẫn còn, thử lại sau.' + (own ? ' [chủ server: máy chủ trả ' + r.status + ' ' + JSON.stringify(r.data || null).slice(0, 140).replace(/islepilot/ig, 'máy chủ') + ' · đang ' + (now == null ? '?' : Math.round(now * 10) / 10 + '%') + ']' : '') }, 200]; }
+  const r = await relayGrow(env, sid, P), gOk = !!r.ok;
+  if (!gOk) { last.delete('g88:' + sid); return [{ ok: false, code: 'grow_fail', message: 'Máy chủ chưa đưa được lên ' + P + '% — thẻ vẫn còn, thử lại sau.' + (own ? ' [chủ server: ' + String(r.message || '').slice(0, 120) + ']' : '') }, 200]; }
   if (!own) { if (await g88Daily(env, sid)) await env.KV.put('g88d:' + sid + ':' + dayKey(), '1', { expirationTtl: 2 * 86400 }); else await env.KV.put('g88:' + sid, String(Math.max(0, (Number(await env.KV.get('g88:' + sid)) || 0) - 1))); }
   let mOk = true, mMsg = '';
   if (raw.some(Boolean)) {
