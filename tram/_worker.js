@@ -2643,7 +2643,7 @@ const MEM_DEF = [
   { k: 'g17', name: 'Gói Mở Rộng Garage 17', vnd: 499000, days: 30, role: '1578818075849916626', rname: /garage\s*17/i, perks: ['+17 chỗ gara (tổng 20 chỗ)'] }, // vai trò tìm theo tên "Gói Garage 17"
   { k: 'skin', name: 'Skin Nâng Cao', vnd: 299000, days: 30, role: '1572474835345481850', perks: ['Mở khoá đủ tuỳ chỉnh tab NGOẠI HÌNH trong app: biến thể, hoạ tiết, chủ đề, vùng phai màu, nhập mã skin'] }, // 14/12: đặc quyền theo app
   { k: 'bp', name: 'Battle Pass Premium', vnd: 500000, days: 30, role: '1572474748737159270', perks: ['Mở hàng thưởng Premium của Battle Pass'] },
-  { k: 'vip', name: 'Gói Cao Cấp + Battle Pass', vnd: 999000, days: 30, role: '1572475523026653304', perks: ['Battle Pass Premium', 'Gara chứa tổng 12 khủng long', '+20% ULTRA thưởng (nhiệm vụ, rương nhiệm vụ, bang hội, top trò chơi tuần)', 'Đổi đột biến miễn phí: 1 lượt mỗi ngày, đổi 1 trong 4 ô đột biến chính của khủng long đang chơi', 'Cảnh báo nguy hiểm: Trợ lý AI nhắc ngay khi có khủng long lạ tới gần trong vòng 500 m (đồng đội đi cùng không bị báo mãi)', 'Khôi phục đột biến khi chết (giao tranh hay môi trường), chỉ áp dụng đời F0 đủ 4 ô đột biến chính: spawn lại con non cùng loài → tự trả lại 4 ô đột biến chính, 5 lần/ngày', 'Tự khoá tăng trưởng khi khủng long đạt 88% (tối đa 5 lần/ngày)', 'Mỗi ngày nhận 1 THẺ LỚN 88%: chọn đột biến rồi đưa khủng long đang chơi lên 88%', 'Mỗi ngày nhận 2 khủng long miễn phí bản 88% (người không có gói chỉ nhận bản 75%)'] }, // 13/12: viết lại theo đúng những gì chạy trên server mới
+  { k: 'vip', name: 'Gói Cao Cấp + Battle Pass', vnd: 999000, days: 30, role: '1572475523026653304', perks: ['Battle Pass Premium', 'Gara chứa tổng 12 khủng long', '+20% ULTRA thưởng (nhiệm vụ, rương nhiệm vụ, bang hội, top trò chơi tuần)', 'Đổi đột biến miễn phí: 3 lượt mỗi ngày, mỗi lượt đổi được cả 4 ô đột biến chính của khủng long đang chơi', 'Cảnh báo nguy hiểm: Trợ lý AI nhắc ngay khi có khủng long lạ tới gần trong vòng 500 m (đồng đội đi cùng không bị báo mãi)', 'Khôi phục đột biến khi chết (giao tranh hay môi trường), chỉ áp dụng đời F0 đủ 4 ô đột biến chính: spawn lại con non cùng loài → tự trả lại 4 ô đột biến chính, 5 lần/ngày', 'Tự khoá tăng trưởng khi khủng long đạt 88% (tối đa 5 lần/ngày)', 'Mỗi ngày nhận 1 THẺ LỚN 88%: chọn đột biến rồi đưa khủng long đang chơi lên 88%', 'Mỗi ngày nhận 2 khủng long miễn phí bản 88% (người không có gói chỉ nhận bản 75%)'] }, // 13/12: viết lại theo đúng những gì chạy trên server mới
 ];
 // ===== 6/12: NẠP ULTRA — 1.000đ = 1 ULTRA (điểm Synstack 'points'), gói lớn có thưởng; tiền về Trạm tự cộng điểm vào ví theo Steam ID (không cần Discord)
 const ULTRA_DEF = [
@@ -4409,32 +4409,41 @@ async function refund(env, pl) {
 
 // 13/12: GÓI CAO CẤP — ĐỔI 1 ĐỘT BIẾN MIỄN PHÍ MỖI NGÀY: thay 1 trong 4 ô đột biến chính của con đang chơi (máy chủ mới chỉ cho ghi 4 ô chính).
 // b.peek → trả 4 ô hiện có + còn lượt không. Đọc 4 ô thật ngay lúc đổi (không dùng bản nhớ), không cho trùng tên với ô khác.
-const VM_DAY = 1;
+const VM_DAY = 3; // 14/12 (chủ server): 3 lượt / ngày, mỗi lượt đổi được cả 4 ô (trước: 1 lượt, 1 ô)
 async function ipVipMut(env, pl, b) {
   const sid = String(pl.s), own = sid === KT_OWNER;
   if (!(await dgIsVip(env, sid))) return [{ ok: false, code: 'not_vip', message: 'Đổi đột biến miễn phí chỉ dành cho Gói Cao Cấp.' }, 200];
-  const used = await usedToday(env, 'vipmut', sid), left = own ? 1 : Math.max(0, VM_DAY - used);
+  const used = await usedToday(env, 'vipmut', sid), left = own ? VM_DAY : Math.max(0, VM_DAY - used);
   const r0 = await ipApi(env, 'GET', '/players/' + sid), P0 = r0.data && (r0.data.data || r0.data.player || r0.data);
   const ms = P0 && ((P0.dino && P0.dino.mutationSlots) || P0.mutationSlots);
   const cur = ms && Array.isArray(ms.active) ? ms.active.slice(0, 4).map((x) => { const t = String(x || '').trim(); return t && !/^none$/i.test(t) ? t : ''; }) : null;
   const L = await ipLiveDino(env, sid, true);
   if (!cur || !L) return [{ ok: false, code: 'no_dino', message: 'Chưa đọc được khủng long đang chơi — vào game với khủng long còn sống rồi thử lại.' }, 200];
   while (cur.length < 4) cur.push('');
-  if (b && b.peek) return [{ ok: true, cur, left, species: L.species }, 200];
-  if (!left) return [{ ok: false, code: 'day_limit', message: 'Hôm nay đã dùng lượt đổi đột biến miễn phí — mai đổi tiếp nhé.' }, 200];
-  const slot = Number(b && b.slot), name = String((b && b.name) || '').trim();
-  if (!(slot >= 0 && slot <= 3 && Math.floor(slot) === slot)) return [{ ok: false, message: 'Chưa chọn ô.' }, 400];
-  if (!/^[A-Za-z][A-Za-z '\-]{1,39}$/.test(name)) return [{ ok: false, message: 'Tên đột biến không hợp lệ.' }, 400];
-  const k = (x) => String(x || '').toLowerCase().replace(/[^a-z]/g, '');
-  if (k(cur[slot]) === k(name)) return [{ ok: false, message: 'Ô này đã là đột biến đó rồi.' }, 200];
-  if (cur.some((x, i) => i !== slot && x && k(x) === k(name))) return [{ ok: false, message: 'Đột biến này đã có ở ô khác.' }, 200];
+  if (b && b.peek) return [{ ok: true, cur, left, max: VM_DAY, species: L.species }, 200];
+  if (!left) return [{ ok: false, code: 'day_limit', message: 'Hôm nay đã dùng hết ' + VM_DAY + ' lượt đổi đột biến miễn phí — mai đổi tiếp nhé.' }, 200];
+  const k = (x) => String(x || '').toLowerCase().replace(/[^a-z]/g, ''), okName = (x) => /^[A-Za-z][A-Za-z '\-]{1,39}$/.test(x);
+  let out;
+  if (b && Array.isArray(b.muts)) { // 14/12: app mới gửi cả 4 ô (ô bỏ trống = giữ nguyên)
+    out = [0, 1, 2, 3].map((i) => String(b.muts[i] || '').trim() || cur[i]);
+    if (out.some((x, i) => x && x !== cur[i] && !okName(x))) return [{ ok: false, message: 'Tên đột biến không hợp lệ.' }, 400];
+    if (out.some((x, i) => x && out.some((y, j) => j !== i && y && k(y) === k(x)))) return [{ ok: false, message: 'Có 2 ô trùng cùng một đột biến.' }, 200];
+  } else { // app cũ: đổi 1 ô
+    const slot = Number(b && b.slot), name = String((b && b.name) || '').trim();
+    if (!(slot >= 0 && slot <= 3 && Math.floor(slot) === slot)) return [{ ok: false, message: 'Chưa chọn ô.' }, 400];
+    if (!okName(name)) return [{ ok: false, message: 'Tên đột biến không hợp lệ.' }, 400];
+    if (cur.some((x, i) => i !== slot && x && k(x) === k(name))) return [{ ok: false, message: 'Đột biến này đã có ở ô khác.' }, 200];
+    out = cur.slice(); out[slot] = name;
+  }
+  const chg = [0, 1, 2, 3].filter((i) => k(out[i]) !== k(cur[i]));
+  if (!chg.length) return [{ ok: false, message: 'Chưa đổi ô nào — chọn đột biến mới cho ít nhất 1 ô.' }, 200];
   const w = throttle('vipmut:' + sid, 8e3); if (w) return [{ ok: false, code: 'too_soon', retry_in: w, message: 'Thử lại sau ' + w + ' giây.' }, 429];
-  const out = cur.slice(); out[slot] = name;
   const r = await ipApi(env, 'POST', '/commands', { action: 'mutations', steamId: sid, active: out.map((x) => x || 'None') });
   if (!(r.status >= 200 && r.status < 300 && !(r.data && r.data.error))) { last.delete('vipmut:' + sid); return [{ ok: false, message: 'Máy chủ chưa đổi được: ' + ipErr(r) }, 200]; }
   if (!own) await useAdd(env, 'vipmut', sid);
-  await paidAdd(env, sid, { k: 'vipmut', w: 'đổi đột biến miễn phí (Gói Cao Cấp): ô ' + (slot + 1) + ' ' + (cur[slot] || 'trống') + ' → ' + name, f: 0 });
-  return [{ ok: true, cur: out, left: own ? 1 : 0, message: 'Đã đổi ô ' + (slot + 1) + ' thành ' + name + '.' }, 200];
+  await paidAdd(env, sid, { k: 'vipmut', w: 'đổi đột biến miễn phí (Gói Cao Cấp): ' + chg.map((i) => 'ô ' + (i + 1) + ' ' + (cur[i] || 'trống') + ' → ' + out[i]).join(' · '), f: 0 });
+  const left2 = own ? VM_DAY : Math.max(0, VM_DAY - used - 1);
+  return [{ ok: true, cur: out, left: left2, max: VM_DAY, message: 'Đã đổi ' + chg.length + ' ô: ' + chg.map((i) => 'ô ' + (i + 1) + ' → ' + out[i]).join(', ') + '. Hôm nay còn ' + left2 + ' lượt.' }, 200];
 }
 // 13/12: KHÔI PHỤC KHI CHẾT qua IslePilot — con cũ đang nằm trong kho thì thôi; trả % trưởng thành (lệnh setgrowth, kiểm lại sau vài giây)
 // và 4 ô đột biến chính (chỉ điền ô trống). Có trả được ít nhất 1 thứ mới tính 1 lượt.
