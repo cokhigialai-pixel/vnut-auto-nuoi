@@ -3219,8 +3219,8 @@ async function ktSteamBack(env, url) {
   if (!m || P.get('openid.identity') !== P.get('openid.claimed_id')) return back('Steam không trả về tài khoản hợp lệ.');
   // hỏi lại Steam xem phản hồi này có đúng do Steam ký không
   const chk = new URLSearchParams(); for (const [k, v] of P) if (k.startsWith('openid.')) chk.set(k, v); chk.set('openid.mode', 'check_authentication');
-  let txt = ''; try { const r = await steamFetch(env, KT_STEAM, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: chk.toString() }); txt = await r.text(); } catch (e) { return back('Không kết nối được Steam để xác minh — thử lại.'); }
-  if (!/(^|\n)is_valid\s*:\s*true(\n|$)/.test(txt)) return back('Steam không xác nhận lần đăng nhập này — thử lại.');
+  let txt = '', vst = 0; try { const r = await steamFetch(env, KT_STEAM, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: chk.toString() }); vst = r.status; txt = await r.text(); } catch (e) { return back('Không kết nối được Steam để xác minh — thử lại. (Lý do: ' + String(e && e.message || e).slice(0, 160) + ')'); }
+  if (!/(^|\n)is_valid\s*:\s*true(\n|$)/.test(txt)) return back('Steam không xác nhận lần đăng nhập này — thử lại. (Steam trả ' + vst + ': ' + txt.replace(/\s+/g, ' ').slice(0, 60) + ')');
   if (m[1] !== KT_OWNER) { try { await payLog(env, { k: 'kt_deny', sid: m[1] }); } catch (e) {} return back(ql ? 'Tài khoản Steam này không phải chủ server — không được vào app quản lý.' : 'Tài khoản Steam này không phải chủ server — không được xem kế toán.'); }
   const id = ktId(pend.x); let L = (await ktDevs(env)).filter((d) => d.id !== id && !(d.exp && Date.now() > d.exp));
   while (L.length >= KT_MAX) { const i = L.findIndex((d) => d.exp); if (i < 0) break; L.splice(i, 1); } // đầy → bỏ lần đăng nhập Steam cũ nhất
@@ -4520,14 +4520,24 @@ const AI_RELAY = 'https://vnut-tram.pages.dev/v1/_airun';
 // Nhờ Trạm Cloudflare hỏi Steam hộ — chỉ 2 loại: xác minh đăng nhập (OpenID) và hồ sơ công khai (ảnh đại diện / tên).
 async function steamFetch(env, u, init) {
   if (!env || !env.TRAM_LOCAL_HOST) return fetch(u, init);
-  const t = await hotTok(env); if (!t) return fetch(u, init);
-  const h = {}; for (const [k, v] of Object.entries((init && init.headers) || {})) h[k] = String(v);
-  const r = await fetch('https://vnut-tram.pages.dev/v1/_steam', { method: 'POST', headers: { 'content-type': 'application/json', 'x-k': t },
-    body: JSON.stringify({ u, m: (init && init.method) || 'GET', h, b: init && init.body != null ? String(init.body) : null }) });
-  const j = await r.json().catch(() => null);
-  if (!r.ok || !j || !j.ok) throw new Error('Steam relay ' + r.status + ' ' + String(j && j.message || ''));
-  return new Response(j.body, { status: j.status, headers: { 'content-type': j.ct || 'text/plain; charset=utf-8' } });
+  const why = [], t = await hotTok(env), post = !!(init && init.method === 'POST');
+  if (t) {
+    const h = {}; for (const [k, v] of Object.entries((init && init.headers) || {})) h[k] = String(v);
+    const body = JSON.stringify({ u, m: (init && init.method) || 'GET', h, b: init && init.body != null ? String(init.body) : null });
+    for (let i = 0; i < (post ? 2 : 1); i++) { // 14/12: xác minh đăng nhập thử lại 1 lần nếu Trạm Cloudflare chưa trả lời được
+      try {
+        const r = await fetch(STEAM_RELAY, { method: 'POST', headers: { 'content-type': 'application/json', 'x-k': t }, body, signal: AbortSignal.timeout(12000) });
+        const j = await r.json().catch(() => null);
+        if (r.ok && j && j.ok) return new Response(j.body, { status: j.status, headers: { 'content-type': j.ct || 'text/plain; charset=utf-8' } });
+        why.push('CF ' + r.status + (j && j.message ? ' ' + String(j.message).slice(0, 80) : ''));
+        if (r.status === 400 || r.status === 403) break;
+      } catch (e) { why.push('CF ' + String(e && e.message || e).slice(0, 80)); }
+    }
+  } else why.push('thiếu khoá');
+  if (post) { try { const r = await fetch(u, Object.assign({}, init, { signal: AbortSignal.timeout(8000) })); if (r.ok) return r; why.push('trực tiếp ' + r.status); } catch (e) { why.push('trực tiếp ' + String(e && e.message || e).slice(0, 60)); } }
+  throw new Error(why.join(' · '));
 }
+const STEAM_RELAY = 'https://vnut-tram.pages.dev/v1/_steam';
 async function steamRelayApi(env, req) {
   const J = (o, st) => new Response(JSON.stringify(o), { status: st || 200, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
   const t = await hotTok(env); if (!t || req.headers.get('x-k') !== t) return J({ ok: false, message: 'forbidden' }, 403);
@@ -4851,7 +4861,8 @@ async function steamRoute(env, req, url, origin) {
     if (P.get('openid.mode') !== 'id_res' || !m || String(P.get('openid.return_to') || '') !== TRAM_URL + '/v1/steam/cb?r=' + r || String(P.get('openid.op_endpoint') || '') !== 'https://steamcommunity.com/openid/login')
       return steamHtml('Đăng nhập không thành công', 'Steam không trả về đúng thông tin. Thử lại trong app.', false);
     const body = new URLSearchParams(); for (const [k, v] of P) if (k.startsWith('openid.')) body.set(k, v); body.set('openid.mode', 'check_authentication');
-    const vr = await steamFetch(env, 'https://steamcommunity.com/openid/login', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: body.toString() });
+    let vr; try { vr = await steamFetch(env, 'https://steamcommunity.com/openid/login', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: body.toString() }); }
+    catch (e) { return steamHtml('Đăng nhập không thành công', 'Không kết nối được Steam để xác minh. Thử lại trong app. (Lý do: ' + String(e && e.message || e).replace(/[<>&"]/g, '').slice(0, 160) + ')', false); }
     if (!/is_valid\s*:\s*true/.test(await vr.text())) return steamHtml('Đăng nhập không thành công', 'Steam không xác nhận lần đăng nhập này. Thử lại trong app.', false);
     const me = await steamProfile(env, m[1]);
     await env.KV.put('sl:' + r, JSON.stringify(me), { expirationTtl: 600 });
@@ -7370,19 +7381,27 @@ async function dcRoute(env, req, url) {
 //   mode ''                → quay lại như cũ (Trạm đây tự xử lý)
 const MIG_HASH = 'd7d8e21885883d08115225824767249f7c194556d11c3de7b73eaba552fc5046';
 const MIG_UNTIL = Date.parse('2026-12-28T00:00:00+07:00');
-let migMem = { at: 0, mode: '' };
+let migMem = { at: 0, mode: '', ok: false, p: null };
+async function migRead(env) { // null = không đọc được
+  for (let i = 0; i < 2; i++) {
+    try {
+      if (env.DB) { const r = await env.DB.prepare("SELECT v FROM vnut_mig WHERE k = 'mode'").first(); return r ? String(r.v || '') : ''; }
+      if (env.KV) return (await env.KV.get('mig_mode', { cacheTtl: 30 })) || '';
+      return '';
+    } catch (e) { if (/no such table/i.test(String(e && e.message || e))) return ''; }
+  }
+  return null;
+}
 async function migMode(env) {
-  if (Date.now() - migMem.at < 8000) return migMem.mode;
-  migMem.at = Date.now(); // trong lúc đọc, các yêu cầu khác dùng tạm giá trị cũ
-  let m = migMem.mode;
-  try {
-    if (env.DB) { const r = await env.DB.prepare("SELECT v FROM vnut_mig WHERE k = 'mode'").first(); m = r ? String(r.v || '') : ''; }
-    else if (env.KV) m = (await env.KV.get('mig_mode', { cacheTtl: 30 })) || '';
-    else m = '';
-  } catch (e) { if (/no such table/i.test(String(e && e.message || e))) m = ''; }
-  migMem.mode = m; return m;
+  if (migMem.ok && Date.now() - migMem.at < 8000) return migMem.mode;
+  if (!migMem.p) {
+    migMem.at = Date.now(); // trong lúc đọc, các yêu cầu khác dùng tạm giá trị cũ (nếu đã có)
+    migMem.p = migRead(env).then((m) => { if (m !== null) { migMem.mode = m; migMem.ok = true; } else if (!migMem.ok) migMem.at = 0; return migMem.ok ? migMem.mode : '?'; }).finally(() => { migMem.p = null; });
+  }
+  return migMem.ok ? migMem.mode : migMem.p; // 14/12: máy vừa khởi động chưa biết chế độ → chờ đọc xong (trước đây tự xử lý bằng dữ liệu cũ)
 }
 async function migGate(env, req, url, mm) {
+  if (mm === '?') return new Response(JSON.stringify({ ok: false, code: 'busy', message: 'Trạm đang bận — thử lại sau vài giây.' }), { status: 503, headers: Object.assign({ 'content-type': 'application/json; charset=utf-8', 'Retry-After': '3' }, cors(req.headers.get('Origin') || '')) });
   if (mm === 'freeze') return new Response(JSON.stringify({ ok: false, code: 'moving', message: 'Đang nâng cấp máy chủ. Xin chờ khoảng 3 phút.' }), { status: 503, headers: Object.assign({ 'content-type': 'application/json; charset=utf-8', 'Retry-After': '60' }, cors(req.headers.get('Origin') || '')) });
   if (!mm.startsWith('fwd:')) return null;
   const [base, key] = mm.slice(4).split('|');
@@ -7425,7 +7444,7 @@ async function migApi(env, req) {
       if (m) await env.DB.prepare("INSERT INTO vnut_mig (k, v) VALUES ('mode', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(m).run();
       else await env.DB.prepare("DELETE FROM vnut_mig WHERE k = 'mode'").run();
     } else if (env.KV) { if (m) await env.KV.put('mig_mode', m); else await env.KV.delete('mig_mode'); }
-    migMem = { at: Date.now(), mode: m };
+    migMem = { at: Date.now(), mode: m, ok: true, p: null };
     return J({ ok: true, mode: m });
   }
   if (part === 'env') { const v = {}; for (const k of Object.keys(env)) if (typeof env[k] === 'string') v[k] = env[k]; return J({ ok: true, vars: v, ai: !!env.AI }); }

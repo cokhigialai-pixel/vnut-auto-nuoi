@@ -326,15 +326,15 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;heigh
     }).then(function (r) { return r.json().catch(function () { return { ok: false, message: 'Trạm trả lỗi ' + r.status }; }); }).then(function (r) {
       if (r && r.code === 'not_paired' && cmd !== 'ping') { var was = S.paired; S.paired = false; try { localStorage.removeItem('ql_paired'); } catch (e) {} if (was) S.loginErr = 'Phiên đăng nhập đã hết hạn — đăng nhập lại bằng Steam.'; render(); }
       return r;
-    }, function () { return { ok: false, code: 'net', message: 'Không kết nối được — kiểm tra mạng.' }; });
+    }, function (e) { return { ok: false, code: 'net', message: 'Không kết nối được Trạm (' + String(e && e.message || e).slice(0, 60) + ') — kiểm tra mạng rồi thử lại.' }; });
   }
   function steamLogin() {
     S.loginBusy = 1; render();
     var ua = /Android/i.test(navigator.userAgent) ? 'Android' : /iPhone|iPad/i.test(navigator.userAgent) ? 'iPhone' : 'Máy tính';
     fetch('/v1/kt/steam', { method: 'POST', headers: { 'content-type': 'application/json' }, cache: 'no-store', body: JSON.stringify({ x: S.dev.x, y: S.dev.y, ua: 'Quản lý · ' + ua, b: 'ql' }) })
-      .then(function (r) { return r.json(); })
+      .then(function (r) { return r.json().catch(function () { return { ok: false, message: 'Trạm trả lỗi ' + r.status + ' khi mở đăng nhập Steam — thử lại.' }; }); })
       .then(function (r) { if (r && r.ok && /^https:\/\/steamcommunity\.com\/openid\/login\?/.test(r.url)) location.href = r.url; else { S.loginBusy = 0; S.loginErr = (r && r.message) || 'Không mở được đăng nhập Steam.'; render(); } },
-        function () { S.loginBusy = 0; S.loginErr = 'Không kết nối được Trạm — kiểm tra mạng.'; render(); });
+        function (e) { S.loginBusy = 0; S.loginErr = 'Không kết nối được Trạm (' + String(e && e.message || e).slice(0, 60) + ') — kiểm tra mạng rồi thử lại.'; render(); });
   }
 
   // ---------- thông báo kiểu iOS ----------
@@ -1002,7 +1002,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;heigh
   (function () { var sx = 0, sy = 0, on = false; document.addEventListener('touchstart', function (e) { var t = e.touches[0]; on = t.clientX < 24 && S.stk[S.tab].length > 1; sx = t.clientX; sy = t.clientY; }, { passive: true }); document.addEventListener('touchend', function (e) { if (!on) return; var t = e.changedTouches[0]; if (t.clientX - sx > 70 && Math.abs(t.clientY - sy) < 60) pop(); on = false; }, { passive: true }); })();
 
   // ---------- khởi động ----------
-  (function () { var u = new URL(location.href), er = u.searchParams.get('err'); if (er || u.searchParams.get('ok')) { if (er) S.loginErr = er; history.replaceState(null, '', '/ql/'); } })();
+  (function () { var u = new URL(location.href), er = u.searchParams.get('err'); if (er || u.searchParams.get('ok')) { if (er) S.loginErr = er; else S.justIn = 1; history.replaceState(null, '', '/ql/'); } })();
   try { S.paired = localStorage.getItem('ql_paired') === '1'; } catch (e) {}
   if (!window.crypto || !crypto.subtle || !window.indexedDB) { A.innerHTML = '<div class="login"><h1>Trình duyệt chưa hỗ trợ</h1><p>Mở bằng Safari trên iPhone hoặc Chrome trên Android / máy tính.</p></div>'; return; }
   render();
@@ -1010,7 +1010,12 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;heigh
     S.dev = r[0];
     call('ping').then(function (x) {
       if (x && x.ok) { S.paired = true; try { localStorage.setItem('ql_paired', '1'); } catch (e) {} render(); poll(true); }
-      else { if (S.paired && x && x.code === 'not_paired') S.loginErr = 'Phiên đăng nhập đã hết hạn — đăng nhập lại bằng Steam.'; S.paired = false; try { localStorage.removeItem('ql_paired'); } catch (e) {} render(); }
+      else if (x && x.code === 'net' && S.paired) { render(); poll(true); } // 14/12: mất mạng lúc mở → giữ đăng nhập, không bắt đăng nhập lại
+      else {
+        if (x && x.code === 'not_paired') { if (S.justIn) S.loginErr = 'Đăng nhập Steam xong nhưng Trạm chưa nhận máy này — bấm đăng nhập lại.'; else if (S.paired) S.loginErr = 'Phiên đăng nhập đã hết hạn — đăng nhập lại bằng Steam.'; }
+        else S.loginErr = (x && x.message) || 'Trạm chưa trả lời — thử lại.';
+        S.paired = false; try { localStorage.removeItem('ql_paired'); } catch (e) {} render();
+      }
     });
     render();
   }, function (e) { A.innerHTML = '<div class="login"><h1>Không mở được</h1><p>' + esc(e && e.message || e) + '</p></div>'; });

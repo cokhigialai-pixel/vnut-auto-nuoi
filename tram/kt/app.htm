@@ -142,9 +142,9 @@ nav button.on{color:var(--ac)}
     S.pair = { busy: 1, steam: 1 }; draw();
     var ua = /Android/i.test(navigator.userAgent) ? 'Android' : /iPhone|iPad/i.test(navigator.userAgent) ? 'iPhone' : 'Trình duyệt';
     fetch('/v1/kt/steam', { method: 'POST', headers: { 'content-type': 'application/json' }, cache: 'no-store', body: JSON.stringify({ x: S.dev.x, y: S.dev.y, ua: ua }) })
-      .then(function (r) { return r.json(); })
+      .then(function (r) { return r.json().catch(function () { return { ok: false, message: 'Trạm trả lỗi ' + r.status + ' khi mở đăng nhập Steam — thử lại.' }; }); })
       .then(function (r) { if (r && r.ok && /^https:\/\/steamcommunity\.com\/openid\/login\?/.test(r.url)) location.href = r.url; else { S.pair = { err: (r && r.message) || 'Không mở được đăng nhập Steam.' }; draw(); } },
-        function () { S.pair = { err: 'Không kết nối được Trạm — kiểm tra mạng.' }; draw(); });
+        function (e) { S.pair = { err: 'Không kết nối được Trạm (' + String(e && e.message || e).slice(0, 60) + ') — kiểm tra mạng rồi thử lại.' }; draw(); });
   }
   function pollPair() {
     clearTimeout(pollT);
@@ -370,14 +370,17 @@ nav button.on{color:var(--ac)}
   });
 
   // ---- khởi động
-  (function () { var u = new URL(location.href), er = u.searchParams.get('err'); if (er || u.searchParams.get('ok')) { if (er) S.pair = { err: er }; history.replaceState(null, '', '/kt/'); } })();
+  (function () { var u = new URL(location.href), er = u.searchParams.get('err'); if (er || u.searchParams.get('ok')) { if (er) S.pair = { err: er }; else S.justIn = 1; history.replaceState(null, '', '/kt/'); } })();
   try { S.per = localStorage.getItem('kt_per') || S.per; S.paired = localStorage.getItem('kt_paired') === '1'; var c = localStorage.getItem('kt_cache'); if (c && S.paired) S.data = JSON.parse(c); } catch (e) {}
   if (!window.crypto || !crypto.subtle || !window.indexedDB) { A.innerHTML = '<div class="pair"><h2>Trình duyệt chưa hỗ trợ</h2><p>Mở trang này bằng Google Chrome trên điện thoại.</p></div>'; return; }
   draw();
   Promise.all([getDev(), syncClock()]).then(function (r) {
     S.dev = r[0]; draw();
     if (S.paired) load(false);
-    else call('ping').then(function (x) { if (x && x.ok) { S.paired = 1; try { localStorage.setItem('kt_paired', '1'); } catch (e) {} load(true); } }, function () {});
+    else call('ping').then(function (x) {
+      if (x && x.ok) { S.paired = 1; try { localStorage.setItem('kt_paired', '1'); } catch (e) {} load(true); }
+      else if (S.justIn || (x && x.code !== 'not_paired')) { S.pair = { err: x && x.code === 'not_paired' ? 'Đăng nhập Steam xong nhưng Trạm chưa nhận máy này — bấm đăng nhập lại.' : (x && x.message) || 'Trạm chưa trả lời — thử lại.' }; draw(); } // 14/12: báo rõ lý do
+    }, function (e) { S.pair = { err: 'Không kết nối được Trạm (' + String(e && e.message || e).slice(0, 60) + ') — kiểm tra mạng rồi thử lại.' }; draw(); });
   }, function (e) { A.innerHTML = '<div class="pair"><h2>Không mở được</h2><p>' + esc(e && e.message || e) + '</p></div>'; });
   if ('serviceWorker' in navigator) { try { navigator.serviceWorker.register('/kt/sw.js', { scope: '/kt/' }); } catch (e) {} }
 })();
