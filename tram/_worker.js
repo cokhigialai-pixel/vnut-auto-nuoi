@@ -3264,6 +3264,10 @@ async function ktOwnerCmd(env, cmd, a) {
 async function ktMemCmd(env, a) {
   if (!env.KV) return [{ ok: false, message: 'Trạm chưa có KV.' }, 503];
   const M = memCfg(env), sid = String(a.sid || '').trim(), P = M.pkgs.find((p) => p.k === String(a.k || ''));
+  if (a.op === 'list') { // gói còn hạn (của 1 người, hoặc tất cả)
+    const L = await memListGet(env), now = Math.floor(Date.now() / 1000);
+    return [{ ok: true, list: L.filter((x) => !x.off && x.e > now && (!sid || x.sid === sid)).map((x) => ({ sid: x.sid, k: x.k, name: (M.pkgs.find((p) => p.k === x.k) || {}).name || x.k, e: x.e, man: x.man ? 1 : 0 })).sort((x, y) => y.e - x.e) }, 200];
+  }
   if (!/^7656119\d{10}$/.test(sid)) return [{ ok: false, message: 'Steam ID không đúng (17 số, bắt đầu 7656119).' }, 200];
   if (!P) return [{ ok: false, message: 'Chưa chọn gói.' }, 200];
   const day = String(a.until || ''), e = /^\d{4}-\d{2}-\d{2}$/.test(day) ? Math.floor(Date.parse(day + 'T23:59:59+07:00') / 1000) : NaN, now = Math.floor(Date.now() / 1000);

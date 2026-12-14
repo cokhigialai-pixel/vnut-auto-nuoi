@@ -566,7 +566,7 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
   function go(tab) { if (S.tab === tab) { if (S.stk[tab].length > 1) { S.stk[tab] = [S.stk[tab][0]]; render(); } else { var pg = A.querySelector('.pg'); if (pg) pg.scrollTo({ top: 0, behavior: 'smooth' }); } return; } S.tab = tab; render(); poll(true); }
   var TABS = [['srv', 'Máy chủ', 'srv', 'srvF'], ['pl', 'Người chơi', 'ppl', 'pplF'], ['map', 'Bản đồ', 'map', 'mapF'], ['lm', 'Liên minh', 'lm', 'lmF'], ['kt', 'Kế toán', 'kt', 'ktF']];
   function tabBar() { return '<nav class="tb">' + TABS.map(function (t) { var on = S.tab === t[0]; return '<button data-a="tab" data-v="' + t[0] + '" class="' + (on ? 'on' : '') + '">' + I[on ? t[3] : t[2]] + t[1] + (t[0] === 'lm' && S.lmBadge ? '<span class="bdg">' + S.lmBadge + '</span>' : '') + (t[0] === 'kt' && ktBadge() ? '<span class="bdg">' + ktBadge() + '</span>' : '') + '</button>'; }).join('') + '</nav>'; }
-  var PTT = { srv: 'Máy chủ', pl: 'Người chơi', map: 'Bản đồ', lm: 'Liên minh', kt: 'Kế toán', ktord: 'Đơn mua', kttx: 'Doanh thu', ktwho: 'Người mua', ktexp: 'Khoản chi', ktnh2: 'Ngân hàng 2', ktds: 'Discord', ktdev: 'Thiết bị', ktcf: 'Cloudflare', ktult: 'Cộng Ultra', pdet: 'Người chơi', lmrep: 'Báo cáo', dgrep: 'Nhóm đông', set: 'Cài đặt', perf: 'Hiệu năng', rtimes: 'Mốc giờ', rwarn: 'Báo trước' };
+  var PTT = { srv: 'Máy chủ', pl: 'Người chơi', map: 'Bản đồ', lm: 'Liên minh', kt: 'Kế toán', ktord: 'Đơn mua', kttx: 'Doanh thu', ktwho: 'Người mua', ktexp: 'Khoản chi', ktnh2: 'Ngân hàng 2', ktds: 'Discord', ktdev: 'Thiết bị', ktcf: 'Cloudflare', ktult: 'Cộng Ultra', ktmem: 'Cộng gói', pdet: 'Người chơi', lmrep: 'Báo cáo', dgrep: 'Nhóm đông', set: 'Cài đặt', perf: 'Hiệu năng', rtimes: 'Mốc giờ', rwarn: 'Báo trước' };
   function navBar(title, o) { o = o || {}; var k = S.stk[S.tab], pv = k.length > 1 ? k[k.length - 2] : null, prev = pv ? (pv.t || PTT[pv.p] || 'Quay lại') : ''; return '<div class="nb' + (o.inl ? ' inl on' : '') + '">' + (k.length > 1 ? '<div class="l"><button class="nbtn back" data-a="back">' + I.back + esc(prev.length > 12 ? 'Quay lại' : prev) + '</button></div>' : '') + '<div class="t">' + esc(title) + '</div><div class="r">' + (o.right || '') + '</div></div>'; }
   function sec(head, rows, foot, hb) { return '<div class="sec">' + (head ? '<div class="sh"><span>' + esc(head) + '</span>' + (hb || '') + '</div>' : '') + '<div class="grp">' + rows + '</div>' + (foot ? '<div class="sf">' + foot + '</div>' : '') + '</div>'; }
   function row(o) { return '<div class="row' + (o.a ? ' tap' : '') + (o.cls ? ' ' + o.cls : '') + '"' + (o.a ? ' data-a="' + o.a + '"' + (o.v != null ? ' data-v="' + esc(o.v) + '"' : '') : '') + '>' + (o.ico || '') + '<div class="bd"><div class="tx"><div class="t1"' + (o.tc ? ' style="color:' + o.tc + '"' : '') + '>' + o.t + '</div>' + (o.s ? '<div class="t2">' + o.s + '</div>' : '') + '</div>' + (o.val != null ? '<span class="v">' + o.val + '</span>' : '') + (o.right || '') + (o.a && !o.nochev ? I.chev : '') + '</div></div>'; }
@@ -574,7 +574,7 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
   // ---------- 14/12: thanh mục bên trái (máy tính) ----------
   var SIDE = [
     ['Điều hành', [['srv', 'srv', 'Máy chủ', 'srv'], ['pl', 'pl', 'Người chơi', 'ppl'], ['map', 'map', 'Bản đồ', 'map'], ['lm', 'lm', 'Liên minh', 'lm']]],
-    ['Kế toán', [['kt', 'kt', 'Tổng quan', 'kt'], ['kt', 'ktord', 'Đơn mua', 'cal'], ['kt', 'kttx', 'Doanh thu', 'bolt'], ['kt', 'ktwho', 'Người mua', 'ppl'], ['kt', 'ktexp', 'Khoản chi', 'trash'], ['kt', 'ktnh2', 'Ngân hàng 2', 'check'], ['kt', 'ktult', 'Cộng / trừ Ultra', 'coin']]],
+    ['Kế toán', [['kt', 'kt', 'Tổng quan', 'kt'], ['kt', 'ktord', 'Đơn mua', 'cal'], ['kt', 'kttx', 'Doanh thu', 'bolt'], ['kt', 'ktwho', 'Người mua', 'ppl'], ['kt', 'ktexp', 'Khoản chi', 'trash'], ['kt', 'ktnh2', 'Ngân hàng 2', 'check'], ['kt', 'ktult', 'Cộng / trừ Ultra', 'coin'], ['kt', 'ktmem', 'Cộng gói thành viên', 'plus']]],
     ['Hệ thống', [['kt', 'ktds', 'Cửa hàng Discord', 'msg'], ['kt', 'ktdev', 'Thiết bị', 'phone'], ['kt', 'ktcf', 'Cloudflare', 'srv'], ['srv', 'perf', 'Hiệu năng máy người chơi', 'bolt'], ['srv', 'set', 'Cài đặt', 'gear']]]
   ];
   var ONE = { pl: 1, ktord: 1, kttx: 1, ktwho: 1, ktnh2: 1, rtimes: 1, rwarn: 1, lmrep: 1, dgrep: 1 };
@@ -601,7 +601,7 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
   function navTo(tab, pp) {
     S.tab = tab; S.stk[tab] = pp === tab ? [{ p: tab }] : [{ p: tab }, { p: pp, title: PTT[tab] }];
     S.kq = ''; S.ktLim = 0; render(); poll(true);
-    if (pp === 'ktdev') loadDev(); if (pp === 'ktnh2') loadAlt(); if (pp === 'ktcf') loadCf(true); if (pp === 'ktult') ultLogLoad();
+    if (pp === 'ktdev') loadDev(); if (pp === 'ktnh2') loadAlt(); if (pp === 'ktcf') loadCf(true); if (pp === 'ktult') ultLogLoad(); if (pp === 'ktmem') memLoad();
   }
 
   // ---------- vẽ ----------
@@ -649,7 +649,7 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
       case 'pl': return vPl(); case 'pdet': return vPdet(p);
       case 'map': return vMap();
       case 'lm': return vLm(); case 'lmrep': return vLmRep(p); case 'dgrep': return vDgRep(p);
-      case 'kt': return vKt(); case 'ktord': return vOrd(); case 'kttx': return vTx(); case 'ktwho': return vWho(); case 'ktexp': return vExp(); case 'ktnh2': return vNh2(); case 'ktds': return vDs(); case 'ktdev': return vDev(); case 'ktcf': return vCf(); case 'ktult': return vUlt();
+      case 'kt': return vKt(); case 'ktord': return vOrd(); case 'kttx': return vTx(); case 'ktwho': return vWho(); case 'ktexp': return vExp(); case 'ktnh2': return vNh2(); case 'ktds': return vDs(); case 'ktdev': return vDev(); case 'ktcf': return vCf(); case 'ktult': return vUlt(); case 'ktmem': return vMem();
     }
     return '';
   }
@@ -658,6 +658,7 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
     if (p.p === 'lmrep') repMount(pg, p, soft);
     if (p.p === 'dgrep') dgMount(pg, p, soft);
     if (p.p === 'pdet' && !soft && !(S.ultB[p.sid] && now() - S.ultB[p.sid].at < 60e3)) ultLook(p.sid, true);
+    if (p.p === 'pdet' && !soft) { var mt = S.memLT || (S.memLT = {}); if (!(now() - (mt[p.sid] || 0) < 60e3)) { mt[p.sid] = now(); memLoad(p.sid); } }
   }
 
   // ---------- đăng nhập ----------
@@ -777,6 +778,9 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
     var ub = S.ultB[x.s];
     h += sec('Ví Ultra', row({ ico: ico('coin', 'yellow'), t: 'Số dư', val: ub ? (ub.ok ? '<span class="vb">' + Number(ub.bal || 0).toLocaleString('vi-VN') + ' Ultra</span>' : '<span class="red">' + esc(ub.message || 'Chưa đọc được') + '</span>') : spinSvg(), a: 'ultRe', v: x.s, nochev: 1 }) +
       row({ ico: ico('plus', 'green'), t: 'Cộng / trừ Ultra', a: 'pUlt', v: x.s }), 'Ví chính của server (dùng ở cửa hàng, trò chơi). Mọi lần cộng / trừ đều ghi vào lịch sử ở Kế toán → Cộng / trừ Ultra.');
+    var mgL = (S.memL || {})[x.s];
+    h += sec('Gói thành viên', (mgL ? (mgL.length ? mgL.map(function (m) { return row({ ico: ico('check', 'indigo'), t: esc(m.name), s: 'Hết hạn ' + esc(memDay(m.e)) + (m.man ? ' · cộng tay' : '') }); }).join('') : row({ t: '<span class="gray">Chưa có gói nào còn hạn</span>' })) : '') +
+      row({ ico: ico('plus', 'green'), t: 'Cộng gói thành viên', s: 'Gói 999, gara, skin, Battle Pass', a: 'pMem', v: x.s }));
     h += sec('Hành động', row({ ico: ico('msg', 'blue'), t: 'Nhắn riêng', a: 'dm', v: x.s }) + row({ ico: ico('door', 'orange'), t: 'Kick khỏi server', a: 'kick', v: x.s }) + row({ ico: ico('ban', 'red'), t: 'Cấm (ban)', a: 'ban', v: x.s }),
       'Kick: người chơi vào lại được ngay. Ban: chặn vào server theo thời gian chọn.');
     return h;
@@ -1075,6 +1079,7 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
       row({ ico: ico('ppl', 'blue'), t: 'Người mua', s: 'Ai mua nhiều nhất', a: 'ktp', v: 'ktwho' }),
       row({ ico: ico('trash', 'red'), t: 'Khoản chi', s: 'Ghi tiền đã chi', val: ex ? ex + ' khoản' : '', a: 'ktp', v: 'ktexp' }),
       row({ ico: ico('coin', 'yellow'), t: 'Cộng / trừ Ultra', s: 'Ví Ultra của người chơi', a: 'ktp', v: 'ktult' }),
+      row({ ico: ico('plus', 'green'), t: 'Cộng gói thành viên', s: 'Gói 999, gara, skin, Battle Pass', a: 'ktp', v: 'ktmem' }),
       row({ ico: ico('check', 'indigo'), t: 'Ngân hàng 2', s: 'Duyệt đơn chuyển khoản tay', val: pend.length ? '<span class="cnt">' + pend.length + '</span>' : '', a: 'ktp', v: 'ktnh2' }),
       row({ ico: ico('msg', 'purple'), t: 'Cửa hàng Discord', s: 'Đăng bài bán gói lên kênh', a: 'ktp', v: 'ktds' }),
       row({ ico: ico('phone', 'teal'), t: 'Thiết bị', s: 'Máy được vào app quản lý', val: nd ? nd + ' máy' : '', a: 'ktp', v: 'ktdev' }),
@@ -1267,6 +1272,39 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
   }
   function ultLogLoad() { return call('k.ult', { op: 'log' }).then(function (r) { if (r && r.ok) { S.ultLog = r.log || []; if (top().p === 'ktult') refresh(); } }); }
   function ultName(sid) { var b = S.ultB[sid], p = plBy(sid); return (b && b.ok && b.name) || (p && p.n !== sid ? p.n : '') || ''; }
+  function vMem() {
+    var u = U(), h = ktHead('Cộng gói thành viên', 'Tặng gói cho người chơi — app nhận quyền lợi ngay, có vai trò Discord, tự hết hạn');
+    var lk = u.look && u.look.sid === u.sid ? u.look : null, q = u.sid.trim().toLowerCase(), sug = '';
+    if (q && !/^7656119\d{10}$/.test(u.sid)) {
+      var M = ((S.pl && S.pl.p) || []).filter(function (p) { return (String(p.n) + ' ' + p.s).toLowerCase().indexOf(q) >= 0; }).slice(0, 8);
+      sug = M.length ? M.map(function (p) { return row({ ico: avatar(p.n, p.s, 's'), t: esc(p.n), s: esc(sp(p.c) + ' · ' + p.s), a: 'ultPick', v: p.s }); }).join('') : row({ t: '<span class="gray">Không thấy ai đang online khớp — nhập đủ Steam ID 17 số.</span>' });
+    }
+    var who = lk ? row({ ico: avatar(lk.name || u.sid, u.sid, 's'), t: esc(lk.name || 'Không rõ tên') + (lk.online ? '<span class="tag tg-x8">online</span>' : ''), s: '<span class="mono">' + esc(u.sid) + '</span>', val: '<span class="vb">' + (lk.bal != null ? Number(lk.bal).toLocaleString('vi-VN') : '?') + ' Ultra</span>' })
+      : u.err ? row({ t: '<span class="red">' + esc(u.err) + '</span>' }) : /^7656119\d{10}$/.test(u.sid) ? row({ t: '<span class="gray">Đang tra…</span>', right: spinSvg() }) : '';
+    h += sec('Người chơi', '<div class="row"><div class="bd" style="padding:0 16px 0 0"><input class="fld" data-f="usid" data-k2="usid" data-a="uin" placeholder="Steam ID (17 số) hoặc tên người đang online" value="' + esc(u.sid) + '" autocomplete="off" spellcheck="false"></div></div>' + sug + who,
+      'Gõ tên để chọn nhanh người đang online, hoặc dán Steam ID của người đang offline.');
+    // 14/12: CỘNG GÓI THÀNH VIÊN TAY (cùng người chơi ở trên)
+    var MG = S.memG || (S.memG = { k: 'vip', until: '2026-12-30', uid: '', msg: '' });
+    var PK = [['vip', 'Gói Cao Cấp + Battle Pass (999k)'], ['bp', 'Battle Pass Premium'], ['g17', 'Gói Garage 17'], ['g7', 'Gói Garage 7'], ['g2', 'Gói Garage 2'], ['skin', 'Skin Nâng Cao']];
+    h += sec('Cộng gói thành viên', '<div class="qamt">' + PK.map(function (p) { return '<button data-a="memK" data-v="' + p[0] + '" class="' + (MG.k === p[0] ? 'on' : '') + '">' + esc(p[1]) + '</button>'; }).join('') + '</div>' +
+      '<div class="row"><div class="bd" style="padding:0 16px 0 0"><span style="flex:none;color:var(--lab2)">Hết hạn ngày</span><input class="fld rt" type="date" data-f="memU" value="' + esc(MG.until) + '"></div></div>' +
+      '<div class="row"><div class="bd" style="padding:0 16px 0 0"><input class="fld" data-f="memUid" maxlength="21" placeholder="Discord ID (bỏ trống = lấy Discord người chơi đã liên kết)" value="' + esc(MG.uid) + '"></div></div>' +
+      (MG.msg ? row({ t: MG.msg }) : '') +
+      '<div class="ubtn"><button class="g" data-a="memDo"' + (lk ? '' : ' disabled') + '>Cộng gói</button></div>',
+      'Ghi gói vào Trạm (app nhận quyền lợi ngay) + gán vai trò Discord. Hết hạn cuối ngày đã chọn, tự gỡ như gói mua.');
+    var AL = S.memAll;
+    h += '<div class="sec w"><div class="sh"><span>Gói đang còn hạn</span><button data-a="memR">Tải lại</button></div><div class="grp">' + (!AL ? ktWait() : !AL.length ? '<div class="empty">Chưa có ai.</div>' : AL.slice(0, 200).map(function (m) {
+      return row({ ico: avatar(m.sid, m.sid, 's'), t: esc(m.name), s: '<span class="mono">' + esc(m.sid) + '</span> · hết hạn ' + esc(memDay(m.e)) + (m.man ? ' · cộng tay' : ''), a: 'pdet', v: m.sid });
+    }).join('')) + '</div></div>';
+    return h;
+  }
+  function memDay(e) { var d = new Date((e + 7 * 3600) * 1000); return ('0' + d.getUTCDate()).slice(-2) + '/' + ('0' + (d.getUTCMonth() + 1)).slice(-2) + '/' + d.getUTCFullYear(); }
+  function memLoad(sid) {
+    return call('k.mem', { op: 'list', sid: sid || '' }).then(function (r) {
+      if (!r || !r.ok) return; if (sid) (S.memL || (S.memL = {}))[sid] = r.list || []; else S.memAll = r.list || [];
+      var p = top().p; if (p === 'ktmem' || p === 'pdet') refresh();
+    });
+  }
   function vUlt() {
     var u = U(), h = ktHead('Cộng / trừ Ultra', 'Ví Ultra của người chơi — tiền chính của server (cửa hàng, trò chơi, nạp ULTRA)');
     var lk = u.look && u.look.sid === u.sid ? u.look : null, q = u.sid.trim().toLowerCase(), sug = '';
@@ -1284,15 +1322,6 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
       '<div class="row"><div class="bd" style="padding:0 16px 0 0"><input class="fld" data-f="unote" data-k2="unote" data-a="un" maxlength="80" placeholder="Lý do (người chơi thấy trong lịch sử ví)" value="' + esc(u.note) + '"></div></div>' +
       '<div class="ubtn"><button class="g" data-a="ultDo" data-v="1"' + (lk ? '' : ' disabled') + '>Cộng Ultra</button><button class="r" data-a="ultDo" data-v="-1"' + (lk ? '' : ' disabled') + '>Trừ Ultra</button></div>',
       'Cộng / trừ thẳng vào ví trên máy chủ — có hiệu lực ngay, hỏi lại trước khi làm. Không trừ quá số dư.');
-    // 14/12: CỘNG GÓI THÀNH VIÊN TAY (cùng người chơi ở trên)
-    var MG = S.memG || (S.memG = { k: 'vip', until: '2026-12-30', uid: '', msg: '' });
-    var PK = [['vip', 'Gói Cao Cấp + Battle Pass (999k)'], ['bp', 'Battle Pass Premium'], ['g17', 'Gói Garage 17'], ['g7', 'Gói Garage 7'], ['g2', 'Gói Garage 2'], ['skin', 'Skin Nâng Cao']];
-    h += sec('Cộng gói thành viên', '<div class="qamt">' + PK.map(function (p) { return '<button data-a="memK" data-v="' + p[0] + '" class="' + (MG.k === p[0] ? 'on' : '') + '">' + esc(p[1]) + '</button>'; }).join('') + '</div>' +
-      '<div class="row"><div class="bd" style="padding:0 16px 0 0"><span style="flex:none;color:var(--lab2)">Hết hạn ngày</span><input class="fld rt" type="date" data-f="memU" value="' + esc(MG.until) + '"></div></div>' +
-      '<div class="row"><div class="bd" style="padding:0 16px 0 0"><input class="fld" data-f="memUid" maxlength="21" placeholder="Discord ID (bỏ trống = lấy Discord người chơi đã liên kết)" value="' + esc(MG.uid) + '"></div></div>' +
-      (MG.msg ? row({ t: MG.msg }) : '') +
-      '<div class="ubtn"><button class="g" data-a="memDo"' + (lk ? '' : ' disabled') + '>Cộng gói</button></div>',
-      'Ghi gói vào Trạm (app nhận quyền lợi ngay) + gán vai trò Discord. Hết hạn cuối ngày đã chọn, tự gỡ như gói mua.');
     var L = S.ultLog;
     h += '<div class="sec w"><div class="sh"><span>Lịch sử cộng / trừ</span><button data-a="ultLogR">Tải lại</button></div><div class="grp">' + (!L ? ktWait() : !L.length ? '<div class="empty">Chưa cộng / trừ cho ai.</div>' : L.slice(0, 100).map(function (x) {
       return row({ ico: avatar(x.name || x.sid, x.sid, 's'), t: esc(x.name || x.sid), s: esc(tm(x.at) + (x.note ? ' · ' + x.note : '') + (x.bal != null ? ' · ví còn ' + Number(x.bal).toLocaleString('vi-VN') : '')), val: '<span class="' + (x.amt > 0 ? 'green' : 'red') + '">' + (x.amt > 0 ? '+' : '−') + Math.abs(x.amt).toLocaleString('vi-VN') + '</span>', a: 'ultPick', v: x.sid });
@@ -1460,20 +1489,22 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
           { t: 'Kick cả 2 nhóm', dz: true, fn: function () { alertBox('Kick ' + live.length + ' người?', 'Tất cả người trong 2 nhóm còn ở trong server.', [{ t: 'Huỷ' }, { t: 'Kick', style: 'dz b', fn: function () { Promise.all(live.map(function (x) { return call('q.rcon', { op: 'kick', sid: x.s, msg: 'Liên minh' }); })).then(function (rs) { var ok = rs.filter(function (r) { return r && r.ok; }).length; hud('Đã kick ' + ok + '/' + live.length + ' người', ok < live.length); }); } }]); } }
         ]); }
       case 'ktR': loadCf(true); if (top().p === 'ktdev') loadDev(); return loadKt();
-      case 'ktp': S.kq = ''; S.ktLim = 0; push({ p: v }); if (v === 'ktdev') loadDev(); if (v === 'ktnh2') loadAlt(); if (v === 'ktcf') loadCf(true); if (v === 'ktult') ultLogLoad(); return;
+      case 'ktp': S.kq = ''; S.ktLim = 0; push({ p: v }); if (v === 'ktdev') loadDev(); if (v === 'ktnh2') loadAlt(); if (v === 'ktcf') loadCf(true); if (v === 'ktult') ultLogLoad(); if (v === 'ktmem') memLoad(); return;
       case 'nav': { var nv = String(v || '').split(':'); return navTo(nv[0], nv[1] || nv[0]); }
       case 'pUlt': return ultSheet(v);
       case 'ultRe': return ultLook(v);
       case 'ultLogR': return ultLogLoad();
-      case 'ultPick': { var u1 = U(); u1.sid = v; u1.look = null; u1.err = ''; if (top().p !== 'ktult') navTo('kt', 'ktult'); else refresh(); return ultLook(v); }
+      case 'ultPick': { var u1 = U(); u1.sid = v; u1.look = null; u1.err = ''; if (top().p !== 'ktult' && top().p !== 'ktmem') navTo('kt', 'ktult'); else refresh(); return ultLook(v); }
       case 'ultQ': U().amt = String(v); return refresh();
+      case 'pMem': { var u3 = U(); u3.sid = v; u3.look = null; u3.err = ''; navTo('kt', 'ktmem'); return ultLook(v); }
+      case 'memR': return memLoad();
       case 'memK': { (S.memG || (S.memG = {})).k = v; return refresh(); }
       case 'memDo': {
         var mg = S.memG, uu = U(), fu = document.querySelector('[data-f=memU]'), fd = document.querySelector('[data-f=memUid]');
         mg.until = fu ? fu.value : mg.until; mg.uid = fd ? fd.value.trim() : mg.uid;
         if (!confirm('Cộng ' + mg.k + ' cho ' + uu.sid + ' tới hết ngày ' + mg.until + '?')) return;
         mg.msg = 'Đang cộng…'; refresh();
-        return call('k.mem', { sid: uu.sid, k: mg.k, until: mg.until, uid: mg.uid }).then(function (r) { mg.msg = r && r.ok ? '<span class="green">✓ Đã cộng ' + esc(r.name) + ' tới ' + esc(mg.until) + (r.role ? ' · đã gán vai trò Discord' : ' · ' + esc(r.roleErr)) + '</span>' : '<span class="red">' + esc((r && r.message) || 'Lỗi') + '</span>'; refresh(); });
+        return call('k.mem', { sid: uu.sid, k: mg.k, until: mg.until, uid: mg.uid }).then(function (r) { if (r && r.ok) { memLoad(); memLoad(uu.sid); } mg.msg = r && r.ok ? '<span class="green">✓ Đã cộng ' + esc(r.name) + ' tới ' + esc(mg.until) + (r.role ? ' · đã gán vai trò Discord' : ' · ' + esc(r.roleErr)) + '</span>' : '<span class="red">' + esc((r && r.message) || 'Lỗi') + '</span>'; refresh(); });
       }
       case 'ultDo': { var u2 = U(); return ultDo(u2.sid, +v, u2.amt, u2.note, function () { u2.amt = ''; u2.note = ''; }); }
       case 'ultSQ': { var sa = document.querySelector('.sheet [data-f=samt]'); if (sa) sa.value = Number(v).toLocaleString('vi-VN'); return; }
