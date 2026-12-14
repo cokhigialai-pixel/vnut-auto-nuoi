@@ -282,6 +282,30 @@ async function actRun(env, sid, action, body, reason) {
   const id = r.data && r.data.id;
   return { res: await actionResult(env, id), id };
 }
+// 14/12 (z211): ĐO GIẬT LAG trên máy người chơi — app gửi bản tóm tắt ~10 phút/lần (máy: số nhân, RAM, card đồ hoạ; app: thời gian
+// mở TAB, chuyển mục, khung hình bị khựng, CPU / RAM của app). Mỗi người 1 bản / ngày (gộp dồn), giữ 7 ngày. Chủ server xem ở app quản lý (lệnh q.perf).
+const perfDay = (t) => new Date((t || Date.now()) + 7 * 3600e3).toISOString().slice(0, 10).replace(/-/g, '');
+async function perfPost(env, pl, b) {
+  if (!env.KV) return [{ ok: true }, 200];
+  const sid = String(pl.s || ''); if (!/^7656119\d{10}$/.test(sid)) return [{ ok: false }, 400];
+  const num = (v, a, z) => { v = Number(v); return isFinite(v) ? Math.max(a, Math.min(z, v)) : null; };
+  const d = b && typeof b.d === 'object' && b.d ? b.d : {};
+  const key = 'perf:' + perfDay() + ':' + sid, old = (await env.KV.get(key, 'json')) || { sid, n: 0, tab: [], sw: [], jank: 0, jmax: 0, lt: 0, ltmax: 0, cpu: [], mem: [] };
+  old.n++; old.at = Date.now(); old.ver = String(d.ver || '').slice(0, 20); old.name = String(d.name || '').slice(0, 40);
+  old.hw = { cores: num(d.cores, 0, 256), ram: num(d.ram, 0, 1024), gpu: String(d.gpu || '').slice(0, 120), soft: !!d.soft, res: String(d.res || '').slice(0, 20), low: !!d.low };
+  const add = (arr, v, m) => { (Array.isArray(v) ? v : []).slice(0, 60).forEach((x) => { const y = num(x, 0, 60000); if (y != null) arr.push(Math.round(y)); }); while (arr.length > m) arr.shift(); };
+  add(old.tab, d.tab, 200); add(old.sw, d.sw, 200); add(old.cpu, d.cpu, 144); add(old.mem, d.mem, 144);
+  old.jank += num(d.jank, 0, 1e6) || 0; old.jmax = Math.max(old.jmax, num(d.jmax, 0, 60000) || 0);
+  old.lt += num(d.lt, 0, 1e6) || 0; old.ltmax = Math.max(old.ltmax, num(d.ltmax, 0, 60000) || 0);
+  old.vis = (old.vis || 0) + (num(d.vis, 0, 3600) || 0);
+  await env.KV.put(key, JSON.stringify(old), { expirationTtl: 7 * 86400 });
+  return [{ ok: true }, 200];
+}
+async function perfList(env, a) {
+  const day = /^\d{8}$/.test(String(a.day || '')) ? String(a.day) : perfDay(), out = []; let cur;
+  for (let i = 0; i < 10; i++) { const l = await env.KV.list({ prefix: 'perf:' + day + ':', cursor: cur }); for (const k of l.keys) { const v = await env.KV.get(k.name, 'json'); if (v) out.push(v); } if (l.list_complete) break; cur = l.cursor; }
+  return [{ ok: true, day, rows: out }, 200];
+}
 // /v1/ipstat: chỉ số con đang chơi từ IslePilot (cho vòng Tự động nuôi: dinh dưỡng, ô-xy, máu tối đa)
 async function ipStat(env, pl) {
   const sid = String(pl.s), P = await ipPlayerNow(env, sid);
@@ -2210,6 +2234,7 @@ async function qlApi(env, cmd, a) {
       return [{ ok: false, code: 'relay', message: 'Trạm chuyển tiếp trả lời lạ (mã ' + r.status + ')' }, 200];
     } catch (e) { return [{ ok: false, code: 'relay', message: 'Không nối được trạm chuyển tiếp trên VPS: ' + String(e && e.message || e).slice(0, 80) }, 200]; }
   };
+  if (cmd === 'perf') return perfList(env, a); // z211: đo giật lag máy người chơi
   if (cmd === 'st') return R('GET', '/adm/st');
   if (cmd === 'pl') return R('GET', '/adm/pl');
   if (cmd === 'lm') return R('GET', '/adm/lm' + (a.id ? '?id=' + encodeURIComponent(one(a.id).slice(0, 40)) : ''));
@@ -3230,7 +3255,30 @@ async function ktOwnerCmd(env, cmd, a) {
   if (cmd === 'ds') return dsPost(env, a);
   if (cmd === 'dev') return ktPairCmd(env, a);
   if (cmd === 'ult') return ktUltCmd(env, a);
+  if (cmd === 'mem') return ktMemCmd(env, a); // 14/12: cộng gói thành viên tay
   return [{ ok: false, message: 'Không có lệnh này.' }, 400];
+}
+// 14/12 (chủ server: "cộng gói 999 cho ID … đến 30 hết hạn"): CỘNG GÓI THÀNH VIÊN TAY từ app Quản lý — ghi vào danh sách gói của Trạm
+// (app nhận quyền lợi: Gói Cao Cấp…) + gán vai trò Discord bằng bot của Trạm (bot của IslePilot không đủ quyền gán vai trò gói).
+// Hết hạn = cuối ngày (giờ VN) chủ chọn; vòng quét gói tự gỡ vai trò khi hết hạn như gói mua.
+async function ktMemCmd(env, a) {
+  if (!env.KV) return [{ ok: false, message: 'Trạm chưa có KV.' }, 503];
+  const M = memCfg(env), sid = String(a.sid || '').trim(), P = M.pkgs.find((p) => p.k === String(a.k || ''));
+  if (!/^7656119\d{10}$/.test(sid)) return [{ ok: false, message: 'Steam ID không đúng (17 số, bắt đầu 7656119).' }, 200];
+  if (!P) return [{ ok: false, message: 'Chưa chọn gói.' }, 200];
+  const day = String(a.until || ''), e = /^\d{4}-\d{2}-\d{2}$/.test(day) ? Math.floor(Date.parse(day + 'T23:59:59+07:00') / 1000) : NaN, now = Math.floor(Date.now() / 1000);
+  if (!(e > now)) return [{ ok: false, message: 'Ngày hết hạn phải sau hôm nay.' }, 200];
+  let uid = String(a.uid || '').trim();
+  if (!/^\d{16,21}$/.test(uid) && env.ISLEPILOT_API_KEY) { // lấy Discord đã liên kết trên máy chủ
+    try { const r = await ipApi(env, 'GET', '/players/' + sid), d = r.data && (r.data.player || r.data.data || r.data); const x = d && (d.discordId || d.discord_id || (d.discord && (d.discord.id || d.discord.userId)) || d.discordUserId); if (x) uid = String(x); } catch (x) {}
+  }
+  if (!/^\d{16,21}$/.test(uid)) return [{ ok: false, message: 'Người chơi chưa liên kết Discord — nhập Discord ID của họ.' }, 200];
+  const L = await memListGet(env); let m = L.find((x) => x.sid === sid && x.k === P.k && !x.off);
+  if (m) { m.e = e; m.uid = uid; m.rid = P.role; } else { m = { sid, uid, k: P.k, rid: P.role, e, man: 1 }; L.push(m); }
+  await env.KV.put('memlist', JSON.stringify(L)); dgVip.at = 0;
+  const r = P.role ? await memRole(env, uid, P.role, true) : { ok: false, st: 0 };
+  await payLog(env, { k: 'mem_manual', sid, pk: P.k, e, uid, err: r.ok ? undefined : 'Discord ' + r.st });
+  return [{ ok: true, sid, k: P.k, name: P.name, e, uid, role: !!r.ok, roleErr: r.ok ? '' : 'Chưa gán được vai trò Discord (mã ' + r.st + ') — quyền lợi trong app vẫn có.' }, 200];
 }
 // 14/12 (chủ server): CỘNG / TRỪ ULTRA cho người chơi từ app Quản lý — ví IslePilot (tiền chính "Ultra"), khoá chống trùng theo mã lệnh của app.
 async function ktUltCmd(env, a) {
@@ -4112,7 +4160,7 @@ export default {
     { const g = await autoGate(env, pl, S, url.pathname); if (g) return out(g[0], g[1], origin); } // z35: hết 5 ngày dùng thử
     gskWatchBg(env, ctx); // z185: Trạm tự áp lại skin bang khi người có gói TỰ ĐỘNG chết / đổi con
     try {
-      const [res, st] = url.pathname === '/v1/dc' ? await dcApi(env, pl, b) : url.pathname === '/v1/xs' ? await xsApi(env, pl, b, ctx) : url.pathname === '/v1/guild' ? await gdApi(env, pl, b, ctx) : url.pathname === '/v1/shop' ? await shopApi(env, pl, b) : url.pathname === '/v1/tl' ? await tlApi(env, pl, b) : url.pathname === '/v1/gbet' ? await gBet(env, pl, b) : url.pathname === '/v1/gmine' ? await gMine(env, pl, b) : url.pathname === '/v1/gcrash' ? await gCrash(env, pl, b) : url.pathname === '/v1/gstart' ? await gStart(env, pl, b) : url.pathname === '/v1/gscore' ? await gScore(env, pl, b) : url.pathname === '/v1/gtop' ? await gTop(env, pl, b, ctx) : url.pathname === '/v1/gmis' ? await gMis(env, pl, b) : url.pathname === '/v1/gwal' ? await gWal(env, pl, b) : url.pathname === '/v1/near' ? await nearCheck(env, pl, b) : url.pathname === '/v1/danger' ? await dangerNear(env, pl) : url.pathname === '/v1/winheal' ? await winHeal(env, pl, b) : url.pathname === '/v1/rfsnap' ? await rfSnap(env, pl) : url.pathname === '/v1/refund' ? await refund(env, pl) : url.pathname === '/v1/autofreeze' ? await autoFreeze(env, pl) : url.pathname === '/v1/pvp' ? await pvpNear(env, pl, b) : url.pathname === '/v1/entomb' ? await entomb(env, pl, b) : url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/svc' ? await svc(env, pl, b) : url.pathname === '/v1/notify' ? await notify(env, pl, b) : url.pathname === '/v1/tp' || url.pathname === '/v1/tppt' ? [{ ok: false, off: true, message: 'Hiện tại server đang cho lấy khủng long ra khỏi kho ngay tại chỗ, nên tính năng Dịch chuyển đã tắt.' }, 200] : url.pathname === '/v1/pos' ? await position(env, pl) : url.pathname === '/v1/snap' ? await snap(env, pl, b) : url.pathname === '/v1/psnap' ? await psnap(env, pl) : url.pathname === '/v1/guard' ? await guard(env, pl) : url.pathname === '/v1/pfix' ? await pfix(env, pl) : url.pathname === '/v1/restore' ? await restore(env, pl) : url.pathname === '/v1/del' ? await delDino(env, pl, b) : url.pathname === '/v1/ipskin' ? await ipSkin(env, pl, b) : url.pathname === '/v1/ipsvc' ? await ipSvc(env, pl, b) : url.pathname === '/v1/ipprime' ? await ipPrime(env, pl) : url.pathname === '/v1/ipcombat' ? await ipCombat(env, pl, b, ctx) : url.pathname === '/v1/ipgar' ? await ipGar(env, pl) : url.pathname === '/v1/iprcode' ? await rcRedeem(env, pl, b) : url.pathname === '/v1/ipbp' ? await bpApi(env, pl, b) : url.pathname === '/v1/ippark' ? await ipPark(env, pl) : url.pathname === '/v1/ipcbt' ? await ipCbt(env, pl) : url.pathname === '/v1/ipvipmut' ? await ipVipMut(env, pl, b) : url.pathname === '/v1/ipg88' ? await ipG88(env, pl, b) : url.pathname === '/v1/iprestore' ? await ipRestore(env, pl, b) : url.pathname === '/v1/ipstat' ? await ipStat(env, pl): url.pathname === '/v1/ipdiag' ? await ipDiag(env, pl) : url.pathname === '/v1/iphits' ? await ipHitsApi(env, pl, b) : url.pathname === '/v1/iprelay' ? await ipRelay(env, pl) : url.pathname === '/v1/species' ? await spList(env) : url.pathname === '/v1/gift' ? await giftApi(env, pl, b) : url.pathname === '/v1/giftprime' ? await giftPrime(env, pl) : url.pathname === '/v1/me' ? await meInfo(env, pl) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' && env.ISLEPILOT_API_KEY ? await ipZones(env) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
+      const [res, st] = url.pathname === '/v1/dc' ? await dcApi(env, pl, b) : url.pathname === '/v1/xs' ? await xsApi(env, pl, b, ctx) : url.pathname === '/v1/guild' ? await gdApi(env, pl, b, ctx) : url.pathname === '/v1/shop' ? await shopApi(env, pl, b) : url.pathname === '/v1/tl' ? await tlApi(env, pl, b) : url.pathname === '/v1/gbet' ? await gBet(env, pl, b) : url.pathname === '/v1/gmine' ? await gMine(env, pl, b) : url.pathname === '/v1/gcrash' ? await gCrash(env, pl, b) : url.pathname === '/v1/gstart' ? await gStart(env, pl, b) : url.pathname === '/v1/gscore' ? await gScore(env, pl, b) : url.pathname === '/v1/gtop' ? await gTop(env, pl, b, ctx) : url.pathname === '/v1/gmis' ? await gMis(env, pl, b) : url.pathname === '/v1/gwal' ? await gWal(env, pl, b) : url.pathname === '/v1/near' ? await nearCheck(env, pl, b) : url.pathname === '/v1/danger' ? await dangerNear(env, pl) : url.pathname === '/v1/winheal' ? await winHeal(env, pl, b) : url.pathname === '/v1/rfsnap' ? await rfSnap(env, pl) : url.pathname === '/v1/refund' ? await refund(env, pl) : url.pathname === '/v1/autofreeze' ? await autoFreeze(env, pl) : url.pathname === '/v1/pvp' ? await pvpNear(env, pl, b) : url.pathname === '/v1/entomb' ? await entomb(env, pl, b) : url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/svc' ? await svc(env, pl, b) : url.pathname === '/v1/notify' ? await notify(env, pl, b) : url.pathname === '/v1/tp' || url.pathname === '/v1/tppt' ? [{ ok: false, off: true, message: 'Hiện tại server đang cho lấy khủng long ra khỏi kho ngay tại chỗ, nên tính năng Dịch chuyển đã tắt.' }, 200] : url.pathname === '/v1/pos' ? await position(env, pl) : url.pathname === '/v1/snap' ? await snap(env, pl, b) : url.pathname === '/v1/psnap' ? await psnap(env, pl) : url.pathname === '/v1/guard' ? await guard(env, pl) : url.pathname === '/v1/pfix' ? await pfix(env, pl) : url.pathname === '/v1/restore' ? await restore(env, pl) : url.pathname === '/v1/del' ? await delDino(env, pl, b) : url.pathname === '/v1/ipskin' ? await ipSkin(env, pl, b) : url.pathname === '/v1/ipsvc' ? await ipSvc(env, pl, b) : url.pathname === '/v1/ipprime' ? await ipPrime(env, pl) : url.pathname === '/v1/ipcombat' ? await ipCombat(env, pl, b, ctx) : url.pathname === '/v1/ipgar' ? await ipGar(env, pl) : url.pathname === '/v1/iprcode' ? await rcRedeem(env, pl, b) : url.pathname === '/v1/ipbp' ? await bpApi(env, pl, b) : url.pathname === '/v1/ippark' ? await ipPark(env, pl) : url.pathname === '/v1/ipcbt' ? await ipCbt(env, pl) : url.pathname === '/v1/ipvipmut' ? await ipVipMut(env, pl, b) : url.pathname === '/v1/ipg88' ? await ipG88(env, pl, b) : url.pathname === '/v1/iprestore' ? await ipRestore(env, pl, b) : url.pathname === '/v1/perf' ? await perfPost(env, pl, b) : url.pathname === '/v1/ipstat' ? await ipStat(env, pl): url.pathname === '/v1/ipdiag' ? await ipDiag(env, pl) : url.pathname === '/v1/iphits' ? await ipHitsApi(env, pl, b) : url.pathname === '/v1/iprelay' ? await ipRelay(env, pl) : url.pathname === '/v1/species' ? await spList(env) : url.pathname === '/v1/gift' ? await giftApi(env, pl, b) : url.pathname === '/v1/giftprime' ? await giftPrime(env, pl) : url.pathname === '/v1/me' ? await meInfo(env, pl) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' && env.ISLEPILOT_API_KEY ? await ipZones(env) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
       return out(res, st, origin);
     } catch (e) {
       return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin);

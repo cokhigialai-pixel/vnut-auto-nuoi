@@ -566,7 +566,7 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
   function go(tab) { if (S.tab === tab) { if (S.stk[tab].length > 1) { S.stk[tab] = [S.stk[tab][0]]; render(); } else { var pg = A.querySelector('.pg'); if (pg) pg.scrollTo({ top: 0, behavior: 'smooth' }); } return; } S.tab = tab; render(); poll(true); }
   var TABS = [['srv', 'Máy chủ', 'srv', 'srvF'], ['pl', 'Người chơi', 'ppl', 'pplF'], ['map', 'Bản đồ', 'map', 'mapF'], ['lm', 'Liên minh', 'lm', 'lmF'], ['kt', 'Kế toán', 'kt', 'ktF']];
   function tabBar() { return '<nav class="tb">' + TABS.map(function (t) { var on = S.tab === t[0]; return '<button data-a="tab" data-v="' + t[0] + '" class="' + (on ? 'on' : '') + '">' + I[on ? t[3] : t[2]] + t[1] + (t[0] === 'lm' && S.lmBadge ? '<span class="bdg">' + S.lmBadge + '</span>' : '') + (t[0] === 'kt' && ktBadge() ? '<span class="bdg">' + ktBadge() + '</span>' : '') + '</button>'; }).join('') + '</nav>'; }
-  var PTT = { srv: 'Máy chủ', pl: 'Người chơi', map: 'Bản đồ', lm: 'Liên minh', kt: 'Kế toán', ktord: 'Đơn mua', kttx: 'Doanh thu', ktwho: 'Người mua', ktexp: 'Khoản chi', ktnh2: 'Ngân hàng 2', ktds: 'Discord', ktdev: 'Thiết bị', ktcf: 'Cloudflare', ktult: 'Cộng Ultra', pdet: 'Người chơi', lmrep: 'Báo cáo', dgrep: 'Nhóm đông', set: 'Cài đặt', rtimes: 'Mốc giờ', rwarn: 'Báo trước' };
+  var PTT = { srv: 'Máy chủ', pl: 'Người chơi', map: 'Bản đồ', lm: 'Liên minh', kt: 'Kế toán', ktord: 'Đơn mua', kttx: 'Doanh thu', ktwho: 'Người mua', ktexp: 'Khoản chi', ktnh2: 'Ngân hàng 2', ktds: 'Discord', ktdev: 'Thiết bị', ktcf: 'Cloudflare', ktult: 'Cộng Ultra', pdet: 'Người chơi', lmrep: 'Báo cáo', dgrep: 'Nhóm đông', set: 'Cài đặt', perf: 'Hiệu năng', rtimes: 'Mốc giờ', rwarn: 'Báo trước' };
   function navBar(title, o) { o = o || {}; var k = S.stk[S.tab], pv = k.length > 1 ? k[k.length - 2] : null, prev = pv ? (pv.t || PTT[pv.p] || 'Quay lại') : ''; return '<div class="nb' + (o.inl ? ' inl on' : '') + '">' + (k.length > 1 ? '<div class="l"><button class="nbtn back" data-a="back">' + I.back + esc(prev.length > 12 ? 'Quay lại' : prev) + '</button></div>' : '') + '<div class="t">' + esc(title) + '</div><div class="r">' + (o.right || '') + '</div></div>'; }
   function sec(head, rows, foot, hb) { return '<div class="sec">' + (head ? '<div class="sh"><span>' + esc(head) + '</span>' + (hb || '') + '</div>' : '') + '<div class="grp">' + rows + '</div>' + (foot ? '<div class="sf">' + foot + '</div>' : '') + '</div>'; }
   function row(o) { return '<div class="row' + (o.a ? ' tap' : '') + (o.cls ? ' ' + o.cls : '') + '"' + (o.a ? ' data-a="' + o.a + '"' + (o.v != null ? ' data-v="' + esc(o.v) + '"' : '') : '') + '>' + (o.ico || '') + '<div class="bd"><div class="tx"><div class="t1"' + (o.tc ? ' style="color:' + o.tc + '"' : '') + '>' + o.t + '</div>' + (o.s ? '<div class="t2">' + o.s + '</div>' : '') + '</div>' + (o.val != null ? '<span class="v">' + o.val + '</span>' : '') + (o.right || '') + (o.a && !o.nochev ? I.chev : '') + '</div></div>'; }
@@ -575,11 +575,11 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
   var SIDE = [
     ['Điều hành', [['srv', 'srv', 'Máy chủ', 'srv'], ['pl', 'pl', 'Người chơi', 'ppl'], ['map', 'map', 'Bản đồ', 'map'], ['lm', 'lm', 'Liên minh', 'lm']]],
     ['Kế toán', [['kt', 'kt', 'Tổng quan', 'kt'], ['kt', 'ktord', 'Đơn mua', 'cal'], ['kt', 'kttx', 'Doanh thu', 'bolt'], ['kt', 'ktwho', 'Người mua', 'ppl'], ['kt', 'ktexp', 'Khoản chi', 'trash'], ['kt', 'ktnh2', 'Ngân hàng 2', 'check'], ['kt', 'ktult', 'Cộng / trừ Ultra', 'coin']]],
-    ['Hệ thống', [['kt', 'ktds', 'Cửa hàng Discord', 'msg'], ['kt', 'ktdev', 'Thiết bị', 'phone'], ['kt', 'ktcf', 'Cloudflare', 'srv'], ['srv', 'set', 'Cài đặt', 'gear']]]
+    ['Hệ thống', [['kt', 'ktds', 'Cửa hàng Discord', 'msg'], ['kt', 'ktdev', 'Thiết bị', 'phone'], ['kt', 'ktcf', 'Cloudflare', 'srv'], ['srv', 'perf', 'Hiệu năng máy người chơi', 'bolt'], ['srv', 'set', 'Cài đặt', 'gear']]]
   ];
   var ONE = { pl: 1, ktord: 1, kttx: 1, ktwho: 1, ktnh2: 1, rtimes: 1, rwarn: 1, lmrep: 1, dgrep: 1 };
   function sideKey() {
-    if (S.tab === 'srv') return S.stk.srv.some(function (x) { return x.p === 'set'; }) ? 'set' : 'srv';
+    if (S.tab === 'srv') return S.stk.srv.some(function (x) { return x.p === 'perf'; }) ? 'perf' : S.stk.srv.some(function (x) { return x.p === 'set'; }) ? 'set' : 'srv';
     if (S.tab !== 'kt') return S.tab;
     var k = S.stk.kt; for (var i = k.length - 1; i > 0; i--) if (/^kt/.test(k[i].p)) return k[i].p;
     return 'kt';
@@ -645,7 +645,7 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
   }
   function view(p) {
     switch (p.p) {
-      case 'srv': return vSrv(); case 'rtimes': return vRtimes(); case 'rwarn': return vRwarn(); case 'set': return vSet();
+      case 'srv': return vSrv(); case 'rtimes': return vRtimes(); case 'rwarn': return vRwarn(); case 'set': return vSet(); case 'perf': return vPerf();
       case 'pl': return vPl(); case 'pdet': return vPdet(p);
       case 'map': return vMap();
       case 'lm': return vLm(); case 'lmrep': return vLmRep(p); case 'dgrep': return vDgRep(p);
@@ -918,6 +918,26 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
       return '<div class="row tap" data-a="dgrep" data-v="' + esc(g.id) + '"><div class="ico" style="background:' + (g.max >= 30 ? IC.red : IC.orange) + '">' + I.ppl + '</div><div class="bd"><div class="tx"><div class="t1">Đông nhất ' + g.max + ' người · ' + dgDur(g.t0, g.t2) + '</div><div class="t2">' + esc(dgCompTxt(g.c)) + '</div><div class="t3">' + esc(tm(g.t0 * 1000)) + ' · hạ ' + (g.kt || 0) + ' người · đi ' + esc(String(g.km).replace('.', ',')) + ' km</div></div>' + I.chev + '</div></div>';
     }).join('') : '<div class="empty">' + (S.dg ? 'Chưa có nhóm đông nào.' : (S.dgErr ? '<span class="red">' + esc(S.dgErr) + '</span>' : spinSvg().replace('class="spin"', 'class="spin" style="margin:0 auto"'))) + '</div>');
     return h;
+  }
+  // z211 (14/12): HIỆU NĂNG MÁY NGƯỜI CHƠI — app tự đo giật lag, gửi về Trạm ~10 phút/lần
+  function pfMed(a) { a = (a || []).slice().sort(function (x, y) { return x - y; }); return a.length ? a[Math.floor(a.length / 2)] : null; }
+  function pfP90(a) { a = (a || []).slice().sort(function (x, y) { return x - y; }); return a.length ? a[Math.min(a.length - 1, Math.floor(a.length * 0.9))] : null; }
+  function vPerf() {
+    var P = S.perf;
+    if (!P || (!P.busy && now() - (P.at || 0) > 60e3)) { S.perf = P = Object.assign(P || {}, { busy: 1, at: now() }); call('q.perf', {}).then(function (r) { S.perf = { at: now(), r: r }; refresh(); }); }
+    var h = navBar('Hiệu năng máy người chơi', { inl: 1 }) + '<div style="height:20px"></div>';
+    var r = P && P.r; if (!r) return h + '<div style="padding:40px;text-align:center">' + spinSvg() + '</div>';
+    if (!r.ok) return h + sec('', row({ t: esc(r.message || 'Lỗi') }));
+    var rows = (r.rows || []).slice().sort(function (a, b) { return (pfP90(b.tab) || 0) - (pfP90(a.tab) || 0); });
+    var ms = function (v) { return v == null ? '—' : v + ' ms'; };
+    var lines = rows.map(function (x) {
+      var hw = x.hw || {}, t90 = pfP90(x.tab), bad = (t90 || 0) > 600 || (x.jmax || 0) > 500 || (x.ltmax || 0) > 400;
+      return row({ t: esc(x.name || x.sid) + ' · ' + esc(x.ver || ''), tc: bad ? IC.red : '', s: esc((hw.cores || '?') + ' nhân · ' + (hw.ram || '?') + ' GB RAM · ' + (hw.gpu || 'card ?') + (hw.soft ? ' · VẼ BẰNG CPU' : '') + (hw.low ? ' · chế độ nhẹ' : '')) + '<br>' +
+        'Mở TAB: giữa ' + ms(pfMed(x.tab)) + ' · chậm nhất 10% ' + ms(t90) + ' · Chuyển mục: ' + ms(pfMed(x.sw)) + '<br>' +
+        'Khựng khung hình: ' + (x.jank || 0) + ' lần (lâu nhất ' + ms(x.jmax) + ') · Đứng trang: ' + (x.lt || 0) + ' lần (lâu nhất ' + ms(x.ltmax) + ')<br>' +
+        'CPU app: ' + (pfMed(x.cpu) != null ? pfMed(x.cpu) + '%' : '—') + ' · RAM app: ' + (pfMed(x.mem) != null ? pfMed(x.mem) + ' MB' : '—') + ' · ' + (x.n || 0) + ' lần gửi' });
+    }).join('');
+    return h + sec('Hôm nay (' + esc(r.day) + ') · ' + rows.length + ' máy · đỏ = có dấu hiệu giật', lines || row({ t: 'Chưa có máy nào gửi số liệu' }), 'Số liệu tự gửi từ app 8.4 trở lên, khoảng 10 phút / lần.');
   }
   function vDgRep(p) {
     var r = S.dgr[p.id];
@@ -1264,6 +1284,15 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
       '<div class="row"><div class="bd" style="padding:0 16px 0 0"><input class="fld" data-f="unote" data-k2="unote" data-a="un" maxlength="80" placeholder="Lý do (người chơi thấy trong lịch sử ví)" value="' + esc(u.note) + '"></div></div>' +
       '<div class="ubtn"><button class="g" data-a="ultDo" data-v="1"' + (lk ? '' : ' disabled') + '>Cộng Ultra</button><button class="r" data-a="ultDo" data-v="-1"' + (lk ? '' : ' disabled') + '>Trừ Ultra</button></div>',
       'Cộng / trừ thẳng vào ví trên máy chủ — có hiệu lực ngay, hỏi lại trước khi làm. Không trừ quá số dư.');
+    // 14/12: CỘNG GÓI THÀNH VIÊN TAY (cùng người chơi ở trên)
+    var MG = S.memG || (S.memG = { k: 'vip', until: '2026-12-30', uid: '', msg: '' });
+    var PK = [['vip', 'Gói Cao Cấp + Battle Pass (999k)'], ['bp', 'Battle Pass Premium'], ['g17', 'Gói Garage 17'], ['g7', 'Gói Garage 7'], ['g2', 'Gói Garage 2'], ['skin', 'Skin Nâng Cao']];
+    h += sec('Cộng gói thành viên', '<div class="qamt">' + PK.map(function (p) { return '<button data-a="memK" data-v="' + p[0] + '" class="' + (MG.k === p[0] ? 'on' : '') + '">' + esc(p[1]) + '</button>'; }).join('') + '</div>' +
+      '<div class="row"><div class="bd" style="padding:0 16px 0 0"><span style="flex:none;color:var(--lab2)">Hết hạn ngày</span><input class="fld rt" type="date" data-f="memU" value="' + esc(MG.until) + '"></div></div>' +
+      '<div class="row"><div class="bd" style="padding:0 16px 0 0"><input class="fld" data-f="memUid" maxlength="21" placeholder="Discord ID (bỏ trống = lấy Discord người chơi đã liên kết)" value="' + esc(MG.uid) + '"></div></div>' +
+      (MG.msg ? row({ t: MG.msg }) : '') +
+      '<div class="ubtn"><button class="g" data-a="memDo"' + (lk ? '' : ' disabled') + '>Cộng gói</button></div>',
+      'Ghi gói vào Trạm (app nhận quyền lợi ngay) + gán vai trò Discord. Hết hạn cuối ngày đã chọn, tự gỡ như gói mua.');
     var L = S.ultLog;
     h += '<div class="sec w"><div class="sh"><span>Lịch sử cộng / trừ</span><button data-a="ultLogR">Tải lại</button></div><div class="grp">' + (!L ? ktWait() : !L.length ? '<div class="empty">Chưa cộng / trừ cho ai.</div>' : L.slice(0, 100).map(function (x) {
       return row({ ico: avatar(x.name || x.sid, x.sid, 's'), t: esc(x.name || x.sid), s: esc(tm(x.at) + (x.note ? ' · ' + x.note : '') + (x.bal != null ? ' · ví còn ' + Number(x.bal).toLocaleString('vi-VN') : '')), val: '<span class="' + (x.amt > 0 ? 'green' : 'red') + '">' + (x.amt > 0 ? '+' : '−') + Math.abs(x.amt).toLocaleString('vi-VN') + '</span>', a: 'ultPick', v: x.sid });
@@ -1438,6 +1467,14 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
       case 'ultLogR': return ultLogLoad();
       case 'ultPick': { var u1 = U(); u1.sid = v; u1.look = null; u1.err = ''; if (top().p !== 'ktult') navTo('kt', 'ktult'); else refresh(); return ultLook(v); }
       case 'ultQ': U().amt = String(v); return refresh();
+      case 'memK': { (S.memG || (S.memG = {})).k = v; return refresh(); }
+      case 'memDo': {
+        var mg = S.memG, uu = U(), fu = document.querySelector('[data-f=memU]'), fd = document.querySelector('[data-f=memUid]');
+        mg.until = fu ? fu.value : mg.until; mg.uid = fd ? fd.value.trim() : mg.uid;
+        if (!confirm('Cộng ' + mg.k + ' cho ' + uu.sid + ' tới hết ngày ' + mg.until + '?')) return;
+        mg.msg = 'Đang cộng…'; refresh();
+        return call('k.mem', { sid: uu.sid, k: mg.k, until: mg.until, uid: mg.uid }).then(function (r) { mg.msg = r && r.ok ? '<span class="green">✓ Đã cộng ' + esc(r.name) + ' tới ' + esc(mg.until) + (r.role ? ' · đã gán vai trò Discord' : ' · ' + esc(r.roleErr)) + '</span>' : '<span class="red">' + esc((r && r.message) || 'Lỗi') + '</span>'; refresh(); });
+      }
       case 'ultDo': { var u2 = U(); return ultDo(u2.sid, +v, u2.amt, u2.note, function () { u2.amt = ''; u2.note = ''; }); }
       case 'ultSQ': { var sa = document.querySelector('.sheet [data-f=samt]'); if (sa) sa.value = Number(v).toLocaleString('vi-VN'); return; }
       case 'ultSDo': { var sh = b.closest('.sheet'), sid3 = sh && sh.getAttribute('data-sid'); if (!sh) return; var am = String(sh.querySelector('[data-f=samt]').value).replace(/\D/g, ''), nt = sh.querySelector('[data-f=snote]').value.trim(); return ultDo(sid3, +v, am, nt, function () { closeSheet(); }); }
