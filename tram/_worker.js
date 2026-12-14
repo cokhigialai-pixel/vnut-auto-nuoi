@@ -804,23 +804,7 @@ async function admin(env, b) {
   if (cmd === 'payord') return payOrdList(env, a); // 6/12: danh sách đơn bấm mua (ai, gói nào, lúc nào, đã trả chưa) cho tab KẾ TOÁN
   if (cmd === 'cfuse') return cfUse(env, a); // 6/12: mức dùng Cloudflare trong kỳ (gói Workers Paid 5 USD) — cảnh báo đỏ khi gần / vượt phần có sẵn
   if (cmd === 'payalt') return payAltCmd(env, a); // 6/12: tài khoản ngân hàng dự phòng (xác nhận tay)
-  if (cmd === 'payexp') { // 6/12: khoản ĐÃ CHI do chủ tự ghi (tab KẾ TOÁN)
-    if (!env.KV) return [{ ok: false, message: 'Trạm chưa có KV.' }, 503];
-    const L = (await env.KV.get('payexp', 'json')) || [], op = String(a.op || 'list');
-    if (op === 'add') {
-      const amt = Math.round(Number(a.amt) || 0), at = Number(a.at) || Date.now(), note = String(a.note || '').replace(/[\x00-\x1f<>]/g, '').slice(0, 120).trim(), cat = String(a.cat || '').replace(/[\x00-\x1f<>]/g, '').slice(0, 40).trim();
-      if (!(amt > 0 && amt <= 1e10)) return [{ ok: false, message: 'Số tiền không hợp lệ.' }, 400];
-      if (!(at > Date.UTC(2020, 0, 1) && at < Date.now() + 366 * 86400e3)) return [{ ok: false, message: 'Ngày không hợp lệ.' }, 400];
-      if (!note) return [{ ok: false, message: 'Nhập nội dung khoản chi.' }, 400];
-      const rn = new Uint32Array(1); crypto.getRandomValues(rn);
-      L.unshift({ id: 'x' + Date.now().toString(36) + rn[0].toString(36), at, amt, note, cat, by: Date.now() }); L.sort((x, y) => y.at - x.at);
-      await env.KV.put('payexp', JSON.stringify(L.slice(0, 3000)));
-    } else if (op === 'del') {
-      const i = L.findIndex((x) => x.id === String(a.id || '')); if (i < 0) return [{ ok: false, message: 'Không tìm thấy khoản chi.' }, 404];
-      L.splice(i, 1); await env.KV.put('payexp', JSON.stringify(L));
-    }
-    return [{ ok: true, rows: L }, 200];
-  }
+  if (cmd === 'payexp') return payExpCmd(env, a); // 6/12: khoản ĐÃ CHI do chủ tự ghi (tab KẾ TOÁN)
   if (cmd === 'payhist') { if (!env.KV) return [{ ok: false, message: 'Trạm chưa có KV.' }, 503]; return payHistView(env); }
   if (cmd === 'questrv') { // 6/12: chủ duyệt rương lớn của nhiệm vụ (≥ QST_REVIEW ULTRA)
     if (!env.KV) return [{ ok: false, message: 'Trạm chưa có KV.' }, 503];
@@ -3127,7 +3111,7 @@ async function memCheck(env) {
 
 // ===== 8/12: KẾ TOÁN TRÊN ĐIỆN THOẠI (/kt) — chỉ đọc. Điện thoại tự tạo khoá ECDSA (không xuất ra được), xin mã ghép;
 // chủ server nhập mã ghép trong app (lệnh 'ktpair' ký bằng khoá chủ) → Trạm nhớ khoá công khai của điện thoại. Tối đa 5 máy, xoá được.
-const KT_MAX = 5;
+const KT_MAX = 8; // 14/12: 5 → 8 (máy tính + điện thoại dùng chung app quản lý)
 const ktB64 = (s) => typeof s === 'string' && /^[A-Za-z0-9_-]{43}$/.test(s);
 const ktId = (x) => String(x).slice(0, 16);
 async function ktDevs(env) { try { return (await env.KV.get('ktdev', 'json')) || []; } catch (e) { return []; } }
@@ -3139,7 +3123,27 @@ async function ktPairNew(env, b, ip) {
   const rn = new Uint32Array(1); crypto.getRandomValues(rn);
   const code = String(10000000 + (rn[0] % 90000000));
   await env.KV.put('ktp:' + code, JSON.stringify({ x: b.x, y: b.y, at: Date.now(), ua: String(b.ua || '').replace(/[\x00-\x1f<>]/g, '').slice(0, 60) }), { expirationTtl: 600 });
-  return [{ ok: true, code, id: ktId(b.x), ttl: 600 }, 200];
+  let dm = false; try { dm = await ktPairDm(env, code, String(b.ua || '').replace(/[\x00-\x1f<>]/g, '').slice(0, 60), ip); } catch (e) {}
+  return [{ ok: true, code, id: ktId(b.x), ttl: 600, dm }, 200];
+}
+// 14/12: máy mới xin vào app quản lý bằng mã ghép → bot nhắn riêng cho chủ server trên Discord, bấm "Cho vào" là xong
+// (không cần đăng nhập Steam — nhà mạng VN chặn trang Steam). Chống spam: tối đa 1 tin / 20 giây, 30 tin / ngày.
+let ktDmAt = 0;
+async function ktOwnerDc(env) { if (env.OWNER_DISCORD_ID && /^\d{15,21}$/.test(env.OWNER_DISCORD_ID)) return String(env.OWNER_DISCORD_ID); let u = ''; try { u = await dcOf(env, KT_OWNER); } catch (e) {} if (!/^\d{15,21}$/.test(u)) { try { u = await ipDiscordOf(env, KT_OWNER); } catch (e) {} } return /^\d{15,21}$/.test(u) ? u : ''; }
+async function dcPost(env, path, body, method) {
+  const r = await fetch('https://discord.com/api/v10' + path, { method: method || 'POST', headers: { Authorization: 'Bot ' + env.DISCORD_BOT_TOKEN, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  let j = null; try { j = await r.json(); } catch (e) {} return { ok: r.ok, st: r.status, j };
+}
+async function ktPairDm(env, code, ua, ip) {
+  if (!env.DISCORD_BOT_TOKEN || !env.KV || Date.now() - ktDmAt < 20e3) return false;
+  const dk = 'ktdm:' + new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10), n = Number(await env.KV.get(dk)) || 0; if (n >= 30) return false;
+  const uid = await ktOwnerDc(env); if (!uid) return false;
+  ktDmAt = Date.now(); await env.KV.put(dk, String(n + 1), { expirationTtl: 2 * 86400 });
+  const ch = await dcPost(env, '/users/@me/channels', { recipient_id: uid }); if (!ch.ok || !ch.j || !ch.j.id) return false;
+  const r = await dcPost(env, '/channels/' + ch.j.id + '/messages', {
+    content: '🔐 **Có máy xin vào app Quản lý Viet Nam Ultra**\nMáy: **' + (ua || 'Không rõ') + '**\nMã ghép trên máy đó: **' + code.slice(0, 4) + ' ' + code.slice(4) + '**' + (ip ? '\nIP: ' + String(ip).slice(0, 45) : '') + '\nKhông phải mày thì bấm **Từ chối**. Mã hết hạn sau 10 phút.',
+    components: [{ type: 1, components: [{ type: 2, style: 3, label: 'Cho vào', custom_id: 'kt:ok:' + code }, { type: 2, style: 4, label: 'Từ chối', custom_id: 'kt:no:' + code }] }] });
+  return !!r.ok;
 }
 async function ktPairCmd(env, a) { // lệnh của app chủ (đã kiểm chữ ký khoá chủ)
   if (!env.KV) return [{ ok: false, message: 'Trạm chưa có KV.' }, 503];
@@ -3188,12 +3192,44 @@ async function ktApi(env, b) {
   const cmd = String(b.cmd || ''), a = b.a || {};
   if (cmd === 'ping') return [{ ok: true, now: Date.now() }, 200];
   if (cmd.startsWith('q.')) return qlApi(env, cmd.slice(2), a); // 13/12: app quản lý (/ql)
+  if (cmd.startsWith('k.')) return ktOwnerCmd(env, cmd.slice(2), a); // 14/12: KẾ TOÁN chuyển hẳn sang app quản lý (bỏ khỏi Overlay)
   if (cmd !== 'data') return [{ ok: false, message: 'Không có lệnh này.' }, 400];
   const [h] = await payHistView(env), exp = (await env.KV.get('payexp', 'json')) || [];
   let ord = []; try { const [o] = await payOrdList(env, { days: 30, force: !!a.force }); ord = o.rows || []; } catch (e) {}
   const M = memCfg(env), pn = {}; MEM_DEF.forEach((p) => { pn[p.k] = p.name; }); M.pkgs.forEach((p) => { pn[p.k] = p.name; });
   const now = Math.floor(Date.now() / 1000), mem = (await memListGet(env)).filter((m) => !m.off).map((m) => ({ sid: m.sid, k: m.k, pkg: pn[m.k] || m.k, e: m.e, live: m.e > now }));
   return [{ ok: true, now: Date.now(), rows: h.rows || [], exp, ord, mem, pkgs: M.pkgs.map((p) => ({ k: p.k, name: p.name, vnd: p.vnd, days: p.days })) }, 200];
+}
+// 6/12: khoản ĐÃ CHI do chủ tự ghi — 14/12: dùng chung cho app chủ cũ và APP QUẢN LÝ (/ql)
+async function payExpCmd(env, a) {
+  if (!env.KV) return [{ ok: false, message: 'Trạm chưa có KV.' }, 503];
+  const L = (await env.KV.get('payexp', 'json')) || [], op = String(a.op || 'list');
+  if (op === 'add') {
+    const amt = Math.round(Number(a.amt) || 0), at = Number(a.at) || Date.now(), note = String(a.note || '').replace(/[\x00-\x1f<>]/g, '').slice(0, 120).trim(), cat = String(a.cat || '').replace(/[\x00-\x1f<>]/g, '').slice(0, 40).trim();
+    if (!(amt > 0 && amt <= 1e10)) return [{ ok: false, message: 'Số tiền không hợp lệ.' }, 400];
+    if (!(at > Date.UTC(2020, 0, 1) && at < Date.now() + 366 * 86400e3)) return [{ ok: false, message: 'Ngày không hợp lệ.' }, 400];
+    if (!note) return [{ ok: false, message: 'Nhập nội dung khoản chi.' }, 400];
+    const rn = new Uint32Array(1); crypto.getRandomValues(rn);
+    L.unshift({ id: 'x' + Date.now().toString(36) + rn[0].toString(36), at, amt, note, cat, by: Date.now() }); L.sort((x, y) => y.at - x.at);
+    await env.KV.put('payexp', JSON.stringify(L.slice(0, 3000)));
+  } else if (op === 'del') {
+    const i = L.findIndex((x) => x.id === String(a.id || '')); if (i < 0) return [{ ok: false, message: 'Không tìm thấy khoản chi.' }, 404];
+    L.splice(i, 1); await env.KV.put('payexp', JSON.stringify(L));
+  }
+  return [{ ok: true, rows: L }, 200];
+}
+// 14/12: KẾ TOÁN đầy đủ trong APP QUẢN LÝ (máy tính + điện thoại) — trước nằm trong tab KẾ TOÁN của Overlay (ký khoá chủ).
+// Máy gọi đã được ghép (đăng nhập Steam chủ server hoặc được duyệt mã ghép) và đã kiểm chữ ký thiết bị ở ktVerify.
+async function ktOwnerCmd(env, cmd, a) {
+  a = a && typeof a === 'object' ? a : {};
+  if (cmd === 'hist') return payHistView(env);
+  if (cmd === 'ord') return payOrdList(env, a);
+  if (cmd === 'exp') return payExpCmd(env, a);
+  if (cmd === 'alt') return payAltCmd(env, a);
+  if (cmd === 'cf') return cfUse(env, a);
+  if (cmd === 'ds') return dsPost(env, a);
+  if (cmd === 'dev') return ktPairCmd(env, a);
+  return [{ ok: false, message: 'Không có lệnh này.' }, 400];
 }
 // 8/12: đăng nhập bằng Steam (OpenID 2.0 chính thức của Steam) — chỉ đúng Steam ID chủ server; giữ 30 ngày
 const KT_OWNER = '76561198878363504', KT_STEAM = 'https://steamcommunity.com/openid/login', KT_DAYS = 30;
@@ -4712,6 +4748,15 @@ async function dsInteract(env, req, ctx) {
   if (it.type === 1) return dsJson({ type: 1 });
   if (it.type === 3) {
     const id = String((it.data && it.data.custom_id) || '');
+    if (id.startsWith('kt:')) { // 14/12: chủ server duyệt máy xin vào app quản lý
+      const [, op, code] = id.split(':'), who = String((it.member && it.member.user && it.member.user.id) || (it.user && it.user.id) || ''), own = await ktOwnerDc(env);
+      if (!own || who !== own) return dsJson({ type: 4, data: { flags: 64, content: 'Chỉ chủ server được duyệt.' } });
+      if (!/^\d{8}$/.test(code || '')) return dsJson({ type: 7, data: { content: 'Mã không hợp lệ.', components: [] } });
+      if (op === 'no') { try { await env.KV.delete('ktp:' + code); } catch (e) {} return dsJson({ type: 7, data: { content: '⛔ Đã từ chối máy có mã ' + code + '.', components: [] } }); }
+      const p = await env.KV.get('ktp:' + code, 'json');
+      const [r] = await ktPairCmd(env, { op: 'add', code, name: (p && p.ua) || 'Máy quản lý' });
+      return dsJson({ type: 7, data: { content: r && r.ok ? '✅ ' + (r.message || 'Đã cho vào.') + ' Máy đó tự vào app trong vài giây.' : '⚠️ ' + ((r && r.message) || 'Không duyệt được.'), components: [] } });
+    }
     if (id.startsWith('b:')) { const k = id.slice(2); const job = dsBuy(env, it, k).catch((e) => dsEdit(it.application_id, it.token, { content: '⚠️ Lỗi: ' + String(e && e.message || e).slice(0, 120) })); if (ctx && ctx.waitUntil) ctx.waitUntil(job); return dsJson({ type: 5, data: { flags: 64 } }); }
     if (id.startsWith('c:')) {
       const code = id.slice(2); const o = /^VNUT\d{8}$/.test(code) ? await env.KV.get('ord:' + code, 'json') : null;
