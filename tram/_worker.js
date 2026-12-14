@@ -4185,7 +4185,7 @@ export default {
       try { const [r, st] = url.pathname === '/v1/kt/pair' ? await ktPairNew(env, kb, req.headers.get('CF-Connecting-IP')) : url.pathname === '/v1/kt/steam' ? await ktSteamStart(env, kb, req.headers.get('CF-Connecting-IP'), url.origin) : await ktApi(env, kb); return new Response(JSON.stringify(r), { status: st, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } }); }
       catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
     }
-    if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage|care|grow|sex|svc|notify|tp|tppt|pos|del|zones|info|me|snap|restore|psnap|pfix|guard|admin|pvp|entomb|danger|near|winheal|rfsnap|refund|autofreeze|gbet|gstart|gscore|gtop|gmis|gwal|gmine|gcrash|tl|shop|gift|giftprime|species|guild|xs|dc|ip[a-z]+)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
+    if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage|care|grow|sex|svc|notify|tp|tppt|pos|del|zones|info|me|snap|restore|psnap|pfix|guard|admin|pvp|entomb|danger|near|winheal|rfsnap|refund|autofreeze|gbet|gstart|gscore|gtop|gmis|gwal|gmine|gcrash|tl|shop|gift|giftprime|species|guild|xs|dc|ip[a-z0-9]+)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
     // 1) Chỉ nhận yêu cầu gửi từ trang vietnamultra.com (app chạy trên trang này)
     if (!ALLOW_ORIGINS.includes(origin)) return out({ ok: false, code: 'bad_origin', message: 'Nguồn gửi không được phép.' }, 403, origin);
     // 2) Giới hạn tần suất theo IP
@@ -5755,7 +5755,7 @@ async function ipG88(env, pl, b) {
   if (r.status >= 200 && r.status < 300 && !(r.data && r.data.error)) {
     for (let i = 0; i < 3 && !gOk; i++) { await new Promise((z) => setTimeout(z, 3000)); const N = await ipLiveDino(env, sid, true); now = N && N.growth; if (N && isFinite(N.growth) && N.growth >= P - 2) gOk = true; }
   }
-  if (!gOk) { last.delete('g88:' + sid); try { await env.KV.put('g88err', JSON.stringify({ at: Date.now(), st: r.status, d: JSON.stringify(r.data || null).slice(0, 300), now }), { expirationTtl: 7 * 86400 }); } catch (e) {} return [{ ok: false, code: 'grow_fail', message: 'Máy chủ chưa đưa được lên ' + P + '% — thẻ vẫn còn, thử lại sau.' }, 200]; }
+  if (!gOk) { last.delete('g88:' + sid); try { await env.KV.put('g88err', JSON.stringify({ at: Date.now(), st: r.status, d: JSON.stringify(r.data || null).slice(0, 300), now }), { expirationTtl: 7 * 86400 }); } catch (e) {} return [{ ok: false, code: 'grow_fail', message: 'Máy chủ chưa đưa được lên ' + P + '% — thẻ vẫn còn, thử lại sau.' + (own ? ' [chủ server: máy chủ trả ' + r.status + ' ' + JSON.stringify(r.data || null).slice(0, 140).replace(/islepilot/ig, 'máy chủ') + ' · đang ' + (now == null ? '?' : Math.round(now * 10) / 10 + '%') + ']' : '') }, 200]; }
   if (!own) { if (await g88Daily(env, sid)) await env.KV.put('g88d:' + sid + ':' + dayKey(), '1', { expirationTtl: 2 * 86400 }); else await env.KV.put('g88:' + sid, String(Math.max(0, (Number(await env.KV.get('g88:' + sid)) || 0) - 1))); }
   let mOk = true, mMsg = '';
   if (raw.some(Boolean)) {
