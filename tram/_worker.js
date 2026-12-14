@@ -2097,7 +2097,7 @@ async function srvInfo(env) {
 // ---------- RCON trực tiếp tới máy chủ game (không qua Synstack) ----------
 // Giao thức Evrima: đăng nhập 0x01 + mật khẩu + 0x00 · lệnh 0x02 + mã lệnh + tham số + 0x00
 // Trạm CHỈ gửi lệnh đọc: getplayerdata (0x77) và playerlist (0x40). Mật khẩu ở secret RCON_PASS.
-const RCON_HOST = '103.110.32.184', RCON_PORT = 2456; // 10/12/2026: VPS riêng (cũ: 51.79.187.72 XGaming)
+let RCON_HOST = '103.110.32.184', RCON_PORT = 2456; // 14/12: Trạm VPS đổi sang 127.0.0.1 bằng biến TRAM_LOCAL_HOST // 10/12/2026: VPS riêng (cũ: 51.79.187.72 XGaming)
 const rcCache = new Map(); // sid → { at, v }
 // 5/12 18:00: TẮT mọi lệnh RCON tự động (getplayerdata của /v1/guard 30 giây/người, /v1/me, /v1/pvp, trùng sinh) — nghi gây ping cao cho máy chủ.
 // Chỉ còn lệnh RCON chủ server tự bấm trong bảng MÁY CHỦ (owner = true).
@@ -2154,7 +2154,7 @@ const SYN_RCON_OFF = true; // 8/12 đợt 1: tạm tắt hỏi máy chủ qua Sy
 const RCON_LIVE = true, PD_TTL = 10000; // hỏi thẳng RCON (dự phòng khi trạm chuyển tiếp trên VPS không trả lời)
 // 11/12 (v10): trạm chuyển tiếp trên VPS giữ ĐÚNG 1 kết nối RCON cố định, hỏi getplayerdata 2 giây/lần → Trạm lấy qua GET /pd
 // (không mở kết nối RCON nào). Khoá: sha256(mật khẩu RCON + "|vnut-pd") — relay tự tính từ Game.ini, không gửi mật khẩu.
-const RELAY_HOST = '103.110.32.184', RELAY_PORT = 7790, PD_TTL_RELAY = 2000;
+let RELAY_HOST = '103.110.32.184', RELAY_PORT = 7790, PD_TTL_RELAY = 2000; // 14/12: như RCON_HOST
 let relayDownAt = 0, pdRelayK = '';
 async function relayPd(env) {
   if (!pdRelayK) pdRelayK = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(env.RCON_PASS) + '|vnut-pd')))].map((x) => x.toString(16).padStart(2, '0')).join('');
@@ -2381,7 +2381,10 @@ async function onlineNow(env) {
 }
 function rconAll(env) {
   if (pdAll.v && Date.now() - pdAll.at < 1200) return Promise.resolve(pdAll.v);
-  if (pdAll.p) return pdAll.p;
+  if (pdAll.p) { // 14/12: KHÔNG chờ chung promise của yêu cầu khác (yêu cầu kia xong / huỷ trước → yêu cầu này treo → lỗi 500) — dùng bản vừa có, hoặc tự đợi bằng đồng hồ của mình
+    if (pdAll.v && Date.now() - pdAll.at < 15000) return Promise.resolve(pdAll.v);
+    return (async () => { const t0 = Date.now(), a0 = pdAll.at; while (pdAll.p && Date.now() - t0 < 6000) { await sleep(80); if (pdAll.at !== a0 && pdAll.v) return pdAll.v; } if (pdAll.v && pdAll.at !== a0) return pdAll.v; throw new Error('RCON bận'); })();
+  }
   pdAll.p = rconQuery(env, 0x77, '').then((txt) => {
     const L = [], now = Date.now();
     for (const line of txt.split(/\r?\n/)) {
@@ -3866,6 +3869,9 @@ async function webShop(env, req, url, ctx) {
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url), origin = req.headers.get('Origin') || '';
+    if (env.TRAM_LOCAL_HOST && RCON_HOST !== env.TRAM_LOCAL_HOST) { RCON_HOST = env.TRAM_LOCAL_HOST; RELAY_HOST = env.TRAM_LOCAL_HOST; } // 14/12: chỉ Trạm VPS
+    if (url.pathname === '/v1/_mig' && req.method === 'POST') return migApi(env, req); // 14/12: chuyển nhà sang Trạm VPS
+    { const mm = await migMode(env); if (mm) { const r = await migGate(env, req, url, mm); if (r) return r; } }
     if (!altUndoChk && ctx && ctx.waitUntil) { try { ctx.waitUntil(altUndoOnce(env).catch(() => {})); } catch (e) {} } // 13/12 20:10: huỷ đơn NH2 duyệt nhầm (1 lần)
     HOT_PEER.env = env; HOT_PEER.ctx = ctx; HOT_PEER.host = url.hostname; // 13/12 tối: báo "máy chủ đang chặn" sang tên miền còn lại
     if (req.method === 'POST' && url.pathname === '/v1/iphot') return await hotRecv(env, req);
@@ -4118,7 +4124,11 @@ const dgSeen = new Map(); // sid → (sid con ở gần → lần đầu / lần
 let dgPos = { at: 0, L: null, busy: null }, dgCnt = { day: '', n: 0, flushed: 0, off: false };
 async function dgList(env, maxAge) {
   if (dgPos.L && Date.now() - dgPos.at < (maxAge || DG_CACHE)) return dgPos.L;
-  if (dgPos.busy) return dgPos.busy;
+  if (dgPos.busy) { // 14/12: không chờ chung promise của yêu cầu khác (xem rconAll)
+    if (dgPos.L && Date.now() - dgPos.at < 60000) return dgPos.L;
+    const t0 = Date.now(), a0 = dgPos.at; while (dgPos.busy && Date.now() - t0 < 6000) { await sleep(80); if (dgPos.at !== a0 && dgPos.L) return dgPos.L; }
+    if (dgPos.L) return dgPos.L;
+  }
   dgPos.busy = (async () => {
     // 13/12: web cũ đã tắt → vị trí từ trạm chuyển tiếp trên VPS (/adm/pl: mét, kèm nhóm trong game); lỗi thì đọc RCON getplayerdata chung (cm → m)
     if (env.ISLEPILOT_API_KEY) {
@@ -5195,6 +5205,24 @@ async function ipIsHot() {
 // z46: GOM LỆNH HỎI MÁY CHỦ — mỗi câu hỏi riêng của 1 người (Prime, nhật ký, ví, Discord...) được nhớ chung giữa mọi yêu cầu
 // (bộ nhớ + cache Cloudflare), nhiều app hỏi cùng lúc chỉ gửi 1 lệnh; máy chủ đang quá tải (429) → trả bản cũ thay vì hỏi tiếp.
 const IPC_MEM = new Map(), IPC_FLY = new Map();
+// 14/12: GOM LỆNH AN TOÀN giữa các yêu cầu — người đến sau KHÔNG chờ chung promise của người đến trước (workerd: yêu cầu đầu xong / bị huỷ
+// trước → người chờ bị treo → lỗi 500, đo được ~0,6% yêu cầu lúc 100 người). Người đến sau tự đợi bằng đồng hồ của mình (60 ms/lần,
+// tối đa 8 giây) rồi lấy KẾT QUẢ (dữ liệu thường, không phải promise) người đầu đã lưu; người đầu chết giữa chừng (>15 giây) thì tự hỏi.
+const IPC_DONE = new Map();
+async function flyShare(key, fn, waitMs) {
+  const f = IPC_FLY.get(key);
+  if (f && Date.now() - f.t < 15000) {
+    const t0 = Date.now(), lim = waitMs || 8000;
+    while (IPC_FLY.get(key) === f && Date.now() - t0 < lim) await sleep(30);
+    const d = IPC_DONE.get(key);
+    if (d && d.at >= f.t) { if (d.err) throw d.err; return d.v; }
+  }
+  const tok = { t: Date.now() };
+  IPC_FLY.set(key, tok);
+  try { const v = await fn(); IPC_DONE.set(key, { at: Date.now(), v }); if (IPC_DONE.size > 800) IPC_DONE.delete(IPC_DONE.keys().next().value); return v; }
+  catch (e) { IPC_DONE.set(key, { at: Date.now(), err: e }); throw e; }
+  finally { if (IPC_FLY.get(key) === tok) IPC_FLY.delete(key); }
+}
 async function ipGetC(env, path, ttl, stale) {
   const now = Date.now(), ck = new Request('https://tram-cache.vnut/g' + path);
   let old = IPC_MEM.get(path) || null;
@@ -5202,9 +5230,8 @@ async function ipGetC(env, path, ttl, stale) {
   if (!old) { try { const h = await caches.default.match(ck); if (h) { old = { at: Number(h.headers.get('x-at') || 0), data: await h.json() }; IPC_MEM.set(path, old); if (now - old.at < ttl) return { status: 200, data: old.data, cached: true }; } } catch (e) {} }
   if (old && now - old.at < stale && (await ipIsHot())) return { status: 200, data: old.data, cached: true };
   if (!old && (await ipIsHot())) return { status: 429, data: null }; // 13/12 tối: đang quá tải → không hỏi thêm
-  if (IPC_FLY.has(path)) return IPC_FLY.get(path);
-  const p = (async () => {
-    try {
+  return flyShare(path, async () => {
+    {
       const r = await ipApi(env, 'GET', path);
       if (r.status === 200 && r.data) {
         const v = { at: Date.now(), data: r.data }; IPC_MEM.set(path, v); if (IPC_MEM.size > 800) IPC_MEM.delete(IPC_MEM.keys().next().value);
@@ -5212,12 +5239,11 @@ async function ipGetC(env, path, ttl, stale) {
         return r;
       }
       return old && Date.now() - old.at < stale ? { status: 200, data: old.data, cached: true } : r;
-    } finally { IPC_FLY.delete(path); }
-  })();
-  IPC_FLY.set(path, p); return p;
+    }
+  });
 }
 function ipGetDrop(path) { IPC_MEM.delete(path); try { caches.default.delete(new Request('https://tram-cache.vnut/g' + path)); } catch (e) {} }
-async function ipFly(key, fn) { if (IPC_FLY.has(key)) return IPC_FLY.get(key); const p = (async () => { try { return await fn(); } finally { IPC_FLY.delete(key); } })(); IPC_FLY.set(key, p); return p; }
+async function ipFly(key, fn) { return flyShare(key, fn); } // 14/12: không chờ chung promise giữa các yêu cầu (xem flyShare)
 // khoá làm mới chung (chống nhiều yêu cầu cùng hết hạn cùng lúc → mỗi cái gửi 1 lệnh)
 async function ipLock(name, ms) {
   const k = new Request('https://tram-cache.vnut/lock/' + name);
@@ -6211,7 +6237,7 @@ async function rsOnline(env) {
 let GDK = { last: null, busy: null };
 async function gdKills(env, a) {
   if (!env.DB || !Array.isArray(a) || !a.length) return;
-  if (GDK.busy) return GDK.busy;
+  if (GDK.busy) return; // 14/12: không chờ chung promise của yêu cầu khác (lượt đang chạy tính luôn; cú mới hơn tính ở lần sau)
   GDK.busy = (async () => {
     const db = await gdDb(env), C = gdCfg(env), big = (x) => { try { return BigInt(String(x)); } catch (e) { return 0n; } };
     const ids = a.map((k) => String(k && k.id != null ? k.id : '')).filter((x) => /^\d{1,19}$/.test(x)); if (!ids.length) return;
@@ -7286,4 +7312,109 @@ async function dcRoute(env, req, url) {
   try { await db.prepare('UPDATE gd_m SET uid = ?, rs = 0 WHERE sid = ?').bind(uid, sid).run(); } catch (e) {} // vai trò bang trên Discord gắn theo Discord mới
   let pn = ''; try { pn = (await steamProfile(env, sid)).persona || ''; } catch (e) {}
   return dcPage('ok', 'ĐÃ LIÊN KẾT DISCORD', ret ? 'Xong! Giờ bạn mua được gói thành viên — quyền lợi tự gắn vào Discord này.' : 'Xong! Quay lại game — app tự cập nhật trong vài giây. Giờ bạn mua được gói thành viên và nhận Báo về điện thoại qua Discord này.', { ret, av, dn: name, pn: pn || ('Steam ' + sid.slice(-5)) });
+}
+
+
+// ===================== 14/12: CHUYỂN NHÀ SANG TRẠM VPS =====================
+// Trạm VPS (TramVPS.exe migrate) gọi /v1/_mig kèm MÃ CHUYỂN. Code này công khai trên GitHub nên chỉ ghi MÃ BĂM SHA-256; mã thật chỉ nằm
+// ở máy chủ VPS. Lệnh xuất dữ liệu tự tắt sau MIG_UNTIL. Các bước (do Trạm VPS điều khiển):
+//   mode 'freeze'          → Trạm đây trả 503 "đang chuyển máy chủ" cho mọi yêu cầu (SePay tự gửi lại tối đa 8 lần / 33 phút → không mất tiền)
+//   env / kv / d1meta / d1 → gửi biến + mã bí mật, toàn bộ KV (kèm hạn), toàn bộ D1
+//   mode 'fwd:<url>|<khoá>' → Trạm đây CHUYỂN TIẾP mọi yêu cầu sang Trạm VPS (app cũ, SePay, Discord, trang KẾ TOÁN... vẫn chạy, chưa phải đổi địa chỉ)
+//   mode ''                → quay lại như cũ (Trạm đây tự xử lý)
+const MIG_HASH = '77ea19efed9266c0f6713b9d0f9adbf12d934110bcd4ffbe3d40b04181106a4e';
+const MIG_UNTIL = Date.parse('2026-12-28T00:00:00+07:00');
+let migMem = { at: 0, mode: '' };
+async function migMode(env) {
+  if (Date.now() - migMem.at < 8000) return migMem.mode;
+  migMem.at = Date.now(); // trong lúc đọc, các yêu cầu khác dùng tạm giá trị cũ
+  let m = migMem.mode;
+  try {
+    if (env.DB) { const r = await env.DB.prepare("SELECT v FROM vnut_mig WHERE k = 'mode'").first(); m = r ? String(r.v || '') : ''; }
+    else if (env.KV) m = (await env.KV.get('mig_mode', { cacheTtl: 30 })) || '';
+    else m = '';
+  } catch (e) { if (/no such table/i.test(String(e && e.message || e))) m = ''; }
+  migMem.mode = m; return m;
+}
+async function migGate(env, req, url, mm) {
+  if (mm === 'freeze') return new Response(JSON.stringify({ ok: false, code: 'moving', message: 'Trạm đang chuyển sang máy chủ mới — chờ 2–3 phút rồi thử lại.' }), { status: 503, headers: Object.assign({ 'content-type': 'application/json; charset=utf-8', 'Retry-After': '60' }, cors(req.headers.get('Origin') || '')) });
+  if (!mm.startsWith('fwd:')) return null;
+  const [base, key] = mm.slice(4).split('|');
+  if (!/^https:\/\/[a-z0-9.-]+$/i.test(base || '')) return null;
+  const h = new Headers(req.headers);
+  for (const k of ['host', 'cf-connecting-ip', 'cf-ipcountry', 'cf-ray', 'cf-visitor', 'x-forwarded-for', 'x-forwarded-proto', 'x-real-ip']) h.delete(k);
+  h.set('X-Vnut-Fwd', key || ''); h.set('X-Vnut-Ip', req.headers.get('CF-Connecting-IP') || ''); h.set('X-Vnut-Host', url.host);
+  h.set('Accept-Encoding', 'identity'); // Trạm VPS trả bản thường; Cloudflare tự nén cho bên nào nhận nén — y như bây giờ (SePay / Discord đọc được)
+  try {
+    const r = await fetch(base + url.pathname + url.search, { method: req.method, headers: h, body: req.method === 'GET' || req.method === 'HEAD' ? undefined : req.body, redirect: 'manual' });
+    const ce = String(r.headers.get('Content-Encoding') || '').toLowerCase();
+    if (!ce || String(req.headers.get('Accept-Encoding') || '').toLowerCase().includes(ce)) return r;
+    const hh = new Headers(r.headers); hh.delete('Content-Encoding'); hh.delete('Content-Length'); // bên gọi không đọc được kiểu nén này → trả bản thường
+    return new Response(r.body, { status: r.status, statusText: r.statusText, headers: hh });
+  } catch (e) {
+    return new Response(JSON.stringify({ ok: false, code: 'fwd', message: 'Trạm mới chưa trả lời — thử lại sau ít giây.' }), { status: 502, headers: Object.assign({ 'content-type': 'application/json; charset=utf-8' }, cors(req.headers.get('Origin') || '')) });
+  }
+}
+async function migKvOne(env, name, exp) {
+  const r = await env.KV.getWithMetadata(name, { type: 'arrayBuffer' });
+  if (!r || r.value == null) return null;
+  const u8 = new Uint8Array(r.value); let bin = ''; for (let j = 0; j < u8.length; j += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(j, j + 0x8000));
+  if (!exp) { try { const L = await env.KV.list({ prefix: name, limit: 10 }); const k = L.keys.find((x) => x.name === name); exp = k && k.expiration || 0; } catch (e) { exp = 0; } }
+  return { k: name, v: btoa(bin), e: exp || 0, m: r.metadata == null ? undefined : r.metadata };
+}
+async function migApi(env, req) {
+  const J = (o, st) => new Response(JSON.stringify(o), { status: st || 200, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+  if (Date.now() > MIG_UNTIL) return J({ ok: false, message: 'Hết hạn.' }, 404);
+  let b; try { b = await req.json(); } catch (e) { return J({ ok: false }, 400); }
+  const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(b && b.t || ''))))].map((x) => x.toString(16).padStart(2, '0')).join('');
+  let d = 0; for (let i = 0; i < 64; i++) d |= h.charCodeAt(i) ^ MIG_HASH.charCodeAt(i); // so sánh không lộ thời gian
+  if (d) { await new Promise((r) => setTimeout(r, 800)); return J({ ok: false, message: 'Sai mã.' }, 403); }
+  const part = String(b.part || '');
+  if (part === 'ping') return J({ ok: true, now: Date.now(), mode: await migMode(env), kv: !!env.KV, d1: !!env.DB });
+  if (part === 'mode') {
+    const m = String(b.mode || '');
+    if (m && m !== 'freeze' && !/^fwd:https:\/\/[a-z0-9.-]+\|[A-Za-z0-9_-]{16,}$/i.test(m)) return J({ ok: false, message: 'Chế độ lạ.' }, 400);
+    if (env.DB) {
+      await env.DB.prepare('CREATE TABLE IF NOT EXISTS vnut_mig (k TEXT PRIMARY KEY, v TEXT)').run();
+      if (m) await env.DB.prepare("INSERT INTO vnut_mig (k, v) VALUES ('mode', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(m).run();
+      else await env.DB.prepare("DELETE FROM vnut_mig WHERE k = 'mode'").run();
+    } else if (env.KV) { if (m) await env.KV.put('mig_mode', m); else await env.KV.delete('mig_mode'); }
+    migMem = { at: Date.now(), mode: m };
+    return J({ ok: true, mode: m });
+  }
+  if (part === 'env') { const v = {}; for (const k of Object.keys(env)) if (typeof env[k] === 'string') v[k] = env[k]; return J({ ok: true, vars: v, ai: !!env.AI }); }
+  if (part === 'kv') {
+    const L = await env.KV.list({ cursor: b.cursor || undefined, limit: Math.min(250, Number(b.limit) || 250) });
+    const out = [], rest = [], ks = L.keys.filter((k) => k.name !== 'mig_mode'); let size = 0;
+    for (let i = 0; i < ks.length; i += 6) {
+      if (size > 24e6) { for (const k of ks.slice(i)) rest.push(k.name); break; }
+      const R = await Promise.all(ks.slice(i, i + 6).map((k) => migKvOne(env, k.name, k.expiration)));
+      for (const x of R) if (x) { out.push(x); size += x.v.length; }
+    }
+    return J({ ok: true, items: out, rest, cursor: L.list_complete ? '' : L.cursor, done: !!L.list_complete });
+  }
+  if (part === 'kvget') { // giá trị lớn: kéo từng nhóm nhỏ theo tên
+    const names = (Array.isArray(b.keys) ? b.keys : []).slice(0, 50).map(String), out = [];
+    for (let i = 0; i < names.length; i += 6) { const R = await Promise.all(names.slice(i, i + 6).map((n) => migKvOne(env, n, 0))); for (const x of R) if (x) out.push(x); }
+    return J({ ok: true, items: out });
+  }
+  if (part === 'kvkeys') {
+    const L = await env.KV.list({ cursor: b.cursor || undefined, limit: 1000 });
+    return J({ ok: true, keys: L.keys.filter((k) => k.name !== 'mig_mode').map((k) => [k.name, k.expiration || 0]), cursor: L.list_complete ? '' : L.cursor, done: !!L.list_complete });
+  }
+  if (part === 'd1meta') {
+    if (!env.DB) return J({ ok: true, tables: [] });
+    const r = await env.DB.prepare("SELECT type, name, tbl_name, sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND name NOT LIKE '\\_cf\\_%' ESCAPE '\\' AND tbl_name <> 'vnut_mig' ORDER BY type DESC, name").all();
+    const out = [];
+    for (const x of r.results || []) { if (x.type === 'table') { const c = await env.DB.prepare('SELECT COUNT(*) AS n FROM "' + String(x.name).replace(/"/g, '""') + '"').first(); x.n = c ? c.n : 0; } out.push(x); }
+    let seq = []; try { seq = (await env.DB.prepare('SELECT name, seq FROM sqlite_sequence').all()).results || []; } catch (e) {}
+    return J({ ok: true, objs: out, seq });
+  }
+  if (part === 'd1') {
+    const t = String(b.table || ''); if (!/^[A-Za-z0-9_]+$/.test(t) || t === 'vnut_mig') return J({ ok: false, message: 'Bảng lạ.' }, 400);
+    const lim = Math.min(1000, Number(b.limit) || 500), off = Math.max(0, Number(b.offset) || 0);
+    let r; try { r = await env.DB.prepare('SELECT * FROM "' + t + '" ORDER BY rowid LIMIT ? OFFSET ?').bind(lim, off).all(); } catch (e) { r = await env.DB.prepare('SELECT * FROM "' + t + '" LIMIT ? OFFSET ?').bind(lim, off).all(); }
+    return J({ ok: true, rows: r.results || [], done: (r.results || []).length < lim });
+  }
+  return J({ ok: false, message: 'Lệnh lạ.' }, 400);
 }
