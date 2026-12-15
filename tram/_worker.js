@@ -3052,6 +3052,7 @@ const MEM_GIFT = [{ id: 'g17-songheo-1212', sid: '76561198821430153', uid: '5278
   { id: 'g7-s525033-1412', sid: '76561199439525033', uid: '', k: 'g7' }, // 14/12 12:07: chủ server cộng Gói Garage 7 = tổng 10 slot đến 30/12, hết hạn về lại 3 slot
   { id: 'g7-s184293-1412', sid: '76561199144184293', uid: '', k: 'g7' }, // 14/12 12:18: chủ server cấp Gói Garage 7 = tổng 10 slot đến 30/12, hết hạn về lại 3 slot
   { id: 'g2-s956093-1412', sid: '76561199813956093', uid: '', k: 'g2' }, // 14/12 13:15: chủ server cấp Gói Garage 2 = tổng 5 slot đến 30/12, hết hạn về lại 3 slot
+  { id: 'g4-s940160-1612', sid: '76561198646940160', uid: '', k: 'g4', rid: '1582311255618887820' }, // 16/12 01:15: đã có 5 slot (Garage 2 từ trước) rồi mua thêm Garage 2 lúc 00:25 (gói không cộng dồn slot) → chủ server cấp đúng 7 slot = vai trò riêng "Gói Garage 4" đến 30/12 (Discord ID tự tìm theo Steam ID)
   { id: 'g4-copcon98-1512', sid: '76561198637936258', uid: '1550574468504485919', k: 'g4', rid: '1582311255618887820' }]; // 15/12 15:20: COP CON 98 đã có Garage 2 (5 slot) rồi mua thêm Garage 2 → chủ server cấp đúng 7 slot = vai trò riêng "Gói Garage 4" (IslePilot Garage → Limits = 7) đến 30/12
 const MEM_REVOKE = ['g7-copcon98-1512']; // 15/12 15:20: gỡ Garage 7 (10 slot) cấp nhầm cho COP CON 98 — chủ server muốn đúng 7 slot
 const GAR_ROLE_EXTRA = { '1582311255618887820': 7 }; // vai trò cấp riêng (không bán trong shop): ID vai trò Discord → tổng slot (khớp IslePilot Garage → Limits)
