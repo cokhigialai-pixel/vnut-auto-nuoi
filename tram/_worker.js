@@ -5936,7 +5936,7 @@ async function ipRb(env, pl, b) {
   }
   if (op === 'cycle') {
     const X = String((b && b.species) || '').trim(); if (!/^[A-Za-z]{3,30}$/.test(X)) return [{ ok: false, code: 'no_sp', message: 'Chưa chọn loài cho con mới.' }, 200];
-    const stop = [1, 2].includes(Number(b && b.stop)) ? Number(b.stop) : RB_MAX; // 15/12: người chơi chọn cất kho ở đời F1 / F2 / F3 (mặc định F3)
+    const stop = [0, 1, 2].includes(Number(b && b.stop)) ? Number(b.stop) : RB_MAX; // 15/12: người chơi chọn cất kho ở đời F0 / F1 / F2 / F3 (mặc định F3)
     if (gen < stop) return [{ ok: false, code: 'not_max', gen, message: 'Khủng long mới ở đời F' + gen + ' — lên F' + stop + ' mới xoay vòng.' }, 200];
     if (live.g < RB_AT - 0.5) return [{ ok: false, code: 'not_grown', gen, growth: live.g, message: 'Đời F' + stop + ' cần lên ' + RB_AT + '% — đang ' + Math.floor(live.g) + '%.' }, 200];
     const sh = await ipShopDinos(env), it = rbTpl(sh.list, live.sp);
