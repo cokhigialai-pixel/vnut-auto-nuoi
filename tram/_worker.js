@@ -3056,7 +3056,34 @@ const MEM_GIFT = [{ id: 'g17-songheo-1212', sid: '76561198821430153', uid: '5278
   { id: 'g4-copcon98-1512', sid: '76561198637936258', uid: '1550574468504485919', k: 'g4', rid: '1582311255618887820' }]; // 15/12 15:20: COP CON 98 đã có Garage 2 (5 slot) rồi mua thêm Garage 2 → chủ server cấp đúng 7 slot = vai trò riêng "Gói Garage 4" (IslePilot Garage → Limits = 7) đến 30/12
 const MEM_REVOKE = ['g7-copcon98-1512']; // 15/12 15:20: gỡ Garage 7 (10 slot) cấp nhầm cho COP CON 98 — chủ server muốn đúng 7 slot
 const GAR4_ROLE = '1582311255618887820'; // vai trò "Gói Garage 4" = tổng 7 slot (IslePilot Garage → Limits = 7)
-const GAR_ROLE_EXTRA = { [GAR4_ROLE]: 7 }; // vai trò cấp riêng (không bán trong shop): ID vai trò Discord → tổng slot (khớp IslePilot Garage → Limits)
+// 16/12 02:00 (chủ server: "đang 7 slot mua thêm 2 thì thành 9, sao lại cộng ngày"): MỖI LẦN MUA GARAGE 2 KHI ĐÃ CÓ SLOT MUA THÊM → +2 SLOT (5 → 7 → 9 → 11 → 13).
+// Mỗi mức = 1 vai trò Discord riêng (tên "Gói Garage N" = +N chỗ) + 1 dòng cùng số trong trang quản lý gara (IslePilot → Garage → Limits → Max dinos per Discord role).
+// Vai trò chưa có thì bot tự tạo (tìm theo đúng tên), id nhớ trong KV 'garstack'. on = dòng Limits đã thêm xong → mới mở cho mua (chưa on: báo "đang cài đặt", không tạo đơn).
+const GAR_STACK = [{ k: 'g4', cap: 7, name: 'Gói Garage 4', rid: GAR4_ROLE, on: true }, { k: 'g6', cap: 9, name: 'Gói Garage 6', rid: '', on: false }, { k: 'g8', cap: 11, name: 'Gói Garage 8', rid: '', on: false }, { k: 'g10', cap: 13, name: 'Gói Garage 10', rid: '', on: false }];
+const GAR_ROLE_EXTRA = { [GAR4_ROLE]: 7 }; // vai trò cấp riêng (không bán trong shop): ID vai trò Discord → tổng slot (khớp IslePilot Garage → Limits); các mức cộng dồn mới được thêm vào khi biết id
+let garStackAt = 0;
+async function garStackLoad(env) { // nạp id vai trò các mức cộng dồn đã biết (KV) — còn mức chưa có id thì hỏi lại tối đa 1 lần / phút
+  if (!GAR_STACK.some((x) => !x.rid) || !env.KV || Date.now() - garStackAt < 60e3) return;
+  garStackAt = Date.now();
+  let j = null; try { j = await env.KV.get('garstack', 'json'); } catch (e) {}
+  for (const x of GAR_STACK) if (!x.rid && j && /^\d{15,21}$/.test(String(j[x.k] || ''))) { x.rid = String(j[x.k]); GAR_ROLE_EXTRA[x.rid] = x.cap; }
+}
+async function garStackEnsure(env, M) { // vòng quét: mức nào chưa có vai trò → tìm theo đúng tên trong server Discord; chưa có thì bot tạo (vai trò thường, không quyền gì)
+  await garStackLoad(env);
+  const need = GAR_STACK.filter((x) => !x.rid); if (!need.length || !env.DISCORD_BOT_TOKEN || !env.KV) return;
+  const r = await dc(env, 'GET', '/guilds/' + M.guild + '/roles'); if (!r.ok || !Array.isArray(r.j)) return;
+  let ch = false, locked = false;
+  for (const x of need) {
+    let y = r.j.find((z) => String(z.name || '').trim().toLowerCase() === x.name.toLowerCase());
+    if (!y) {
+      if (!locked) { if (await env.KV.get('garstack:lock')) return; await env.KV.put('garstack:lock', '1', { expirationTtl: 120 }); locked = true; } // 2 nơi cùng quét không tạo trùng vai trò
+      const c = await gdDc(env, 'POST', '/guilds/' + M.guild + '/roles', { name: x.name, color: 0, hoist: false, mentionable: false, permissions: '0' });
+      if (c.ok && c.j && c.j.id) { y = c.j; await payLog(env, { k: 'gar_role_new', pk: x.k, rid: String(y.id) }); }
+    }
+    if (y && /^\d{15,21}$/.test(String(y.id))) { x.rid = String(y.id); GAR_ROLE_EXTRA[x.rid] = x.cap; ch = true; }
+  }
+  if (ch) { const j = {}; for (const x of GAR_STACK) if (x.rid) j[x.k] = x.rid; await env.KV.put('garstack', JSON.stringify(j)); }
+}
 function garCapOfRoles(M, have) { // tổng slot gara theo các vai trò Discord đang có — cùng cách máy chủ gara tính (lấy mức cao nhất)
   let rc = GAR_BASE;
   for (const p of M.pkgs) if (p.role && GAR_ROLE_CAP[p.k] && have.includes(String(p.role))) rc = Math.max(rc, GAR_ROLE_CAP[p.k]);
@@ -3065,6 +3092,7 @@ function garCapOfRoles(M, have) { // tổng slot gara theo các vai trò Discord
 }
 async function memJobs(env, L, now) {
   let ch = false; const M = memCfg(env); await memRoles(env, M);
+  try { await garStackEnsure(env, M); } catch (e) {} // 16/12: vai trò của các mức gara cộng dồn (9 / 11 / 13 chỗ)
   for (const m of L) if (m.gift && MEM_REVOKE.includes(m.gift) && !m.off && m.e > now) { m.e = now - 1; ch = true; } // hết hạn ngay → vòng quét gỡ vai trò
   for (const G of MEM_GIFT) {
     if (now >= MEM_END) continue;
@@ -3164,14 +3192,20 @@ async function memNew(env, b) {
   const mem = await dc(env, 'GET', '/guilds/' + M.guild + '/members/' + uid);
   if (mem.st === 404) return [{ ok: false, code: 'not_in_guild', message: 'Tài khoản Discord của bạn chưa vào server Discord Viet Nam Ultra — vào server trước rồi mua.' }, 409];
   if (!mem.ok) return [{ ok: false, code: 'bot', message: 'Trạm chưa kết nối được bot Discord (lỗi ' + mem.st + ') — báo chủ server.' }, 503];
-  // 16/12 (chủ server: "mua là tự cộng, khỏi phải nhờ"): GÓI GARA CỘNG DỒN.
-  // · Đang có 5 slot mà mua Garage 2 → tự lên 7 slot (vai trò Gói Garage 4) trong số ngày của gói · đang 7 slot mua nữa → cộng thêm ngày ở mức 7 (chưa có mức 9).
-  // · Đang có gói lớn hơn thì gói nhỏ hơn không cộng thêm được (số slot = mức cao nhất) → không tạo đơn, báo rõ để người chơi khỏi mất tiền oan.
+  // 16/12 (chủ server: "mua là tự cộng, khỏi phải nhờ" · 02:00: "đang 7 mua thêm 2 thì thành 9"): GÓI GARA CỘNG DỒN.
+  // · Đã có slot mua thêm (5 / 7 / 9 / 11) mà mua Garage 2 → +2 slot: lên mức kế (vai trò của mức đó) trong số ngày của gói; mức cũ giữ nguyên hạn. Cao nhất 13.
+  // · Đang ở mức không nằm trong chuỗi (10 / 12 / 20) hoặc gói nhỏ hơn mức đang có → không tạo đơn, báo rõ để người chơi khỏi mất tiền oan.
   let stack = null;
   if (/^g\d+$/.test(pk.k) && GAR_ROLE_CAP[pk.k]) {
+    await garStackLoad(env);
     const have = mem.j && Array.isArray(mem.j.roles) ? mem.j.roles.map(String) : [], cur = garCapOfRoles(M, have), get = GAR_ROLE_CAP[pk.k];
-    if (pk.k === 'g2' && (cur === 5 || cur === 7)) stack = { k: 'g4', rid: GAR4_ROLE, from: cur };
-    else if (cur > get) return [{ ok: false, code: 'gar_have', message: 'Bạn đang có ' + cur + ' chỗ gara. ' + pk.name + ' chỉ cho tổng ' + get + ' chỗ nên không cộng thêm được — chọn gói lớn hơn nhé.' }, 409];
+    if (pk.k === 'g2' && cur > GAR_BASE) {
+      const lv = GAR_STACK.find((x) => x.cap === cur + 2), top = GAR_STACK[GAR_STACK.length - 1].cap;
+      if (lv && lv.rid && lv.on) stack = { k: lv.k, rid: lv.rid, from: cur, to: lv.cap };
+      else if (lv) return [{ ok: false, code: 'soon', message: 'Mức ' + lv.cap + ' chỗ gara đang được cài đặt — bạn thử lại sau ít phút nhé.' }, 409];
+      else if (cur === top) return [{ ok: false, code: 'gar_have', message: 'Bạn đang có ' + cur + ' chỗ gara — đây là mức cộng dồn cao nhất của ' + pk.name + '. Muốn nhiều chỗ hơn thì chọn gói lớn hơn nhé.' }, 409];
+      else return [{ ok: false, code: 'gar_have', message: 'Bạn đang có ' + cur + ' chỗ gara. ' + pk.name + ' chưa cộng thêm được vào mức ' + cur + ' chỗ — chọn gói lớn hơn nhé.' }, 409];
+    } else if (cur > get) return [{ ok: false, code: 'gar_have', message: 'Bạn đang có ' + cur + ' chỗ gara. ' + pk.name + ' chỉ cho tổng ' + get + ' chỗ nên không cộng thêm được — chọn gói lớn hơn nhé.' }, 409];
   }
   const rnd = new Uint32Array(1); crypto.getRandomValues(rnd);
   const code = 'VNUT' + String(10000000 + (rnd[0] % 90000000));
@@ -3179,7 +3213,7 @@ async function memNew(env, b) {
   let vnd = pk.vnd, cp = null; // 13/12 tối: mã giảm giá
   if (b.coupon != null && String(b.coupon).trim()) { cp = await cpCheck(env, b.coupon, pk.k, sid); if (!cp.ok) return [{ ok: false, code: 'coupon', message: cp.message }, 400]; vnd = cp.vnd; }
   const ord = { kind: 'mem', code, sid, uid, name, k: pk.k, pname: pk.name, rid: pk.role, days: pk.days, vnd, at: Date.now(), st: 'pending', paid: 0 };
-  if (stack) { ord.sk = stack.k; ord.srid = stack.rid; ord.pname = pk.name + (stack.from === 5 ? ' · cộng dồn: 5 → tổng 7 chỗ' : ' · thêm ngày ở mức 7 chỗ'); } // sk / srid = quyền lợi thật được cấp (giá, mã giảm giá, PayPal vẫn theo gói đã bấm mua)
+  if (stack) { ord.sk = stack.k; ord.srid = stack.rid; ord.pname = pk.name + ' · cộng dồn: ' + stack.from + ' → tổng ' + stack.to + ' chỗ'; } // sk / srid = quyền lợi thật được cấp (giá, mã giảm giá, PayPal vẫn theo gói đã bấm mua)
   if (cp) { ord.cp = cp.code; ord.base = cp.base; ord.usd = cp.usd; }
   await env.KV.put('ord:' + code, JSON.stringify(ord), { expirationTtl: 7 * 86400 });
   const des = 'TIENSINHHOAT2027 ' + code.slice(4);
@@ -3195,7 +3229,7 @@ async function memPaid(env, o, code, txid, amt) {
     try { const u = await env.KV.get('cpu:' + o.cp + ':' + o.sid); if (u && u !== String(code)) { o.days = Math.max(1, Math.floor(o.days * o.vnd / (Number(o.base) || o.vnd))); o.cpDup = 1; } else if (!u) await env.KV.put('cpu:' + o.cp + ':' + o.sid, String(code)); } catch (e) {}
   }
   const now = Math.floor(Date.now() / 1000), L = await memListGet(env);
-  const ek = o.sk || o.k, erid = o.srid || o.rid; // 16/12: đơn cộng dồn gara ghi vào mức được cấp (g4 = 7 slot), không phải gói đã bấm mua
+  const ek = o.sk || o.k, erid = o.srid || o.rid; // 16/12: đơn cộng dồn gara ghi vào mức được cấp (g4 = 7 slot, g6 = 9, g8 = 11, g10 = 13), không phải gói đã bấm mua
   let m = L.find((x) => x.sid === o.sid && x.k === ek && !x.off);
   const base = Math.max(now, m ? Number(m.e) || 0 : 0);
   o.e = base + o.days * 86400; o.st = 'paid'; o.paidAt = Date.now();
@@ -5704,7 +5738,7 @@ async function garCap(env, sid) {
       let rc = 0;
       const uid = await ipDiscordOf(env, sid);
       if (/^\d{15,21}$/.test(uid)) {
-        const M = memCfg(env); await memRoles(env, M);
+        const M = memCfg(env); await memRoles(env, M); await garStackLoad(env);
         const r = await dc(env, 'GET', '/guilds/' + M.guild + '/members/' + uid);
         if (!r.ok && r.st !== 404) return 0; // Discord lỗi tạm thời → không đoán
         const have = r.ok && r.j && Array.isArray(r.j.roles) ? r.j.roles : [];
