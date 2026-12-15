@@ -3046,7 +3046,8 @@ const MEM_GIFT = [{ id: 'g17-songheo-1212', sid: '76561198821430153', uid: '5278
   { id: 'g7-s400993-1312', sid: '76561199412400993', uid: '', k: 'g7' }, // 13/12 22:27: chủ server cộng Gói Garage 7 = tổng 10 slot đến 30/12 (Discord ID tự tìm theo Steam ID)
   { id: 'g7-s525033-1412', sid: '76561199439525033', uid: '', k: 'g7' }, // 14/12 12:07: chủ server cộng Gói Garage 7 = tổng 10 slot đến 30/12, hết hạn về lại 3 slot
   { id: 'g7-s184293-1412', sid: '76561199144184293', uid: '', k: 'g7' }, // 14/12 12:18: chủ server cấp Gói Garage 7 = tổng 10 slot đến 30/12, hết hạn về lại 3 slot
-  { id: 'g2-s956093-1412', sid: '76561199813956093', uid: '', k: 'g2' }]; // 14/12 13:15: chủ server cấp Gói Garage 2 = tổng 5 slot đến 30/12, hết hạn về lại 3 slot
+  { id: 'g2-s956093-1412', sid: '76561199813956093', uid: '', k: 'g2' }, // 14/12 13:15: chủ server cấp Gói Garage 2 = tổng 5 slot đến 30/12, hết hạn về lại 3 slot
+  { id: 'g7-copcon98-1512', sid: '76561198637936258', uid: '1550574468504485919', k: 'g7' }]; // 15/12 15:15: COP CON 98 mua thêm Gói Garage 2 khi đã có sẵn (không cộng dồn) → chủ server nâng lên Gói Garage 7 = tổng 10 slot đến 30/12 bù tiền đã trả // 14/12 13:15: chủ server cấp Gói Garage 2 = tổng 5 slot đến 30/12, hết hạn về lại 3 slot
 async function memJobs(env, L, now) {
   let ch = false; const M = memCfg(env); await memRoles(env, M);
   for (const G of MEM_GIFT) {
