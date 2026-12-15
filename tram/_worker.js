@@ -657,7 +657,7 @@ async function rcDino(env, sid, b, code, C, uk) {
   }
   C.used = (C.used || 0) + 1; C.last = Date.now(); try { await env.KV.put('rc:' + code, JSON.stringify(C)); } catch (e) {}
   const pk = 'rcdp:' + sid; let P = []; try { P = (await env.KV.get(pk, 'json')) || []; } catch (e) {}
-  P.push({ sp: it.sp, name: it.name, m: S, n: nm, code, at: Date.now() }); if (P.length > 20) P = P.slice(-20);
+  P.push({ sp: it.sp, name: it.name, m: S, n: nm, code, at: Date.now(), pr: C.pr === 0 ? 0 : 1 }); if (P.length > 20) P = P.slice(-20); // 15/12: pr = cấp Prime khi lấy ra
   await env.KV.put(pk, JSON.stringify(P), { expirationTtl: 90 * 86400 });
   try { const Lg = (await env.KV.get('rclog', 'json')) || []; Lg.push({ at: Date.now(), c: code, s: sid, n: nmStr(b && b.name).slice(0, 24), p: 0, d: it.sp + ' · ' + nm + ' đột biến' }); await env.KV.put('rclog', JSON.stringify(Lg.slice(-300)), { expirationTtl: 90 * 86400 }); } catch (e) {}
   return [{ ok: true, dino: true, sp: it.sp, nm, pend: rcdView(P), message: 'Đã nhận ' + it.name + ' vào Kho khủng long. Lấy con này ra chơi rồi bấm CỘNG ĐỘT BIẾN ở ô NHẬP CODE để cộng đủ ' + nm + ' đột biến.' }, 200];
@@ -671,8 +671,10 @@ async function rcdOp(env, sid, b) {
   const x = P[i];
   const r = await ipApi(env, 'POST', '/commands', { action: 'mutations', steamId: sid, active: x.m.active, parent: x.m.parent, elderA: x.m.elderA, elderB: x.m.elderB });
   if (r.status >= 300 || r.status === 0 || (r.data && (r.data.ok === false || r.data.error))) return [{ ok: false, pend: rcdView(P), message: 'Chưa cộng được — ' + ipErr(r) }, 502];
+  let pm = '';
+  if (x.pr !== 0 && !x.primed) { try { const pr = await ipApi(env, 'POST', '/commands', { action: 'setprime', steamId: sid, eligible: true }); if (pr.status >= 200 && pr.status < 300 && !(pr.data && (pr.data.error || pr.data.ok === false))) pm = ' · đã cấp Prime'; } catch (e) {} } // 15/12: code có Prime
   P.splice(i, 1); await env.KV.put(pk, JSON.stringify(P), { expirationTtl: 90 * 86400 });
-  return [{ ok: true, pend: rcdView(P), message: 'Đã cộng ' + x.n + ' đột biến cho ' + x.sp + '.' }, 200];
+  return [{ ok: true, pend: rcdView(P), message: 'Đã cộng ' + x.n + ' đột biến cho ' + x.sp + pm + '.' }, 200];
 }
 async function rcAdmin(env, cmd, a) {
   if (!env.KV) return [{ ok: false, message: 'Trạm chưa có KV.' }, 503];
@@ -691,7 +693,7 @@ async function rcAdmin(env, cmd, a) {
     else if (!(pts >= 1 && pts <= 100000)) return [{ ok: false, message: 'Số ULTRA phải từ 1 đến 100.000.' }, 400];
     if (max > 100000 || days > 3650) return [{ ok: false, message: 'Số lượt hoặc số ngày quá lớn.' }, 400];
     if (await env.KV.get('rc:' + code)) return [{ ok: false, message: 'Code này đã có — chọn tên khác hoặc xoá code cũ.' }, 409];
-    const C = Object.assign(dino ? { t: 'dino', nm } : { pts }, { max, used: 0, exp: days ? Date.now() + days * 86400e3 : 0, at: Date.now(), note: String(a.note || '').replace(/[\x00-\x1f<>]/g, '').slice(0, 60) });
+    const C = Object.assign(dino ? { t: 'dino', nm, pr: a.pr === false || a.pr === 0 || a.pr === '0' ? 0 : 1 } : { pts }, { max, used: 0, exp: days ? Date.now() + days * 86400e3 : 0, at: Date.now(), note: String(a.note || '').replace(/[\x00-\x1f<>]/g, '').slice(0, 60) });
     await env.KV.put('rc:' + code, JSON.stringify(C));
     return [{ ok: true, code, c: C }, 200];
   }
@@ -2726,9 +2728,9 @@ const MEM_DEF = [
   { k: 'g2', name: 'Gói Mở Rộng Garage 2', vnd: 99000, days: 15, role: '1572474229486780546', perks: ['+2 chỗ gara (tổng 5 chỗ)'] },
   { k: 'g7', name: 'Gói Mở Rộng Garage 7', vnd: 299000, days: 30, role: '1572474378359279627', perks: ['+7 chỗ gara (tổng 10 chỗ)'] },
   { k: 'g17', name: 'Gói Mở Rộng Garage 17', vnd: 499000, days: 30, role: '1578818075849916626', rname: /garage\s*17/i, perks: ['+17 chỗ gara (tổng 20 chỗ)'] }, // vai trò tìm theo tên "Gói Garage 17"
-  { k: 'skin', name: 'Skin Nâng Cao', vnd: 299000, days: 30, role: '1572474835345481850', perks: ['Mở khoá đủ tuỳ chỉnh tab NGOẠI HÌNH trong app: biến thể, hoạ tiết, chủ đề, vùng phai màu, nhập mã skin'] }, // 14/12: đặc quyền theo app
+  { k: 'skin', name: 'Skin Nâng Cao', vnd: 299000, days: 30, role: '1572474835345481850', off: true, perks: ['Mở khoá đủ tuỳ chỉnh tab NGOẠI HÌNH trong app: biến thể, hoạ tiết, chủ đề, vùng phai màu, nhập mã skin'] }, // 14/12: đặc quyền theo app
   { k: 'bp', name: 'Battle Pass Premium', vnd: 500000, days: 30, role: '1572474748737159270', perks: ['Mở hàng thưởng Premium của Battle Pass'] },
-  { k: 'vip', name: 'Gói Cao Cấp + Battle Pass', vnd: 999000, days: 30, role: '1572475523026653304', perks: ['Battle Pass Premium', 'Gara chứa tổng 12 khủng long', '+20% ULTRA thưởng (nhiệm vụ, rương nhiệm vụ, bang hội, top trò chơi tuần)', 'Đổi đột biến miễn phí: 3 lượt mỗi ngày, mỗi lượt đổi được cả 4 ô đột biến chính của khủng long đang chơi', 'Cảnh báo nguy hiểm: Trợ lý AI nhắc ngay khi có khủng long lạ tới gần trong vòng 500 m (đồng đội đi cùng không bị báo mãi)', 'Khôi phục khủng long khi chết (giao tranh hay môi trường), mọi đời F0 → F3: spawn lại con non cùng loài → lên 88% và nhận lại toàn bộ đột biến cũ, 5 lần/ngày', 'Tự khoá tăng trưởng khi khủng long đạt 88% (tối đa 5 lần/ngày)', 'Mỗi ngày nhận 1 THẺ LỚN 88%: chọn đột biến rồi đưa khủng long đang chơi lên 88%', 'Mỗi ngày nhận 2 khủng long miễn phí bản 88%'] }, // 13/12: viết lại theo đúng những gì chạy trên server mới
+  { k: 'vip', name: 'Gói Cao Cấp + Battle Pass', vnd: 999000, days: 30, role: '1572475523026653304', perks: ['Battle Pass Premium', 'Skin Nâng Cao: mở khoá đủ Skin Studio (biến thể, hoạ tiết, chủ đề, vùng phai màu, nhập mã skin)', 'Gara chứa tổng 12 khủng long', '+20% ULTRA thưởng (nhiệm vụ, rương nhiệm vụ, bang hội, top trò chơi tuần)', 'Đổi đột biến miễn phí: 3 lượt mỗi ngày, mỗi lượt đổi được cả 4 ô đột biến chính của khủng long đang chơi', 'Cảnh báo nguy hiểm: Trợ lý AI nhắc ngay khi có khủng long lạ tới gần trong vòng 500 m (đồng đội đi cùng không bị báo mãi)', 'Khôi phục khủng long khi chết (giao tranh hay môi trường), mọi đời F0 → F3: spawn lại con non cùng loài → lên 88% và nhận lại toàn bộ đột biến cũ, 5 lần/ngày', 'Tự khoá tăng trưởng khi khủng long đạt 88% (tối đa 5 lần/ngày)', 'Mỗi ngày nhận 1 THẺ LỚN 88%: chọn đột biến rồi đưa khủng long đang chơi lên 88%', 'Mỗi ngày nhận 2 khủng long miễn phí bản 88%'] }, // 13/12: viết lại theo đúng những gì chạy trên server mới
 ];
 // ===== 6/12: NẠP ULTRA — 1.000đ = 1 ULTRA (điểm Synstack 'points'), gói lớn có thưởng; tiền về Trạm tự cộng điểm vào ví theo Steam ID (không cần Discord)
 const ULTRA_DEF = [
@@ -2822,12 +2824,15 @@ async function qstGrant(env, P, sid, name, tier, src, now) { // quay rương →
   const rn = new Uint32Array(1); crypto.getRandomValues(rn);
   const code = 'Q' + now.toString(36) + rn[0].toString(36).slice(0, 4);
   const g = { code, sid, name: String(name || '').slice(0, 40), pts: pts + vb, tier, src, at: now, kind: 'quest', vb };
-  if (tier === 'ht') g.review = 1; // rương Huyền Thoại: chủ duyệt rồi mới cộng
+  // 15/12 20:15 (chủ server): bỏ chờ duyệt — mọi rương (cả Huyền Thoại) cộng ULTRA thẳng vào ví IslePilot ngay khi mở; lỗi thì vẫn vào hàng đợi cộng như cũ
+  let given = false;
+  if (env.ISLEPILOT_API_KEY) { try { const r = await ipApi(env, 'POST', '/players/' + sid + '/currency', { amount: g.pts, reason: 'Overlay Vietnam Ultra · nhiệm vụ · ' + String(src || '').slice(0, 60) }, 'vnq-' + code); given = r.status >= 200 && r.status < 300 && !(r.data && (r.data.error || r.data.ok === false)); if (!given) g.err = ipErr(r); } catch (e) { g.err = String(e && e.message || e).slice(0, 120); } }
+  if (given) { g.given = now; g.by = 'auto'; delete g.err; }
   await env.KV.put('qg:' + code, JSON.stringify(g), { expirationTtl: 60 * 86400 });
   await env.KV.put(dk, String(srv + pts), { expirationTtl: 3 * 86400 });
-  if (!g.review) await ultraDue(env, code, true); else { const R = (await env.KV.get('qst_review', 'json')) || []; R.push(code); await env.KV.put('qst_review', JSON.stringify(R.slice(-200))); }
+  if (given) { try { await payLog(env, { k: 'quest_give', code, sid, pts: g.pts, src }); } catch (e) {} } else await ultraDue(env, code, true);
   P.got = (P.got || 0) + pts; P.log = [{ code, pts, tier, src, at: now }].concat(P.log || []).slice(0, 12);
-  return { code, pts: pts + vb, vip: vb, tier, cut, review: !!g.review };
+  return { code, pts: pts + vb, vip: vb, tier, cut, review: false, given };
 }
 async function qstBoard(env, wk, sid, name, S, P, write) { // bảng xếp hạng tuần (hạ, sống lâu nhất, km)
   const k = 'qb:' + wk; let B = (await env.KV.get(k, 'json')) || {};
@@ -2877,7 +2882,7 @@ async function questApi(env, w, b) {
     if (golden) tier = QST_UP[tier];
     const n = id !== 'ci' && !/^c/.test(id) && id !== 'bonus' ? (QST_POOL.find((x) => x.id === id) || {}).x || 1 : 1, got = [];
     for (let i = 0; i < n; i++) { const g = await qstGrant(env, P, sid, name, tier, src, now); if (g.err) { if (!got.length) { if (dirty) await qstSave(env, sid, P); return [{ ok: false, message: g.err }, 429]; } break; } got.push(g); }
-    mark(); dirty = true; res = { tier, name: QST_CHEST[tier].n, golden, items: got.map((g) => ({ pts: g.pts, review: g.review, cut: g.cut })), pts: got.reduce((a, g) => a + g.pts, 0) };
+    mark(); dirty = true; res = { tier, name: QST_CHEST[tier].n, golden, items: got.map((g) => ({ pts: g.pts, review: g.review, cut: g.cut, given: !!g.given })), pts: got.reduce((a, g) => a + g.pts, 0) };
     // trả ngay trạng thái mới
     daily.forEach((q) => { q.got = (P.c || []).includes(q.id); }); chap.forEach((q, i) => { q.got = (P.ch || []).includes(q.id); q.lock = i > 0 && !(P.ch || []).includes(QST_CHAP[i - 1].id); });
   }
@@ -3096,7 +3101,7 @@ async function memEndSweep(env, L, now, M) {
 async function memInfo(env, b) {
   const M = memCfg(env), sid = String(b.sid || ''), now = Math.floor(Date.now() / 1000); await memRoles(env, M);
   const mine = /^7656119\d{10}$/.test(sid) ? (await memListGet(env)).filter((m) => m.sid === sid && m.e > now).map((m) => ({ k: m.k, e: m.e })) : [];
-  return [{ ok: true, ready: M.ready, pkgs: M.pkgs.map((p) => ({ k: p.k, name: p.name, vnd: p.vnd, days: p.days, perks: p.perks || [], on: !!p.role })), ultra: M.C.ready && (env.ISLEPILOT_API_KEY || env.SQM_KEY) && (await ultraOn(env)) ? ULTRA_DEF : [], ultraMode: (await ultraAuto(env)) ? 'auto' : 'owner', mine }, 200];
+  return [{ ok: true, ready: M.ready, pkgs: M.pkgs.filter((p) => !p.off).map((p) => ({ k: p.k, name: p.name, vnd: p.vnd, days: p.days, perks: p.perks || [], on: !!p.role })), ultra: M.C.ready && (env.ISLEPILOT_API_KEY || env.SQM_KEY) && (await ultraOn(env)) ? ULTRA_DEF : [], ultraMode: (await ultraAuto(env)) ? 'auto' : 'owner', mine }, 200];
 }
 // 11/12: bảo trì mọi gói trừ Gói Mở Rộng Gara (g2 / g7 / g17)
 const PKG_MAINT = true;
@@ -3144,7 +3149,7 @@ async function memNew(env, b) {
   if (!/^\d{15,21}$/.test(uid)) return [{ ok: false, code: 'no_discord', message: 'Tài khoản chưa liên kết Discord — bấm LIÊN KẾT DISCORD trước rồi mua.' }, 400];
   const S = await getSec(env);
   if (S.ban.includes(sid)) return [{ ok: false, code: 'banned', message: 'Steam ID này đã bị chủ server khoá.' }, 403];
-  const pk = M.pkgs.find((p) => p.k === String(b.pkg || ''));
+  const pk = M.pkgs.find((p) => p.k === String(b.pkg || '') && !p.off); // 15/12: gói đã ngừng bán riêng (Skin Nâng Cao → nằm trong Gói Cao Cấp)
   if (!pk) return [{ ok: false, message: 'Không có gói này.' }, 400];
   await memRoles(env, M); if (!pk.role) return [{ ok: false, code: 'soon', message: 'Gói này sắp mở bán — chủ server đang cài đặt.' }, 409];
   // 5/12: bỏ chờ 8 giây giữa 2 lần tạo đơn (chủ server yêu cầu) — vẫn còn giới hạn 90 yêu cầu/phút mỗi IP
@@ -6120,12 +6125,15 @@ async function giftPrime(env, pl) {
   const last = GPRIME_CD.get(sid) || 0; if (Date.now() - last < 20e3) return [{ ok: true, wait: true }, 200];
   GPRIME_CD.set(sid, Date.now());
   let P = []; try { P = (await env.KV.get(pk, 'json')) || []; } catch (e) {}
-  if (!P.length) return [{ ok: true, none: true }, 200];
+  const ck = 'rcdp:' + sid; let Q = []; try { Q = (await env.KV.get(ck, 'json')) || []; } catch (e) {} // 15/12: khủng long nhận từ CODE (có Prime) cũng cấp Prime ngay khi lấy ra
+  if (!P.length && !Q.some((q) => q.pr !== 0 && !q.primed)) return [{ ok: true, none: true }, 200];
   const me = await ipPlayerNow(env, sid); const sp = giftK(me && (me.species || me.dino || me.class));
   if (!sp) return [{ ok: false, message: 'Chưa thấy khủng long trong game.' }, 200];
-  const gi = P.findIndex((q) => { const a = giftK(q.sp); return a && (a === sp || a.includes(sp) || sp.includes(a)); });
-  if (gi < 0) return [{ ok: true, none: true }, 200];
-  P.splice(gi, 1); try { await env.KV.put(pk, JSON.stringify(P), { expirationTtl: 60 * 86400 }); } catch (e) {}
+  const mt = (q) => { const a = giftK(q.sp); return a && (a === sp || a.includes(sp) || sp.includes(a)); };
+  const gi = P.findIndex(mt), qi = gi < 0 ? Q.findIndex((q) => q.pr !== 0 && !q.primed && mt(q)) : -1;
+  if (gi < 0 && qi < 0) return [{ ok: true, none: true }, 200];
+  if (gi >= 0) { P.splice(gi, 1); try { await env.KV.put(pk, JSON.stringify(P), { expirationTtl: 60 * 86400 }); } catch (e) {} }
+  else { Q[qi].primed = Date.now(); try { await env.KV.put(ck, JSON.stringify(Q), { expirationTtl: 90 * 86400 }); } catch (e) {} }
   let primed = false;
   for (let i = 0; i < 2 && !primed; i++) {
     if (i) await new Promise((res) => setTimeout(res, 6000));
