@@ -3059,7 +3059,7 @@ const GAR4_ROLE = '1582311255618887820'; // vai trò "Gói Garage 4" = tổng 7 
 // 16/12 02:00 (chủ server: "đang 7 slot mua thêm 2 thì thành 9, sao lại cộng ngày"): MỖI LẦN MUA GARAGE 2 KHI ĐÃ CÓ SLOT MUA THÊM → +2 SLOT (5 → 7 → 9 → 11 → 13).
 // Mỗi mức = 1 vai trò Discord riêng (tên "Gói Garage N" = +N chỗ) + 1 dòng cùng số trong trang quản lý gara (IslePilot → Garage → Limits → Max dinos per Discord role).
 // Vai trò chưa có thì bot tự tạo (tìm theo đúng tên), id nhớ trong KV 'garstack'. on = dòng Limits đã thêm xong → mới mở cho mua (chưa on: báo "đang cài đặt", không tạo đơn).
-const GAR_STACK = [{ k: 'g4', cap: 7, name: 'Gói Garage 4', rid: GAR4_ROLE, on: true }, { k: 'g6', cap: 9, name: 'Gói Garage 6', rid: '', on: false }, { k: 'g8', cap: 11, name: 'Gói Garage 8', rid: '', on: false }, { k: 'g10', cap: 13, name: 'Gói Garage 10', rid: '', on: false }];
+const GAR_STACK = [{ k: 'g4', cap: 7, name: 'Gói Garage 4', rid: GAR4_ROLE, on: true }, { k: 'g6', cap: 9, name: 'Gói Garage 6', rid: '', on: true }, { k: 'g8', cap: 11, name: 'Gói Garage 8', rid: '', on: true }, { k: 'g10', cap: 13, name: 'Gói Garage 10', rid: '', on: true }]; // 16/12 02:15: bot đã tạo 3 vai trò mới, đã thêm 9 / 11 / 13 vào Limits → mở bán
 const GAR_ROLE_EXTRA = { [GAR4_ROLE]: 7 }; // vai trò cấp riêng (không bán trong shop): ID vai trò Discord → tổng slot (khớp IslePilot Garage → Limits); các mức cộng dồn mới được thêm vào khi biết id
 let garStackAt = 0;
 async function garStackLoad(env) { // nạp id vai trò các mức cộng dồn đã biết (KV) — còn mức chưa có id thì hỏi lại tối đa 1 lần / phút
