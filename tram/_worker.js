@@ -3047,13 +3047,16 @@ const MEM_GIFT = [{ id: 'g17-songheo-1212', sid: '76561198821430153', uid: '5278
   { id: 'g7-s525033-1412', sid: '76561199439525033', uid: '', k: 'g7' }, // 14/12 12:07: chủ server cộng Gói Garage 7 = tổng 10 slot đến 30/12, hết hạn về lại 3 slot
   { id: 'g7-s184293-1412', sid: '76561199144184293', uid: '', k: 'g7' }, // 14/12 12:18: chủ server cấp Gói Garage 7 = tổng 10 slot đến 30/12, hết hạn về lại 3 slot
   { id: 'g2-s956093-1412', sid: '76561199813956093', uid: '', k: 'g2' }, // 14/12 13:15: chủ server cấp Gói Garage 2 = tổng 5 slot đến 30/12, hết hạn về lại 3 slot
-  { id: 'g7-copcon98-1512', sid: '76561198637936258', uid: '1550574468504485919', k: 'g7' }]; // 15/12 15:15: COP CON 98 mua thêm Gói Garage 2 khi đã có sẵn (không cộng dồn) → chủ server nâng lên Gói Garage 7 = tổng 10 slot đến 30/12 bù tiền đã trả // 14/12 13:15: chủ server cấp Gói Garage 2 = tổng 5 slot đến 30/12, hết hạn về lại 3 slot
+  { id: 'g4-copcon98-1512', sid: '76561198637936258', uid: '1550574468504485919', k: 'g4', rid: '1582311255618887820' }]; // 15/12 15:20: COP CON 98 đã có Garage 2 (5 slot) rồi mua thêm Garage 2 → chủ server cấp đúng 7 slot = vai trò riêng "Gói Garage 4" (IslePilot Garage → Limits = 7) đến 30/12
+const MEM_REVOKE = ['g7-copcon98-1512']; // 15/12 15:20: gỡ Garage 7 (10 slot) cấp nhầm cho COP CON 98 — chủ server muốn đúng 7 slot
+const GAR_ROLE_EXTRA = { '1582311255618887820': 7 }; // vai trò cấp riêng (không bán trong shop): ID vai trò Discord → tổng slot (khớp IslePilot Garage → Limits)
 async function memJobs(env, L, now) {
   let ch = false; const M = memCfg(env); await memRoles(env, M);
+  for (const m of L) if (m.gift && MEM_REVOKE.includes(m.gift) && !m.off && m.e > now) { m.e = now - 1; ch = true; } // hết hạn ngay → vòng quét gỡ vai trò
   for (const G of MEM_GIFT) {
     if (now >= MEM_END) continue;
     const jk = 'memjob:' + G.id, a = Number(await env.KV.get(jk)) || 0; if (a < 0 || a >= 5) continue; // xong rồi / thử 5 lần không được
-    const pk = M.pkgs.find((p) => p.k === G.k); if (!pk || !pk.role) continue;
+    const pk = G.rid ? { k: G.k, role: G.rid } : M.pkgs.find((p) => p.k === G.k); if (!pk || !pk.role) continue;
     let uid = String(G.uid || ''); // 13/12: không ghi sẵn Discord ID → tìm theo Steam ID (đã liên kết qua Trạm / IslePilot); chưa liên kết thì lượt sau thử lại, không tính lượt hỏng
     if (!/^\d{15,21}$/.test(uid)) { try { uid = String((await dcOf(env, G.sid)) || ''); } catch (e) { uid = ''; } if (!/^\d{15,21}$/.test(uid)) continue; }
     let m = L.find((x) => x.sid === G.sid && x.k === G.k && !x.off);
@@ -5681,6 +5684,7 @@ async function garCap(env, sid) {
         if (!r.ok && r.st !== 404) return 0; // Discord lỗi tạm thời → không đoán
         const have = r.ok && r.j && Array.isArray(r.j.roles) ? r.j.roles : [];
         for (const pk of M.pkgs) if (pk.role && GAR_ROLE_CAP[pk.k] && have.includes(String(pk.role))) rc = Math.max(rc, GAR_ROLE_CAP[pk.k]);
+        for (const id in GAR_ROLE_EXTRA) if (have.includes(id)) rc = Math.max(rc, GAR_ROLE_EXTRA[id]);
       }
       c = { at: Date.now(), cap: Math.max(GAR_BASE, rc) }; if (GAR_ROLE.size > 5000) GAR_ROLE.clear(); GAR_ROLE.set(sid, c);
     }
