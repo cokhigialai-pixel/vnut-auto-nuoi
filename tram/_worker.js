@@ -6904,12 +6904,12 @@ async function gdDcSync(env, db, C) { // vai trò Discord theo bang: 1 lượt /
   const gs = (await db.prepare("SELECT id, name, tag, col, n, role, rsig FROM gd_g WHERE dead = 0 AND (n >= ? OR role <> '')").bind(C.roleMin).all()).results || [];
   for (const g of gs) {
     if (budget <= 0) return;
-    const sig = gdRoleName(g) + '|' + g.col;
+    const sig = gdRoleName(g) + '|' + g.col + '|h'; // 15/12 (chủ server): vai trò bang hiện thành nhóm riêng trong danh sách thành viên — thêm '|h' để các vai trò đã tạo cũng được sửa lại
     if (!g.role && g.n >= C.roleMin) {
-      budget--; const r = await gdDc(env, 'POST', '/guilds/' + G + '/roles', { name: gdRoleName(g), color: gdRoleCol(g.col), hoist: false, mentionable: false, permissions: '0' });
+      budget--; const r = await gdDc(env, 'POST', '/guilds/' + G + '/roles', { name: gdRoleName(g), color: gdRoleCol(g.col), hoist: true, mentionable: false, permissions: '0' });
       if (r.ok && r.j && r.j.id) await db.batch([db.prepare("UPDATE gd_g SET role = ?, rsig = ? WHERE id = ? AND role = ''").bind(String(r.j.id), sig, g.id), db.prepare('UPDATE gd_m SET rs = 0 WHERE gid = ?').bind(g.id), gdLogQ(db, g.id, '🎖 Đã tạo vai trò ' + gdRoleName(g) + ' trên Discord cho cả bang', 'role')]);
     } else if (g.role && g.rsig !== sig) {
-      budget--; const r = await gdDc(env, 'PATCH', '/guilds/' + G + '/roles/' + g.role, { name: gdRoleName(g), color: gdRoleCol(g.col) });
+      budget--; const r = await gdDc(env, 'PATCH', '/guilds/' + G + '/roles/' + g.role, { name: gdRoleName(g), color: gdRoleCol(g.col), hoist: true });
       if (r.ok) await db.prepare('UPDATE gd_g SET rsig = ? WHERE id = ?').bind(sig, g.id).run();
       else if (r.st === 404) await db.batch([db.prepare("UPDATE gd_g SET role = '', rsig = '' WHERE id = ?").bind(g.id), db.prepare('UPDATE gd_m SET rs = 0 WHERE gid = ?').bind(g.id)]); // ai đó xoá tay vai trò → tạo lại
     }
