@@ -7043,7 +7043,7 @@ function gskSame(a, b) { // 5 vùng màu chính lệch không quá 14/255 mỗi 
 const gskLin = (h) => gskRgb(h).map((v) => { const c = v / 255; return Math.round((c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)) * 1e6) / 1e6; }).concat([1]);
 const gskHex = (a) => '#' + [0, 1, 2].map((i) => { const l = Math.max(0, Math.min(1, Number(a && a[i]) || 0)), c = l <= 0.0031308 ? l * 12.92 : 1.055 * Math.pow(l, 1 / 2.4) - 0.055; return ('0' + Math.round(c * 255).toString(16)).slice(-2); }).join('');
 function gskPayload(d, cls, fem) {
-  const out = { class: cls, female: !!fem, variation: 0, pattern: 0, theme: 0 }; // 14/12 (z163, chủ server): skin bang bỏ Biến thể · Hoạ tiết · Chủ đề → luôn mặc định 0
+  const out = { class: cls, female: !!fem, variation: Number(d.variation) || 0, pattern: Number(d.pattern) || 0, theme: Number(d.theme) || 0 }; // 15/12 (chủ server): skin bang có đủ Biến thể · Hoạ tiết · Chủ đề, không giới hạn
   for (const k of GSK_REG) out[k] = gskLin(d.c[k]);
   return out;
 }
