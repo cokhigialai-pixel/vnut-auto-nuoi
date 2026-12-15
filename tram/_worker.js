@@ -7033,7 +7033,9 @@ function gskNorm(x) {
   const src = x.c && typeof x.c === 'object' ? x.c : {}, c = {};
   for (const k of GSK_REG) { const v = String(src[k] || '').toLowerCase(); if (!/^#[0-9a-f]{6}$/.test(v)) return null; c[k] = v; }
   const int = (v, hi) => Math.max(0, Math.min(hi, Math.round(Number(v) || 0)));
-  return { c, variation: int(x.variation, 20), pattern: int(x.pattern, 5), theme: int(x.theme, 20) };
+  const out = { c, variation: int(x.variation, 20), pattern: int(x.pattern, 5), theme: int(x.theme, 20) };
+  if (typeof x.female === 'boolean') out.female = x.female; // 15/12: giới tính do trưởng bang chọn cho cả bang (không có → theo từng con)
+  return out;
 }
 const gskRgb = (h) => [1, 3, 5].map((i) => parseInt(String(h).slice(i, i + 2), 16) || 0);
 function gskSame(a, b) { // 5 vùng màu chính lệch không quá 14/255 mỗi kênh → coi là cùng một skin
@@ -7043,7 +7045,7 @@ function gskSame(a, b) { // 5 vùng màu chính lệch không quá 14/255 mỗi 
 const gskLin = (h) => gskRgb(h).map((v) => { const c = v / 255; return Math.round((c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)) * 1e6) / 1e6; }).concat([1]);
 const gskHex = (a) => '#' + [0, 1, 2].map((i) => { const l = Math.max(0, Math.min(1, Number(a && a[i]) || 0)), c = l <= 0.0031308 ? l * 12.92 : 1.055 * Math.pow(l, 1 / 2.4) - 0.055; return ('0' + Math.round(c * 255).toString(16)).slice(-2); }).join('');
 function gskPayload(d, cls, fem) {
-  const out = { class: cls, female: !!fem, variation: Number(d.variation) || 0, pattern: Number(d.pattern) || 0, theme: Number(d.theme) || 0 }; // 15/12 (chủ server): skin bang có đủ Biến thể · Hoạ tiết · Chủ đề, không giới hạn
+  const out = { class: cls, female: typeof d.female === 'boolean' ? d.female : !!fem, variation: Number(d.variation) || 0, pattern: Number(d.pattern) || 0, theme: Number(d.theme) || 0 }; // 15/12 (chủ server): skin bang có đủ Biến thể · Hoạ tiết · Chủ đề, không giới hạn
   for (const k of GSK_REG) out[k] = gskLin(d.c[k]);
   return out;
 }
