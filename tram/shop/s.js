@@ -1107,7 +1107,7 @@
   // z133 (13/12): GÓI CAO CẤP — cột trái: tên, giá, số ngày, nút mua · cột phải: quyền lợi chia 2 nhóm
   var MEM_VIPX = [ // z145 (13/12): 3 nhóm = 3 cột trong ô Gói Cao Cấp
     ['TÀI KHOẢN', [['🏆', 'Battle Pass Premium', 'Hàng thưởng Premium · 4 THẺ LỚN 88%'], ['🏠', 'Gara 12 khủng long', 'Mặc định 3 → thêm 9 slot'], ['⭐', '+20% ULTRA thưởng', 'Nhiệm vụ, bang hội, top tuần']]],
-    ['NHẬN MỖI NGÀY', [['🦖', '2 khủng long miễn phí 88%', 'Người thường chỉ nhận 75%'], ['🎟', '1 THẺ LỚN 88%', 'Chọn đột biến rồi lên 88%'], ['🧬', 'Đổi đột biến miễn phí', '1 lượt · 1 trong 4 ô chính']]],
+    ['NHẬN MỖI NGÀY', [['🦖', '2 khủng long miễn phí 88%', 'Vào thẳng Kho khủng long'], ['🎟', '1 THẺ LỚN 88%', 'Chọn đột biến rồi lên 88%'], ['🧬', 'Đổi đột biến miễn phí', '1 lượt · 1 trong 4 ô chính']]],
     ['BẢO VỆ KHỦNG LONG', [['♻️', 'Khôi phục đột biến khi chết', 'Chỉ đời F0 · trả 4 ô chính · 5 lần/ngày'], ['🔒', 'Tự khoá ở 88%', 'Tự dừng lớn ở 88% · 5 lần/ngày'], ['⚠️', 'Cảnh báo nguy hiểm', 'Báo khi khủng long lạ tới gần 500 m']]]
   ];
   function memBpCard(p, m, need) {
