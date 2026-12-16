@@ -77,7 +77,7 @@ const SHOP_DAY = 60; // mỗi người tối đa 60 lần mua / ngày
 const SHOP_GAP = 600e3; // 8/12: món chăm sóc / thức ăn — mỗi món mua cách nhau 10 phút (chống spam)
 const shopGapOn = (it) => it.cat === 'care' || it.cat === 'food';
 // 16/12 (chủ server): CỬA HÀNG THỰC VẬT — mua là cây mọc thật ngay trước mặt khủng long (plugin trên VPS: trạm chuyển tiếp /adm/plant → plantcmd.lua). Cây to 10, cây nhỏ 5 ULTRA.
-const PLANTS = [['cashew', 'Cashew', 1], ['banana', 'Banana Tree', 1], ['coconut', 'Coconut Tree', 1], ['jackfruit', 'Jackfruit Tree', 1],
+const PLANTS = [['cashew', 'Cashew', 1], ['banana', 'Banana Tree', 1], ['jackfruit', 'Jackfruit Tree', 1],
   ['redcurrant', 'Red Currant', 0], ['crimson1', 'Crimson Apollan K Trifolium 01', 0], ['crimson2', 'Crimson Apollan K Trifolium 02', 0], ['azure', 'Azure Apollan K Trifolium', 0],
   ['violet', 'Violet Apollan K Trifolium', 0], ['fireweed', 'Fireweed', 0], ['juvmush', 'Juv Mushroom', 0]].map((x) => ({ id: 'pl_' + x[0], k: x[0], cat: 'plant', name: x[1], big: !!x[2], price: x[2] ? 10 : 5, on: true }));
 async function relayPlant(env, sid, k) {
