@@ -5859,14 +5859,14 @@ async function ipG88(env, pl, b) {
 }
 // ===== 15/12 01:31 (chủ server): NHẬP KHỦNG LONG TRONG KHO VÀO CON ĐANG CHƠI =====
 // Chọn 1 con CÙNG LOÀI trong kho → đột biến của con kho điền vào các ô CÒN TRỐNG của con đang chơi (cùng nhóm ô: chính / cha mẹ / tổ tiên),
-// % trưởng thành lấy mức CAO HƠN trong 2 con, con trong kho MẤT khỏi kho. Gói Cao Cấp: không giới hạn · người khác: 5 lần / ngày.
+// % trưởng thành lấy mức CAO HƠN trong 2 con, con trong kho MẤT khỏi kho. 16/12 16:10 (chủ server): miễn phí, không giới hạn cho cả server.
 // Không dùng được khi đang giao tranh (như lấy kho ra). Xoá con kho TRƯỚC rồi mới nhập (không nhân bản được).
 const MG_DAY = 5, MG_CAP = 88 /* lệnh đặt % trên máy chủ game hiện chỉ cho tới 88% */, MG_GRP = ['active', 'parent', 'elderA', 'elderB'];
 const mgSlots = (ms) => { const o = {}; const nm = (a) => { const L = (Array.isArray(a) ? a : []).slice(0, 4).map((x) => { const t = String(x && typeof x === 'object' ? (x.name || x.key || '') : x || '').trim(); return t && !/^none$/i.test(t) ? t : ''; }); while (L.length < 4) L.push(''); return L; };
   ms = ms && typeof ms === 'object' ? ms : {}; o.active = nm(ms.active); o.parent = nm(ms.parent || ms.inherited || ms.parents); o.elderA = nm(ms.elderA); o.elderB = nm(ms.elderB); return o; };
 const mgCount = (S) => MG_GRP.reduce((n, k) => n + S[k].filter(Boolean).length, 0);
 async function ipMerge(env, pl, b) {
-  const sid = String(pl.s), vip = await dgIsVip(env, sid), used = vip ? 0 : await usedToday(env, 'merge', sid), left = vip ? -1 : Math.max(0, MG_DAY - used);
+  const sid = String(pl.s), vip = true /* miễn phí cả server — app cũ đọc vip để hiện "không giới hạn" */, used = 0, left = -1;
   const r0 = await ipApi(env, 'GET', '/players/' + sid), P0 = r0.data && (r0.data.data || r0.data.player || r0.data), D0 = P0 && (P0.dino && typeof P0.dino === 'object' ? Object.assign({}, P0, P0.dino) : P0);
   const sp = D0 ? ipSp(ipPick(D0, ['species', 'class', 'dino'])) : '', g0 = D0 ? ipGr(ipPick(D0, ['growth', 'growthPercent'])) : null;
   if (!sp || g0 == null) return [{ ok: false, code: 'no_dino', message: 'Chưa thấy khủng long đang chơi — vào game với khủng long còn sống rồi thử lại.' }, 200];
@@ -5875,7 +5875,7 @@ async function ipMerge(env, pl, b) {
   const same = (Array.isArray(GL) ? GL : []).filter((x) => x && spKeyT(ipSp(x.species || x.class || '')) === spKeyT(sp));
   const view = (x) => { const S = mgSlots(x.mutationSlots || { active: x.mutations }); return { id: String(x.id || x.garageDinoId || ''), name: String(x.name || ''), growth: Math.round((ipGr(x.growth) || 0) * 10) / 10, muts: mgCount(S) }; };
   const idOf = (o) => String((o && (o.id || o.garageDinoId)) || '');
-  if (!b || (!b.id && !b.hint)) return [{ ok: true, species: sp, growth: Math.round(g0 * 10) / 10, vip: !!vip, left, max: MG_DAY, list: same.map(view).filter((x) => x.id) }, 200];
+  if (!b || (!b.id && !b.hint)) return [{ ok: true, species: sp, growth: Math.round(g0 * 10) / 10, vip: !!vip, free: true, left, max: MG_DAY, list: same.map(view).filter((x) => x.id) }, 200];
   // con nào trong kho: theo mã (bước xác nhận) hoặc theo thẻ người chơi bấm trên trang kho (tên + % + thứ tự thẻ)
   const ALL = (Array.isArray(GL) ? GL : []).filter((o) => o && idOf(o)); let x = null;
   if (b.id) { if (!/^[A-Za-z0-9_.:-]{1,80}$/.test(String(b.id))) return [{ ok: false, message: 'Thiếu mã khủng long.' }, 400]; x = ALL.find((o) => idOf(o) === String(b.id)); }
@@ -5902,7 +5902,7 @@ async function ipMerge(env, pl, b) {
   }
   const gx = ipGr(x.growth) || 0, tgt = Math.min(MG_CAP, Math.round(gx)), up = tgt > g0 + 0.5 ? tgt : 0, lost = mgCount(src) - add.length;
   if (!add.length && !up) return [{ ok: false, code: 'nothing', message: 'Con này không có gì để nhập: % không cao hơn con đang chơi và không có đột biến nào điền được vào ô trống.' }, 200];
-  if (b.peek || !b.id) return [{ ok: true, code: 'ask', id, species: sp, name: String(x.name || ''), from: Math.round(g0), to: up || Math.round(g0), src: Math.round(gx), cap: gx > MG_CAP + 0.5 ? MG_CAP : 0, muts: add, dup, full, lost, left, vip: !!vip, max: MG_DAY }, 200];
+  if (b.peek || !b.id) return [{ ok: true, code: 'ask', id, species: sp, name: String(x.name || ''), from: Math.round(g0), to: up || Math.round(g0), src: Math.round(gx), cap: gx > MG_CAP + 0.5 ? MG_CAP : 0, muts: add, dup, full, lost, left, vip: !!vip, free: true, max: MG_DAY }, 200];
   const w = throttle('mg:' + sid, 15e3); if (w) return [{ ok: false, code: 'too_soon', retry_in: w, message: 'Thử lại sau ' + w + ' giây.' }, 429];
   const [dr] = await ipDel(env, sid, id); // xoá con kho trước → không nhân bản được
   if (!dr || !dr.ok) { last.delete('mg:' + sid); return [{ ok: false, code: 'del_fail', message: 'Chưa nhập được vì chưa lấy được con này khỏi kho: ' + String((dr && dr.message) || 'thử lại sau') }, 200]; }
