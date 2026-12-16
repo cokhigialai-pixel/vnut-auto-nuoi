@@ -4389,7 +4389,7 @@ async function rexHeal(env, b) {
 // giữ lại 15 giây (Synstack bị hỏi tối đa ~4 lần/phút mỗi máy Cloudflare). Mỗi người hỏi tối đa 1 lần / 20 giây.
 // Tự TẮT khi cả server đã hỏi quá DG_DAY lượt trong ngày (giữ suất miễn phí Cloudflare cho các tính năng khác) → mai bật lại.
 const DG_OFF = false; // 13/12: bật lại — vị trí từ trạm chuyển tiếp VPS (mét). 8/12: tạm tắt cảnh báo khủng long ở gần (báo sai) — kiểm tra toạ độ bằng /v1/dgdbg rồi sửa
-const DG_R = 500, DG_CACHE = 15e3, DG_GAP = 18e3, DG_DAY = 30000, DG_NEW = 150e3;
+const DG_R = 500, DG_CACHE = 15e3, DG_GAP = 18e3, DG_DAY = 250000, DG_NEW = 150e3; // 16/12 20:43 (chủ server): nâng giới hạn cảnh báo 30.000 → 250.000 lượt/ngày (Workers trả phí)
 const dgSeen = new Map(); // sid → (sid con ở gần → lần đầu / lần cuối thấy trong 500 m)
 let dgPos = { at: 0, L: null, busy: null }, dgCnt = { day: '', n: 0, flushed: 0, off: false };
 async function dgList(env, maxAge) {
