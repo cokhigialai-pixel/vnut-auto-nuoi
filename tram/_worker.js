@@ -2540,7 +2540,7 @@ async function firstSeen(env, sid, hint) {
   return fs;
 }
 async function autoEnd(env, pl) { return Number(pl.ae) > 0 ? Number(pl.ae) : (await firstSeen(env, String(pl.s), pl.i)) + AUTO_FREE_DAYS * 86400; }
-const AUTO_PATHS = new Set(['/v1/svc', '/v1/care', '/v1/feed', '/v1/grow', '/v1/sex', '/v1/tp', '/v1/tppt', '/v1/autofreeze', '/v1/refund', '/v1/rfsnap']);
+const AUTO_PATHS = new Set(['/v1/svc', '/v1/care', '/v1/feed', '/v1/grow', '/v1/sex', '/v1/tp', '/v1/tppt']); // 16/12 20:39: bỏ /v1/autofreeze, /v1/refund, /v1/rfsnap — đó là quyền lợi Gói Cao Cấp 999 (tự kiểm tra gói), không phải gói Tự động nuôi
 async function autoGate(env, pl, S, path) {
   if (!AUTO_PATHS.has(path) || pl.t !== 'free' || (S && S.owners && S.owners.includes(String(pl.s)))) return null;
   const ae = await autoEnd(env, pl);
@@ -4472,14 +4472,15 @@ async function dangerNear(env, pl) {
   if (!(await dgIsVip(env, String(pl.s)))) return [{ ok: false, code: 'not_vip', message: 'Cảnh báo nguy hiểm chỉ dành cho Gói Cao Cấp 999.000đ.' }, 200];
   const day = dayKey();
   if (dgCnt.day !== day) { dgCnt = { day, n: 0, flushed: 0, off: false }; try { if (env.KV) dgCnt.n = dgCnt.flushed = Number(await env.KV.get('dg:' + day)) || 0; } catch (e) {} }
-  if (dgCnt.off || dgCnt.n >= DG_DAY) { dgCnt.off = true; return [{ ok: false, code: 'off_today', message: 'Cảnh báo nguy hiểm đã tạm tắt tới hết hôm nay (quá giới hạn lượt hỏi).' }, 200]; }
+  // 16/12 20:39: hết lượt cảnh báo trong ngày → vẫn trả ok (app dựa vào câu trả lời này để biết người chơi có Gói Cao Cấp: khôi phục khi chết, khoá 88%, đổi đột biến); chỉ không dò khủng long ở gần nữa
+  if (dgCnt.off || dgCnt.n >= DG_DAY) { dgCnt.off = true; return [{ ok: true, me: false, danger: false, capped: true }, 200]; }
   const w = throttle('dg:' + pl.s, DG_GAP);
   if (w) return [{ ok: false, code: 'too_soon', retry_in: w }, 429];
   dgCnt.n++;
   if (env.KV && dgCnt.n - dgCnt.flushed >= 100) { // gom 100 lượt mới ghi KV 1 lần (KV miễn phí giới hạn số lần ghi)
     try { const cur = Number(await env.KV.get('dg:' + day)) || 0; const n = cur + (dgCnt.n - dgCnt.flushed); await env.KV.put('dg:' + day, String(n), { expirationTtl: 2 * 86400 }); dgCnt.n = dgCnt.flushed = n; } catch (e) {}
   }
-  let L; try { L = await dgList(env); } catch (e) { return [{ ok: false, code: 'syn', message: String(e && e.message || e).slice(0, 80) }, 502]; }
+  let L; try { L = await dgList(env); } catch (e) { return [{ ok: true, me: false, danger: false, err: String(e && e.message || e).slice(0, 80) }, 200]; } // 16/12 20:39: lỗi đọc vị trí cũng không được làm mất cờ Gói Cao Cấp của app
   const me = L.find((q) => q.sid === String(pl.s));
   if (!me) return [{ ok: true, me: false, danger: false }, 200];
   // 7/12: không báo đồng đội: cùng nhóm trong game → bỏ qua; con nào đã đi cùng bạn trong 500 m quá 2,5 phút (đồng đội
