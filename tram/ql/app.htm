@@ -1229,7 +1229,7 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
     if (!S.pl || now() - (S.plAt || 0) > 8000) loadPl().then(function () { var g = s.querySelector('.xrpl'); if (g && s.parentNode) g.innerHTML = draw(inp ? inp.value : ''); });
   }
   // ---------- 16/12: mục "ex" của trang mở rộng (số lượng + điểm đặt trên bản đồ). Chữ vẫn do trạm chuyển tiếp gửi kèm, gọi theo số. ----------
-  // q.xr → ex { run, n, v, mv, cx, cy, r, an, gn, al, go, q, max, gone, gall, list[], grp[] } · lệnh: q.xrp { to: 'm', kv: { op: 'v1'…'v5', … } }
+  // q.xr → ex { run, n, v, vm, mv, cx, cy, r, an, gn, al, go, q, max, gone, gall, list[], grp[] } · lệnh: q.xrp { to: 'm', kv: { op: 'v1'…'v5', … } }
   function exG0() { return (S.xr && S.xr.ex) || {}; }
   function exStp(a, val, step) { return '<span class="v" style="margin-right:10px">' + val + '</span><div class="stp"><button data-a="' + a + '" data-v="-' + step + '">−</button><button data-a="' + a + '" data-v="' + step + '">+</button></div>'; }
   function exGT(g, raw) { var f = raw ? xR : xT, nm = g.n || g.s; return g.k === 'n' ? f(135, g.want, raw ? nm : esc(nm)) : f(136, g.want, g.x, g.y); }
@@ -1238,9 +1238,10 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
     var h = '', L = G.list || [], GR = G.grp || [];
     h += sec(xR(123), (G.run ? '' : row({ ico: ico('bolt', 'orange'), t: xT(126), s: '<span style="white-space:normal">' + xT(127) + '</span>' })) +
       row({ ico: ico('ppl', 'purple'), t: xT(124), s: '<span style="white-space:normal">' + xT(125, G.al || 0, G.go || 0, G.q || 0) + '</span>', right: exStp('exN', '<span style="color:var(--blue)">' + (G.n || 0) + '</span>', 1), a: 'exNSet', nochev: 1 }) +
-      row({ t: xT(128), s: '<span style="white-space:normal">' + xT(129) + '</span>', right: exStp('exV', G.v || 0, 1), cls: 'noic' }) +
+      (G.vm != null ? '<div class="row noic"><div class="bd" style="display:block;padding-top:10px;padding-bottom:12px"><div class="t1">' + xT(180) + ' <span class="gray" style="font-weight:400">· ' + xT(184, L.filter(function (b) { return !b.h && !b.d; }).length, L.length) + '</span></div><div class="seg" style="margin:9px 0 0;max-width:none">' + [[2, 181], [0, 182], [1, 183]].map(function (x) { return '<button data-a="exVm" data-v="' + x[0] + '"' + (G.vm === x[0] ? ' class="on"' : '') + '>' + xT(x[1]) + '</button>'; }).join('') + '</div></div></div>' : '') +
+      (G.vm ? '' : row({ t: xT(128), s: '<span style="white-space:normal">' + xT(129) + '</span>', right: exStp('exV', G.v || 0, 1), cls: 'noic' })) +
       row({ t: xT(130), right: xrSw(G.mv, 'exMv'), cls: 'noic' }) +
-      row({ ico: ico('loc', 'blue'), t: xT(131), s: xT(132, G.cx, G.cy, G.r), a: 'exMap', v: 'z' }), xT(133));
+      row({ ico: ico('loc', 'blue'), t: xT(131), s: xT(132, G.cx, G.cy, G.r), a: 'exMap', v: 'z' }), xT(133) + (G.vm != null ? '<br><br>' + xT(185) : ''));
     h += sec(xR(134) + (GR.length ? ' · ' + GR.length : ''), (GR.length ? GR.map(function (g) { return row({ ico: ico('pin', 'orange'), t: exGT(g), s: xT(137, g.have, g.want, g.r, esc(hm(g.at * 1000))), a: 'exG', v: g.id }); }).join('') : '<div class="empty">' + xT(176) + '</div>') +
       row({ ico: ico('map', 'green'), t: xT(138), s: xT(139), a: 'exMap', v: 'p' }) + row({ ico: ico('walk', 'green'), t: xT(140), s: xT(141), a: 'exNear' }) +
       (GR.length > 1 ? '<div class="row tap btnrow" data-a="exClr"><div class="bd"><span class="t1" style="color:var(--red)">' + xT(142) + '</span></div></div>' : ''), xT(143, G.gone || 30, G.gall || 60));
@@ -1305,6 +1306,7 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
         G[k0] = nv; var el = b.parentNode.parentNode.querySelector('.v'); if (el) (el.querySelector('span') || el).textContent = nv;
         S.exPend = S.exPend || {}; S.exPend[k0] = nv; clearTimeout(S.exT); S.exT = setTimeout(function () { var o = S.exPend; S.exPend = null; exSet(o, xR(151)); }, 700); return true; }
       case 'exNSet': textSheet(xR(124), xR(150, G.max || 200), 'Lưu', function (m) { var n = parseInt(m, 10); if (!(n >= 0) || n > (G.max || 200)) { hud(xR(150, G.max || 200), true); return; } exSet({ n: n }, xR(151)); }); return true;
+      case 'exVm': { var m = +v; if (G.vm === m) return true; G.vm = m; refresh(); exSet({ vm: m }, xR(151)); return true; }
       case 'exMv': { var on = !b.classList.contains('on'); b.classList.toggle('on', on); exSet({ mv: on ? 1 : 0 }, xR(151)); return true; }
       case 'exMap': exMapGo(); return true;
       case 'exNear': xrPlPick(xR(175), function (sid) { exNearAsk(sid); }); return true;
