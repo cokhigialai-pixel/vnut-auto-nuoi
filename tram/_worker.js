@@ -6040,11 +6040,14 @@ async function ipGar(env, pl) {
   const slots = (Array.isArray(L) ? L : []).map((x) => {
     const g = Number(x.growth), gp = isFinite(g) ? Math.round((g <= 1.0001 ? g * 100 : g) * 10) / 10 : null;
     const ms = mut(x.mutationSlots && x.mutationSlots.active ? x.mutationSlots.active : x.mutations);
+    // 16/12: ngoài 4 ô chính còn ô cha mẹ / trùng sinh — gửi kèm để thẻ kho đếm và hiện đủ đột biến
+    const sl = x.mutationSlots && typeof x.mutationSlots === 'object' ? x.mutationSlots : {}, par = [], eld = [];
+    Object.keys(sl).forEach((k) => { if (k === 'active' || !Array.isArray(sl[k])) return; const v = mut(sl[k]).filter(Boolean); if (/elder|entomb|rebirth/i.test(k)) eld.push(...v); else par.push(...v); });
     return {
       dino_id: String(x.id || x.garageDinoId || ''), species: String(x.species || ''), asset_species: String(x.species || ''),
       nickname: x.name || '', gender: String(x.gender || '').toLowerCase(), sex: String(x.gender || '').toLowerCase(),
       growth: gp, growth_percent: gp, is_prime: !!x.isPrimeElder, state: 'stored', parked_at: x.parkedAt || null, stored_at: x.parkedAt || null,
-      mutations: ms, mutation_count: ms.filter(Boolean).length,
+      mutations: ms, mutations_parent: par, mutations_elder: eld, mutation_count: ms.filter(Boolean).length + par.length + eld.length,
       vitals: { health: x.health, hunger: x.hunger, thirst: x.thirst, stamina: x.stamina }
     };
   }).filter((x) => x.dino_id);
