@@ -1762,10 +1762,11 @@ async function ipLiveDino(env, sid, noMut) {
   const sp = ipSp(ipPick(d, ['species', 'class', 'dino'])), gr = ipGr(ipPick(d, ['growth', 'growthPercent']));
   if (!sp) return null;
   let fz = null; for (const k of Object.keys(d)) if (/frozen|growth_?paused|growthPaused/i.test(k) && typeof d[k] !== 'object') { fz = d[k] === true || d[k] === 1 || d[k] === 'true'; break; }
-  let muts = null;
+  let muts = null, pr = ipPick(d, ['isPrimeElder', 'primeElder', 'isPrime']); // 16/12: cờ Prime (để khôi phục khi chết trả lại Prime)
   if (!noMut) {
     try {
       const r = await ipGetC(env, '/players/' + sid, 60e3, 300e3), Q = r && r.data && (r.data.data || r.data.player || r.data);
+      if (pr == null && Q) pr = ipPick(Q, ['dino.isPrimeElder', 'isPrimeElder', 'dino.primeElder', 'dino.isPrime']);
       const ms = Q && ((Q.dino && Q.dino.mutationSlots) || Q.mutationSlots);
       const nm = (a) => (Array.isArray(a) ? a : []).map((x) => { const t = String(x && typeof x === 'object' ? (x.name || x.key || '') : x || '').trim(); return t && !/^none$/i.test(t) ? t : null; });
       if (ms && Array.isArray(ms.active)) {
@@ -1775,7 +1776,7 @@ async function ipLiveDino(env, sid, noMut) {
       }
     } catch (e) {}
   }
-  return { species: sp, growth: gr == null ? NaN : Math.round(gr * 10) / 10, muts, frozen: fz };
+  return { species: sp, growth: gr == null ? NaN : Math.round(gr * 10) / 10, muts, frozen: fz, prime: pr == null ? null : (pr === true || pr === 1 || pr === 'true') };
 }
 async function psnap(env, pl) {
   const sid = String(pl.s);
@@ -4608,10 +4609,10 @@ async function rfSnap(env, pl) {
   if (!L || !isFinite(L.growth)) return [{ ok: true, code: 'no_dino' }, 200];
   const old = await rfGet(env, sid), now = Date.now();
   if (!rfOk(L.muts) && !(old && spKeyT(old.species) === spKeyT(L.species) && L.growth < old.growth - 1)) return [{ ok: true, code: 'few_muts', n: rfMutN(L.muts) }, 200]; // dưới 8 đột biến → không lưu (đỡ ghi KV)
-  const v = { species: L.species, growth: Math.round(L.growth * 10) / 10, muts: L.muts, at: now };
+  const v = { species: L.species, growth: Math.round(L.growth * 10) / 10, muts: L.muts, at: now, prime: L.prime === true ? true : L.prime === false ? false : (old && spKeyT(old.species) === spKeyT(L.species) ? old.prime : null) };
   if (old && spKeyT(old.species) === spKeyT(v.species) && v.growth < old.growth - 1 && now - old.at < RF_TTL) return [{ ok: true, code: 'keep', saved: old.growth }, 200]; // vừa chết / con mới nhỏ hơn → giữ bản lưu cũ để hoàn
   // ghi KV ít thôi (gói miễn phí giới hạn số lần ghi): đổi loài, lớn thêm ≥ 3%, hoặc bản cũ đã quá 30 phút
-  const kv = !old || spKeyT(old.species) !== spKeyT(v.species) || v.growth >= old.growth + 3 || now - (old.kvAt || 0) > 30 * 60e3;
+  const kv = !old || spKeyT(old.species) !== spKeyT(v.species) || v.growth >= old.growth + 3 || now - (old.kvAt || 0) > 30 * 60e3 || (v.prime === true && old.prime !== true);
   if (kv) v.kvAt = now; else v.kvAt = old.kvAt;
   await rfPut(env, sid, v, kv);
   return [{ ok: true, code: 'saved', species: v.species, growth: v.growth }, 200];
@@ -4713,8 +4714,13 @@ async function rfIp(env, sid, s, L, used) {
     mOk = rm.status >= 200 && rm.status < 300 && !(rm.data && rm.data.error); fixed.muts = mOk ? { own: own4, parent: par4, elder: elA.concat(elB) } : { error: ipErr(rm) };
   }
   if (!gOk && !mOk) { last.delete('rf:' + sid); return [{ ok: false, code: 'fail', message: 'Chưa khôi phục được — thử lại sau ít phút.', fixed }, 502]; }
+  // 16/12 (chủ server): khôi phục xong mà con mới không có Prime → cấp lại Prime (con cũ có Prime, hoặc bản lưu cũ chưa ghi cờ Prime)
+  let pOk = false;
+  if (s.prime !== false) {
+    try { const rp = await ipApi(env, 'POST', '/commands', { action: 'setprime', steamId: sid, eligible: true }); pOk = rp.status >= 200 && rp.status < 300 && !(rp.data && rp.data.error); fixed.prime = pOk ? true : { error: ipErr(rp) }; } catch (e) { fixed.prime = { error: String(e && e.message || e).slice(0, 60) }; }
+  }
   await rfPut(env, sid, null, true); await useAdd(env, 'refund', sid);
-  await paidAdd(env, sid, { k: 'refund', w: 'khôi phục khi chết: ' + s.species + (gOk ? ' ' + g + '%' : '') + (mOk ? ' + đột biến' : ''), f: 0, r: JSON.stringify(fixed).slice(0, 180) });
+  await paidAdd(env, sid, { k: 'refund', w: 'khôi phục khi chết: ' + s.species + (gOk ? ' ' + g + '%' : '') + (mOk ? ' + đột biến' : '') + (pOk ? ' + Prime' : ''), f: 0, r: JSON.stringify(fixed).slice(0, 180) });
   return [{ ok: true, code: 'done', species: s.species, growth: gOk ? g : null, muts_only: !gOk, left: Math.max(0, RF_DAY - used - 1), fixed }, 200];
 }
 // ===== 7/12: TỰ KHOÁ TĂNG TRƯỞNG Ở 88% (Gói Cao Cấp 999.000đ) — 5 lần / ngày. Trạm tự đọc % từ Synstack (không tin số app gửi).
