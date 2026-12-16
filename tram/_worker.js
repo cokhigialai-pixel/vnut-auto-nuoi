@@ -2716,8 +2716,33 @@ async function payApply(env, code, txid, amt) {
   await env.KV.put('lice:' + o.sid, String(o.e));
   try { o.lic = await shopIssue(env, o.sid, o.name, o.e); await env.KV.put('licc:' + o.sid, o.lic); } catch (e) { o.lic = null; o.err = String(e && e.message || e); }
   await env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 30 * 86400 });
-  await payLog(env, { k: 'paid', tx: txid, amt, code, sid: o.sid, name: o.name, days: o.days, e: o.e, test: o.test || undefined });
+  if (Number(o.days) === 30 && !o.test) { try { await garBonus(env, o, code); } catch (e) { o.gbErr = String(e && e.message || e).slice(0, 120); } await env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 30 * 86400 }); }
+  await payLog(env, { k: 'paid', tx: txid, amt, code, sid: o.sid, name: o.name, days: o.days, e: o.e, test: o.test || undefined, gb: o.gb || undefined, gbErr: o.gbErr || undefined });
   await dsNotify(env, o, code);
+}
+// 16/12 16:33 (chủ server): GÓI TỰ ĐỘNG NUÔI 30 NGÀY TẶNG +2 SLOT GARA — cộng dồn trên số slot đang có (3 → 5, 5 → 7, 7 → 9, 9 → 11, 11 → 13),
+// trong 30 ngày tính từ lúc thanh toán; hết hạn tự gỡ vai trò như gói gara (về mức cũ). Chỉ đơn mua từ 16/12 16:40 trở đi.
+// Cấp bằng đúng vai trò Discord của mức kế tiếp (giống mua thêm Garage 2), ghi vào danh sách gói thành viên để tự gỡ khi hết hạn.
+async function garBonus(env, o, code) {
+  const M = memCfg(env); await memRoles(env, M); await garStackLoad(env);
+  const uid = String(o.uid || (await ipDiscordOf(env, o.sid)) || '');
+  if (!/^\d{15,21}$/.test(uid)) { o.gbErr = 'chưa liên kết Discord'; return; }
+  const mem = await dc(env, 'GET', '/guilds/' + M.guild + '/members/' + uid);
+  if (!mem.ok) { o.gbErr = 'không đọc được Discord (' + mem.st + ')'; return; }
+  const have = mem.j && Array.isArray(mem.j.roles) ? mem.j.roles.map(String) : [], cur = garCapOfRoles(M, have);
+  let k = '', rid = '';
+  if (cur === GAR_BASE) { const g2 = M.pkgs.find((x) => x.k === 'g2'); if (g2 && g2.role) { k = 'g2'; rid = String(g2.role); } }
+  else { const lv = GAR_STACK.find((x) => x.cap === cur + 2); if (lv && lv.rid && lv.on) { k = lv.k; rid = lv.rid; } }
+  if (!rid) { o.gbErr = 'đang ' + cur + ' chỗ — không có mức ' + (cur + 2) + ' chỗ để cộng'; return; }
+  const now = Math.floor(Date.now() / 1000), L = await memListGet(env);
+  let m = L.find((x) => x.sid === o.sid && x.k === k && !x.off);
+  const e = Math.max(now, m ? Number(m.e) || 0 : 0) + 30 * 86400;
+  if (m) { m.e = e; m.uid = uid; } else { m = { sid: o.sid, uid, k, rid, e, src: 'auto30:' + code }; L.push(m); }
+  await env.KV.put('memlist', JSON.stringify(L));
+  const r = await memRole(env, uid, rid, true);
+  try { GAR_ROLE.delete(o.sid); } catch (x) {}
+  o.gb = { from: cur, to: cur + 2, k, e };
+  if (!r.ok) o.gbErr = 'chưa gán được vai trò Discord (' + r.st + ') — Trạm gán lại ở vòng quét';
 }
 
 // ===== 5/12: GÓI THÀNH VIÊN — Trạm tự bán (QR SePay như gói Tự động nuôi), trao quyền lợi bằng vai trò Discord (bot VNUT Tram) =====
