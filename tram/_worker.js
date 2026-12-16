@@ -2470,6 +2470,14 @@ async function onlineAv(env) {
   try { await c.put(ck, new Response(JSON.stringify(out), { headers: { 'Cache-Control': 'max-age=60', 'content-type': 'application/json' } })); } catch (e) {}
   return out;
 }
+// 16/12 23:05 (chủ server): số người đang chơi ở launcher / app tính cả người chơi ảo — trạm chuyển tiếp v36b báo số người chơi ảo (/adm/st "bait"), nhớ 30 giây
+let baitMem = { at: 0, n: 0, p: null };
+async function baitOnline(env) {
+  if (!env.RCON_PASS) return 0;
+  if (Date.now() - baitMem.at < 30e3) return baitMem.n;
+  if (!baitMem.p) baitMem.p = (async () => { try { const r = await relayAdm(env, 'GET', '/adm/st', '', 3000), j = r && r.json; const n = j && Number(j.bait); baitMem.n = isFinite(n) && n >= 0 && n < 2000 ? n : 0; } catch (e) {} baitMem.at = Date.now(); baitMem.p = null; return baitMem.n; })();
+  return baitMem.p;
+}
 async function onlineNow(env) {
   if (onMem && Date.now() - onMem.at < 8000) return onMem.v;
   if (!onBusy) onBusy = (async () => {
@@ -4297,7 +4305,7 @@ export default {
     }
     if (req.method === 'GET' && url.pathname === '/v1/health') { try { return out(await healthNow(env), 200, origin); } catch (e) { return out({ ok: false, message: String(e && e.message || e).slice(0, 120) }, 200, origin); } } // 13/12 tối: tình trạng tải
     if (req.method === 'GET' && url.pathname === '/v1/online') {
-      try { const v = await onlineNow(env); if (url.searchParams.get('av') === '1') { let av = [], gx = null, xs = null; try { av = await onlineAv(env); } catch (e) {} try { gdBg(env, ctx); gx = await gdOnlineTags(env); } catch (e) {} try { xs = await xsOnline(env); } catch (e) {} let rs = null; try { rs = await rsOnline(env); } catch (e) {} return out(Object.assign({}, v, { av, gt: gx ? gx.gt : [], gw: gx ? gx.gw : [], xs, rs }), 200, origin); } return out(v, 200, origin); } catch (e) { return out({ ok: false, message: String(e && e.message || e).slice(0, 80) }, 200, origin); }
+      try { const v0 = await onlineNow(env), bn = await baitOnline(env), v = bn > 0 && v0 && v0.n != null ? Object.assign({}, v0, { n: v0.n + bn, real: v0.n }) : v0; if (url.searchParams.get('av') === '1') { let av = [], gx = null, xs = null; try { av = await onlineAv(env); } catch (e) {} try { gdBg(env, ctx); gx = await gdOnlineTags(env); } catch (e) {} try { xs = await xsOnline(env); } catch (e) {} let rs = null; try { rs = await rsOnline(env); } catch (e) {} return out(Object.assign({}, v, { av, gt: gx ? gx.gt : [], gw: gx ? gx.gw : [], xs, rs }), 200, origin); } return out(v, 200, origin); } catch (e) { return out({ ok: false, message: String(e && e.message || e).slice(0, 80) }, 200, origin); }
     }
     if (req.method === 'GET' && url.pathname === '/v1/rconok') {
       if (env.RCON_PASS) { try { const t = await rconQuery(env, 0x40, ''); return out({ ok: true, direct: true, bytes: t.length, n: (t.match(/7656119\d{10}/g) || []).length }, 200, origin); } catch (e) { return out({ ok: false, direct: true, message: String(e && e.message || e).slice(0, 120) }, 200, origin); } }
