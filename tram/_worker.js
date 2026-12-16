@@ -2808,7 +2808,8 @@ const qstVn = (t) => new Date((t || Date.now()) + 7 * 3600e3);
 const qstDay = (t) => qstVn(t).toISOString().slice(0, 10);
 function qstWeek(t) { const d = qstVn(t); const wd = (d.getUTCDay() + 6) % 7; d.setUTCDate(d.getUTCDate() - wd); return d.toISOString().slice(0, 10); } // thứ Hai đầu tuần
 function qstHash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
-function qstPicks(day) { const ids = QST_POOL.filter((q) => q.id !== 'ai').map((q) => q.id).sort((a, b) => qstHash(day + a) - qstHash(day + b)); return String(day) >= '2026-12-08' ? ids.slice(0, 2).concat('ai') : ids.slice(0, 3); } // 7/12: từ 8/12 luôn có nhiệm vụ Hỏi trợ lý AI
+const QST_OFF = ['nest', 'mig']; // 16/12 20:53: web cũ tắt → server không báo được làm tổ / vùng di cư nên bỏ khỏi nhiệm vụ ngày
+function qstPicks(day) { const ids = QST_POOL.filter((q) => q.id !== 'ai' && !QST_OFF.includes(q.id)).map((q) => q.id).sort((a, b) => qstHash(day + a) - qstHash(day + b)); return String(day) >= '2026-12-08' ? ids.slice(0, 2).concat('ai') : ids.slice(0, 3); } // 7/12: từ 8/12 luôn có nhiệm vụ Hỏi trợ lý AI
 function qstGolden(t) { const h = qstVn(t).getUTCHours(); return h >= 20 && h < 22; }
 function qstNum(v, max) { const x = Number(v); return isFinite(x) && x >= 0 ? Math.min(x, max || 1e9) : 0; }
 function qstStats(b) { // số liệu app gửi (đọc từ web của chính người chơi) — chặn số vô lý
@@ -2822,8 +2823,8 @@ function qstStats(b) { // số liệu app gửi (đọc từ web của chính ng
 function qstProg(q, S, P) { // tiến độ nhiệm vụ ngày = số hiện tại − mốc đầu ngày
   const B = P.b || S, d = (k) => Math.max(0, S[k] - (B[k] || 0));
   switch (q.id) {
-    case 'apex': return S.apex; case 'david': return S.david; case 'blood': return d('kills'); case 'wild': return d('wild');
-    case 'mig': return S.mig || (P.mg ? 1 : 0); case 'run': return Math.floor(d('km') * 10) / 10; case 'live': return Math.floor(S.cur / 60); case 'nest': return d('nests'); case 'ai': return S.ai || 0;
+    case 'apex': return S.apex; case 'david': return S.david; case 'blood': return S.rd ? S.rd.kills : d('kills'); case 'wild': return S.rd ? S.rd.wild : d('wild');
+    case 'mig': return S.mig || (P.mg ? 1 : 0); case 'run': return Math.floor((S.rd ? S.rd.km : d('km')) * 10) / 10; case 'live': return Math.floor((S.rd ? Math.max(S.rd.best, S.cur) : S.cur) / 60); case 'nest': return d('nests'); case 'ai': return S.ai || 0;
   }
   return 0;
 }
@@ -2882,7 +2883,15 @@ async function questApi(env, w, b) {
   const sid = String(b.sid || ''); if (!/^7656119\d{10}$/.test(sid)) return [{ ok: false, message: 'Chưa đăng nhập Steam trên trang.' }, 400];
   const now = Date.now(), day = qstDay(now), S = qstStats(b), name = nmStr(b.name);
   const P = await qstLoad(env, sid); let dirty = qstRoll7(P, day);
-  const okS = !!(b.st && isFinite(Number(b.st.kills)) && isFinite(Number(b.st.lives)) && Number(b.st.lives) > 0); // web trả thống kê đầy đủ chưa
+  // 16/12 20:53 (chủ server): web cũ tắt từ 11/12 → app gửi toàn số 0, không nhiệm vụ nào xong. Lấy số liệu từ trạm chuyển tiếp trên VPS (đếm từ cú hạ + RCON).
+  let RQ = null; try { const r = await relayAdm(env, 'GET', '/adm/qs?sid=' + sid, '', 3000); if (r && r.json && r.json.ok) RQ = r.json; } catch (e) {}
+  if (RQ) {
+    const t = RQ.t || {}, dd = RQ.d || {};
+    for (const k of ['kills', 'wild', 'km', 'lives', 'entombs', 'grown', 'deaths', 'species']) S[k] = qstNum(t[k], 1e7);
+    S.nests = 0; S.mig = 0; S.cur = qstNum(RQ.cur, 864000); S.apex = qstNum(dd.apex, 50); S.david = qstNum(dd.david, 50);
+    S.rd = { kills: qstNum(dd.kills, 1e5), wild: qstNum(dd.wild, 1e5), km: qstNum(dd.km, 1e5), best: qstNum(dd.best, 864000) };
+  }
+  const okS = RQ ? RQ.has === 1 && S.lives > 0 : !!(b.st && isFinite(Number(b.st.kills)) && isFinite(Number(b.st.lives)) && Number(b.st.lives) > 0); // có số liệu đầy đủ chưa
   if (okS && P.b && !(P.b.lives > 0)) { P.b = null; P.wb = null; } // mốc cũ lấy lúc web lỗi (toàn số 0) → lấy lại
   if (okS && !P.b) { P.b = S; dirty = true; } // mốc đầu ngày = lần báo đầy đủ đầu tiên trong ngày
   if (okS && !P.wb) { P.wb = { kills: S.kills, km: S.km }; dirty = true; }
