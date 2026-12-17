@@ -4710,7 +4710,11 @@ async function ipVipMut(env, pl, b) {
 async function rfIp(env, sid, s, L, used) {
   try {
     const g = await ipApi(env, 'GET', '/players/' + sid + '/garage'), d = g.data || {}, G = Array.isArray(d) ? d : (d.garage || d.dinos || d.slots || []);
-    if ((Array.isArray(G) ? G : []).some((x) => x && spKeyT(String(x.species || '')) === spKeyT(s.species) && Math.abs((ipGr(x.growth) || 0) - s.growth) < 1.5)) { await rfPut(env, sid, null, true); return [{ ok: true, code: 'in_vault', message: 'Con cũ đang nằm trong kho — không cần khôi phục.' }, 200]; }
+    // 17/12 19:22 (chủ server): trước đây kho có BẤT KỲ con cùng loài cùng % (vd nhiều con 88% tự nuôi cất sẵn) là báo "con cũ đang trong kho" → không khôi phục được.
+    // Nay chỉ coi là con cũ khi nó được cất VÀO KHO SAU lúc lưu ảnh chụp con đang chơi (parkedAt), hoặc không có giờ cất thì phải trùng cả đột biến.
+    const snapAt = Number(s.at) || 0, mset = (a) => (Array.isArray(a) ? a : []).map((m) => String(m || '').toLowerCase()).filter((m) => m && m !== 'none').sort().join('|');
+    const sameMut = (x) => { const own = mset(Array.isArray(x.mutations) ? x.mutations : (x.mutationSlots && x.mutationSlots.active) || []); return own !== '' && own === mset(s.muts && (s.muts.own || s.muts)); };
+    if ((Array.isArray(G) ? G : []).some((x) => { if (!x || spKeyT(String(x.species || '')) !== spKeyT(s.species) || Math.abs((ipGr(x.growth) || 0) - s.growth) >= 1.5) return false; const pa = Date.parse(x.parkedAt || x.parked_at || ''); return isFinite(pa) ? (snapAt > 0 && pa >= snapAt - 60e3) : sameMut(x); })) { await rfPut(env, sid, null, true); return [{ ok: true, code: 'in_vault', message: 'Con cũ đang nằm trong kho — không cần khôi phục.' }, 200]; }
   } catch (e) {}
   // 15/12 (chủ server): con non mới lên RF_PCT % + nhận lại đúng đột biến lúc chưa chết (4 ô chính + 4 ô cha mẹ)
   const g = RF_PCT, fixed = {}; let gOk = false, mOk = false;
