@@ -5365,7 +5365,7 @@ async function garRetroOnce(env) {
   const me = Math.random().toString(36).slice(2);
   await env.KV.put(K, JSON.stringify({ at: Date.now(), st: 'run', me })); await new Promise((r) => setTimeout(r, 1500));
   const chk = await env.KV.get(K, 'json'); if (chk && chk.me !== me) return;
-  const done = [], from = Date.parse('2026-12-16T16:00:00+07:00'); let cur;
+  const done = [], from = Date.parse('2026-12-16T16:45:00+07:00'); let cur;
   for (let n = 0; n < 80; n++) {
     const l = await env.KV.list({ prefix: 'ord:VNUT', cursor: cur });
     for (const k of l.keys) {
