@@ -6570,6 +6570,7 @@ let spMem = null;
 // Mỗi ngày nhận tối đa L con (thường 2, thứ Bảy / Chủ nhật do chủ server đặt, vd 20 — KV 'giftcfg'), mỗi loài tối đa ceil(L / số loài) con
 // (L = 2 với 2 loài → mỗi loài 1 con). Người nhận tự chọn 4 đột biến → Trạm nhớ (KV gpend:<sid>), lấy con đó ra khỏi kho
 // là app tự cộng 4 đột biến (op 'mut'). Con có giá → Trạm bù đúng giá vào ví rồi mua giúp (người chơi không mất ULTRA).
+const GIFT_VIP_N = 4;
 async function giftCfg(env) { let c = null; try { c = await env.KV.get('giftcfg', 'json'); } catch (e) {} return { wd: c && c.wd >= 0 ? Math.floor(c.wd) : 2, we: c && c.we >= 0 ? Math.floor(c.we) : 2 }; }
 const giftWeekend = () => { const d = new Date(Date.now() + 7 * 3600e3).getUTCDay(); return d === 0 || d === 6; };
 const giftK = (x) => String(x || '').toLowerCase().replace(/[^a-z]/g, '');
@@ -6577,7 +6578,10 @@ async function giftApi(env, pl, b) {
   if (!env.KV) return [{ ok: false, message: 'Trạm chưa sẵn sàng.' }, 503];
   const sid = String(pl.s), day = gDay(), k = 'gift:' + day + ':' + sid, op = String((b && b.op) || '');
   let S0 = null; try { S0 = await env.KV.get(k, 'json'); } catch (e) {} const S = S0 && typeof S0 === 'object' ? S0 : { n: Number(S0) || 0, by: {} }; S.by = S.by || {};
-  const C = await giftCfg(env), we = giftWeekend(), L = we ? C.we : C.wd;
+  const C = await giftCfg(env), we = giftWeekend(), L0 = we ? C.we : C.wd;
+  // 17/12 (chủ server): người có Gói Cao Cấp 999 (còn hạn) nhận 4 con/ngày, người khác giữ như cài đặt (2 con)
+  let gVip = false; try { gVip = await dgIsVip(env, sid); } catch (e) {}
+  const L = gVip ? Math.max(L0, GIFT_VIP_N) : L0;
   const pk = 'gpend:' + sid; let P = []; try { P = (await env.KV.get(pk, 'json')) || []; } catch (e) {}
   if (op === 'mut') { // lấy con quà ra khỏi kho → cộng 4 đột biến đã chọn
     const sp = giftK(b && b.sp), i = P.findIndex((x) => { const a = giftK(x.sp); return Array.isArray(x.m) && x.m.length && a && sp && (a === sp || a.includes(sp) || sp.includes(a)); }); // z48: quà mới không có đột biến tự chọn
