@@ -4196,6 +4196,7 @@ export default {
     if (url.pathname === '/v1/_airun' && req.method === 'POST') return aiRelayApi(env, req); // 14/12: Trạm VPS nhờ chạy AI
     if (url.pathname === '/v1/_steam' && req.method === 'POST') return steamRelayApi(env, req); // 14/12: Trạm VPS nhờ hỏi Steam
     { const mm = await migMode(env); if (mm) { const r = await migGate(env, req, url, mm); if (r) return r; } }
+    if (!fix1712Chk && ctx && ctx.waitUntil) { try { ctx.waitUntil(fix1712Once(env).catch(() => {})); } catch (e) {} } // 17/12 00:25: gỡ Tự Động Nuôi NH2 duyệt nhầm (1 lần)
     if (!altUndoChk && ctx && ctx.waitUntil) { try { ctx.waitUntil(altUndoOnce(env).catch(() => {})); } catch (e) {} } // 13/12 20:10: huỷ đơn NH2 duyệt nhầm (1 lần)
     HOT_PEER.env = env; HOT_PEER.ctx = ctx; HOT_PEER.host = url.hostname; // 13/12 tối: báo "máy chủ đang chặn" sang tên miền còn lại
     if (req.method === 'POST' && url.pathname === '/v1/iphot') return await hotRecv(env, req);
@@ -5338,6 +5339,50 @@ async function payUndo(env, code, why) {
 // (bỏ qua đơn thử của chính chủ server, đơn có giao dịch thật khác). Chạy 1 lần duy nhất; kết quả ghi ở KV altundo:1312.
 const ALT_UNDO_FROM = Date.parse('2026-12-13T12:00:00+07:00'), ALT_UNDO_TO = Date.parse('2026-12-13T20:15:00+07:00');
 let altUndoChk = 0;
+// 17/12 00:25 chủ server: người chơi 76561199262501851 được duyệt NGÂN HÀNG 2 gói Tự Động Nuôi nhưng CHƯA trả tiền → gỡ đơn đó;
+// đơn 1 ngày 49k (VNUT60657274) trả thật lúc 17/12 00:13 nhưng bị cộng nối vào hạn của đơn nhầm → cấp lại mã chỉ 1 ngày tính từ lúc trả. Chạy 1 lần; kết quả ở KV fix1712.
+const FIX1712_SID = '76561199262501851', FIX1712_KEEP = 'VNUT60657274';
+let fix1712Chk = 0;
+async function fix1712Once(env) {
+  if (fix1712Chk || !env.KV) return; fix1712Chk = 1;
+  const K = 'fix1712'; if (await env.KV.get(K)) return;
+  const me = Math.random().toString(36).slice(2);
+  await env.KV.put(K, JSON.stringify({ at: Date.now(), st: 'run', me }));
+  await new Promise((r) => setTimeout(r, 1500));
+  const chk = await env.KV.get(K, 'json'); if (chk && chk.me !== me) return;
+  const done = [];
+  let cur;
+  for (let n = 0; n < 60; n++) {
+    const l = await env.KV.list({ prefix: 'ord:VNUT', cursor: cur });
+    for (const k of l.keys) {
+      const code = k.name.slice(4); if (code === FIX1712_KEEP) continue;
+      const o = await env.KV.get(k.name, 'json');
+      if (!o || String(o.sid) !== FIX1712_SID || o.st !== 'paid' || o.kind) continue; // chỉ đơn Tự Động Nuôi đã kích hoạt
+      const tx = (o.tx || []).map(String);
+      if (!tx.length || tx.some((x) => !/^alt-manual-/.test(x))) { done.push({ code, skip: 'có giao dịch tiền thật', tx }); continue; }
+      let x; try { x = await payUndo(env, code, 'Ngân hàng 2 duyệt nhầm — chưa nhận được tiền (17/12)'); } catch (e) { x = { ok: false, message: String(e && e.message || e) }; }
+      done.push({ code, days: o.days, e: o.e, ok: x.ok, note: x.note || x.message });
+    }
+    if (l.list_complete || !l.cursor) break; cur = l.cursor;
+  }
+  // cấp lại mã cho đơn 1 ngày trả thật: hạn = lúc trả + 1 ngày; thu hồi mã cũ (hạn bị cộng nối)
+  try {
+    const o = await env.KV.get('ord:' + FIX1712_KEEP, 'json');
+    if (o && o.st === 'paid' && String(o.sid) === FIX1712_SID) {
+      const mm = /VNUT1\.([A-Za-z0-9_-]+)\./.exec(String(o.lic || ''));
+      if (mm) { const pl = JSON.parse(new TextDecoder().decode(unb64u(mm[1]))), key = String(pl.s) + ':' + Number(pl.i); const k = (await env.KV.get('sec', 'json')) || {}; k.rev = [...new Set([...(k.rev || []), key])]; await env.KV.put('sec', JSON.stringify(k)); secCache = null; }
+      const e = Math.floor((Number(o.paidAt) || Date.now()) / 1000) + 86400;
+      o.eOld = o.e; o.e = e; o.curE = 0; o.fix = 'fix1712';
+      o.lic = await shopIssue(env, o.sid, o.name, e);
+      await env.KV.put('lice:' + o.sid, String(e)); await env.KV.put('licc:' + o.sid, o.lic);
+      try { payMineMem.delete(o.sid); } catch (e2) {}
+      await env.KV.put('ord:' + FIX1712_KEEP, JSON.stringify(o), { expirationTtl: 30 * 86400 });
+      done.push({ code: FIX1712_KEEP, reissue: true, e });
+      await payLog(env, { k: 'fix', code: FIX1712_KEEP, sid: o.sid, name: o.name, days: 1, e, note: 'cấp lại 1 ngày (bỏ hạn đơn NH2 duyệt nhầm)' });
+    }
+  } catch (e) { done.push({ code: FIX1712_KEEP, err: String(e && e.message || e).slice(0, 120) }); }
+  await env.KV.put(K, JSON.stringify({ at: Date.now(), st: 'done', me, done }));
+}
 async function altUndoOnce(env) {
   if (altUndoChk || !env.KV || Date.now() > ALT_UNDO_TO + 3 * 86400e3) return; altUndoChk = 1;
   const K = 'altundo:1312'; if (await env.KV.get(K)) return;
@@ -7386,7 +7431,8 @@ async function gskAutoApply(env, db, sid, gid, s, cls, fem, conf) {
   const row = await db.prepare('SELECT sk, until FROM gd_skin WHERE gid = ?').bind(gid).first();
   let d = null; try { d = row && row.until > gdNow() ? gskNormAll(JSON.parse(row.sk)) : null; } catch (e) {}
   if (!d) { s.pend = 0; s.conf = 0; return; }
-  const r = await ipApi(env, 'POST', '/players/' + sid + '/skin/apply', { payload: gskPayload(gskPick(d, cls), cls, fem) }); // 15/12: loài có màu riêng → màu riêng
+  // 17/12 (chủ server): tự áp chỉ đổi MÀU, giữ giới tính của con đang chơi (trước đây áp cả giới tính bang → con cái lấy ra thành con đực)
+  const r = await ipApi(env, 'POST', '/players/' + sid + '/skin/apply', { payload: gskPayload(Object.assign({}, gskPick(d, cls), { female: undefined }), cls, fem) }); // 15/12: loài có màu riêng → màu riêng
   IPSVC_CD.set(key, Date.now()); GSKW.n++;
   if (gskOk(r)) {
     Object.assign(s, { pend: 0, tries: 0, okAt: Date.now(), conf: conf ? 0 : Date.now() + 30e3 });
