@@ -3139,7 +3139,7 @@ const GAR4_ROLE = '1582311255618887820'; // vai trò "Gói Garage 4" = tổng 7 
 // 16/12 02:00 (chủ server: "đang 7 slot mua thêm 2 thì thành 9, sao lại cộng ngày"): MỖI LẦN MUA GARAGE 2 KHI ĐÃ CÓ SLOT MUA THÊM → +2 SLOT (5 → 7 → 9 → 11 → 13).
 // Mỗi mức = 1 vai trò Discord riêng (tên "Gói Garage N" = +N chỗ) + 1 dòng cùng số trong trang quản lý gara (IslePilot → Garage → Limits → Max dinos per Discord role).
 // Vai trò chưa có thì bot tự tạo (tìm theo đúng tên), id nhớ trong KV 'garstack'. on = dòng Limits đã thêm xong → mới mở cho mua (chưa on: báo "đang cài đặt", không tạo đơn).
-const GAR_STACK = [{ k: 'g4', cap: 7, name: 'Gói Garage 4', rid: GAR4_ROLE, on: true }, { k: 'g6', cap: 9, name: 'Gói Garage 6', rid: '', on: true }, { k: 'g8', cap: 11, name: 'Gói Garage 8', rid: '', on: true }, { k: 'g10', cap: 13, name: 'Gói Garage 10', rid: '', on: true }, { k: 'g9', cap: 12, name: 'Gói Garage 9', rid: '', on: false }, { k: 'g11', cap: 14, name: 'Gói Garage 11', rid: '', on: false }, { k: 'g12', cap: 15, name: 'Gói Garage 12', rid: '', on: false }, { k: 'g13', cap: 16, name: 'Gói Garage 13', rid: '', on: false }, { k: 'g14', cap: 17, name: 'Gói Garage 14', rid: '', on: false }, { k: 'g15', cap: 18, name: 'Gói Garage 15', rid: '', on: false }, { k: 'g16', cap: 19, name: 'Gói Garage 16', rid: '', on: false }, { k: 'g18', cap: 21, name: 'Gói Garage 18', rid: '', on: false }, { k: 'g19', cap: 22, name: 'Gói Garage 19', rid: '', on: false }]; // 17/12 20:41: thêm mức 12/14/15/16/17/18/19/21/22 cho gói Tự Động Nuôi 30 ngày +2 chỗ (on khi IslePilot Limits đã có dòng) // 16/12 02:15: bot đã tạo 3 vai trò mới, đã thêm 9 / 11 / 13 vào Limits → mở bán
+const GAR_STACK = [{ k: 'g4', cap: 7, name: 'Gói Garage 4', rid: GAR4_ROLE, on: true }, { k: 'g6', cap: 9, name: 'Gói Garage 6', rid: '', on: true }, { k: 'g8', cap: 11, name: 'Gói Garage 8', rid: '', on: true }, { k: 'g10', cap: 13, name: 'Gói Garage 10', rid: '', on: true }, { k: 'g9', cap: 12, name: 'Gói Garage 9', rid: '', on: true }, { k: 'g11', cap: 14, name: 'Gói Garage 11', rid: '', on: true }, { k: 'g12', cap: 15, name: 'Gói Garage 12', rid: '', on: true }, { k: 'g13', cap: 16, name: 'Gói Garage 13', rid: '', on: true }, { k: 'g14', cap: 17, name: 'Gói Garage 14', rid: '', on: true }, { k: 'g15', cap: 18, name: 'Gói Garage 15', rid: '', on: true }, { k: 'g16', cap: 19, name: 'Gói Garage 16', rid: '', on: true }, { k: 'g18', cap: 21, name: 'Gói Garage 18', rid: '', on: true }, { k: 'g19', cap: 22, name: 'Gói Garage 19', rid: '', on: true }]; // 17/12 20:41: thêm mức 12/14/15/16/17/18/19/21/22 cho gói Tự Động Nuôi 30 ngày +2 chỗ (20:55: IslePilot Limits đã thêm đủ 9 dòng → on) // 16/12 02:15: bot đã tạo 3 vai trò mới, đã thêm 9 / 11 / 13 vào Limits → mở bán
 const GAR_ROLE_EXTRA = { [GAR4_ROLE]: 7 }; // vai trò cấp riêng (không bán trong shop): ID vai trò Discord → tổng slot (khớp IslePilot Garage → Limits); các mức cộng dồn mới được thêm vào khi biết id
 let garStackAt = 0;
 async function garStackLoad(env) { // nạp id vai trò các mức cộng dồn đã biết (KV) — còn mức chưa có id thì hỏi lại tối đa 1 lần / phút
@@ -4196,6 +4196,7 @@ export default {
     if (url.pathname === '/v1/_airun' && req.method === 'POST') return aiRelayApi(env, req); // 14/12: Trạm VPS nhờ chạy AI
     if (url.pathname === '/v1/_steam' && req.method === 'POST') return steamRelayApi(env, req); // 14/12: Trạm VPS nhờ hỏi Steam
     { const mm = await migMode(env); if (mm) { const r = await migGate(env, req, url, mm); if (r) return r; } }
+    if (!garRetroChk && ctx && ctx.waitUntil) { try { ctx.waitUntil(garRetroOnce(env).catch(() => {})); } catch (e) {} } // 17/12 20:55: cộng bù +2 chỗ gara cho đơn Tự Động Nuôi 30 ngày bị trượt (1 lần)
     if (!fix1712Chk && ctx && ctx.waitUntil) { try { ctx.waitUntil(fix1712Once(env).catch(() => {})); } catch (e) {} } // 17/12 00:25: gỡ Tự Động Nuôi NH2 duyệt nhầm (1 lần)
     if (!altUndoChk && ctx && ctx.waitUntil) { try { ctx.waitUntil(altUndoOnce(env).catch(() => {})); } catch (e) {} } // 13/12 20:10: huỷ đơn NH2 duyệt nhầm (1 lần)
     HOT_PEER.env = env; HOT_PEER.ctx = ctx; HOT_PEER.host = url.hostname; // 13/12 tối: báo "máy chủ đang chặn" sang tên miền còn lại
@@ -5357,6 +5358,29 @@ let altUndoChk = 0;
 // đơn 1 ngày 49k (VNUT60657274) trả thật lúc 17/12 00:13 nhưng bị cộng nối vào hạn của đơn nhầm → cấp lại mã chỉ 1 ngày tính từ lúc trả. Chạy 1 lần; kết quả ở KV fix1712.
 const FIX1712_SID = '76561199262501851', FIX1712_KEEP = 'VNUT60657274';
 let fix1712Chk = 0;
+let garRetroChk = 0;
+async function garRetroOnce(env) {
+  if (garRetroChk || !env.KV) return; garRetroChk = 1;
+  const K = 'garretro1712'; if (await env.KV.get(K)) return;
+  const me = Math.random().toString(36).slice(2);
+  await env.KV.put(K, JSON.stringify({ at: Date.now(), st: 'run', me })); await new Promise((r) => setTimeout(r, 1500));
+  const chk = await env.KV.get(K, 'json'); if (chk && chk.me !== me) return;
+  const done = [], from = Date.parse('2026-12-16T16:00:00+07:00'); let cur;
+  for (let n = 0; n < 80; n++) {
+    const l = await env.KV.list({ prefix: 'ord:VNUT', cursor: cur });
+    for (const k of l.keys) {
+      const o = await env.KV.get(k.name, 'json');
+      if (!o || o.kind || o.test || o.st !== 'paid' || Number(o.days) !== 30 || o.gb || !(Number(o.paidAt) >= from)) continue;
+      const code = k.name.slice(4), before = o.gbErr || '';
+      try { delete o.gbErr; await garBonus(env, o, code); } catch (e) { o.gbErr = String(e && e.message || e).slice(0, 120); }
+      await env.KV.put(k.name, JSON.stringify(o), { expirationTtl: 30 * 86400 });
+      done.push({ code, sid: o.sid, name: o.name, before, gb: o.gb || null, err: o.gbErr || '' });
+      await payLog(env, { k: 'gar_retro', code, sid: o.sid, name: o.name, gb: o.gb || null, err: o.gbErr || '' });
+    }
+    if (l.list_complete || !l.cursor) break; cur = l.cursor;
+  }
+  await env.KV.put(K, JSON.stringify({ at: Date.now(), st: 'done', me, done }));
+}
 async function fix1712Once(env) {
   if (fix1712Chk || !env.KV) return; fix1712Chk = 1;
   const K = 'fix1712'; if (await env.KV.get(K)) return;
