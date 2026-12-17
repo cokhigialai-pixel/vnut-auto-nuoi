@@ -3139,7 +3139,7 @@ const GAR4_ROLE = '1582311255618887820'; // vai trò "Gói Garage 4" = tổng 7 
 // 16/12 02:00 (chủ server: "đang 7 slot mua thêm 2 thì thành 9, sao lại cộng ngày"): MỖI LẦN MUA GARAGE 2 KHI ĐÃ CÓ SLOT MUA THÊM → +2 SLOT (5 → 7 → 9 → 11 → 13).
 // Mỗi mức = 1 vai trò Discord riêng (tên "Gói Garage N" = +N chỗ) + 1 dòng cùng số trong trang quản lý gara (IslePilot → Garage → Limits → Max dinos per Discord role).
 // Vai trò chưa có thì bot tự tạo (tìm theo đúng tên), id nhớ trong KV 'garstack'. on = dòng Limits đã thêm xong → mới mở cho mua (chưa on: báo "đang cài đặt", không tạo đơn).
-const GAR_STACK = [{ k: 'g4', cap: 7, name: 'Gói Garage 4', rid: GAR4_ROLE, on: true }, { k: 'g6', cap: 9, name: 'Gói Garage 6', rid: '', on: true }, { k: 'g8', cap: 11, name: 'Gói Garage 8', rid: '', on: true }, { k: 'g10', cap: 13, name: 'Gói Garage 10', rid: '', on: true }]; // 16/12 02:15: bot đã tạo 3 vai trò mới, đã thêm 9 / 11 / 13 vào Limits → mở bán
+const GAR_STACK = [{ k: 'g4', cap: 7, name: 'Gói Garage 4', rid: GAR4_ROLE, on: true }, { k: 'g6', cap: 9, name: 'Gói Garage 6', rid: '', on: true }, { k: 'g8', cap: 11, name: 'Gói Garage 8', rid: '', on: true }, { k: 'g10', cap: 13, name: 'Gói Garage 10', rid: '', on: true }, { k: 'g9', cap: 12, name: 'Gói Garage 9', rid: '', on: false }, { k: 'g11', cap: 14, name: 'Gói Garage 11', rid: '', on: false }, { k: 'g12', cap: 15, name: 'Gói Garage 12', rid: '', on: false }, { k: 'g13', cap: 16, name: 'Gói Garage 13', rid: '', on: false }, { k: 'g14', cap: 17, name: 'Gói Garage 14', rid: '', on: false }, { k: 'g15', cap: 18, name: 'Gói Garage 15', rid: '', on: false }, { k: 'g16', cap: 19, name: 'Gói Garage 16', rid: '', on: false }, { k: 'g18', cap: 21, name: 'Gói Garage 18', rid: '', on: false }, { k: 'g19', cap: 22, name: 'Gói Garage 19', rid: '', on: false }]; // 17/12 20:41: thêm mức 12/14/15/16/17/18/19/21/22 cho gói Tự Động Nuôi 30 ngày +2 chỗ (on khi IslePilot Limits đã có dòng) // 16/12 02:15: bot đã tạo 3 vai trò mới, đã thêm 9 / 11 / 13 vào Limits → mở bán
 const GAR_ROLE_EXTRA = { [GAR4_ROLE]: 7 }; // vai trò cấp riêng (không bán trong shop): ID vai trò Discord → tổng slot (khớp IslePilot Garage → Limits); các mức cộng dồn mới được thêm vào khi biết id
 let garStackAt = 0;
 async function garStackLoad(env) { // nạp id vai trò các mức cộng dồn đã biết (KV) — còn mức chưa có id thì hỏi lại tối đa 1 lần / phút
@@ -4508,8 +4508,19 @@ async function dgIsVip(env, sid) { // 7/12: chỉ gói Cao Cấp 999.000đ (k 'v
   if ((await getSec(env)).owners.includes(sid)) return true;
   if (!dgVip.L || Date.now() - dgVip.at > 60e3) dgVip = { at: Date.now(), L: env.KV ? await memListGet(env) : [] };
   const now = Math.floor(Date.now() / 1000);
-  return dgVip.L.some((m) => m.sid === sid && m.k === 'vip' && Number(m.e) > now && !m.off);
+  if (dgVip.L.some((m) => m.sid === sid && m.k === 'vip' && Number(m.e) > now && !m.off)) return true;
+  // 17/12 20:34 (chủ server: "có người dùng được, có người không"): người có Gói Cao Cấp nhưng KHÔNG mua qua app (vai trò Discord
+  // gắn tay / thời web cũ / quà) không có trong memlist → bị coi là không có gói. Nay hỏi thêm vai trò Discord "Gói Cao Cấp" (nhớ 10 phút).
+  const c = vipRoleMem.get(sid); if (c && Date.now() - c.at < 600e3) return c.v;
+  let v = false;
+  try {
+    const M = memCfg(env), P = M.pkgs.find((x) => x.k === 'vip'), uid = String((await ipDiscordOf(env, sid)) || '');
+    if (P && P.role && /^\d{15,21}$/.test(uid) && env.DISCORD_BOT_TOKEN) { const r = await dc(env, 'GET', '/guilds/' + M.guild + '/members/' + uid); if (r.ok && r.j && Array.isArray(r.j.roles)) v = r.j.roles.map(String).includes(String(P.role)); else if (c) v = c.v; }
+  } catch (e) { if (c) v = c.v; }
+  vipRoleMem.set(sid, { at: Date.now(), v }); if (vipRoleMem.size > 3000) vipRoleMem.clear();
+  return v;
 }
+const vipRoleMem = new Map();
 // ===== 8/12: KIỂM TRA NGƯỜI CHƠI Ở GẦN trước khi LẤY KHỦNG LONG RA (server không cho lấy ra khi có người chơi khác trong 50 m).
 // Mọi người chơi dùng app (không cần gói). Vị trí lấy từ Synstack (/map/positions, dùng chung bộ nhớ đệm), tối đa 1 lần / 3 giây / người.
 async function nearCheck(env, pl, b) {
@@ -4667,44 +4678,43 @@ async function refund(env, pl, b) {
   return [{ ok: true, code: 'done', species: s.species, growth: g, left: Math.max(0, RF_DAY - used - 1), fixed }, 200];
 }
 
-// 13/12: GÓI CAO CẤP — ĐỔI 1 ĐỘT BIẾN MIỄN PHÍ MỖI NGÀY: thay 1 trong 4 ô đột biến chính của con đang chơi (máy chủ mới chỉ cho ghi 4 ô chính).
-// b.peek → trả 4 ô hiện có + còn lượt không. Đọc 4 ô thật ngay lúc đổi (không dùng bản nhớ), không cho trùng tên với ô khác.
-const VM_DAY = 3; // 14/12 (chủ server): 3 lượt / ngày, mỗi lượt đổi được cả 4 ô (trước: 1 lượt, 1 ô)
+// 13/12: GÓI CAO CẤP — ĐỔI ĐỘT BIẾN MIỄN PHÍ. 17/12 20:34 (chủ server): đổi được CẢ 16 Ô trong 1 lần (4 ô chính + 4 cha mẹ + 8 tổ tiên).
+// Trước đây chỉ gửi 4 ô chính → máy chủ XOÁ 12 ô còn lại (con 16 đột biến đổi xong còn 4). Nay luôn gửi đủ 4 nhóm, ô không đổi giữ nguyên.
+// b.peek → trả 16 ô hiện có (cur16) + 4 ô chính (cur, cho app cũ) + còn lượt không.
+const VM_DAY = 3; // 14/12 (chủ server): 3 lượt / ngày
 async function ipVipMut(env, pl, b) {
   const sid = String(pl.s), own = sid === KT_OWNER;
   if (!(await dgIsVip(env, sid))) return [{ ok: false, code: 'not_vip', message: 'Đổi đột biến miễn phí chỉ dành cho Gói Cao Cấp.' }, 200];
   const used = await usedToday(env, 'vipmut', sid), left = own ? VM_DAY : Math.max(0, VM_DAY - used);
   const r0 = await ipApi(env, 'GET', '/players/' + sid), P0 = r0.data && (r0.data.data || r0.data.player || r0.data);
   const ms = P0 && ((P0.dino && P0.dino.mutationSlots) || P0.mutationSlots);
-  const cur = ms && Array.isArray(ms.active) ? ms.active.slice(0, 4).map((x) => { const t = String(x || '').trim(); return t && !/^none$/i.test(t) ? t : ''; }) : null;
   const L = await ipLiveDino(env, sid, true);
-  if (!cur || !L) return [{ ok: false, code: 'no_dino', message: 'Chưa đọc được khủng long đang chơi — vào game với khủng long còn sống rồi thử lại.' }, 200];
-  while (cur.length < 4) cur.push('');
-  if (b && b.peek) return [{ ok: true, cur, left, max: VM_DAY, species: L.species }, 200];
+  if (!ms || !L) return [{ ok: false, code: 'no_dino', message: 'Chưa đọc được khủng long đang chơi — vào game với khủng long còn sống rồi thử lại.' }, 200];
+  const C = mgSlots(ms), cur16 = [].concat(C.active, C.parent, C.elderA, C.elderB), cur = C.active.slice();
+  if (b && b.peek) return [{ ok: true, cur, cur16, left, max: VM_DAY, species: L.species }, 200];
   if (!left) return [{ ok: false, code: 'day_limit', message: 'Hôm nay đã dùng hết ' + VM_DAY + ' lượt đổi đột biến miễn phí — mai đổi tiếp nhé.' }, 200];
   const k = (x) => String(x || '').toLowerCase().replace(/[^a-z]/g, ''), okName = (x) => /^[A-Za-z][A-Za-z '\-]{1,39}$/.test(x);
-  let out;
-  if (b && Array.isArray(b.muts)) { // 14/12: app mới gửi cả 4 ô (ô bỏ trống = giữ nguyên)
-    out = [0, 1, 2, 3].map((i) => String(b.muts[i] || '').trim() || cur[i]);
-    if (out.some((x, i) => x && x !== cur[i] && !okName(x))) return [{ ok: false, message: 'Tên đột biến không hợp lệ.' }, 400];
-    if (out.some((x, i) => x && out.some((y, j) => j !== i && y && k(y) === k(x)))) return [{ ok: false, message: 'Có 2 ô trùng cùng một đột biến.' }, 200];
-  } else { // app cũ: đổi 1 ô
+  let out = cur16.slice();
+  if (b && Array.isArray(b.muts16)) out = cur16.map((c, i) => String(b.muts16[i] || '').trim() || c); // app mới: 16 ô (ô bỏ trống = giữ nguyên)
+  else if (b && Array.isArray(b.muts)) [0, 1, 2, 3].forEach((i) => { const t = String(b.muts[i] || '').trim(); if (t) out[i] = t; }); // app cũ: 4 ô chính, 12 ô kia GIỮ NGUYÊN
+  else { // app rất cũ: đổi 1 ô
     const slot = Number(b && b.slot), name = String((b && b.name) || '').trim();
     if (!(slot >= 0 && slot <= 3 && Math.floor(slot) === slot)) return [{ ok: false, message: 'Chưa chọn ô.' }, 400];
-    if (!okName(name)) return [{ ok: false, message: 'Tên đột biến không hợp lệ.' }, 400];
-    if (cur.some((x, i) => i !== slot && x && k(x) === k(name))) return [{ ok: false, message: 'Đột biến này đã có ở ô khác.' }, 200];
-    out = cur.slice(); out[slot] = name;
+    out[slot] = name;
   }
-  const chg = [0, 1, 2, 3].filter((i) => k(out[i]) !== k(cur[i]));
+  if (out.some((x, i) => x && x !== cur16[i] && !okName(x))) return [{ ok: false, message: 'Tên đột biến không hợp lệ.' }, 400];
+  for (let g = 0; g < 4; g++) { const grp = out.slice(g * 4, g * 4 + 4); if (grp.some((x, i) => x && grp.some((y, j) => j !== i && y && k(y) === k(x)))) return [{ ok: false, message: 'Có 2 ô trùng cùng một đột biến trong cùng một hàng.' }, 200]; }
+  const chg = out.map((x, i) => i).filter((i) => k(out[i]) !== k(cur16[i]));
   if (!chg.length) return [{ ok: false, message: 'Chưa đổi ô nào — chọn đột biến mới cho ít nhất 1 ô.' }, 200];
   const w = throttle('vipmut:' + sid, 8e3); if (w) return [{ ok: false, code: 'too_soon', retry_in: w, message: 'Thử lại sau ' + w + ' giây.' }, 429];
-  const r = await ipApi(env, 'POST', '/commands', { action: 'mutations', steamId: sid, active: out.map((x) => x || 'None') });
+  const r = await ipApi(env, 'POST', '/commands', { action: 'mutations', steamId: sid, active: rbNone(out.slice(0, 4)), parent: rbNone(out.slice(4, 8)), elderA: rbNone(out.slice(8, 12)), elderB: rbNone(out.slice(12, 16)) });
   if (!(r.status >= 200 && r.status < 300 && !(r.data && r.data.error))) { last.delete('vipmut:' + sid); return [{ ok: false, message: 'Máy chủ chưa đổi được: ' + ipErr(r) }, 200]; }
   if (!own) await useAdd(env, 'vipmut', sid);
-  await paidAdd(env, sid, { k: 'vipmut', w: 'đổi đột biến miễn phí (Gói Cao Cấp): ' + chg.map((i) => 'ô ' + (i + 1) + ' ' + (cur[i] || 'trống') + ' → ' + out[i]).join(' · '), f: 0 });
+  await paidAdd(env, sid, { k: 'vipmut', w: 'đổi đột biến miễn phí (Gói Cao Cấp): ' + chg.map((i) => 'ô ' + (i + 1) + ' ' + (cur16[i] || 'trống') + ' → ' + out[i]).join(' · '), f: 0 });
   const left2 = own ? VM_DAY : Math.max(0, VM_DAY - used - 1);
-  return [{ ok: true, cur: out, left: left2, max: VM_DAY, message: 'Đã đổi ' + chg.length + ' ô: ' + chg.map((i) => 'ô ' + (i + 1) + ' → ' + out[i]).join(', ') + '. Hôm nay còn ' + left2 + ' lượt.' }, 200];
+  return [{ ok: true, cur: out.slice(0, 4), cur16: out, left: left2, max: VM_DAY, message: 'Đã đổi ' + chg.length + ' ô. Hôm nay còn ' + left2 + ' lượt.' }, 200];
 }
+
 // 13/12: KHÔI PHỤC KHI CHẾT qua IslePilot — con cũ đang nằm trong kho thì thôi; trả % trưởng thành (lệnh setgrowth, kiểm lại sau vài giây)
 // và 4 ô đột biến chính (chỉ điền ô trống). Có trả được ít nhất 1 thứ mới tính 1 lượt.
 async function rfIp(env, sid, s, L, used) {
