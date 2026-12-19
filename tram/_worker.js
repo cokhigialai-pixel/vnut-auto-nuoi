@@ -4715,6 +4715,7 @@ async function refund(env, pl, b) {
   if (spKeyT(L.species) !== spKeyT(s.species)) return [{ ok: true, code: 'other_species', want: s.species, species: L.species }, 200];
   if (L.growth >= s.growth - 1) return [{ ok: true, code: 'nothing' }, 200];
   if (env.ISLEPILOT_API_KEY && L.growth >= RF_PCT - 0.5) return [{ ok: true, code: 'nothing' }, 200];
+  if (b && b.peek && env.ISLEPILOT_API_KEY && (await rfInVault(env, sid, s))) { await rfPut(env, sid, null, true); last.delete('rf:' + sid); return [{ ok: true, code: 'none', why: 'in_vault' }, 200]; } // 19/12: con cũ đã cất kho → không hỏi
   if (b && b.peek) { last.delete('rf:' + sid); return [{ ok: true, code: 'ask', species: s.species, left: Math.max(0, RF_DAY - used) }, 200]; } // 15/12 00:56 (chủ server): app hỏi người chơi Y / N trước, đồng ý mới khôi phục
   if (env.ISLEPILOT_API_KEY) return rfIp(env, sid, s, L, used); // 13/12: web cũ đã tắt → khôi phục bằng lệnh IslePilot
   const rows = await garageAll(env, sid);
@@ -4780,15 +4781,17 @@ async function ipVipMut(env, pl, b) {
 
 // 13/12: KHÔI PHỤC KHI CHẾT qua IslePilot — con cũ đang nằm trong kho thì thôi; trả % trưởng thành (lệnh setgrowth, kiểm lại sau vài giây)
 // và 4 ô đột biến chính (chỉ điền ô trống). Có trả được ít nhất 1 thứ mới tính 1 lượt.
-async function rfIp(env, sid, s, L, used) {
+async function rfInVault(env, sid, s) {
   try {
     const g = await ipApi(env, 'GET', '/players/' + sid + '/garage'), d = g.data || {}, G = Array.isArray(d) ? d : (d.garage || d.dinos || d.slots || []);
-    // 17/12 19:22 (chủ server): trước đây kho có BẤT KỲ con cùng loài cùng % (vd nhiều con 88% tự nuôi cất sẵn) là báo "con cũ đang trong kho" → không khôi phục được.
-    // Nay chỉ coi là con cũ khi nó được cất VÀO KHO SAU lúc lưu ảnh chụp con đang chơi (parkedAt), hoặc không có giờ cất thì phải trùng cả đột biến.
+    // Chỉ coi là con cũ khi nó được cất VÀO KHO SAU lúc lưu ảnh chụp con đang chơi (parkedAt), hoặc không có giờ cất thì phải trùng cả đột biến.
     const snapAt = Number(s.at) || 0, mset = (a) => (Array.isArray(a) ? a : []).map((m) => String(m || '').toLowerCase()).filter((m) => m && m !== 'none').sort().join('|');
     const sameMut = (x) => { const own = mset(Array.isArray(x.mutations) ? x.mutations : (x.mutationSlots && x.mutationSlots.active) || []); return own !== '' && own === mset(s.muts && (s.muts.own || s.muts)); };
-    if ((Array.isArray(G) ? G : []).some((x) => { if (!x || spKeyT(String(x.species || '')) !== spKeyT(s.species) || Math.abs((ipGr(x.growth) || 0) - s.growth) >= 1.5) return false; const pa = Date.parse(x.parkedAt || x.parked_at || ''); return isFinite(pa) ? (snapAt > 0 && pa >= snapAt - 60e3) : sameMut(x); })) { await rfPut(env, sid, null, true); return [{ ok: true, code: 'in_vault', message: 'Con cũ đang nằm trong kho — không cần khôi phục.' }, 200]; }
-  } catch (e) {}
+    return (Array.isArray(G) ? G : []).some((x) => { if (!x || spKeyT(String(x.species || '')) !== spKeyT(s.species) || Math.abs((ipGr(x.growth) || 0) - s.growth) >= 1.5) return false; const pa = Date.parse(x.parkedAt || x.parked_at || ''); return isFinite(pa) ? (snapAt > 0 && pa >= snapAt - 60e3) : sameMut(x); });
+  } catch (e) { return false; }
+}
+async function rfIp(env, sid, s, L, used) {
+  if (await rfInVault(env, sid, s)) { await rfPut(env, sid, null, true); return [{ ok: true, code: 'in_vault', message: 'Con cũ đang nằm trong kho — không cần khôi phục.' }, 200]; }
   // 15/12 (chủ server): con non mới lên RF_PCT % + nhận lại đúng đột biến lúc chưa chết (4 ô chính + 4 ô cha mẹ)
   const g = RF_PCT, fixed = {}; let gOk = false, mOk = false;
   const rg = await relayGrow(env, sid, g); gOk = !!rg.ok;
@@ -6295,6 +6298,9 @@ async function ipPark(env, pl) {
   await garDrop(String(pl.s));
   const r = await ipApi(env, 'POST', '/players/' + String(pl.s) + '/garage/park', {});
   const ok = r.status >= 200 && r.status < 300 && !(r.data && r.data.error);
+  // 19/12 22:41 (chủ server: bấm Y khôi phục thì báo "con cũ đang trong kho"): con vừa CẤT KHO không phải con chết → xoá bản lưu khôi phục ngay,
+  // không thì bản lưu của nó nằm lại tới 3 giờ, con non cùng loài spawn sau đó bị hỏi khôi phục rồi từ chối.
+  if (ok) { try { await rfPut(env, String(pl.s), null, true); } catch (e) {} }
   return [{ ok, message: ok ? 'Đã cất con đang chơi vào kho.' : ((r.data && (r.data.message || r.data.error)) || ('Máy chủ từ chối (' + r.status + ').')) }, 200];
 }
 // z47: XOÁ khủng long trong kho — máy chủ mới chỉ có lệnh BÁN LẠI cho server → bán lại rồi thu lại đúng số tiền vừa nhận
