@@ -344,6 +344,7 @@ async function perfPost(env, pl, b) {
   old.jank += num(d.jank, 0, 1e6) || 0; old.jmax = Math.max(old.jmax, num(d.jmax, 0, 60000) || 0);
   old.lt += num(d.lt, 0, 1e6) || 0; old.ltmax = Math.max(old.ltmax, num(d.ltmax, 0, 60000) || 0);
   old.vis = (old.vis || 0) + (num(d.vis, 0, 3600) || 0);
+  { const m = Array.isArray(d.mm) ? d.mm : [], o = Array.isArray(old.mm) ? old.mm : [0, 0, 0]; old.mm = [o[0] + (num(m[0], 0, 1e7) || 0), o[1] + (num(m[1], 0, 1e7) || 0), Math.max(o[2] || 0, num(m[2], 0, 60000) || 0)]; } // z321: bản đồ tròn — số lần vẽ / vẽ chậm / lâu nhất (ms)
   await env.KV.put(key, JSON.stringify(old), { expirationTtl: 7 * 86400 });
   return [{ ok: true }, 200];
 }
@@ -1282,16 +1283,35 @@ function zones(env) {
 const TP_GAP = 300e3; // 5 phút giữa 2 lần dịch chuyển
 const TP_FEE = 30;  // phí mỗi lần dịch chuyển (Ultra)
 // 11/12 (z60): DỊCH CHUYỂN qua IslePilot — các điểm dịch chuyển chủ server tạo trên IslePilot (GET /teleport/locations, nhớ 5 phút)
+// 20/12: đọc toạ độ điểm dịch chuyển chịu được nhiều kiểu ghi (x/y/z · posX… · position{…} · mảng [x,y,z] · chuỗi "x, y, z") — trước đây chỉ đọc 1 kiểu nên app nhận toạ độ rỗng, chấm trên bản đồ đứng 1 chỗ
+const tpXYZ = (o) => {
+  const num = (v) => { if (v == null || v === '') return null; const x = typeof v === 'string' ? Number(v.replace(/,/g, '')) : Number(v); return isFinite(x) ? x : null; };
+  const tryObj = (q) => {
+    if (!q || typeof q !== 'object') return null;
+    if (Array.isArray(q)) { const a = q.map(num); return a.length >= 2 && a[0] != null && a[1] != null ? { x: a[0], y: a[1], z: a[2] != null ? a[2] : null } : null; }
+    const r = {}; for (const [k, v] of Object.entries(q)) { const m = /^(?:pos(?:ition)?|loc(?:ation)?|world|coord(?:inate)?)?[_-]?([xyz])$/i.exec(k); if (m && num(v) != null) r[m[1].toLowerCase()] = num(v); }
+    return r.x != null && r.y != null ? { x: r.x, y: r.y, z: r.z != null ? r.z : null } : null;
+  };
+  let r = tryObj(o); if (r) return r;
+  for (const v of Object.values(o || {})) { if (v && typeof v === 'object') { r = tryObj(v); if (r) return r; } }
+  for (const v of Object.values(o || {})) { if (typeof v === 'string' && /-?\d/.test(v)) { const a = v.split(/[\s;,]+/).filter(Boolean).map(Number); if (a.length === 3 && a.every((x) => isFinite(x)) && Math.abs(a[0]) + Math.abs(a[1]) > 1000) return { x: a[0], y: a[1], z: a[2] }; } }
+  return null;
+};
+// Toạ độ 16 điểm chủ server đã đặt (20/12) — chỉ dùng để VẼ CHẤM trên bản đồ của app khi nguồn không trả toạ độ; việc dịch chuyển thật vẫn theo điểm đã lưu ở nguồn
+const TP_XY = { "Spiky Isle": [-258531.603, -355763.222, 26401.69], "Núi lửa": [274706.975, -264635.819, 65806.031], "Hồ phía Đông": [478666.758, -129587.766, 36558.972], "Bờ Đông": [509264.493, -44753.179, 22638.173], "Bờ Đông Nam": [514865.384, 74510.248, 22414.557], "Sandbank Bay": [388002.303, 149061.354, 23869.872], "Đường hầm Đầm lầy": [151961.159, 128611.312, 32728.339], "Đầm lầy": [14403.694, 267131.242, 20362.424], "Bờ Nam": [-210111.799, 364526.126, 22046.377], "The Pit": [-393211.924, 305106.414, 22413.891], "Rail Beach": [-357728.633, 33875.526, 26618.348], "West Rail": [-317420.886, 7218.25, 33898.614], "Hồ Landslid": [-214141.844, -65772.242, 64481.358], "Highland": [-76274.992, -158632.224, 40663.222], "Water Access": [121777.062, -201601.461, 35114.148], "Delta": [188275.244, -20338.787, 22433.072] };
+let ipTpRaw = '';
 async function ipTpLocs(env) {
-  const ck = new Request('https://tram-cache.vnut/ip/tplocs'), c = caches.default;
+  const ck = new Request('https://tram-cache.vnut/ip/tplocs3'), c = caches.default;
   let old = null;
   try { const hit = await c.match(ck); if (hit) { const j = await hit.json(); if (Date.now() - j.at < 300e3) return j.v; old = j.v; } } catch (e) {}
   const r = await ipApi(env, 'GET', '/teleport/locations');
   if (r.status !== 200 || !r.data) return old;
   const L0 = Array.isArray(r.data) ? r.data : (r.data.locations || r.data.items || r.data.data || []);
+  try { const f0 = (Array.isArray(L0) ? L0 : [])[0]; ipTpRaw = f0 ? JSON.stringify(f0).slice(0, 500) : 'danh sách rỗng · khoá trả về: ' + Object.keys(r.data || {}).join(','); } catch (e) {}
   const v = (Array.isArray(L0) ? L0 : []).filter((o) => o && typeof o === 'object' && o.enabled !== false && o.disabled !== true).map((o) => {
-    const q = o.location || o.position || o.coords || o.coordinates || o, n = (k) => { const x = Number(q[k] != null ? q[k] : q[k.toUpperCase()]); return isFinite(x) ? x : null; };
-    return { id: String(o.id || o.locationId || o._id || ''), name: String(o.name || o.title || o.label || '').trim().slice(0, 60), x: n('x'), y: n('y'), z: n('z') };
+    let q = tpXYZ(o);
+    if (!q) { const f = TP_XY[String(o.name || o.title || o.label || '').trim()]; q = f ? { x: f[0], y: f[1], z: f[2] } : { x: null, y: null, z: null }; }
+    return { id: String(o.id || o.locationId || o._id || ''), name: String(o.name || o.title || o.label || '').trim().slice(0, 60), x: q.x, y: q.y, z: q.z };
   }).filter((o) => o.id);
   v.forEach((o, i) => { if (!o.name) o.name = 'Điểm ' + (i + 1); });
   try { await c.put(ck, new Response(JSON.stringify({ at: Date.now(), v }), { headers: { 'Cache-Control': 'max-age=3600', 'content-type': 'application/json' } })); } catch (e) {}
@@ -1301,7 +1321,7 @@ async function ipZones(env) {
   const L = await ipTpLocs(env);
   if (!L) return [{ ok: false, message: 'Chưa đọc được các điểm dịch chuyển — thử lại sau ít phút.' }, 502];
   if (!L.length) return [{ ok: false, message: 'Server chưa có điểm dịch chuyển nào.' }, 200];
-  return [{ ok: true, ip: true, fee: 0, gap_s: TP_GAP / 1000, zones: L.map((o) => ({ name: o.name, ready: true, x: o.y, y: o.x })) }, 200]; // bản đồ của app dùng thứ tự Copy Location [a, b] = [Y, X] (Synstack: x = b, y = a)
+  return [{ ok: true, ip: true, fee: 0, gap_s: TP_GAP / 1000, zones: L.map((o) => ({ name: o.name, ready: true, x: o.y, y: o.x })), dbg: ipTpRaw }, 200]; // bản đồ của app dùng thứ tự Copy Location [a, b] = [Y, X] (Synstack: x = b, y = a)
 }
 async function ipTeleport(env, pl, b) {
   const L = await ipTpLocs(env), want = String(b.zone || '');

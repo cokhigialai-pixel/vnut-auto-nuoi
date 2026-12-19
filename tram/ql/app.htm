@@ -943,13 +943,15 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
     var rows = (r.rows || []).slice().sort(function (a, b) { return (pfP90(b.tab) || 0) - (pfP90(a.tab) || 0); });
     var ms = function (v) { return v == null ? '—' : v + ' ms'; };
     var lines = rows.map(function (x) {
-      var hw = x.hw || {}, t90 = pfP90(x.tab), bad = (t90 || 0) > 600 || (x.jmax || 0) > 500 || (x.ltmax || 0) > 400;
+      var mm = x.mm || [0, 0, 0], mmPct = mm[0] ? Math.round(mm[1] / mm[0] * 100) : 0;
+      var hw = x.hw || {}, t90 = pfP90(x.tab), bad = (t90 || 0) > 600 || (x.jmax || 0) > 500 || (x.ltmax || 0) > 400 || (mm[0] > 200 && mmPct >= 20);
       return row({ t: esc(x.name || x.sid) + ' · ' + esc(x.ver || ''), tc: bad ? IC.red : '', s: esc((hw.cores || '?') + ' nhân · ' + (hw.ram || '?') + ' GB RAM · ' + (hw.gpu || 'card ?') + (hw.soft ? ' · VẼ BẰNG CPU' : '') + (hw.low ? ' · chế độ nhẹ' : '')) + '<br>' +
         'Mở TAB: giữa ' + ms(pfMed(x.tab)) + ' · chậm nhất 10% ' + ms(t90) + ' · Chuyển mục: ' + ms(pfMed(x.sw)) + '<br>' +
         'Khựng khung hình: ' + (x.jank || 0) + ' lần (lâu nhất ' + ms(x.jmax) + ') · Đứng trang: ' + (x.lt || 0) + ' lần (lâu nhất ' + ms(x.ltmax) + ')<br>' +
+        'Bản đồ nhỏ lúc đang chơi: vẽ ' + (mm[0] || 0) + ' lần · chậm ' + (mm[1] || 0) + ' lần (' + mmPct + '%) · lâu nhất ' + ms(mm[2] || null) + '<br>' +
         'CPU app: ' + (pfMed(x.cpu) != null ? pfMed(x.cpu) + '%' : '—') + ' · RAM app: ' + (pfMed(x.mem) != null ? pfMed(x.mem) + ' MB' : '—') + ' · ' + (x.n || 0) + ' lần gửi' });
     }).join('');
-    return h + sec('Hôm nay (' + esc(r.day) + ') · ' + rows.length + ' máy · đỏ = có dấu hiệu giật', lines || row({ t: 'Chưa có máy nào gửi số liệu' }), 'Số liệu tự gửi từ app 8.4 trở lên, khoảng 10 phút / lần.');
+    return h + sec('Hôm nay (' + esc(r.day) + ') · ' + rows.length + ' máy · đỏ = có dấu hiệu giật', lines || row({ t: 'Chưa có máy nào gửi số liệu' }), 'Số liệu tự gửi từ app 9.17 trở lên, khoảng 10 phút / lần. Máy giật nặng nhất xếp trên cùng.');
   }
   function vDgRep(p) {
     var r = S.dgr[p.id];
