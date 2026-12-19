@@ -6421,6 +6421,7 @@ async function giftPrime(env, pl) {
 }
 // 10/12 (z30): DỊCH VỤ nút Thông tin khủng long qua IslePilot (thay Synstack): hạ sát · gỡ kẹt · prime (chủ server) · gỡ thức ăn kẹt (chưa có lệnh)
 const IPSVC_CD = new Map();
+const ABY_CD = 15 * 60e3, PRIME_FREE = 5; // 19/12: BUFF FULL ABY miễn phí 15 phút / lần · PRIME miễn phí 5 lần / ngày
 const ABY_PRICE = 5; // 12/12: giá ô BUFF FULL ABY (ULTRA / lần)
 const PRIME_PRICE = 10; // 13/12: nút PRIME (Thông tin khủng long) thu 10 ULTRA / lần · chủ server miễn phí · lệnh lỗi → hoàn tiền
 const PRIME_ASK = new Map(); // 13/12: app cũ (nút còn ghi "miễn phí"): bấm lần 1 chỉ báo giá, bấm lại trong 1 phút mới trừ tiền
@@ -6437,14 +6438,24 @@ async function ipSvc(env, pl, b) {
   const key = sid + ':' + k, gap = k === 'unstuck' ? 180e3 : k === 'freeze' ? 5e3 : k === 'aby' ? 30e3 : 20e3, last = IPSVC_CD.get(key) || 0;
   if (Date.now() - last < gap) return [{ ok: false, message: 'Dùng lại sau ' + Math.ceil((gap - (Date.now() - last)) / 1000) + ' giây.' }, 200];
   const say = (r, okMsg) => { const ok = r.status >= 200 && r.status < 300 && !(r.data && r.data.error); if (ok) IPSVC_CD.set(key, Date.now()); return [{ ok, message: ok ? okMsg : ((r.data && (r.data.message || r.data.error)) || ('Máy chủ từ chối (' + r.status + ').')) }, 200]; };
+  // 19/12 22:35 (chủ server): BUFF FULL ABY miễn phí cho mọi người, 15 phút / lần · PRIME miễn phí 5 lần / ngày, quá 5 lần thì 10 ULTRA / lần
+  const abyWait = async () => { let at = 0; try { at = Number(await env.KV.get('abycd:' + sid)) || 0; } catch (e) {} return Math.max(0, Math.ceil((at + ABY_CD - Date.now()) / 1000)); };
+  if (k === 'free') return [{ ok: true, aby_wait: await abyWait(), aby_cd: ABY_CD / 1000, prime_used: await usedToday(env, 'primefree', sid), prime_free: PRIME_FREE, prime_price: PRIME_PRICE }, 200];
   if (k === 'slay') return say(await ipApi(env, 'POST', '/commands', { action: 'slay', steamId: sid }), 'Đã hạ sát khủng long.');
   // 11/12 (z58): PRIME + DỪNG/TIẾP TỤC TĂNG TRƯỞNG miễn phí cho mọi người
   if (k === 'prime') { // 13/12: thu PRIME_PRICE ULTRA / lần (chủ server miễn phí); app bản mới gửi p = giá (nút đã ghi giá) → trừ luôn
     const setp = () => ipApi(env, 'POST', '/commands', { action: 'setprime', steamId: sid, eligible: true });
     if (sid === KT_OWNER) return say(await setp(), 'Đã cấp Prime.');
+    const pUsed = await usedToday(env, 'primefree', sid);
+    if (pUsed < PRIME_FREE) { // còn lượt miễn phí hôm nay
+      const r = await setp(), ok = r.status >= 200 && r.status < 300 && !(r.data && r.data.error);
+      if (!ok) return [{ ok: false, message: 'Chưa cấp được Prime — ' + ipErr(r) }, 200];
+      await useAdd(env, 'primefree', sid); IPSVC_CD.set(key, Date.now());
+      return [{ ok: true, price: 0, free_left: PRIME_FREE - pUsed - 1, message: 'Đã cấp Prime miễn phí · hôm nay còn ' + (PRIME_FREE - pUsed - 1) + '/' + PRIME_FREE + ' lần miễn phí.' }, 200];
+    }
     if (Number(b && b.p) !== PRIME_PRICE && !(await primeAsked(sid, false))) {
       await primeAsked(sid, true);
-      return [{ ok: false, ask: true, price: PRIME_PRICE, message: 'PRIME giờ thu ' + PRIME_PRICE + ' ULTRA mỗi lần. Bấm PRIME lần nữa trong 1 phút để trả ' + PRIME_PRICE + ' ULTRA và cấp Prime.' }, 200];
+      return [{ ok: false, ask: true, price: PRIME_PRICE, message: 'Hôm nay bạn đã dùng hết ' + PRIME_FREE + ' lần PRIME miễn phí — từ lần này thu ' + PRIME_PRICE + ' ULTRA mỗi lần. Bấm PRIME lần nữa trong 1 phút để trả ' + PRIME_PRICE + ' ULTRA và cấp Prime.' }, 200];
     }
     const rid = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
     const bad = await gdTake(env, sid, PRIME_PRICE, 'set Prime', 'vnut-prime-' + sid + '-' + rid);
@@ -6468,9 +6479,7 @@ async function ipSvc(env, pl, b) {
   if (k === 'food') return [{ ok: false, message: 'Server mới chưa có lệnh gỡ thức ăn kẹt.' }, 200];
   if (k === 'aby') { // 12/12: ô BUFF FULL ABY (thay GỠ THỨC ĂN KẸT) — làm đầy tinh bột / đạm / béo, trừ ABY_PRICE ULTRA; lệnh lỗi → hoàn tiền
     // 14/12: làm đầy bằng plugin trên VPS (trạm chuyển tiếp v28) — IslePilot chỉ còn dự phòng khi trạm chuyển tiếp / plugin chưa sẵn sàng
-    const rid = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-    const bad = await gdTake(env, sid, ABY_PRICE, 'buff full ABY (làm đầy dinh dưỡng)', 'vnut-aby-' + sid + '-' + rid);
-    if (bad) return [{ ok: false, code: 'pay', message: bad }, 200];
+    { const w = await abyWait(); if (w > 0) return [{ ok: false, code: 'cooldown', retry_in: w, message: 'BUFF FULL ABY miễn phí, 15 phút dùng 1 lần — dùng lại sau ' + (w >= 60 ? Math.ceil(w / 60) + ' phút.' : w + ' giây.') }, 200]; }
     const rf = await relayFill(env, sid, ['diet']);
     let ok = !!(rf && rf.ok), why = rf && rf.hard ? rf.message : '';
     if (!ok && !why) {
@@ -6478,9 +6487,9 @@ async function ipSvc(env, pl, b) {
       if (!c || c.err || c.maint || !c.cmd) why = (c && (c.err || c.maint)) || 'Chưa đọc được khủng long của bạn.';
       else { const r = await ipApi(env, 'POST', '/commands', c.cmd); ok = r.status >= 200 && r.status < 300 && !(r.data && r.data.error); if (!ok) why = ipErr(r); }
     }
-    if (!ok) { const back = await gdGive(env, sid, ABY_PRICE, 'hoàn tiền buff full ABY', 'vnut-abyback-' + sid + '-' + rid); return [{ ok: false, message: 'Chưa làm đầy được — ' + why + (back ? ' · đã hoàn ' + ABY_PRICE + ' ULTRA.' : ' · Trạm đã ghi lại để hoàn tiền.') }, 200]; }
-    IPSVC_CD.set(key, Date.now());
-    return [{ ok: true, price: ABY_PRICE, message: 'Đã làm đầy dinh dưỡng (tinh bột, đạm, béo) · trừ ' + ABY_PRICE + ' ULTRA.' }, 200];
+    if (!ok) return [{ ok: false, message: 'Chưa làm đầy được — ' + why }, 200];
+    IPSVC_CD.set(key, Date.now()); try { await env.KV.put('abycd:' + sid, String(Date.now()), { expirationTtl: 3600 }); } catch (e) {}
+    return [{ ok: true, price: 0, message: 'Đã làm đầy dinh dưỡng (tinh bột, đạm, béo) · miễn phí · dùng lại sau 15 phút.' }, 200];
   }
   // 11/12 (z27): DỊCH CHUYỂN GIỮA NGƯỜI CHƠI bằng mã (friend teleport của IslePilot): A tạo mã, gửi cho B; B nhập mã → B bay tới chỗ A
   if (k === 'tpcode') {
