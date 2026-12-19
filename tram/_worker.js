@@ -4428,6 +4428,7 @@ export default {
     }
     if (req.method === 'GET' && url.pathname === '/v1/health') { try { return out(await healthNow(env), 200, origin); } catch (e) { return out({ ok: false, message: String(e && e.message || e).slice(0, 120) }, 200, origin); } } // 13/12 tối: tình trạng tải
     if (req.method === 'GET' && url.pathname === '/v1/online') {
+      try { if (ctx && ctx.waitUntil && !/pages\.dev$/i.test(url.hostname)) ctx.waitUntil(dcFeedBg(env).catch(() => {})); } catch (e) {} // chỉ Trạm trên VPS chạy bot (bản Cloudflare cũ không chạy → không đăng trùng) // 20/12: bot Discord — tin hạ gục vào #killfeed
       try { const v0 = await onlineNow(env), bn = await baitOnline(env), v = bn > 0 && v0 && v0.n != null ? Object.assign({}, v0, { n: v0.n + bn, real: v0.n }) : v0; if (url.searchParams.get('av') === '1') { let av = [], gx = null, xs = null; try { av = await onlineAv(env); } catch (e) {} try { gdBg(env, ctx); gx = await gdOnlineTags(env); } catch (e) {} try { xs = await xsOnline(env); } catch (e) {} let rs = null; try { rs = await rsOnline(env); } catch (e) {} return out(Object.assign({}, v, { av, gt: gx ? gx.gt : [], gw: gx ? gx.gw : [], xs, rs }), 200, origin); } return out(v, 200, origin); } catch (e) { return out({ ok: false, message: String(e && e.message || e).slice(0, 80) }, 200, origin); }
     }
     if (req.method === 'GET' && url.pathname === '/v1/rconok') {
@@ -5911,6 +5912,54 @@ function kfFromRelay(env, rf, ctx) {
   });
   try { const gp = kfGuildSlow(env); if (gp && ctx && ctx.waitUntil) ctx.waitUntil(gp); } catch (e) {}
   return { ok: true, available: true, now: Math.floor(Date.now() / 1000), poll_seconds: 10, rows, src: 'vps' };
+}
+// 20/12 (chủ server): BOT DISCORD của Trạm (VNUT Tram) — đăng tin hạ gục vào kênh #killfeed (mỗi vụ 1 tin, kiểu gọn một dòng).
+// Chạy nền khi có người gọi /v1/online (app gọi đều đặn) · tối đa 1 lần / 10 giây. Lần chạy đầu chỉ ghi nhận các vụ đang có, không đăng dồn tin cũ.
+const DCF = { at: 0, busy: false, ch: null, chAt: 0 };
+const dcfEsc = (x) => String(x == null ? '' : x).replace(/([\\*_~`|>#\[\]()])/g, '\\$1').slice(0, 64) || '?';
+async function dcfChans(env) {
+  if (DCF.ch && Date.now() - DCF.chAt < 600e3) return DCF.ch;
+  const r = await dc(env, 'GET', '/guilds/' + MEM_GUILD + '/channels'); if (!r.ok || !Array.isArray(r.j)) return DCF.ch;
+  const kf = r.j.filter((x) => (x.type === 0 || x.type === 5) && /killfeed/i.test(String(x.name || ''))).sort((a, b) => a.position - b.position)[0];
+  DCF.ch = { kf: kf ? kf.id : '' }; DCF.chAt = Date.now();
+  return DCF.ch;
+}
+async function dcfKill(env, ch) {
+  const rf = await relayFeed(env).catch(() => null); if (!rf || !Array.isArray(rf.kills)) return;
+  const nm = rf.nm || {};
+  let st = null; try { st = await env.KV.get('dcf:kf', 'json'); } catch (e) {}
+  const ids = new Set((st && st.ids) || []);
+  const all = rf.kills.filter((k) => k && k.id != null).map((k) => Object.assign({}, k, { id: String(k.id) }));
+  const fresh = st ? all.filter((k) => !ids.has(k.id) && (Number(k.t) || 0) > (Number(st.t) || 0) - 120e3).sort((a, b) => (Number(a.t) || 0) - (Number(b.t) || 0)) : [];
+  if (st && !fresh.length) return;
+  if (!st) { await env.KV.put('dcf:kf', JSON.stringify({ ids: all.map((k) => k.id).slice(-400), t: Math.max(0, ...all.map((k) => Number(k.t) || 0)) })); return; } // lần đầu: chỉ ghi nhận
+  // 20/12 (chủ server chọn kiểu 2 — gọn một dòng): "⚔️ **A** (Tyrannosaurus 88%) đã hạ **B** (Triceratops 64%)"
+  const who = (n, sp, g0) => { const g = ipGr(g0); return '**' + n + '** (' + sp + (g == null ? '' : ' ' + Math.round(g) + '%') + ')'; };
+  const emb = (k) => {
+    const a = String(k.a || ''), v = String(k.v || ''), A = nm[a] || [], V = nm[v] || [], pvp = /^7656119\d{10}$/.test(a);
+    const vn = dcfEsc(k.vn || V[0]), vs = ipSp(k.vs || V[1] || '') || 'Khủng long', kn = dcfEsc(k.kn || A[0]), ks = ipSp(k.ks || A[1] || '') || 'Khủng long';
+    return { color: pvp ? 0xe74c3c : 0x7f8c8d, description: pvp ? '⚔️ ' + who(kn, ks, A[2]) + ' đã hạ ' + who(vn, vs, V[2]) : '💀 ' + who(vn, vs, V[2]) + ' đã chết' };
+  };
+  // 20/12 (chủ server): MỖI VỤ HẠ GỤC LÀ 1 TIN RIÊNG — đăng lần lượt, cách nhau ~1,2 giây (Discord cho 5 tin / 5 giây mỗi kênh); tối đa 6 tin / lượt, còn lại lượt sau đăng tiếp
+  const ids2 = (st.ids || []).slice(); let t2 = Number(st.t) || 0, n = 0;
+  for (const k of fresh) {
+    if (n >= 6) break;
+    if (n) await new Promise((res) => setTimeout(res, 1200));
+    const r = await dcPost(env, '/channels/' + ch + '/messages', { embeds: [emb(k)], allowed_mentions: { parse: [] } });
+    if (r.st === 429) break; // bị giới hạn → lượt sau đăng tiếp từ vụ này
+    ids2.push(k.id); t2 = Math.max(t2, Number(k.t) || 0); n++;
+    if (!r.ok) { DCF.chAt = 0; console.log('dcf killfeed', r.st, JSON.stringify(r.j || '').slice(0, 200)); if (r.st === 403 || r.st === 404) break; }
+  }
+  if (n) await env.KV.put('dcf:kf', JSON.stringify({ ids: ids2.slice(-400), t: t2 }));
+}
+async function dcFeedBg(env) {
+  if (!env.DISCORD_BOT_TOKEN || !env.KV || DCF.busy || Date.now() - DCF.at < 10e3) return;
+  DCF.at = Date.now(); DCF.busy = true;
+  try {
+    if (!(await ipLock('dcfeed', 9000))) return;
+    const ch = await dcfChans(env); if (!ch) return;
+    if (ch.kf) { try { await dcfKill(env, ch.kf); } catch (e) { console.log('dcf kill err', String(e).slice(0, 120)); } }
+  } finally { DCF.busy = false; }
 }
 let KFG_AT = 0;
 async function kfGuildSlow(env) {
