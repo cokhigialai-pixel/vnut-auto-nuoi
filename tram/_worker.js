@@ -6023,6 +6023,7 @@ async function ipG88(env, pl, b) {
   }
   if (!n) return [{ ok: false, code: 'none', message: 'Bạn chưa có THẺ LỚN 88% — nhận ở hàng Premium cấp ' + G88_LVS.join(', ') + ' của Battle Pass.' }, 200];
   if (!L || !isFinite(L.growth)) return [{ ok: false, code: 'no_dino', message: 'Chưa thấy khủng long đang chơi — vào game với khủng long còn sống rồi thử lại.' }, 200];
+  if (!(L.growth > 50)) return [{ ok: false, code: 'under50', message: 'THẺ LỚN 88% chỉ dùng được khi khủng long trên 50% (con đang chơi ' + Math.round(L.growth) + '%).' }, 200]; // 19/12 22:21 (chủ server)
   if (L.growth >= P - 0.5) return [{ ok: false, code: 'over', message: 'Khủng long đang chơi đã ' + Math.round(L.growth) + '% — thẻ chỉ dùng cho con dưới ' + P + '%.' }, 200];
   const raw = Array.isArray(b && b.muts) ? b.muts.slice(0, 4).map((x) => String(x || '').trim()) : [];
   while (raw.length < 4) raw.push('');
