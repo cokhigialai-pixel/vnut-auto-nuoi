@@ -388,6 +388,17 @@ async function ipCareCmd(env, sid, it) {
   return { maint: 'Món này đang bảo trì.' };
 }
 const ipErr = (r) => (r && r.status === 429 ? 'Máy chủ đang quá tải lệnh — app sẽ tự thử lại sau ít giây' : r && r.data && (r.data.error || r.data.message) ? String(r.data.error || r.data.message).slice(0, 140) : 'Máy chủ ' + (r && r.status)); // z60: 429 nói rõ
+// 20/12 (chủ server): chủ server TỰ TẠO món khủng long bán — chọn loài + số đột biến (0/4/8/12/16) + giá. Con mẫu lấy từ Shop dino cùng loài;
+// có món tự tạo thì Cửa hàng chỉ hiện các món này (Shop dino lúc đó chỉ còn là kho con mẫu).
+async function vsdGet(env) { try { const L = env.KV && (await env.KV.get('vsd', 'json')); return Array.isArray(L) ? L.map(vsdClean).filter(Boolean) : []; } catch (e) { return []; } }
+function vsdClean(it) {
+  if (!it || typeof it !== 'object') return null;
+  const id = String(it.id || ''), sp = String(it.sp || ''), nm = Number(it.nm) | 0;
+  if (!/^vd_[a-z0-9]{4,16}$/.test(id) || !/^[A-Za-z]{3,30}$/.test(sp) || ![0, 4, 8, 12, 16].includes(nm)) return null;
+  return { id, sp, nm, price: Math.max(0, Math.min(1e6, Math.round(Number(it.price) || 0))), name: String(it.name || '').replace(/[<>]/g, '').trim().slice(0, 60), on: it.on !== false };
+}
+const vsdTpl = (list, sp) => (list || []).filter((x) => spKeyT(x.sp) === spKeyT(sp)).sort((a, b) => Math.abs(a.growth - 88) - Math.abs(b.growth - 88) || a.price - b.price)[0] || null;
+const vsdName = (v) => v.name || (v.sp + (v.nm ? ' · ' + v.nm + ' đột biến' : ''));
 async function shopBuyIP(env, sid, own, it, b) {
   const label = it.name, oid = sid + ':' + it.id + ':' + Date.now() + ':' + Math.random().toString(36).slice(2, 8);
   if (it.cat === 'skin') return [{ ok: false, code: 'maint', message: 'Cửa hàng skin đang tạm bảo trì.' }, 503];
@@ -397,13 +408,23 @@ async function shopBuyIP(env, sid, own, it, b) {
     // 19/12 22:39 (chủ server): người mua TỰ CHỌN đột biến (đúng số ô của con trong cửa hàng). Con vào kho vẫn mang bộ mặc định;
     // lấy ra chơi rồi bấm CỘNG ĐỘT BIẾN (ô NHẬP CODE) là đổi sang bộ đã chọn — dùng chung hàng chờ của khủng long nhận từ code.
     let pickS = null;
-    if (Array.isArray(b && b.m) && b.m.some(Boolean) && it.nm >= 4) { pickS = rcdSlots(b.m, it.nm); if (!pickS) { last.delete('shop:' + sid); return [{ ok: false, message: 'Chọn đủ ' + it.nm + ' đột biến (trong mỗi nhóm ô không chọn trùng).' }, 400]; } }
+    if (it.nm >= 4 && (it.vd || (Array.isArray(b && b.m) && b.m.some(Boolean)))) { pickS = rcdSlots(b && b.m, it.nm); if (!pickS) { last.delete('shop:' + sid); return [{ ok: false, message: 'Chọn đủ ' + it.nm + ' đột biến (trong mỗi nhóm ô không chọn trùng).' }, 400]; } }
+    const fee = it.vd ? (own ? 0 : it.price) : it.price; let adj = 0;
+    if (it.vd) { // món chủ server tự tạo: giá do chủ server đặt ≠ giá con mẫu → bù / trừ phần chênh trước khi lấy con mẫu
+      if (fee > 0) { const bal = await ipBal(env, sid);
+        if (bal == null) { last.delete('shop:' + sid); return [{ ok: false, message: 'Chưa đọc được ví ULTRA — thử lại sau ít giây.' }, 503]; }
+        if (bal < fee) { last.delete('shop:' + sid); return [{ ok: false, code: 'pay_failed', message: 'Không đủ ULTRA (cần ' + fee + ', còn ' + bal + ').' }, 402]; } }
+      adj = (Number(it.tprice) || 0) - fee;
+      if (adj !== 0) { const c = await ipApi(env, 'POST', '/players/' + sid + '/currency', { amount: adj, reason: 'Overlay Vietnam Ultra · Cửa hàng · ' + label }, 'vnsha:' + oid);
+        if (!c || c.status >= 300 || (c.data && c.data.error)) { last.delete('shop:' + sid); return [{ ok: false, code: 'pay_failed', message: 'Chưa trừ được ULTRA: ' + ipErr(c) }, 502]; } }
+    }
     const r = await ipApi(env, 'POST', '/shop/dinos/' + encodeURIComponent(it.ipid) + '/buy', { steamId: sid }, 'vnshop:' + oid);
-    if (r.status >= 300) { last.delete('shop:' + sid); await shopLog(env, { s: sid, i: it.id, n: label, f: it.price, r: 'fail ' + ipErr(r) }); return [{ ok: false, message: /insufficient|not enough|balance|funds/i.test(ipErr(r)) ? 'Không đủ ULTRA (cần ' + it.price + ').' : ipErr(r) }, 502]; }
+    if (r.status >= 300 && adj !== 0) { try { await ipApi(env, 'POST', '/players/' + sid + '/currency', { amount: -adj, reason: 'Overlay Vietnam Ultra · hoàn lại (chưa mua được) · ' + label }, 'vnshb:' + oid); } catch (e) {} }
+    if (r.status >= 300) { last.delete('shop:' + sid); await shopLog(env, { s: sid, i: it.id, n: label, f: fee, r: 'fail ' + ipErr(r) }); return [{ ok: false, message: /garage is full/i.test(ipErr(r)) ? 'Kho của bạn không đủ chỗ chứa.' : /insufficient|not enough|balance|funds/i.test(ipErr(r)) ? 'Không đủ ULTRA (cần ' + fee + ').' : ipErr(r) }, 502]; }
     if (!own) await useAdd(env, 'shop', sid);
-    await shopLog(env, { s: sid, i: it.id, n: label, f: it.price, r: 'ok ip' });
+    await shopLog(env, { s: sid, i: it.id, n: label, f: fee, r: 'ok ip' + (it.vd ? ' vd' : '') }); try { await garDrop(sid); } catch (e) {}
     if (pickS) { try { const pk = 'rcdp:' + sid; let P = (await env.KV.get(pk, 'json')) || []; P.push({ sp: it.sp, name: it.name, m: pickS, n: it.nm, code: 'CỬA HÀNG', at: Date.now(), pr: 0 }); if (P.length > 20) P = P.slice(-20); await env.KV.put(pk, JSON.stringify(P), { expirationTtl: 90 * 86400 }); } catch (e) { pickS = null; } }
-    return [{ ok: true, fee: it.price, state: 'delivered', item: it.id, name: label, cd: 0, bal: await ipBal(env, sid), message: 'Đã mua ' + label + ' — khủng long đã vào kho (Garage).' + (pickS ? ' Lấy con này ra chơi rồi bấm CỘNG ĐỘT BIẾN ở ô NHẬP CODE (tab Nhiệm vụ) để đổi sang ' + it.nm + ' đột biến bạn đã chọn.' : '') }, 200];
+    return [{ ok: true, fee, state: 'delivered', item: it.id, name: label, cd: 0, bal: await ipBal(env, sid), message: 'Đã mua ' + label + ' — khủng long đã vào kho.' + (pickS ? ' Lấy con này ra chơi rồi bấm CỘNG ĐỘT BIẾN ở ô NHẬP CODE (tab Nhiệm vụ) để đổi sang ' + it.nm + ' đột biến bạn đã chọn.' : '') }, 200];
   }
   if (it.cat === 'plant') { // 16/12: trừ ULTRA → mọc cây; không mọc được thì hoàn tiền
     const fee = own ? 0 : it.price;
@@ -466,10 +487,13 @@ async function shopApi(env, pl, b) {
     const vis = L.filter((x) => x.on || own), cds = own ? [] : await Promise.all(vis.map((x) => shopGapOn(x) ? kvWait(env, 'shop:' + x.id + ':' + sid, SHOP_GAP) : 0));
     const ID = await ipShopDinos(env);
     const care = vis.map((x, i) => ({ id: x.id, cat: x.cat, name: x.name, price: own ? 0 : x.price, real: x.price, on: x.on, pick: '', sp: x.sp || '', img: x.img || '', growth: 0, uses: 0, cd: cds[i] || 0, maint: x.a === 'dino.fracture' }));
-    const dinos = ID.list.map((x) => ({ id: x.id, cat: 'dino', name: x.name, price: x.price, real: x.price, on: true, pick: '', sp: x.sp, img: '', growth: x.growth, uses: 0, cd: 0, ip: 1 }));
+    const V = await vsdGet(env);
+    const dinos = V.length
+      ? V.map((v) => ({ v, t: vsdTpl(ID.list, v.sp) })).filter((q) => own || (q.v.on && q.t)).map((q) => ({ id: q.v.id, cat: 'dino', name: vsdName(q.v), price: own ? 0 : q.v.price, real: q.v.price, on: q.v.on, pick: '', sp: q.v.sp, img: '', growth: q.t ? q.t.growth : 0, uses: 0, cd: 0, ip: 1, vd: 1, nm: q.v.nm, notpl: !q.t }))
+      : ID.list.map((x) => ({ id: x.id, cat: 'dino', name: x.name, price: x.price, real: x.price, on: true, pick: '', sp: x.sp, img: '', growth: x.growth, uses: 0, cd: 0, ip: 1, nm: x.nm || 0 }));
     const plants = PLANTS.map((x) => ({ id: x.id, cat: 'plant', name: x.name, price: own ? 0 : x.price, real: x.price, on: true, pick: '', sp: x.name, img: '', growth: 0, uses: 0, cd: 0, big: x.big }));
     const o = { ok: true, owner: own, ip: true, skin_maint: SHOP_SKIN_MAINT, gap: SHOP_GAP / 1000, items: dinos.concat(care, plants), left: Math.max(0, SHOP_DAY - (await usedToday(env, 'shop', sid))), bal: await ipBal(env, sid) };
-    if (own) { o.ip_err = ID.err || ''; o.ip_raw = ID.raw || ''; }
+    if (own) { o.ip_err = ID.err || ''; o.ip_raw = ID.raw || ''; o.vsd = V; o.vsp = [...new Set(ID.list.map((x) => x.sp))].sort(); }
     return [o, 200];
   }
   if (op === 'list') {
@@ -478,6 +502,14 @@ async function shopApi(env, pl, b) {
     const o = { ok: true, owner: own, gap: SHOP_GAP / 1000, items: vis.map((x, i) => ({ id: x.id, cat: x.cat, name: x.name, price: own ? 0 : x.price, real: x.price, on: x.on, pick: x.pick || '', sp: x.sp || (x.g && x.g.kind === 'dino' ? String(x.g.species).replace(/^BP_|_C$/g, '') : ''), img: x.img || '', growth: x.g && x.g.growth_pct || 0, uses: x.g && x.g.uses || 0, cd: cds[i] || 0 })), left: Math.max(0, SHOP_DAY - (await usedToday(env, 'shop', sid))), bal: await gBal(env, sid) };
     if (L.some((x) => x.on && x.pick === 'species')) o.species = (await shopSpecies(env)).map((x) => ({ id: x.id, name: x.name }));
     return [o, 200];
+  }
+  if (op === 'dsave') { // chủ server lưu danh sách khủng long tự tạo để bán
+    if (!own) return [{ ok: false, code: 'not_owner', message: 'Chỉ chủ server.' }, 403];
+    if (!env.KV) return [{ ok: false, message: 'Trạm chưa có KV.' }, 503];
+    if (!Array.isArray(b.items)) return [{ ok: false, message: 'Thiếu danh sách.' }, 400];
+    const seen = new Set(), clean = []; for (const it of b.items.slice(0, 80)) { const c = vsdClean(it); if (c && !seen.has(c.id)) { seen.add(c.id); clean.push(c); } }
+    await env.KV.put('vsd', JSON.stringify(clean));
+    return [{ ok: true, items: clean }, 200];
   }
   if (op === 'cfg' || op === 'save' || op === 'log') {
     if (!own) return [{ ok: false, code: 'not_owner', message: 'Chỉ chủ server.' }, 403];
@@ -495,6 +527,11 @@ async function shopApi(env, pl, b) {
   let it = (await shopCfg(env)).find((x) => x.id === String(b.id || ''));
   if (/^pl_/.test(String(b.id || ''))) it = PLANTS.find((x) => x.id === String(b.id)) || null; // 16/12: cửa hàng thực vật
   if (env.ISLEPILOT_API_KEY && /^ipd_/.test(String(b.id || ''))) it = (await ipShopDinos(env)).list.find((x) => x.id === String(b.id)) || null; // 11/12: khủng long của Shop dino IslePilot
+  if (env.ISLEPILOT_API_KEY && /^vd_/.test(String(b.id || ''))) { // 20/12: món khủng long chủ server tự tạo
+    const v = (await vsdGet(env)).find((x) => x.id === String(b.id)), t = v ? vsdTpl((await ipShopDinos(env)).list, v.sp) : null;
+    if (v && !t) return [{ ok: false, code: 'no_tpl', message: 'Món này tạm chưa bán được — Shop khủng long chưa có con mẫu ' + v.sp + '.' }, 409];
+    it = v ? { id: v.id, cat: 'dino', name: vsdName(v), price: v.price, on: v.on, sp: v.sp, growth: t.growth, ip: 1, vd: 1, nm: v.nm, ipid: t.ipid, tprice: t.price } : null;
+  }
   if (!it || (!it.on && !own)) return [{ ok: false, code: 'gone', message: 'Món này hiện không bán.' }, 404];
   if (!own && (await usedToday(env, 'shop', sid)) >= SHOP_DAY) return [{ ok: false, code: 'day_limit', message: 'Hôm nay bạn đã mua đủ ' + SHOP_DAY + ' lần — mai quay lại nhé.' }, 429];
   if (!own && shopGapOn(it)) { const cw = await kvWait(env, 'shop:' + it.id + ':' + sid, SHOP_GAP); if (cw) return [{ ok: false, code: 'too_soon', retry_in: cw, message: 'Món này mỗi 10 phút mua được 1 lần — thử lại sau ' + waitTxt(cw) + '.' }, 429]; }
