@@ -640,8 +640,10 @@ async function rcRedeem(env, pl, b) {
   if (!C || C.off || (C.exp && Date.now() > C.exp)) return [{ ok: false, message: 'Code không đúng hoặc đã hết hạn.' }, 404];
   if (C.max > 0 && (C.used || 0) >= C.max) return [{ ok: false, message: 'Code này đã hết lượt nhập.' }, 409];
   const uk = 'rcu:' + code + ':' + sid;
-  if (await env.KV.get(uk)) return [{ ok: false, message: 'Bạn đã nhập code này rồi.' }, 409];
-  if (C.t === 'dino') return await rcDino(env, sid, b, code, C, uk); // 13/12: code nhận khủng long
+  // 19/12 22:34 (chủ server): code khủng long có thêm "mỗi người nhận tối đa per lần" (per, mặc định 1). rcu = số lần đã nhận (bản cũ ghi giờ → tính là 1 lần)
+  const uv = await env.KV.get(uk), un = !uv ? 0 : Number(uv) > 1e9 ? 1 : Math.max(1, Number(uv) || 1), per = C.t === 'dino' ? Math.max(1, Math.round(Number(C.per) || 1)) : 1;
+  if (un >= per) return [{ ok: false, message: per > 1 ? 'Bạn đã nhận code này đủ ' + per + ' lần rồi.' : 'Bạn đã nhập code này rồi.' }, 409];
+  if (C.t === 'dino') return await rcDino(env, sid, b, code, C, uk, un); // 13/12: code nhận khủng long
   await env.KV.put(uk, String(Date.now()), { expirationTtl: 400 * 86400 }); // ghi trước để bấm 2 lần không nhận 2 lần
   const r = await ipApi(env, 'POST', '/players/' + sid + '/currency', { amount: Number(C.pts), reason: 'Overlay Vietnam Ultra · code thưởng ' + code }, 'vnrc:' + code + ':' + sid);
   const ok = r.status >= 200 && r.status < 300 && !(r.data && (r.data.ok === false || r.data.error));
@@ -670,15 +672,16 @@ function rcdSlots(m, nm) { // N tên theo thứ tự ô → { active, parent, el
   return out;
 }
 const rcdView = (P) => P.map((x) => ({ sp: x.sp, name: x.name, n: x.n, code: x.code, at: x.at }));
-async function rcDino(env, sid, b, code, C, uk) {
+async function rcDino(env, sid, b, code, C, uk, un) {
+  un = un || 0;
   const nm = Math.max(4, Math.min(16, Math.round(Number(C.nm) || 4)));
   const sh0 = await ipShopDinos(env), list = giftPick(sh0.list, true);
   if (!list.length) return [{ ok: false, message: 'Shop khủng long đang bận — thử lại sau ít phút.' }, 503];
   if (!b.sp) return [{ ok: true, need: 'dino', code, nm, list: list.map((x) => ({ id: x.id, sp: x.sp, name: x.name, growth: x.growth })), muts: SHOP_MUTS, message: 'Chọn loài và ' + nm + ' đột biến cho khủng long của bạn.' }, 200];
   const it = list.find((x) => x.id === String(b.sp)); if (!it) return [{ ok: false, message: 'Loài này không còn trong Shop — chọn loài khác.' }, 404];
   const S = rcdSlots(b.m, nm); if (!S) return [{ ok: false, message: 'Chọn đủ ' + nm + ' đột biến (trong mỗi nhóm ô không chọn trùng).' }, 400];
-  await env.KV.put(uk, String(Date.now()), { expirationTtl: 400 * 86400 }); // giữ lượt trước — bấm 2 lần không nhận 2 con
-  const oid = 'vnrcd:' + code + ':' + sid, undo = async () => { try { await env.KV.delete(uk); } catch (e) {} };
+  await env.KV.put(uk, String(un + 1), { expirationTtl: 400 * 86400 }); // giữ lượt trước — bấm 2 lần không nhận 2 con
+  const oid = 'vnrcd:' + code + ':' + sid + (un ? ':' + (un + 1) : ''), undo = async () => { try { if (un) await env.KV.put(uk, String(un), { expirationTtl: 400 * 86400 }); else await env.KV.delete(uk); } catch (e) {} };
   let paid = false;
   if (it.price > 0) {
     const c = await ipApi(env, 'POST', '/players/' + sid + '/currency', { amount: it.price, reason: 'Overlay Vietnam Ultra · code khủng long ' + code }, oid + ':c');
@@ -728,9 +731,10 @@ async function rcAdmin(env, cmd, a) {
     const dino = String(a.t || '') === 'dino', nm = Math.round(Number(a.nm)); // 13/12: code nhận khủng long 4–16 đột biến
     if (dino) { if (!(nm >= 4 && nm <= 16)) return [{ ok: false, message: 'Số đột biến phải từ 4 đến 16.' }, 400]; }
     else if (!(pts >= 1 && pts <= 100000)) return [{ ok: false, message: 'Số ULTRA phải từ 1 đến 100.000.' }, 400];
+    const per = dino ? Math.max(1, Math.min(100, Math.round(Number(a.per) || 1))) : 1;
     if (max > 100000 || days > 3650) return [{ ok: false, message: 'Số lượt hoặc số ngày quá lớn.' }, 400];
     if (await env.KV.get('rc:' + code)) return [{ ok: false, message: 'Code này đã có — chọn tên khác hoặc xoá code cũ.' }, 409];
-    const C = Object.assign(dino ? { t: 'dino', nm, pr: a.pr === false || a.pr === 0 || a.pr === '0' ? 0 : 1 } : { pts }, { max, used: 0, exp: days ? Date.now() + days * 86400e3 : 0, at: Date.now(), note: String(a.note || '').replace(/[\x00-\x1f<>]/g, '').slice(0, 60) });
+    const C = Object.assign(dino ? { t: 'dino', nm, per, pr: a.pr === false || a.pr === 0 || a.pr === '0' ? 0 : 1 } : { pts }, { max, used: 0, exp: days ? Date.now() + days * 86400e3 : 0, at: Date.now(), note: String(a.note || '').replace(/[\x00-\x1f<>]/g, '').slice(0, 60) });
     await env.KV.put('rc:' + code, JSON.stringify(C));
     return [{ ok: true, code, c: C }, 200];
   }
