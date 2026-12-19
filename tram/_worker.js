@@ -1356,6 +1356,12 @@ async function care(env, pl, b) {
   if (what !== 'stamina' && what !== 'heal') return [{ ok: false, message: 'Không có.' }, 400];
   // 11/12: IslePilot không có lệnh chữa gãy xương ("heal" ở đây = chữa lành xương) → báo app chờ 1 giờ (khỏi hỏi lại liên tục)
   if (env.ISLEPILOT_API_KEY && what === 'heal') return [{ ok: false, code: 'too_soon', retry_in: 3600, message: 'Server mới chưa có lệnh chữa gãy xương.' }, 429];
+  if (what === 'stamina' && env.ISLEPILOT_API_KEY) { // 19/12: chỉ hồi khi đứng yên > 30 giây
+    let L = null; try { L = await dgList(env, 1500); } catch (e) {}
+    const me = L && L.find((q) => q.sid === sid), a = me ? stillMem.get(sid) : null, still = a ? Math.floor((Date.now() - a.at) / 1000) : 0;
+    if (!me) return [{ ok: false, code: 'too_soon', retry_in: 15, message: 'Chưa đọc được vị trí khủng long — thử lại sau.' }, 429];
+    if (still < STILL_S) return [{ ok: false, code: 'too_soon', retry_in: Math.min(10, Math.max(5, STILL_S - still)), still, message: 'Chỉ hồi thể lực khi khủng long đứng yên trên ' + STILL_S + ' giây.' }, 429];
+  }
   const wait = throttle(what + ':' + sid, what === 'heal' ? 60e3 : 30e3);
   if (wait) return [{ ok: false, code: 'too_soon', retry_in: wait, message: 'Thử lại sau ' + wait + ' giây.' }, 429];
   if (env.ISLEPILOT_API_KEY) { // hồi thể lực qua IslePilot
@@ -4449,6 +4455,18 @@ const DG_OFF = false; // 13/12: bật lại — vị trí từ trạm chuyển t
 const DG_R = 500, DG_CACHE = 15e3, DG_GAP = 18e3, DG_DAY = 250000, DG_NEW = 150e3; // 16/12 20:43 (chủ server): nâng giới hạn cảnh báo 30.000 → 250.000 lượt/ngày (Workers trả phí)
 const dgSeen = new Map(); // sid → (sid con ở gần → lần đầu / lần cuối thấy trong 500 m)
 let dgPos = { at: 0, L: null, busy: null }, dgCnt = { day: '', n: 0, flushed: 0, off: false };
+// 19/12 22:03 (chủ server): Tự động hồi thể lực chỉ hồi khi khủng long ĐỨNG YÊN liên tục trên 30 giây (đang chạy thì không hồi).
+//   Mỗi lần Trạm đọc vị trí (relay /adm/pl) → nhớ điểm neo từng người; lệch > 3 m hoặc lâu > 20 giây không có vị trí → neo lại từ đầu.
+const stillMem = new Map(), STILL_S = 30, STILL_M = 3, STILL_GAP = 20e3;
+function stillFeed(L) {
+  const now = Date.now();
+  for (const q of L || []) {
+    const a = stillMem.get(q.sid);
+    if (!a || now - a.seen > STILL_GAP || Math.hypot(q.x - a.x, q.y - a.y) > STILL_M) stillMem.set(q.sid, { x: q.x, y: q.y, at: now, seen: now });
+    else a.seen = now;
+  }
+  if (stillMem.size > 3000) for (const [k, a] of stillMem) if (now - a.seen > 600e3) stillMem.delete(k);
+}
 async function dgList(env, maxAge) {
   if (dgPos.L && Date.now() - dgPos.at < (maxAge || DG_CACHE)) return dgPos.L;
   if (dgPos.busy) { // 14/12: không chờ chung promise của yêu cầu khác (xem rconAll)
@@ -4466,6 +4484,7 @@ async function dgList(env, maxAge) {
         for (const line of txt.split(/\r?\n/)) { const id = line.match(/PlayerID:\s*(7656119\d{10})/), loc = line.match(/Location:\s*X=(-?[\d.]+)\s+Y=(-?[\d.]+)/); if (id && loc) L.push({ sid: id[1], x: +loc[1] / 100, y: +loc[2] / 100, g: '', sp: '' }); }
       }
       dgPos = { at: Date.now(), L, busy: null };
+      try { stillFeed(L); } catch (e) {}
       return L;
     }
     const r = await api(env, 'GET', '/map/positions');
@@ -6042,7 +6061,7 @@ async function ipMerge(env, pl, b) {
   const g = await ipApi(env, 'GET', '/players/' + sid + '/garage'), gd = g.data || {}, GL = Array.isArray(gd) ? gd : (gd.garage || gd.dinos || gd.slots || []);
   if (g.status !== 200) return [{ ok: false, message: 'Chưa đọc được kho — thử lại sau vài giây.' }, 502];
   const same = (Array.isArray(GL) ? GL : []).filter((x) => x && spKeyT(ipSp(x.species || x.class || '')) === spKeyT(sp));
-  const view = (x) => { const S = mgSlots(x.mutationSlots || { active: x.mutations }); return { id: String(x.id || x.garageDinoId || ''), name: String(x.name || ''), growth: Math.round((ipGr(x.growth) || 0) * 10) / 10, muts: mgCount(S) }; };
+  const view = (x) => { const S = mgSlots(x.mutationSlots || { active: x.mutations }); return { id: String(x.id || x.garageDinoId || ''), name: String(x.name || ''), growth: Math.round((ipGr(x.growth) || 0) * 10) / 10, muts: mgCount(S), prime: x.isPrimeElder === true || x.isPrimeElder === 1 || x.isPrimeElder === 'true' }; };
   const idOf = (o) => String((o && (o.id || o.garageDinoId)) || '');
   if (!b || (!b.id && !b.hint)) return [{ ok: true, species: sp, growth: Math.round(g0 * 10) / 10, vip: !!vip, free: true, left, max: MG_DAY, list: same.map(view).filter((x) => x.id) }, 200];
   // con nào trong kho: theo mã (bước xác nhận) hoặc theo thẻ người chơi bấm trên trang kho (tên + % + thứ tự thẻ)
@@ -6060,6 +6079,8 @@ async function ipMerge(env, pl, b) {
   }
   if (!x) return [{ ok: false, code: 'not_found', message: 'Chưa xác định được con này trong kho — đóng mở lại kho rồi thử lại.' }, 200];
   if (spKeyT(ipSp(x.species || x.class || '')) !== spKeyT(sp)) return [{ ok: false, code: 'species', message: 'Chỉ nhập được con CÙNG LOÀI: con đang chơi là ' + sp + ', con này là ' + ipSp(x.species || x.class || '') + '.' }, 200];
+  // 17/12 18:11 (chủ server): con trong kho CHƯA có Prime thì không được nhập vào con đang chơi
+  if (!(x.isPrimeElder === true || x.isPrimeElder === 1 || x.isPrimeElder === 'true' || x.prime === true)) return [{ ok: false, code: 'no_prime', message: 'Chỉ nhập được con trong kho ĐÃ CÓ PRIME. Con này chưa có Prime.' }, 200];
   const id = idOf(x);
   if (!vip && left <= 0) return [{ ok: false, code: 'day_limit', message: 'Hôm nay đã nhập đủ ' + MG_DAY + ' lần — mai nhập tiếp, hoặc dùng Gói Cao Cấp để không giới hạn.' }, 200];
   { const L = await cbtLock(env, sid); if (L.s > 0) return [{ ok: false, code: 'COMBAT', lock: L.s, message: cbtMsg(L) }, 200]; }
