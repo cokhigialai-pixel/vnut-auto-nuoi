@@ -2775,7 +2775,8 @@ async function payApply(env, code, txid, amt) {
 // 16/12 16:33 (chủ server): GÓI TỰ ĐỘNG NUÔI 30 NGÀY TẶNG +2 SLOT GARA — cộng dồn trên số slot đang có (3 → 5, 5 → 7, 7 → 9, 9 → 11, 11 → 13),
 // trong 30 ngày tính từ lúc thanh toán; hết hạn tự gỡ vai trò như gói gara (về mức cũ). Chỉ đơn mua từ 16/12 16:40 trở đi.
 // Cấp bằng đúng vai trò Discord của mức kế tiếp (giống mua thêm Garage 2), ghi vào danh sách gói thành viên để tự gỡ khi hết hạn.
-async function garBonus(env, o, code) {
+async function garBonus(env, o, code, days, src) {
+  days = days || 30;
   const M = memCfg(env); await memRoles(env, M); await garStackLoad(env);
   const uid = String(o.uid || (await ipDiscordOf(env, o.sid)) || '');
   if (!/^\d{15,21}$/.test(uid)) { o.gbErr = 'chưa liên kết Discord'; return; }
@@ -2788,13 +2789,33 @@ async function garBonus(env, o, code) {
   if (!rid) { o.gbErr = 'đang ' + cur + ' chỗ — không có mức ' + (cur + 2) + ' chỗ để cộng'; return; }
   const now = Math.floor(Date.now() / 1000), L = await memListGet(env);
   let m = L.find((x) => x.sid === o.sid && x.k === k && !x.off);
-  const e = Math.max(now, m ? Number(m.e) || 0 : 0) + 30 * 86400;
-  if (m) { m.e = e; m.uid = uid; } else { m = { sid: o.sid, uid, k, rid, e, src: 'auto30:' + code }; L.push(m); }
+  const e = Math.max(now, m ? Number(m.e) || 0 : 0) + days * 86400;
+  if (m) { m.e = e; m.uid = uid; } else { m = { sid: o.sid, uid, k, rid, e, src: src || ('auto30:' + code) }; L.push(m); }
   await env.KV.put('memlist', JSON.stringify(L));
   const r = await memRole(env, uid, rid, true);
   try { GAR_ROLE.delete(o.sid); } catch (x) {}
   o.gb = { from: cur, to: cur + 2, k, e };
   if (!r.ok) o.gbErr = 'chưa gán được vai trò Discord (' + r.st + ') — Trạm gán lại ở vòng quét';
+}
+
+// 19/12 22:24 (chủ server): NGƯỜI ĐĂNG NHẬP APP LẦN ĐẦU được MIỄN PHÍ +2 slot gara 15 ngày (1 lần / tài khoản Steam).
+// "Lần đầu" = lần đầu Trạm thấy tài khoản này (KV fs:<sid>) từ lúc bật tính năng trở đi. Cấp bằng vai trò Discord như gói gara
+// → cần đã liên kết Discord; chưa liên kết thì 10 phút thử lại 1 lần cho tới khi cấp được. Hết 15 ngày vòng quét gói tự gỡ.
+const GFREE_FROM = Math.floor(Date.parse('2026-12-19T22:24:00+07:00') / 1000), GFREE_DAYS = 15, gfreeMem = new Map();
+async function garFree(env, sid) {
+  if (!env.KV || !env.ISLEPILOT_API_KEY || !/^7656119\d{10}$/.test(sid)) return;
+  const now = Date.now(), c = gfreeMem.get(sid);
+  if (c && (c.done || now - c.at < 600e3)) return;
+  gfreeMem.set(sid, { at: now }); if (gfreeMem.size > 5000) gfreeMem.clear();
+  const fs = Number(await env.KV.get('fs:' + sid)) || 0;
+  if (!fs || fs < GFREE_FROM) { if (fs) gfreeMem.set(sid, { done: 1 }); return; }
+  if (await env.KV.get('gfree:' + sid)) { gfreeMem.set(sid, { done: 1 }); return; }
+  const o = { sid };
+  await garBonus(env, o, '', GFREE_DAYS, 'free15');
+  if (!o.gb) return; // chưa liên kết Discord / chưa đọc được → lần sau thử lại
+  await env.KV.put('gfree:' + sid, JSON.stringify({ at: Math.floor(now / 1000), gb: o.gb }));
+  gfreeMem.set(sid, { done: 1 });
+  try { await payLog(env, { k: 'gfree', sid, gb: o.gb }); } catch (e) {}
 }
 
 // ===== 5/12: GÓI THÀNH VIÊN — Trạm tự bán (QR SePay như gói Tự động nuôi), trao quyền lợi bằng vai trò Discord (bot VNUT Tram) =====
@@ -4375,6 +4396,7 @@ export default {
     { const g = await autoGate(env, pl, S, url.pathname); if (g) return out(g[0], g[1], origin); } // z35: hết 5 ngày dùng thử
     gskWatchBg(env, ctx); // z185: Trạm tự áp lại skin bang khi người có gói TỰ ĐỘNG chết / đổi con
     try {
+      try { if (ctx && ctx.waitUntil) ctx.waitUntil(garFree(env, String(pl.s)).catch(() => {})); } catch (e) {} // 19/12: +2 slot gara miễn phí 15 ngày cho người mới
       const [res, st] = url.pathname === '/v1/dc' ? await dcApi(env, pl, b) : url.pathname === '/v1/xs' ? await xsApi(env, pl, b, ctx) : url.pathname === '/v1/guild' ? await gdApi(env, pl, b, ctx) : url.pathname === '/v1/shop' ? await shopApi(env, pl, b) : url.pathname === '/v1/tl' ? await tlApi(env, pl, b) : url.pathname === '/v1/gbet' ? await gBet(env, pl, b) : url.pathname === '/v1/gmine' ? await gMine(env, pl, b) : url.pathname === '/v1/gcrash' ? await gCrash(env, pl, b) : url.pathname === '/v1/gstart' ? await gStart(env, pl, b) : url.pathname === '/v1/gscore' ? await gScore(env, pl, b) : url.pathname === '/v1/gtop' ? await gTop(env, pl, b, ctx) : url.pathname === '/v1/gmis' ? await gMis(env, pl, b) : url.pathname === '/v1/gwal' ? await gWal(env, pl, b) : url.pathname === '/v1/near' ? await nearCheck(env, pl, b) : url.pathname === '/v1/danger' ? await dangerNear(env, pl) : url.pathname === '/v1/winheal' ? await winHeal(env, pl, b) : url.pathname === '/v1/rfsnap' ? await rfSnap(env, pl) : url.pathname === '/v1/refund' ? await refund(env, pl, b) : url.pathname === '/v1/autofreeze' ? await autoFreeze(env, pl) : url.pathname === '/v1/pvp' ? await pvpNear(env, pl, b) : url.pathname === '/v1/entomb' ? await entomb(env, pl, b) : url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/svc' ? await svc(env, pl, b) : url.pathname === '/v1/notify' ? await notify(env, pl, b) : url.pathname === '/v1/tp' || url.pathname === '/v1/tppt' ? [{ ok: false, off: true, message: 'Hiện tại server đang cho lấy khủng long ra khỏi kho ngay tại chỗ, nên tính năng Dịch chuyển đã tắt.' }, 200] : url.pathname === '/v1/pos' ? await position(env, pl) : url.pathname === '/v1/snap' ? await snap(env, pl, b) : url.pathname === '/v1/psnap' ? await psnap(env, pl) : url.pathname === '/v1/guard' ? await guard(env, pl) : url.pathname === '/v1/pfix' ? await pfix(env, pl) : url.pathname === '/v1/restore' ? await restore(env, pl) : url.pathname === '/v1/del' ? await delDino(env, pl, b) : url.pathname === '/v1/ipskin' ? await ipSkin(env, pl, b) : url.pathname === '/v1/ipsvc' ? await ipSvc(env, pl, b) : url.pathname === '/v1/ipprime' ? await ipPrime(env, pl) : url.pathname === '/v1/ipcombat' ? await ipCombat(env, pl, b, ctx) : url.pathname === '/v1/ipgar' ? await ipGar(env, pl) : url.pathname === '/v1/iprcode' ? await rcRedeem(env, pl, b) : url.pathname === '/v1/ipbp' ? await bpApi(env, pl, b) : url.pathname === '/v1/ippark' ? await ipPark(env, pl) : url.pathname === '/v1/ipcbt' ? await ipCbt(env, pl) : url.pathname === '/v1/ipvipmut' ? await ipVipMut(env, pl, b) : url.pathname === '/v1/ipmerge' ? await ipMerge(env, pl, b) : url.pathname === '/v1/iprb' ? await ipRb(env, pl, b) : url.pathname === '/v1/ipg88' ? await ipG88(env, pl, b) : url.pathname === '/v1/iprestore' ? await ipRestore(env, pl, b) : url.pathname === '/v1/perf' ? await perfPost(env, pl, b) : url.pathname === '/v1/ipstat' ? await ipStat(env, pl): url.pathname === '/v1/ipdiag' ? await ipDiag(env, pl) : url.pathname === '/v1/iphits' ? await ipHitsApi(env, pl, b) : url.pathname === '/v1/iprelay' ? await ipRelay(env, pl) : url.pathname === '/v1/species' ? await spList(env) : url.pathname === '/v1/gift' ? await giftApi(env, pl, b) : url.pathname === '/v1/giftprime' ? await giftPrime(env, pl) : url.pathname === '/v1/me' ? await meInfo(env, pl) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' && env.ISLEPILOT_API_KEY ? await ipZones(env) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
       return out(res, st, origin);
     } catch (e) {
