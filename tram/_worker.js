@@ -4666,7 +4666,7 @@ const RF_DAY = 5, RF_TTL = 3 * 3600e3, RF_SNAP_GAP = 60e3;
 const RF_MUTS = 8; // 7/12: chỉ khôi phục con có từ 8 đột biến trở lên (tính cả ô chính, cha mẹ, tổ tiên)
 const rfMutN = (m) => !m ? 0 : [].concat(m.own || [], m.parent || [], m.elder || []).filter((x) => x && String(x).trim()).length;
 // 13/12: máy chủ mới chỉ cho đọc / ghi 4 ô đột biến chính → đủ 4 ô chính cũng được khôi phục (hoặc tổng ≥ 8 nếu máy chủ trả cả ô cha mẹ / tổ tiên)
-const rfOk = (m) => rfMutN(m) >= 1; // 15/12 01:23 (chủ server): mọi đời F0 → F3 (4 ô chính + 4 ô cha mẹ + 8 ô tổ tiên), chỉ cần có ít nhất 1 đột biến
+const rfOk = (m) => true; // 19/12 22:43 (chủ server): bỏ luật phải có ít nhất 1 đột biến — con nào chết cũng được hỏi khôi phục · trước: // 15/12 01:23 (chủ server): mọi đời F0 → F3 (4 ô chính + 4 ô cha mẹ + 8 ô tổ tiên), chỉ cần có ít nhất 1 đột biến
 const RF_PCT = 88; // 15/12: con non mới luôn lên 88% (chủ server chọn cách b)
 const rfMem = new Map();
 async function rfGet(env, sid) { const m = rfMem.get(sid); if (m) return m; if (!env.KV) return null; try { return await env.KV.get('rf:' + sid, 'json'); } catch (e) { return null; } }
