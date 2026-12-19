@@ -5295,6 +5295,24 @@ async function tkClose(env, it) {
   if (by) { try { await env.KV.delete('tk:open:' + by.uid + ':' + by.k); } catch (e) {} }
   return dsEdit(it.application_id, it.token, { content: 'Đã đóng ticket.' });
 }
+// 20/12 (chủ server chọn kiểu 1): bài giới thiệu trong #link-web-server — ảnh bìa + 3 nút (Website · Tải launcher · Mời bạn vào Discord), đăng 1 lần
+async function lwPost(env) {
+  if (await env.KV.get('lw:post')) return;
+  const r = await dc(env, 'GET', '/guilds/' + MEM_GUILD + '/channels'); if (!r.ok || !Array.isArray(r.j)) return;
+  const c = r.j.filter((x) => x.type === 0 && /link[-\s]?web/i.test(String(x.name || ''))).sort((a, b) => a.position - b.position)[0]; if (!c) return;
+  const btn = (label, emoji, url) => ({ type: 2, style: 5, label, url, emoji: { name: emoji } });
+  const p = await dcPost(env, '/channels/' + c.id + '/messages', {
+    embeds: [{ color: 0xf1c40f, image: { url: 'https://vnut-tram.pages.dev/ds/link-web.jpg?v=1' }, title: '🌐 VIET NAM ULTRA · THE ISLE EVRIMA', url: 'https://vietnamultra.com/',
+      description: 'Trang chủ của server: kho khủng long, bản đồ trực tiếp, voice chat theo khoảng cách, bảng điều khiển.' }],
+    components: [{ type: 1, components: [
+      btn('Website', '🌐', 'https://vietnamultra.com/'),
+      btn('Tải launcher', '⬇️', 'https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VietNamUltra-Setup.exe'),
+      btn('Mời bạn vào Discord', '💬', 'https://discord.gg/auMvsVyMjf'),
+    ] }],
+  });
+  if (p.ok && p.j && p.j.id) await env.KV.put('lw:post', JSON.stringify({ ch: c.id, id: p.j.id }));
+  else console.log('link web', p.st, JSON.stringify(p.j || '').slice(0, 200));
+}
 // đăng bảng "Mở ticket" vào kênh tạo-ticket 1 lần (chạy nền trên Trạm VPS)
 async function tkPanel(env) {
   if (await env.KV.get('tk:panel')) return;
@@ -6027,6 +6045,7 @@ async function dcFeedBg(env) {
   try {
     if (!(await ipLock('dcfeed', 9000))) return;
     try { await tkPanel(env); } catch (e) { console.log('ticket panel err', String(e).slice(0, 120)); }
+    try { await lwPost(env); } catch (e) { console.log('link web err', String(e).slice(0, 120)); }
     const ch = await dcfChans(env); if (!ch) return;
     if (ch.kf) { try { await dcfKill(env, ch.kf); } catch (e) { console.log('dcf kill err', String(e).slice(0, 120)); } }
   } finally { DCF.busy = false; }
