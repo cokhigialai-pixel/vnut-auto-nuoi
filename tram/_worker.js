@@ -6207,8 +6207,9 @@ async function rbApply(env, sid) { // vừa lấy 1 con ra khỏi kho → nếu 
   const c = live ? P.filter((q) => q.gone && now - q.gone < 15 * 60e3 && spKeyT(q.sp) === spKeyT(live.sp) && Math.abs(live.g - (q.g || RB_AT)) < 6).sort((a, b) => b.gone - a.gone)[0] : null;
   if (c) {
     const M = mgSlots(c.m), rm = await ipApi(env, 'POST', '/commands', { action: 'mutations', steamId: sid, active: rbNone(M.active), parent: rbNone(M.parent), elderA: rbNone(M.elderA), elderB: rbNone(M.elderB) });
-    if (rbOkR(rm)) { const re = await relayEnt(env, sid, Math.max(0, Math.min(10, Number(c.st) | 0))); done = { sp: c.sp, muts: mgCount(M), st: c.st, ent: re.ok }; P = P.filter((q) => q !== c); ch = true;
-      await paidAdd(env, sid, { k: 'rbapply', w: 'lấy con F' + c.st + ' tự động trùng sinh ra khỏi kho: ' + c.sp + ' · cộng lại ' + mgCount(M) + ' đột biến' + (re.ok ? '' : ' · CHƯA đặt được số đời'), f: 0 }); }
+    if (rbOkR(rm)) { const wg = Number(c.want) >= RB_AT && Number(c.want) <= 100 && Math.abs(Number(c.want) - live.g) > 0.6 ? Number(c.want) : 0; // 20/12: con mẫu trong kho khác mức người chơi đã chọn → đặt lại đúng mức đó
+      let re = await relayEnt(env, sid, Math.max(0, Math.min(10, Number(c.st) | 0)), wg); if (!re.ok && wg) re = await relayEnt(env, sid, Math.max(0, Math.min(10, Number(c.st) | 0))); done = { sp: c.sp, muts: mgCount(M), st: c.st, ent: re.ok, growth: wg || live.g }; P = P.filter((q) => q !== c); ch = true;
+      await paidAdd(env, sid, { k: 'rbapply', w: 'lấy con F' + c.st + ' tự động trùng sinh ra khỏi kho: ' + c.sp + ' · cộng lại ' + mgCount(M) + ' đột biến' + (wg ? ' · đặt ' + wg + '%' : '') + (re.ok ? '' : ' · CHƯA đặt được số đời' + (wg ? ' / mức %' : '')), f: 0 }); }
   }
   const P2 = P.filter((q) => !(q.gone && now - q.gone > 15 * 60e3)); if (P2.length !== P.length) ch = true; // đã rời kho quá 15 phút (bán / trao đổi / lấy ra mà không khớp) → thôi nhớ
   if (ch) { try { await env.KV.put(pk, JSON.stringify(P2.slice(-60)), { expirationTtl: 120 * 86400 }); } catch (e) {} }
@@ -6251,9 +6252,10 @@ async function ipRb(env, pl, b) {
     const X = String((b && b.species) || '').trim(); if (!/^[A-Za-z]{3,30}$/.test(X)) return [{ ok: false, code: 'no_sp', message: 'Chưa chọn loài cho con mới.' }, 200];
     const stop = [0, 1, 2].includes(Number(b && b.stop)) ? Number(b.stop) : RB_MAX; // 15/12: người chơi chọn cất kho ở đời F0 / F1 / F2 / F3 (mặc định F3)
     if (gen < stop) return [{ ok: false, code: 'not_max', gen, message: 'Khủng long mới ở đời F' + gen + ' — lên F' + stop + ' mới xoay vòng.' }, 200];
-    if (live.g < RB_AT - 0.5) return [{ ok: false, code: 'not_grown', gen, growth: live.g, message: 'Đời F' + stop + ' cần lên ' + RB_AT + '% — đang ' + Math.floor(live.g) + '%.' }, 200];
+    const at = Math.max(RB_AT, Math.min(100, Math.round(Number(b && b.at)) || RB_AT)); // 20/12: người chơi chọn mức cất kho 88–100% (mặc định 88), lấy ra đúng mức đó
+    if (live.g < at - 0.5) return [{ ok: false, code: 'not_grown', gen, growth: live.g, message: 'Đời F' + stop + ' cần lên ' + at + '% — đang ' + Math.floor(live.g) + '%.' }, 200];
     const sh = await ipShopDinos(env), it = rbTpl(sh.list, live.sp);
-    if (!it) return [{ ok: false, code: 'no_tpl', species: live.sp, message: 'Shop khủng long chưa có ' + live.sp + ' bản ' + RB_AT + '% nên chưa đưa được con này vào kho — báo admin thêm loài này.' }, 200];
+    if (!it) return [{ ok: false, code: 'no_tpl', species: live.sp, message: 'Shop khủng long chưa có con mẫu ' + live.sp + ' nên chưa đưa được con này vào kho — báo admin thêm loài này.' }, 200];
     const w = throttle('rb:' + sid, 30e3); if (w) return [{ ok: false, code: 'too_soon', retry_in: w, message: 'Thử lại sau ' + w + ' giây.' }, 429];
     const G0 = await rbGarIds(env, sid); if (!G0) { last.delete('rb:' + sid); return [{ ok: false, message: 'Chưa đọc được kho — thử lại sau vài giây.' }, 502]; }
     const oid = 'vnrb:' + sid + ':' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); let paid = false;
@@ -6265,7 +6267,7 @@ async function ipRb(env, pl, b) {
     let nid = ''; for (let i = 0; i < 4 && !nid; i++) { if (i) await new Promise((z) => setTimeout(z, 900)); const G1 = await rbGarIds(env, sid); if (G1) { const n = G1.filter((o) => !G0.some((q) => q.id === o.id) && spKeyT(o.sp) === spKeyT(live.sp)); if (n.length) nid = n[n.length - 1].id; } }
     if (!nid) { last.delete('rb:' + sid); await paidAdd(env, sid, { k: 'rbcycle', w: 'tự động trùng sinh · LỖI: đã mua con mẫu ' + live.sp + ' nhưng không thấy trong kho', f: 0 }); return [{ ok: false, code: 'no_new', message: 'Đã đưa con mẫu vào kho nhưng chưa xác định được nó — dừng lại để không mất khủng long. Báo admin kèm giờ này.' }, 200]; }
     const pk = 'rbpend:' + sid; let P = []; try { P = (await env.KV.get(pk, 'json')) || []; } catch (e) {}
-    P.push({ id: nid, sp: live.sp, m: live.S, st: gen, g: it.growth, at: Date.now() }); await env.KV.put(pk, JSON.stringify(P.slice(-60)), { expirationTtl: 120 * 86400 });
+    P.push({ id: nid, sp: live.sp, m: live.S, st: gen, g: it.growth, want: at, at: Date.now() }); await env.KV.put(pk, JSON.stringify(P.slice(-60)), { expirationTtl: 120 * 86400 });
     const sw = await ipApi(env, 'POST', '/commands', { action: 'swap', steamId: sid, species: X, growth: RB_GROW / 100 });
     if (!rbOkR(sw)) { // chưa đổi được loài → gỡ con mẫu khỏi kho (không nhân bản), con đang chơi còn nguyên
       try { await ipDel(env, sid, nid); } catch (e) {} await back(); try { await env.KV.put(pk, JSON.stringify(P.filter((q) => q.id !== nid)), { expirationTtl: 120 * 86400 }); } catch (e) {} last.delete('rb:' + sid);
@@ -6275,7 +6277,7 @@ async function ipRb(env, pl, b) {
     if (plan.length) { try { await ipApi(env, 'POST', '/commands', { action: 'mutations', steamId: sid, active: rbNone(plan), parent: rbNone([]), elderA: rbNone([]), elderB: rbNone([]) }); } catch (e) {} }
     try { await relayFill(env, sid, ['diet', 'hunger', 'thirst']); } catch (e) {}
     await paidAdd(env, sid, { k: 'rbcycle', w: 'tự động trùng sinh · xoay vòng: ' + live.sp + ' F' + gen + ' ' + Math.round(live.g) + '% (' + mgCount(live.S) + ' đột biến) vào kho → chơi ' + X + ' ' + RB_GROW + '%' + (re.ok ? '' : ' · CHƯA đặt lại đời 0'), f: 0 });
-    return [{ ok: true, code: 'done', kept: { species: live.sp, gen, growth: it.growth, muts: mgCount(live.S), id: nid }, now: { species: X, growth: RB_GROW, gen: 0, muts: plan },
+    return [{ ok: true, code: 'done', kept: { species: live.sp, gen, growth: at, muts: mgCount(live.S), id: nid }, now: { species: X, growth: RB_GROW, gen: 0, muts: plan },
       message: 'Đã đưa ' + live.sp + ' F' + gen + ' vào kho và bắt đầu ' + X + ' ' + RB_GROW + '% đời F0.' }, 200];
   }
   return [{ ok: false, message: 'Lệnh không đúng.' }, 400];
