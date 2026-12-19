@@ -6669,22 +6669,34 @@ async function giftApi(env, pl, b) {
     const sp = giftK(b && b.sp), i = P.findIndex((x) => { const a = giftK(x.sp); return Array.isArray(x.m) && x.m.length && a && sp && (a === sp || a.includes(sp) || sp.includes(a)); }); // z48: quà mới không có đột biến tự chọn
     if (i < 0) return [{ ok: false, code: 'none', message: 'Không có đột biến quà nào chờ cho loài này.' }, 200];
     const w = throttle('giftm:' + sid, 15000); if (w) return [{ ok: false, code: 'too_soon', retry_in: w, message: 'Chờ ' + w + ' giây.' }, 429];
-    const res = await ipAct(env, sid, 'dino.mutations', { own: P[i].m.filter(Boolean), pos: P[i].m });
-    if (res.startsWith('fail')) return [{ ok: false, message: res.slice(5) }, 502];
+    // 19/12 22:25 (chủ server): quà cho TỰ CHỌN đột biến lại. Con quà trong Shop có sẵn bộ đột biến mặc định (f) → chỉ đổi khi con đang chơi
+    // còn đúng bộ mặc định đó (hoặc 4 ô chính trống) — không đụng vào con cùng loài khác của người chơi. Gửi đủ 16 ô (giữ nguyên cha mẹ / tổ tiên).
+    const r0 = await ipApi(env, 'GET', '/players/' + sid), P0 = r0.data && (r0.data.data || r0.data.player || r0.data), ms0 = P0 && ((P0.dino && P0.dino.mutationSlots) || P0.mutationSlots);
+    if (!ms0) return [{ ok: false, code: 'wait', message: 'Chưa đọc được đột biến con đang chơi.' }, 200];
+    const C0 = mgSlots(ms0), setK = (a) => a.filter(Boolean).map(giftK).sort().join(','), f0 = Array.isArray(P[i].f) ? P[i].f : [];
+    if (setK(C0.active) !== '' && setK(C0.active) !== setK(f0)) return [{ ok: false, code: 'not_gift', message: 'Con đang chơi không phải con quà (đột biến đã khác bộ mặc định).' }, 200];
+    const rm = await ipApi(env, 'POST', '/commands', { action: 'mutations', steamId: sid, active: rbNone(P[i].m.slice(0, 4)), parent: rbNone(C0.parent), elderA: rbNone(C0.elderA), elderB: rbNone(C0.elderB) });
+    if (!(rm.status >= 200 && rm.status < 300 && !(rm.data && rm.data.error))) return [{ ok: false, message: 'Chưa ghi được đột biến (' + ipErr(rm) + ').' }, 502];
     const done = P.splice(i, 1)[0]; await env.KV.put(pk, JSON.stringify(P), { expirationTtl: 60 * 86400 });
     return [{ ok: true, sp: done.sp, m: done.m, message: 'Đã cộng 4 đột biến quà cho ' + done.sp + '.' }, 200];
   }
   // 15/12: chủ server đổi — MỌI NGƯỜI đều nhận bản 88% như Gói Cao Cấp (trước đó người không có gói chỉ nhận bản 75%)
   const sh0 = await ipShopDinos(env), sh = { list: giftPick(sh0.list, true), err: sh0.err };
   const cap = Math.max(1, Math.ceil(L / Math.max(1, sh.list.length)));
-  const items = sh.list.map((x) => ({ id: x.id, name: x.name, sp: x.sp, growth: x.growth, got: S.by[x.id] || 0, muts: x.muts || [], prime: !!x.prime, fixed: true }));
-  const base = { max: L, left: Math.max(0, L - S.n), cap, weekend: we, cfg: C, pend: P.filter((x) => Array.isArray(x.m) && x.m.length).map((x) => ({ sp: x.sp, m: x.m })), items };
+  const items = sh.list.map((x) => ({ id: x.id, name: x.name, sp: x.sp, growth: x.growth, got: S.by[x.id] || 0, muts: x.muts || [], prime: !!x.prime, pick: true }));
+  const base = { max: L, left: Math.max(0, L - S.n), cap, weekend: we, cfg: C, pend: P.filter((x) => Array.isArray(x.m) && x.m.length).map((x) => ({ sp: x.sp, m: x.m, f: x.f || [] })), items };
   if (op !== 'claim') return [Object.assign({ ok: true, err: items.length ? '' : (sh.err ? 'Máy chủ đang bận — đóng rồi mở lại sau vài giây.' : 'Chưa có khủng long nào để nhận — quay lại sau nhé.') }, base), 200];
   if (S.n >= L) return [Object.assign({ ok: false, code: 'used', message: 'Hôm nay bạn đã nhận đủ ' + L + ' con — 0h mai nhận tiếp nhé.' }, base), 200];
   const it = sh.list.find((x) => x.id === String((b && b.id) || ''));
   if (!it) return [{ ok: false, message: 'Khủng long này không còn trong danh sách quà.' }, 404];
   if ((S.by[it.id] || 0) >= cap) return [Object.assign({ ok: false, code: 'used_sp', message: 'Hôm nay bạn đã nhận đủ ' + it.sp + ' — chọn loài khác nhé.' }, base), 200];
-  const m = null; // z48: đột biến cố định như trong Shop dino — người chơi không tự chọn nữa (app cũ gửi lên thì bỏ qua)
+  // 19/12 22:25 (chủ server): người chơi TỰ CHỌN 4 đột biến khi nhận (app cũ không gửi → giữ bộ mặc định của Shop)
+  let m = null;
+  if (b && Array.isArray(b.muts) && b.muts.some(Boolean)) {
+    m = b.muts.slice(0, 4).map((x) => String(x || '').trim()); while (m.length < 4) m.push('');
+    if (m.some((x) => x && !/^[A-Za-z][A-Za-z '\-]{1,39}$/.test(x))) return [{ ok: false, message: 'Tên đột biến không hợp lệ.' }, 400];
+    if (m.some((x, i) => x && m.findIndex((y) => giftK(y) === giftK(x)) !== i)) return [{ ok: false, message: 'Mỗi đột biến chỉ chọn 1 lần.' }, 400];
+  }
   const w = throttle('gift:' + sid, 1500); if (w) return [{ ok: false, code: 'too_soon', retry_in: w, message: 'Chờ ' + w + ' giây rồi nhận tiếp.' }, 429];
   const n = S.n + 1, oid = 'vngift:' + sid + ':' + day + ':' + n + ':' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), S1 = { n, by: Object.assign({}, S.by, { [it.id]: (S.by[it.id] || 0) + 1 }) };
   await env.KV.put(k, JSON.stringify(S1), { expirationTtl: 3 * 86400 }); // giữ lượt trước (chống bấm 2 lần cùng lúc), lỗi thì trả lại
@@ -6704,10 +6716,10 @@ async function giftApi(env, pl, b) {
     const e = ipErr(r), vi = /garage is full/i.test(e) ? 'Kho khủng long đã đầy (tối đa ' + ((e.match(/max (\d+)/) || [])[1] || 3) + ' con) — lấy bớt 1 con ra khỏi kho rồi nhận lại.' : /not enough|insufficient/i.test(e) ? 'Máy chủ chưa cộng kịp điểm — bấm nhận lại sau vài giây.' : 'Chưa nhận được — ' + e;
     await undo(); return [{ ok: false, message: vi }, 502];
   }
-  P.push({ sp: it.sp, m, at: Date.now() }); if (P.length > 40) P = P.slice(-40);
+  P.push({ sp: it.sp, m, f: (it.muts || []).slice(0, 4), at: Date.now() }); if (P.length > 40) P = P.slice(-40);
   await env.KV.put(pk, JSON.stringify(P), { expirationTtl: 60 * 86400 });
   try { await shopLog(env, { s: sid, i: it.id, n: '🎁 ' + it.name, f: 0, r: 'gift' }); } catch (e) {}
-  return [Object.assign({ ok: true, name: it.name, message: 'Đã nhận ' + it.name + ' — khủng long đã vào Kho khủng long.' }, base, { left: Math.max(0, L - n), pend: P.filter((x) => Array.isArray(x.m) && x.m.length).map((x) => ({ sp: x.sp, m: x.m })) }), 200];
+  return [Object.assign({ ok: true, name: it.name, message: 'Đã nhận ' + it.name + ' — khủng long đã vào Kho khủng long.' }, base, { left: Math.max(0, L - n), pend: P.filter((x) => Array.isArray(x.m) && x.m.length).map((x) => ({ sp: x.sp, m: x.m, f: x.f || [] })) }), 200];
 }
 // 13/12: KHỦNG LONG MIỄN PHÍ — mỗi loài lấy đúng 1 món trong Shop dino.
 // 15/12: chủ server đổi — mọi người đều nhận bản % cao nhất (≥ 76%, tức bản 88%); nhánh ≤ 75% (vip = false) không còn dùng cho quà mỗi ngày.
