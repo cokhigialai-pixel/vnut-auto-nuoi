@@ -6267,7 +6267,7 @@ async function ipRb(env, pl, b) {
     let P = []; try { P = (await env.KV.get('rbpend:' + sid, 'json')) || []; } catch (e) {}
     const tpl = {}; for (const x of sh.list || []) if (x.growth >= 76) tpl[spKeyT(x.sp)] = x.sp;
     const G = await rbGarIds(env, sid); let cap = 0; try { cap = await garCap(env, sid); } catch (e) {}
-    return [{ ok: true, live: live ? { species: live.sp, growth: Math.round(live.g * 10) / 10, gen: ent.ok ? ent.after : rbGenSlots(live.S), genSure: !!ent.ok, tpl: !!rbTpl(sh.list, live.sp) } : null, tpl: Object.values(tpl), max: RB_MAX, at: RB_AT, grow: RB_GROW, gar: { n: G ? G.length : null, cap: cap > 0 ? cap : null },
+    return [{ ok: true, live: live ? { species: live.sp, growth: Math.round(live.g * 10) / 10, gen: ent.ok ? ent.after : rbGenSlots(live.S), genSure: !!ent.ok, tpl: !!rbTpl(sh.list, live.sp), m: live.S } : null, tpl: Object.values(tpl), max: RB_MAX, at: RB_AT, grow: RB_GROW, gar: { n: G ? G.length : null, cap: cap > 0 ? cap : null },
       pend: P.filter((q) => !q.gone).map((q) => ({ id: q.id, sp: q.sp, st: q.st, muts: mgCount(mgSlots(q.m)), m: mgSlots(q.m) })) }, 200];
   }
   if (!live) return [{ ok: false, code: 'no_dino', message: 'Chưa thấy khủng long đang chơi — vào game với khủng long còn sống rồi thử lại.' }, 200];
@@ -6288,8 +6288,14 @@ async function ipRb(env, pl, b) {
       return [{ ok: false, code: 'ent_fail', message: 'Chưa trùng sinh được: chưa đặt được số đời — đột biến đã trả về như cũ.' + (sid === KT_OWNER ? ' (' + re.message + ')' : '') }, 200]; }
     try { await new Promise((z) => setTimeout(z, 600)); await relayFill(env, sid, ['diet', 'hunger', 'thirst']); } catch (e) {}
     await paidAdd(env, sid, { k: 'rebirth', w: 'tự động trùng sinh: ' + live.sp + ' F' + gen + ' → F' + (gen + 1) + ' · về ' + RB_GROW + '%' + (act.length ? ' · đột biến mới: ' + act.join(', ') : ''), f: 0 });
-    return [{ ok: true, code: 'done', species: live.sp, from: gen, to: gen + 1, growth: RB_GROW, muts: act, skipped: plan.filter((y) => !act.includes(y)),
-      message: 'Đã trùng sinh ' + live.sp + ' lên đời F' + (gen + 1) + ' — về ' + RB_GROW + '%' + (act.length ? ', cộng ' + act.length + ' đột biến đời mới.' : '.') }, 200];
+    // 20/12 (chủ server): cộng xong ĐỌC LẠI con khủng long — cái nào game không nhận thì báo rõ tên, không báo chung chung
+    const skipped = plan.filter((y) => !act.includes(y)); let miss = [];
+    if (act.length) { try { for (let i = 0; i < 3; i++) { await new Promise((z) => setTimeout(z, i ? 2000 : 1500)); const L2 = await rbLive(env, sid); if (!L2 || spKeyT(L2.sp) !== spKeyT(live.sp)) { miss = []; break; } const have = L2.S.active.filter(Boolean).map((y) => y.toLowerCase()); miss = act.filter((y) => !have.includes(y.toLowerCase())); if (miss.length < act.length) break; } if (miss.length === act.length) miss = []; /* đọc lại không thấy cái nào → số liệu chưa kịp cập nhật, không báo nhầm */ } catch (e) { miss = []; } }
+    const got = act.filter((y) => !miss.includes(y));
+    if (skipped.length || miss.length) { try { await paidAdd(env, sid, { k: 'rbmiss', w: 'tự động trùng sinh · THIẾU ở đời F' + (gen + 1) + (skipped.length ? ' · bỏ vì con đang mang sẵn: ' + skipped.join(', ') : '') + (miss.length ? ' · game không nhận: ' + miss.join(', ') : ''), f: 0 }); } catch (e) {} }
+    return [{ ok: true, code: 'done', species: live.sp, from: gen, to: gen + 1, growth: RB_GROW, muts: got, skipped, miss,
+      message: 'Đã trùng sinh ' + live.sp + ' lên đời F' + (gen + 1) + ' — về ' + RB_GROW + '%' + (got.length ? ', cộng ' + got.length + ' đột biến đời mới.' : '.')
+        + (skipped.length ? ' Bỏ qua vì con này đang mang sẵn: ' + skipped.join(', ') + '.' : '') + (miss.length ? ' Game không nhận: ' + miss.join(', ') + '.' : '') }, 200];
   }
   if (op === 'cycle') {
     const X = String((b && b.species) || '').trim(); if (!/^[A-Za-z]{3,30}$/.test(X)) return [{ ok: false, code: 'no_sp', message: 'Chưa chọn loài cho con mới.' }, 200];
