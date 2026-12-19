@@ -5229,6 +5229,11 @@ async function dsInteract(env, req, ctx) {
       const [r] = await ktPairCmd(env, { op: 'add', code, name: (p && p.ua) || 'Máy quản lý' });
       return dsJson({ type: 7, data: { content: r && r.ok ? '✅ ' + (r.message || 'Đã cho vào.') + ' Máy đó tự vào app trong vài giây.' : '⚠️ ' + ((r && r.message) || 'Không duyệt được.'), components: [] } });
     }
+    if (id.startsWith('tk:') || id === 'tkclose') { // 20/12: TICKET — mở luồng riêng / đóng ticket
+      const job = (id === 'tkclose' ? tkClose(env, it) : tkOpen(env, it, id.slice(3))).catch((e) => dsEdit(it.application_id, it.token, { content: '⚠️ Lỗi: ' + String(e && e.message || e).slice(0, 120) }));
+      if (ctx && ctx.waitUntil) ctx.waitUntil(job);
+      return dsJson({ type: 5, data: { flags: 64 } });
+    }
     if (id.startsWith('b:')) { const k = id.slice(2); const job = dsBuy(env, it, k).catch((e) => dsEdit(it.application_id, it.token, { content: '⚠️ Lỗi: ' + String(e && e.message || e).slice(0, 120) })); if (ctx && ctx.waitUntil) ctx.waitUntil(job); return dsJson({ type: 5, data: { flags: 64 } }); }
     if (id.startsWith('c:')) {
       const code = id.slice(2); const o = /^VNUT\d{8}$/.test(code) ? await env.KV.get('ord:' + code, 'json') : null;
@@ -5238,6 +5243,70 @@ async function dsInteract(env, req, ctx) {
     }
   }
   return dsJson({ type: 4, data: { flags: 64, content: 'Lệnh này chưa hỗ trợ.' } });
+}
+// 20/12 (chủ server): TICKET trên Discord bằng bot VNUT Tram — bấm nút ở #tạo-ticket → mở LUỒNG RIÊNG (chỉ người mở + ban quản lý thấy),
+// nhắc tên vai trò admin + support (riêng "Báo cáo quản trị viên" chỉ nhắc admin). Đóng ticket: người mở hoặc admin/support bấm "Đóng ticket".
+const TK_TOPICS = [
+  ['hoi', 'Câu hỏi', '❓', 'Hỏi đội ngũ bất cứ điều gì.'],
+  ['luat', 'Vi phạm luật', '⚖️', 'Người chơi vi phạm luật.'],
+  ['loi', 'Lỗi', '🐞', 'Có gì đó không hoạt động.'],
+  ['hack', 'Báo hack', '🚨', 'Gian lận hoặc lợi dụng lỗi.'],
+  ['khang', 'Kháng cáo cấm', '📝', 'Kháng cáo lệnh cấm.'],
+  ['qtv', 'Báo cáo quản trị viên', '🛡️', 'Chỉ ban quản lý xem được.'],
+];
+let TK_ROLES = { at: 0, admin: [], support: [] };
+async function tkRoles(env) {
+  if (Date.now() - TK_ROLES.at < 600e3 && (TK_ROLES.admin.length || TK_ROLES.support.length)) return TK_ROLES;
+  const r = await dc(env, 'GET', '/guilds/' + MEM_GUILD + '/roles'); if (!r.ok || !Array.isArray(r.j)) return TK_ROLES;
+  const norm = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
+  const pick = (w) => { const ex = r.j.filter((x) => norm(x.name) === w); return (ex.length ? ex : r.j.filter((x) => norm(x.name).includes(w))).map((x) => String(x.id)); };
+  TK_ROLES = { at: Date.now(), admin: pick('admin'), support: pick('support') };
+  return TK_ROLES;
+}
+async function tkOpen(env, it, k) {
+  const T = TK_TOPICS.find((x) => x[0] === k); if (!T) return dsEdit(it.application_id, it.token, { content: 'Chủ đề không còn.' });
+  const u = (it.member && it.member.user) || it.user || {}, uid = String(u.id || ''), ch = String(it.channel_id || it.channel && it.channel.id || '');
+  if (!/^\d{15,21}$/.test(uid) || !/^\d{15,21}$/.test(ch)) return dsEdit(it.application_id, it.token, { content: 'Không mở được ticket.' });
+  const okey = 'tk:open:' + uid + ':' + k, old = await env.KV.get(okey);
+  if (old) { const t = await dc(env, 'GET', '/channels/' + old); if (t.ok && t.j && !(t.j.thread_metadata && t.j.thread_metadata.archived)) return dsEdit(it.application_id, it.token, { content: 'Bạn đang có ticket "' + T[1] + '" chưa đóng: <#' + old + '>' }); }
+  const nick = String((it.member && it.member.nick) || u.global_name || u.username || 'người chơi').replace(/[^\p{L}\p{N} _.-]/gu, '').trim().slice(0, 40) || 'người chơi';
+  const th = await dcPost(env, '/channels/' + ch + '/threads', { name: T[2] + ' ' + T[1] + ' · ' + nick, type: 12, invitable: false, auto_archive_duration: 10080 });
+  if (!th.ok || !th.j || !th.j.id) { console.log('ticket thread', th.st, JSON.stringify(th.j || '').slice(0, 200)); return dsEdit(it.application_id, it.token, { content: '⚠️ Bot chưa mở được luồng ticket (thiếu quyền?). Báo admin giúp nhé.' }); }
+  const tid = th.j.id;
+  await dc(env, 'PUT', '/channels/' + tid + '/thread-members/' + uid);
+  const R = await tkRoles(env), roles = k === 'qtv' ? R.admin : R.admin.concat(R.support);
+  await dcPost(env, '/channels/' + tid + '/messages', {
+    content: '<@' + uid + '> ' + roles.map((x) => '<@&' + x + '>').join(' '),
+    allowed_mentions: { users: [uid], roles },
+    embeds: [{ color: 0x5865f2, title: T[2] + ' Ticket: ' + T[1], description: 'Chào <@' + uid + '>, ban quản lý sẽ trả lời sớm.\nHãy mô tả rõ vấn đề ngay trong luồng này: Steam ID hoặc tên trong game, thời gian xảy ra, ảnh chụp hoặc video nếu có.\n\nXong việc thì bấm **Đóng ticket**.', footer: { text: 'Viet Nam Ultra · chỉ bạn và ban quản lý thấy luồng này' } }],
+    components: [{ type: 1, components: [{ type: 2, style: 4, label: 'Đóng ticket', emoji: { name: '🔒' }, custom_id: 'tkclose' }] }],
+  });
+  await env.KV.put(okey, tid, { expirationTtl: 30 * 86400 });
+  await env.KV.put('tk:by:' + tid, JSON.stringify({ uid, k }), { expirationTtl: 30 * 86400 });
+  return dsEdit(it.application_id, it.token, { content: '✅ Đã mở ticket "' + T[1] + '": <#' + tid + '>' });
+}
+async function tkClose(env, it) {
+  const u = (it.member && it.member.user) || it.user || {}, uid = String(u.id || ''), tid = String(it.channel_id || '');
+  const by = await env.KV.get('tk:by:' + tid, 'json'), R = await tkRoles(env), my = (it.member && it.member.roles) || [];
+  const staff = my.some((x) => R.admin.includes(String(x)) || R.support.includes(String(x))) || (BigInt((it.member && it.member.permissions) || '0') & 0x8n) === 0x8n;
+  if (!(staff || (by && by.uid === uid))) return dsEdit(it.application_id, it.token, { content: 'Chỉ người mở ticket hoặc ban quản lý được đóng.' });
+  await dcPost(env, '/channels/' + tid + '/messages', { content: '🔒 Ticket đã được đóng bởi <@' + uid + '>.', allowed_mentions: { parse: [] } });
+  await dcPost(env, '/channels/' + tid, { archived: true, locked: true }, 'PATCH');
+  if (by) { try { await env.KV.delete('tk:open:' + by.uid + ':' + by.k); } catch (e) {} }
+  return dsEdit(it.application_id, it.token, { content: 'Đã đóng ticket.' });
+}
+// đăng bảng "Mở ticket" vào kênh tạo-ticket 1 lần (chạy nền trên Trạm VPS)
+async function tkPanel(env) {
+  if (await env.KV.get('tk:panel')) return;
+  const r = await dc(env, 'GET', '/guilds/' + MEM_GUILD + '/channels'); if (!r.ok || !Array.isArray(r.j)) return;
+  const c = r.j.filter((x) => x.type === 0 && /t[aạ]o[-\s]?ticket/i.test(String(x.name || ''))).sort((a, b) => a.position - b.position)[0]; if (!c) return;
+  const btns = TK_TOPICS.map((t, i) => ({ type: 2, style: i ? 2 : 1, label: t[1], emoji: { name: t[2] }, custom_id: 'tk:' + t[0] }));
+  const p = await dcPost(env, '/channels/' + c.id + '/messages', {
+    embeds: [{ color: 0x5865f2, title: '🎫 Mở ticket', description: 'Chọn chủ đề bên dưới.\n\n' + TK_TOPICS.map((t) => t[2] + ' **' + t[1] + '** — ' + t[3]).join('\n') + '\n\nBot sẽ mở một luồng riêng, chỉ bạn và ban quản lý thấy.', footer: { text: 'Viet Nam Ultra' } }],
+    components: [{ type: 1, components: btns.slice(0, 3) }, { type: 1, components: btns.slice(3) }],
+  });
+  if (p.ok && p.j && p.j.id) await env.KV.put('tk:panel', JSON.stringify({ ch: c.id, id: p.j.id }));
+  else console.log('ticket panel', p.st, JSON.stringify(p.j || '').slice(0, 200));
 }
 // chủ server (app, ký khoá chủ): đăng / cập nhật bài cửa hàng vào kênh { ch }
 async function dsPost(env, a) {
@@ -5957,6 +6026,7 @@ async function dcFeedBg(env) {
   DCF.at = Date.now(); DCF.busy = true;
   try {
     if (!(await ipLock('dcfeed', 9000))) return;
+    try { await tkPanel(env); } catch (e) { console.log('ticket panel err', String(e).slice(0, 120)); }
     const ch = await dcfChans(env); if (!ch) return;
     if (ch.kf) { try { await dcfKill(env, ch.kf); } catch (e) { console.log('dcf kill err', String(e).slice(0, 120)); } }
   } finally { DCF.busy = false; }
