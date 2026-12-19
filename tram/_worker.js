@@ -776,6 +776,14 @@ async function admin(env, b) {
     let e = null, p = null; try { e = await env.KV.get('iprerr:' + sid, 'json'); p = await env.KV.get('gpend:' + sid, 'json'); } catch (x) {}
     return [{ ok: true, err: e, pend: p }, 200];
   }
+  if (cmd === 'garlink') { // 19/12: rà người đang có gói slot gara (memlist còn hạn) mà trang Kho chưa liên kết Discord / liên kết khác tài khoản
+    const L = await memListGet(env), now = Math.floor(Date.now() / 1000), seen = {}, bad = [], M = memCfg(env); let ok = 0, unk = 0;
+    for (const m of L) { if (m.off || !(m.e > now) || seen[m.sid]) continue; const cap = GAR_ROLE_CAP[m.k] || GAR_ROLE_EXTRA[String(m.rid)] || 0; if (!cap) continue; seen[m.sid] = 1;
+      const gd = await ipDiscordOf(env, m.sid, true);
+      if (gd === null) unk++; else if (gd === '') bad.push({ sid: m.sid, k: m.k, cap, why: 'chưa liên kết' }); else if (m.uid && gd !== String(m.uid)) bad.push({ sid: m.sid, k: m.k, cap, why: 'khác tài khoản Discord' }); else ok++;
+      if (ok + unk + bad.length >= 120) break; }
+    return [{ ok: true, ok_n: ok, unknown: unk, bad }, 200];
+  }
   if (cmd === 'rflog') { const by = {}; for (const x of rfLogMem) by[x.code] = (by[x.code] || 0) + 1; return [{ ok: true, n: rfLogMem.length, by, last: rfLogMem.slice(-60).reverse() }, 200]; } // 19/12: lý do các lần hỏi khôi phục khi chết
   if (cmd === 'giftcfg') { // z36: số khủng long quà / ngày — ngày thường (wd) và thứ Bảy / Chủ nhật (we)
     if (!env.KV) return [{ ok: false, message: 'Trạm chưa có KV.' }, 503];
@@ -3262,13 +3270,15 @@ async function memInfo(env, b) {
 }
 // 11/12: bảo trì mọi gói trừ Gói Mở Rộng Gara (g2 / g7 / g17)
 const PKG_MAINT = true;
-async function ipDiscordOf(env, sid) {
+async function ipDiscordOf(env, sid, fresh) {
   try {
-    const r = await ipGetC(env, '/players/' + sid, 600e3, 3600e3); let id = '';
+    const r = fresh ? await ipApi(env, 'GET', '/players/' + sid) : await ipGetC(env, '/players/' + sid, 600e3, 3600e3); let id = '';
+    if (fresh && r.status !== 200) return null; // không đọc được → null (khác '' = chắc chắn chưa liên kết)
     const walk = (o, dep, dk) => { if (id || !o || typeof o !== 'object' || dep > 4) return; for (const k of Object.keys(o)) { const v = o[k], isd = dk || /discord/i.test(k); if (isd && (typeof v === 'string' || typeof v === 'number') && /^\d{15,21}$/.test(String(v)) && /id$|^id|discord/i.test(k)) { id = String(v); return; } if (v && typeof v === 'object') walk(v, dep + 1, isd); } };
-    walk(r.data, 0, false); return id;
-  } catch (e) { return ''; }
+    walk(r.data, 0, false); if (id) ipDiscSeen = true; return id;
+  } catch (e) { return fresh ? null : ''; }
 }
+let ipDiscSeen = false; // đã từng đọc được Discord ID từ máy chủ gara → mới tin kết quả "chưa liên kết" (tránh chặn nhầm cả server nếu máy chủ không trả trường này)
 /* 13/12 tối: MÃ GIẢM GIÁ — chủ server chốt: VNUT30 giảm 30% Gói Cao Cấp 999.000đ → 699.300đ, dùng tới hết 31/12/2026 (giờ VN),
    mỗi tài khoản Steam 1 lần (tính khi đơn ĐÃ TRẢ TIỀN — đơn chưa trả không tính). Áp cho chuyển khoản (ngân hàng 1, 2) và Visa/PayPal (USD tính theo giá đã giảm). */
 const CP_DEF = { VNUT30: { pkg: 'vip', pct: 30, until: Date.parse('2027-01-01T00:00:00+07:00'), het: '31/12', once: true } };
@@ -3308,6 +3318,13 @@ async function memNew(env, b) {
   if (S.ban.includes(sid)) return [{ ok: false, code: 'banned', message: 'Steam ID này đã bị chủ server khoá.' }, 403];
   const pk = M.pkgs.find((p) => p.k === String(b.pkg || '') && !p.off); // 15/12: gói đã ngừng bán riêng (Skin Nâng Cao → nằm trong Gói Cao Cấp)
   if (!pk) return [{ ok: false, message: 'Không có gói này.' }, 400];
+  // 19/12 22:55 (chủ server): gói có slot gara mà tài khoản CHƯA liên kết Discord bên trang Kho khủng long thì máy chủ gara không tính vai trò
+  // (đã có người trả 299k mà vẫn 3 slot) → chưa cho tạo đơn, hướng dẫn liên kết trước. Liên kết khác tài khoản Discord cũng chặn.
+  if (GAR_ROLE_CAP[pk.k] && env.ISLEPILOT_API_KEY) {
+    let gd = await ipDiscordOf(env, sid); if (!gd) gd = await ipDiscordOf(env, sid, true);
+    if (gd === '' && ipDiscSeen) return [{ ok: false, code: 'no_gar_discord', message: 'Gói này có thêm chỗ trong Kho khủng long, nhưng tài khoản Steam của bạn CHƯA liên kết Discord ở trang Kho khủng long nên mua xong sẽ chưa được cộng chỗ. Hãy mở trang Kho khủng long của server, đăng nhập bằng Discord và liên kết Steam trước, rồi quay lại mua.' }, 400];
+    if (gd && gd !== uid) return [{ ok: false, code: 'gar_discord_diff', message: 'Tài khoản Discord bạn liên kết ở trang Kho khủng long KHÁC với tài khoản Discord liên kết trong app. Dùng cùng 1 tài khoản Discord ở cả 2 nơi rồi mua lại, không thì mua xong sẽ không được cộng chỗ.' }, 400];
+  }
   await memRoles(env, M); if (!pk.role) return [{ ok: false, code: 'soon', message: 'Gói này sắp mở bán — chủ server đang cài đặt.' }, 409];
   // 5/12: bỏ chờ 8 giây giữa 2 lần tạo đơn (chủ server yêu cầu) — vẫn còn giới hạn 90 yêu cầu/phút mỗi IP
   const mem = await dc(env, 'GET', '/guilds/' + M.guild + '/members/' + uid);
