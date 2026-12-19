@@ -2974,7 +2974,9 @@ async function questApi(env, w, b) {
   if (qstPicks(day).includes('ai')) { try { S.ai = await usedToday(env, 'ai', sid); } catch (e) { S.ai = 0; } }
   const picks = qstPicks(day), golden = qstGolden(now);
   const daily = picks.map((id) => { const q = QST_POOL.find((x) => x.id === id); const p = qstProg(q, S, P); return { id, ic: q.ic, t: q.t, d: q.d, n: q.n, u: q.u || '', p: Math.min(p, q.n), c: q.c, x: q.x || 1, done: p >= q.n, got: (P.c || []).includes(id) }; });
-  const allDone = daily.every((q) => q.got);
+  // 19/12 22:32 (chủ server chọn cách 2): Thưởng thêm chỉ cần nhận đủ rương các nhiệm vụ KHÔNG PHẢI "Hỏi Trợ lý AI" (AI hết lượt cả server thì không ai làm được)
+  const bonusOk = () => daily.filter((q) => q.id !== 'ai').every((q) => q.got);
+  const allDone = bonusOk();
   const yest = qstDay(now - 86400e3), sk = P.sk || { last: '', n: 0 }, ciGot = sk.last === day;
   const ciN = ciGot ? sk.n : (sk.last === yest ? (sk.n % 7) + 1 : 1);
   const kd = S.deaths ? S.kills / S.deaths : S.kills;
@@ -2997,7 +2999,7 @@ async function questApi(env, w, b) {
   if (dirty) await qstSave(env, sid, P);
   const board = await qstBoard(env, qstWeek(now), sid, name, S, P, bwrite);
   const sk2 = P.sk || sk;
-  return [{ ok: true, day, golden, daily, bonus: { ready: daily.every((q) => q.got), got: (P.c || []).includes('bonus'), c: 'vang' },
+  return [{ ok: true, day, golden, daily, bonus: { ready: bonusOk(), got: (P.c || []).includes('bonus'), c: 'vang' },
     ci: { n: sk2.last === day ? sk2.n : ciN, got: sk2.last === day }, chap, board, me: sid, got: P.got || 0, cap: QST_USER_DAY, log: P.log || [], win: P.win || [],
     chests: Object.keys(QST_CHEST).map((k) => ({ k, n: QST_CHEST[k].n, v: QST_CHEST[k].v, w: QST_CHEST[k].w })), res }, 200];
 }
