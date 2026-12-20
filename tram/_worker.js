@@ -5265,7 +5265,7 @@ function dsDoneText(o, code) {
   if (o.st !== 'paid') return '⏳ Đơn `' + code + '` chưa nhận được tiền. Chuyển khoản xong chờ vài giây rồi bấm kiểm tra lại.';
   if (o.kind === 'ultra') return o.given ? '✅ Đã nhận ' + dsVnd(o.vnd) + ' — **+' + o.pts + ' ULTRA** đã vào ví. Cảm ơn bạn đã ủng hộ server!' : '✅ Đã nhận ' + dsVnd(o.vnd) + ' — **+' + o.pts + ' ULTRA** sẽ vào ví trong ít phút.';
   if (o.kind === 'mem') return o.err ? '✅ Đã nhận tiền — đang gắn quyền lợi, nếu sau 10 phút chưa có hãy báo admin ở Room Hỗ Trợ (mã đơn `' + code + '`).' : '✅ Đã nhận tiền — **' + (o.pname || 'gói') + '** đã kích hoạt. Cảm ơn bạn đã ủng hộ server!';
-  if (/^gskin/.test(String(o.kind || ''))) return '✅ Đã nhận tiền — ' + (o.pname || 'Skin bang') + ' đã kích hoạt. Mở app → BANG HỘI → SKIN BANG.';
+  if (/^(gskin|gauto)/.test(String(o.kind || ''))) return '✅ Đã nhận tiền — ' + (o.pname || 'Skin bang') + ' đã kích hoạt. Mở app → BANG HỘI → SKIN BANG.';
   return '✅ Đã nhận tiền — **Tự Động Nuôi** đã kích hoạt cho Steam `' + o.sid + '`. Mở app Overlay Vietnam Ultra là dùng được (app tự nhận trong vài phút).';
 }
 async function dsNotify(env, o, code) {
@@ -5822,7 +5822,7 @@ const PP_USD = { auto: { 1: '2.99', 7: '6.99', 30: '17.49' }, mem: { g2: '4.99',
 const ppReady = (env) => !!(env.PAYPAL_CLIENT_ID && env.PAYPAL_SECRET && env.KV);
 function ppUsd(o) {
   if (o.usd) return String(o.usd); // 13/12 tối: đơn dùng mã giảm giá
-  let v = o.kind === 'mem' ? PP_USD.mem[o.k] : o.kind === 'ultra' ? PP_USD.ultra[o.k] : o.test || /^gskin/.test(String(o.kind || '')) ? '' : PP_USD.auto[o.days]; // 13/12: skin bang 300.000đ tính giá USD tự động · vé 10.000đ không có PayPal
+  let v = o.kind === 'mem' ? PP_USD.mem[o.k] : o.kind === 'ultra' ? PP_USD.ultra[o.k] : o.test || /^(gskin|gauto)/.test(String(o.kind || '')) ? '' : PP_USD.auto[o.days]; // 13/12: skin bang 300.000đ tính giá USD tự động · vé 10.000đ không có PayPal
   if (!v && o.vnd >= 20000) v = (Math.ceil(((o.vnd / 25250 + 0.49) / 0.956 + 0.01) * 2) / 2 - 0.01).toFixed(2); // gói chưa có giá USD: tự cộng phí PayPal
   return v || '';
 }
@@ -5936,7 +5936,7 @@ async function payOrdList(env, a) {
     if (!o || o.test || !(o.at >= since)) continue;
     const tx = (o.tx || []).join(' ');
     const via = /pp-/.test(tx) ? 'pp' : /alt-manual/.test(tx) ? 'nh2' : o.st === 'paid' || o.st === 'short' ? 'nh1' : o.alt ? 'nh2' : o.pp ? 'pp' : '';
-    const kind = o.kind === 'mem' || /^gskin/.test(String(o.kind || '')) ? 'mem' : o.kind === 'ultra' ? 'ultra' : 'auto'; // 13/12: skin bang tính như gói thành viên
+    const kind = o.kind === 'mem' || /^(gskin|gauto)/.test(String(o.kind || '')) ? 'mem' : o.kind === 'ultra' ? 'ultra' : 'auto'; // 13/12: skin bang tính như gói thành viên
     const pkg = (kind === 'auto' ? 'Tự Động Nuôi · ' + (o.days === 1 ? '24 giờ' : o.days + ' ngày') : kind === 'ultra' ? 'Nạp ' + (o.pts || '') + ' ULTRA' : (o.pname || o.k || 'Gói thành viên')) + (o.st === 'void' ? ' · ĐÃ HUỶ (chưa nhận được tiền)' : o.alt && !o.altClaim && o.st !== 'paid' ? ' · chọn NH2, chưa báo đã chuyển' : '');
     const st = o.st === 'paid' ? 'paid' : o.st === 'short' ? 'short' : o.alt && o.altClaim && o.st !== 'void' ? 'alt' : 'wait'; // 13/12: chỉ chọn NH2 (chưa báo đã chuyển) = Chưa trả
     rows.push({ code: k.slice(4), at: o.at, sid: String(o.sid || ''), name: String(o.name || ''), kind, pkg, vnd: o.vnd || 0, paid: o.paid || 0, st, via, paidAt: o.paidAt || 0, src: o.via === 'discord' ? 'discord' : 'app' });
