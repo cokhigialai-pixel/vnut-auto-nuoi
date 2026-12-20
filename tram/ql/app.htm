@@ -1655,6 +1655,15 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
       row({ t: aTxt }) + (AG.msg ? row({ t: AG.msg }) : '') +
       '<div class="ubtn"><button class="g" data-a="autoDo"' + (lk ? '' : ' disabled') + '>Cộng ' + AG.days + ' ngày Tự Động Nuôi</button></div>',
       'Còn hạn thì cộng nối tiếp từ hạn cũ, hết hạn thì tính từ bây giờ. Người chơi mở lại app là nhận (chậm nhất khoảng 5 phút).');
+    // 20/12: NHẬT KÝ TRẠM của người chơi (trùng sinh, dịch vụ…) — chỉ xem
+    var PLG = S.plogE || (S.plogE = {}), pg = /^7656119\d{10}$/.test(u.sid) ? PLG[u.sid] : null;
+    if (/^7656119\d{10}$/.test(u.sid) && !pg) { PLG[u.sid] = pg = { wait: 1 }; call('k.plog', { sid: u.sid }).then(function (r) { PLG[u.sid] = r && r.ok ? { rows: r.rows || [], total: r.total, oldest: r.oldest } : { err: (r && r.message) || 'Không đọc được' }; refresh(); }); }
+    if (pg) {
+      var tm = function (t) { var d = new Date(t * 1000 + 7 * 3600e3); return ('0' + d.getUTCHours()).slice(-2) + ':' + ('0' + d.getUTCMinutes()).slice(-2) + ' ' + ('0' + d.getUTCDate()).slice(-2) + '/' + ('0' + (d.getUTCMonth() + 1)).slice(-2); };
+      h += '<div class="sec w"><div class="sh"><span>Nhật ký Trạm của người này</span><button data-a="plogR">Tải lại</button></div><div class="grp">' + (pg.wait ? ktWait() : pg.err ? row({ t: '<span class="red">' + esc(pg.err) + '</span>' }) : !pg.rows.length ? '<div class="empty">Không có dòng nào trong ' + (pg.total || 0) + ' dòng gần nhất của cả server' + (pg.oldest ? ' (từ ' + esc(tm(pg.oldest)) + ')' : '') + '.</div>' : pg.rows.map(function (x) {
+        return row({ t: esc(String(x.w || x.k || '')), tc: /LỖI|THIẾU|CHƯA/.test(String(x.w || '')) ? IC.red : '', s: esc(tm(x.t || 0) + ' · ' + (x.k || '')) });
+      }).join('')) + '</div><div class="sf">Trạm chỉ giữ 150 dòng gần nhất của cả server.</div></div>';
+    }
     var AL = S.memAll;
     h += '<div class="sec w"><div class="sh"><span>Gói đang còn hạn</span><button data-a="memR">Tải lại</button></div><div class="grp">' + (!AL ? ktWait() : !AL.length ? '<div class="empty">Chưa có ai.</div>' : AL.slice(0, 200).map(function (m) {
       return row({ ico: avatar(m.sid, m.sid, 's'), t: esc(m.name), s: '<span class="mono">' + esc(m.sid) + '</span> · hết hạn ' + esc(memDay(m.e)) + (m.man ? ' · cộng tay' : ''), a: 'pdet', v: m.sid });
@@ -1871,6 +1880,7 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
       case 'ultQ': U().amt = String(v); return refresh();
       case 'pMem': { var u3 = U(); u3.sid = v; u3.look = null; u3.err = ''; navTo('kt', 'ktmem'); return ultLook(v); }
       case 'memR': return memLoad();
+      case 'plogR': { var sd = U().sid; if (S.plogE) delete S.plogE[sd]; refresh(); return; }
       case 'autoD': { (S.autoG || (S.autoG = { days: 30, msg: '' })).days = Number(v) || 30; return refresh(); }
       case 'autoDo': {
         var ag = S.autoG || (S.autoG = { days: 30, msg: '' }), ua = U(), lka = ua.look && ua.look.sid === ua.sid ? ua.look : null;

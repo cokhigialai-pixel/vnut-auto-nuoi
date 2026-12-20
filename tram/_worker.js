@@ -3581,6 +3581,11 @@ async function ktOwnerCmd(env, cmd, a) {
   if (cmd === 'dev') return ktPairCmd(env, a);
   if (cmd === 'ult') return ktUltCmd(env, a);
   if (cmd === 'mem') return ktMemCmd(env, a); // 14/12: cộng gói thành viên tay
+  if (cmd === 'plog') { // 20/12 (chủ server): nhật ký Trạm của 1 người chơi (trùng sinh, dịch vụ…) — chỉ đọc
+    const sid = String(a.sid || '').trim(); if (!/^7656119\d{10}$/.test(sid)) return [{ ok: false, message: 'ID Steam không đúng.' }, 400];
+    const L = (await env.KV.get('log', 'json')) || [];
+    return [{ ok: true, sid, total: L.length, oldest: L.length ? L[L.length - 1].t : 0, rows: L.filter((x) => x && x.s === sid).slice(0, 80) }, 200];
+  }
   if (cmd === 'auto') return ktAutoCmd(env, a); // 20/12: cộng tay gói Tự Động Nuôi
   return [{ ok: false, message: 'Không có lệnh này.' }, 400];
 }
@@ -4494,7 +4499,7 @@ export default {
       try { const [r, st] = url.pathname === '/v1/kt/pair' ? await ktPairNew(env, kb, req.headers.get('CF-Connecting-IP')) : url.pathname === '/v1/kt/steam' ? await ktSteamStart(env, kb, req.headers.get('CF-Connecting-IP'), url.origin) : await ktApi(env, kb); return new Response(JSON.stringify(r), { status: st, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } }); }
       catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
     }
-    if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage|care|grow|sex|svc|notify|tp|tppt|pos|del|zones|info|me|snap|restore|psnap|pfix|guard|admin|pvp|entomb|danger|near|winheal|rfsnap|refund|autofreeze|gbet|gstart|gscore|gtop|gmis|gwal|gmine|gcrash|tl|shop|gift|giftprime|species|guild|xs|dc|ip[a-z0-9]+)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
+    if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage|care|grow|sex|svc|notify|tp|tppt|pos|del|zones|info|me|snap|restore|psnap|pfix|guard|admin|pvp|entomb|danger|near|winheal|rfsnap|refund|autofreeze|gbet|gstart|gscore|gtop|gmis|gwal|gmine|gcrash|tl|shop|gift|giftprime|species|guild|xs|dc|perf|ip[a-z0-9]+)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
     // 1) Chỉ nhận yêu cầu gửi từ trang vietnamultra.com (app chạy trên trang này)
     if (!ALLOW_ORIGINS.includes(origin)) return out({ ok: false, code: 'bad_origin', message: 'Nguồn gửi không được phép.' }, 403, origin);
     // 2) Giới hạn tần suất theo IP
