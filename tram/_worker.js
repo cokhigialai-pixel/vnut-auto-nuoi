@@ -3581,7 +3581,24 @@ async function ktOwnerCmd(env, cmd, a) {
   if (cmd === 'dev') return ktPairCmd(env, a);
   if (cmd === 'ult') return ktUltCmd(env, a);
   if (cmd === 'mem') return ktMemCmd(env, a); // 14/12: cộng gói thành viên tay
+  if (cmd === 'auto') return ktAutoCmd(env, a); // 20/12: cộng tay gói Tự Động Nuôi
   return [{ ok: false, message: 'Không có lệnh này.' }, 400];
+}
+// 20/12 14:54 (chủ server: "thêm cộng tay tự động nuôi trong app kế toán"): CỘNG TAY GÓI TỰ ĐỘNG NUÔI từ app Quản lý.
+// op 'get' → hạn hiện tại · op 'add' + days (1–365) → cấp mã mới nối tiếp hạn cũ (còn hạn thì cộng từ hạn cũ, hết hạn thì cộng từ bây giờ).
+// App của người chơi tự lấy mã mới khi mở lại (chậm nhất ~5 phút) — như mã mua.
+async function ktAutoCmd(env, a) {
+  if (!env.KV) return [{ ok: false, message: 'Trạm chưa có KV.' }, 503];
+  const sid = String(a.sid || '').trim(); if (!/^7656119\d{10}$/.test(sid)) return [{ ok: false, message: 'Steam ID không đúng (17 số, bắt đầu 7656119).' }, 200];
+  const now = Math.floor(Date.now() / 1000), old = Number(await env.KV.get('lice:' + sid)) || 0;
+  if (a.op === 'get') return [{ ok: true, sid, e: old || null, live: old > now }, 200];
+  const days = Math.floor(Number(a.days)); if (!(days >= 1 && days <= 365)) return [{ ok: false, message: 'Số ngày phải từ 1 đến 365.' }, 200];
+  const e = Math.max(now, old) + days * 86400;
+  let lic; try { lic = await shopIssue(env, sid, String(a.name || '').slice(0, 32), e); } catch (x) { return [{ ok: false, message: String(x && x.message || x).slice(0, 120) }, 200]; }
+  await env.KV.put('lice:' + sid, String(e)); await env.KV.put('licc:' + sid, lic);
+  try { payMineMem.delete(sid); } catch (x) {}
+  await payLog(env, { k: 'auto_manual', sid, days, e, old: old || undefined });
+  return [{ ok: true, sid, days, e, old: old || null }, 200];
 }
 // 14/12 (chủ server: "cộng gói 999 cho ID … đến 30 hết hạn"): CỘNG GÓI THÀNH VIÊN TAY từ app Quản lý — ghi vào danh sách gói của Trạm
 // (app nhận quyền lợi: Gói Cao Cấp…) + gán vai trò Discord bằng bot của Trạm (bot của IslePilot không đủ quyền gán vai trò gói).

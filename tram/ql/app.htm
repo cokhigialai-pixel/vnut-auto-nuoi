@@ -1433,7 +1433,7 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
       row({ ico: ico('ppl', 'blue'), t: 'Người mua', s: 'Ai mua nhiều nhất', a: 'ktp', v: 'ktwho' }),
       row({ ico: ico('trash', 'red'), t: 'Khoản chi', s: 'Ghi tiền đã chi', val: ex ? ex + ' khoản' : '', a: 'ktp', v: 'ktexp' }),
       row({ ico: ico('coin', 'yellow'), t: 'Cộng / trừ Ultra', s: 'Ví Ultra của người chơi', a: 'ktp', v: 'ktult' }),
-      row({ ico: ico('plus', 'green'), t: 'Cộng gói thành viên', s: 'Gói 999, gara, skin, Battle Pass', a: 'ktp', v: 'ktmem' }),
+      row({ ico: ico('plus', 'green'), t: 'Cộng gói thành viên', s: 'Gói 999, gara, skin, Battle Pass, Tự Động Nuôi', a: 'ktp', v: 'ktmem' }),
       row({ ico: ico('check', 'indigo'), t: 'Ngân hàng 2', s: 'Duyệt đơn chuyển khoản tay', val: pend.length ? '<span class="cnt">' + pend.length + '</span>' : '', a: 'ktp', v: 'ktnh2' }),
       row({ ico: ico('msg', 'purple'), t: 'Cửa hàng Discord', s: 'Đăng bài bán gói lên kênh', a: 'ktp', v: 'ktds' }),
       row({ ico: ico('phone', 'teal'), t: 'Thiết bị', s: 'Máy được vào app quản lý', val: nd ? nd + ' máy' : '', a: 'ktp', v: 'ktdev' }),
@@ -1646,11 +1646,26 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
       (MG.msg ? row({ t: MG.msg }) : '') +
       '<div class="ubtn"><button class="g" data-a="memDo"' + (lk ? '' : ' disabled') + '>Cộng gói</button></div>',
       'Ghi gói vào Trạm (app nhận quyền lợi ngay) + gán vai trò Discord. Hết hạn cuối ngày đã chọn, tự gỡ như gói mua.');
+    // 20/12: CỘNG TAY GÓI TỰ ĐỘNG NUÔI (cùng người chơi ở trên) — nối tiếp hạn cũ
+    var AG = S.autoG || (S.autoG = { days: 30, msg: '' }), AE = S.autoE || (S.autoE = {}), ai = lk ? AE[u.sid] : null;
+    if (lk && !ai) { AE[u.sid] = { wait: 1 }; autoLoad(u.sid); }
+    var aNow = Math.floor(Date.now() / 1000);
+    var aTxt = !lk ? '<span class="gray">Chọn người chơi ở trên</span>' : !ai || ai.wait ? '<span class="gray">Đang tra…</span>' : ai.err ? '<span class="red">' + esc(ai.err) + '</span>' : ai.e && ai.e > aNow ? 'Đang có — hết hạn <b>' + esc(memDay(ai.e)) + '</b>' : ai.e ? '<span class="gray">Đã hết hạn ngày ' + esc(memDay(ai.e)) + '</span>' : '<span class="gray">Chưa có gói Tự Động Nuôi</span>';
+    h += sec('Cộng Tự Động Nuôi', '<div class="qamt">' + [1, 7, 30, 60, 90].map(function (d) { return '<button data-a="autoD" data-v="' + d + '" class="' + (AG.days === d ? 'on' : '') + '">' + d + ' ngày</button>'; }).join('') + '</div>' +
+      row({ t: aTxt }) + (AG.msg ? row({ t: AG.msg }) : '') +
+      '<div class="ubtn"><button class="g" data-a="autoDo"' + (lk ? '' : ' disabled') + '>Cộng ' + AG.days + ' ngày Tự Động Nuôi</button></div>',
+      'Còn hạn thì cộng nối tiếp từ hạn cũ, hết hạn thì tính từ bây giờ. Người chơi mở lại app là nhận (chậm nhất khoảng 5 phút).');
     var AL = S.memAll;
     h += '<div class="sec w"><div class="sh"><span>Gói đang còn hạn</span><button data-a="memR">Tải lại</button></div><div class="grp">' + (!AL ? ktWait() : !AL.length ? '<div class="empty">Chưa có ai.</div>' : AL.slice(0, 200).map(function (m) {
       return row({ ico: avatar(m.sid, m.sid, 's'), t: esc(m.name), s: '<span class="mono">' + esc(m.sid) + '</span> · hết hạn ' + esc(memDay(m.e)) + (m.man ? ' · cộng tay' : ''), a: 'pdet', v: m.sid });
     }).join('')) + '</div></div>';
     return h;
+  }
+  function autoLoad(sid) {
+    return call('k.auto', { op: 'get', sid: sid }).then(function (r) {
+      (S.autoE || (S.autoE = {}))[sid] = r && r.ok ? { e: r.e || 0 } : { err: (r && r.message) || 'Không tra được' };
+      if (top().p === 'ktmem') refresh();
+    });
   }
   function memDay(e) { var d = new Date((e + 7 * 3600) * 1000); return ('0' + d.getUTCDate()).slice(-2) + '/' + ('0' + (d.getUTCMonth() + 1)).slice(-2) + '/' + d.getUTCFullYear(); }
   function memLoad(sid) {
@@ -1856,6 +1871,18 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
       case 'ultQ': U().amt = String(v); return refresh();
       case 'pMem': { var u3 = U(); u3.sid = v; u3.look = null; u3.err = ''; navTo('kt', 'ktmem'); return ultLook(v); }
       case 'memR': return memLoad();
+      case 'autoD': { (S.autoG || (S.autoG = { days: 30, msg: '' })).days = Number(v) || 30; return refresh(); }
+      case 'autoDo': {
+        var ag = S.autoG || (S.autoG = { days: 30, msg: '' }), ua = U(), lka = ua.look && ua.look.sid === ua.sid ? ua.look : null;
+        if (!/^7656119\d{10}$/.test(ua.sid)) return;
+        if (!confirm('Cộng ' + ag.days + ' ngày Tự Động Nuôi cho ' + ((lka && lka.name) || ua.sid) + '?')) return;
+        ag.msg = 'Đang cộng…'; refresh();
+        return call('k.auto', { op: 'add', sid: ua.sid, days: ag.days, name: (lka && lka.name) || '' }).then(function (r) {
+          if (r && r.ok) { (S.autoE || (S.autoE = {}))[ua.sid] = { e: r.e }; ag.msg = '<span class="green">✓ Đã cộng ' + r.days + ' ngày — hết hạn ' + esc(memDay(r.e)) + '</span>'; }
+          else ag.msg = '<span class="red">' + esc((r && r.message) || 'Lỗi') + '</span>';
+          refresh();
+        });
+      }
       case 'memK': { (S.memG || (S.memG = {})).k = v; return refresh(); }
       case 'memDo': {
         var mg = S.memG, uu = U(), fu = document.querySelector('[data-f=memU]'), fd = document.querySelector('[data-f=memUid]');
