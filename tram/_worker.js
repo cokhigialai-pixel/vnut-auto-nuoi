@@ -4338,6 +4338,7 @@ export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url), origin = req.headers.get('Origin') || '';
     if (env.TRAM_LOCAL_HOST && RCON_HOST !== env.TRAM_LOCAL_HOST) { RCON_HOST = env.TRAM_LOCAL_HOST; RELAY_HOST = env.TRAM_LOCAL_HOST; } // 14/12: chỉ Trạm VPS
+    try { if (ctx && ctx.waitUntil && Date.now() - rbgAt >= 5e3) ctx.waitUntil(rbGuardTick(env).catch(() => {})); } catch (e) {} // 21/12: giữ đúng % con Tự động trùng sinh vừa lấy khỏi kho
     if (url.pathname === '/v1/_mig' && req.method === 'POST') return migApi(env, req); // 14/12: chuyển nhà sang Trạm VPS
     if (url.pathname === '/v1/_airun' && req.method === 'POST') return aiRelayApi(env, req); // 14/12: Trạm VPS nhờ chạy AI
     if (url.pathname === '/v1/_steam' && req.method === 'POST') return steamRelayApi(env, req); // 14/12: Trạm VPS nhờ hỏi Steam
@@ -6497,6 +6498,36 @@ async function rbLive(env, sid) {
 const rbGenSlots = (S) => (S.elderB.some(Boolean) ? 3 : S.elderA.some(Boolean) ? 2 : S.parent.some(Boolean) ? 1 : 0);
 const rbTpl = (list, sp) => (list || []).filter((x) => spKeyT(x.sp) === spKeyT(sp) && x.growth >= 76).sort((a, b) => Math.abs(a.growth - RB_AT) - Math.abs(b.growth - RB_AT))[0] || null;
 async function rbGarIds(env, sid) { const g = await ipApi(env, 'GET', '/players/' + sid + '/garage'), d = g.data || {}, L = Array.isArray(d) ? d : (d.garage || d.dinos || d.slots || []); return g.status === 200 ? (Array.isArray(L) ? L : []).map((o) => ({ id: String((o && (o.id || o.garageDinoId)) || ''), sp: ipSp((o && (o.species || o.class)) || '') })).filter((o) => o.id) : null; }
+// 21/12 (chủ server): lấy con Tự động trùng sinh ra khỏi kho mà chọn mức > 88% → hệ thống kho đặt lại % của con mẫu (88%) sau khi Trạm đã đặt đúng mức.
+// Canh 10 phút: 20 giây / lần đặt lại đúng mức đã chọn (plugin chỉ đổi khi lệch). Thôi canh khi con chết / đổi loài / tụt xa (con khác).
+const RBG_MS = 10 * 60e3, RBG_GAP = 20e3; let rbgAt = 0, rbgBusy = false;
+async function rbGuardAdd(env, sid, sp, want) {
+  let L = []; try { L = (await env.KV.get('rbguard', 'json')) || []; } catch (e) {}
+  L = L.filter((q) => q && q.s !== sid && Date.now() < q.until);
+  L.push({ s: sid, sp, want, until: Date.now() + RBG_MS, next: Date.now() + 8e3, fix: 0 });
+  await env.KV.put('rbguard', JSON.stringify(L.slice(-200)), { expirationTtl: 86400 });
+}
+async function rbGuardTick(env) {
+  if (rbgBusy || Date.now() - rbgAt < 5e3) return; rbgAt = Date.now(); rbgBusy = true;
+  try {
+    let L = []; try { L = (await env.KV.get('rbguard', 'json')) || []; } catch (e) {}
+    if (!L.length) return;
+    const now = Date.now(), keep = []; let ch = false;
+    for (const q of L) {
+      if (!q || now > q.until) { ch = true; if (q && q.fix) await paidAdd(env, q.s, { k: 'rbguard', w: 'giữ ' + q.sp + ' đúng ' + q.want + '% sau khi lấy khỏi kho (đặt lại ' + q.fix + ' lần)', f: 0 }); continue; }
+      if (now < q.next) { keep.push(q); continue; }
+      ch = true; q.next = now + RBG_GAP;
+      const live = await rbLive(env, q.s);
+      if (live && (spKeyT(live.sp) !== spKeyT(q.sp) || live.g < q.want - 15)) { if (q.fix) await paidAdd(env, q.s, { k: 'rbguard', w: 'thôi giữ % (đã đổi con) · đặt lại ' + q.fix + ' lần', f: 0 }); continue; }
+      if (live && live.g >= q.want - 0.6) { q.okn = (q.okn | 0) + 1; } else { q.okn = 0; }
+      const re = await relayEnt(env, q.s, -1, q.want);
+      if (!re.ok && /chet|khong thay/i.test(String(re.message || ''))) continue;
+      if (live && live.g < q.want - 0.6 && re.ok) q.fix = (q.fix | 0) + 1;
+      keep.push(q);
+    }
+    if (ch) await env.KV.put('rbguard', JSON.stringify(keep), { expirationTtl: 86400 });
+  } catch (e) {} finally { rbgBusy = false; }
+}
 async function rbApply(env, sid) { // vừa lấy 1 con ra khỏi kho → nếu là con F3 Trạm đang nhớ thì cộng lại đột biến + số đời
   const pk = 'rbpend:' + sid; let P = []; try { P = (await env.KV.get(pk, 'json')) || []; } catch (e) {} if (!P.length) return null;
   const G = await rbGarIds(env, sid); if (!G) return null;
@@ -6507,7 +6538,7 @@ async function rbApply(env, sid) { // vừa lấy 1 con ra khỏi kho → nếu 
   if (c) {
     const M = mgSlots(c.m), rm = await ipApi(env, 'POST', '/commands', { action: 'mutations', steamId: sid, active: rbNone(M.active), parent: rbNone(M.parent), elderA: rbNone(M.elderA), elderB: rbNone(M.elderB) });
     if (rbOkR(rm)) { const wg = Number(c.want) >= RB_AT && Number(c.want) <= 100 && Math.abs(Number(c.want) - live.g) > 0.6 ? Number(c.want) : 0; // 20/12: con mẫu trong kho khác mức người chơi đã chọn → đặt lại đúng mức đó
-      let re = c.shop ? { ok: true } : await relayEnt(env, sid, Math.max(0, Math.min(10, Number(c.st) | 0)), wg); if (!re.ok && wg) re = await relayEnt(env, sid, Math.max(0, Math.min(10, Number(c.st) | 0))); done = { sp: c.sp, muts: mgCount(M), st: c.st, ent: re.ok, growth: wg || live.g }; P = P.filter((q) => q !== c); ch = true;
+      let re = c.shop ? { ok: true } : await relayEnt(env, sid, Math.max(0, Math.min(10, Number(c.st) | 0)), wg); if (!re.ok && wg) re = await relayEnt(env, sid, Math.max(0, Math.min(10, Number(c.st) | 0))); done = { sp: c.sp, muts: mgCount(M), st: c.st, ent: re.ok, growth: wg || live.g }; P = P.filter((q) => q !== c); ch = true; if (Number(c.want) >= RB_AT && !c.shop) { try { await rbGuardAdd(env, sid, c.sp, Number(c.want)); } catch (e) {} };
       await paidAdd(env, sid, { k: 'rbapply', w: (c.shop ? 'lấy khủng long mua ở Cửa hàng ra khỏi kho: ' : 'lấy con F' + c.st + ' tự động trùng sinh ra khỏi kho: ') + c.sp + ' · cộng lại ' + mgCount(M) + ' đột biến' + (wg ? ' · đặt ' + wg + '%' : '') + (re.ok ? '' : ' · CHƯA đặt được số đời' + (wg ? ' / mức %' : '')), f: 0 }); }
   }
   const P2 = P.filter((q) => !(q.gone && now - q.gone > 15 * 60e3)); if (P2.length !== P.length) ch = true; // đã rời kho quá 15 phút (bán / trao đổi / lấy ra mà không khớp) → thôi nhớ
