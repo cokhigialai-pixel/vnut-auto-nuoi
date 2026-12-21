@@ -2764,6 +2764,7 @@ async function payTrial(env, b, ip) {
   if (env.TRIAL_OFF || !env.KV) return [{ ok: false, code: 'off', message: 'Chủ server đang tắt dùng thử.' }, 503];
   const sid = String(b.sid || '');
   if (!/^7656119\d{10}$/.test(sid)) return [{ ok: false, message: 'Steam ID không hợp lệ.' }, 400];
+  if (!(await sidOwn(env, b, sid))) return SID_DENY;
   const S = await getSec(env);
   if (S.ban.includes(sid)) return [{ ok: false, code: 'banned', message: 'Steam ID này đã bị chủ server khoá.' }, 403];
   if (await env.KV.get('trial:' + sid)) return [{ ok: false, code: 'used', message: 'Tài khoản này đã dùng thử rồi — mỗi tài khoản chỉ được dùng thử 1 lần.' }, 409];
@@ -2804,8 +2805,13 @@ async function payStatus0(env, b) {
 }
 // mã mua gần nhất của 1 Steam ID (cài lại app / máy khác)
 const payMineMem = new Map();
+// 21/12: cửa chỉ hỏi Steam ID → bắt kèm mã đăng nhập Steam (hoặc mã kích hoạt) của ĐÚNG Steam ID đó, không thì ai biết Steam ID cũng gọi thay được
+async function sidOwn(env, b, sid) { try { const pl = await verifyCode(b && (b.idc || b.code), env); return !!(pl && String(pl.s) === String(sid)); } catch (e) { return false; } }
+const SID_STRICT = false; // bật khi app 9.23 (gửi kèm mã) đã phát hành — nhiệm vụ + trợ lý AI
+const SID_DENY = [{ ok: false, code: 'need_login', message: 'Cập nhật app lên bản mới nhất rồi đăng nhập Steam lại.' }, 403];
 async function payMine(env, b) {
   const sid = String(b.sid || ''); if (!/^7656119\d{10}$/.test(sid) || !env.KV) return [{ ok: false, message: 'Steam ID không hợp lệ.' }, 400];
+  if (!(await sidOwn(env, b, sid))) return SID_DENY;
   const c = payMineMem.get(sid); if (c && Date.now() - c.at < 300e3) return [{ ok: true, license: c.lic }, 200]; // 6/12: nhớ 5 phút, đỡ tốn lượt đọc KV
   const lic = await env.KV.get('licc:' + sid);
   if (payMineMem.size > 3000) payMineMem.clear(); payMineMem.set(sid, { at: Date.now(), lic: lic || null });
@@ -3037,6 +3043,7 @@ async function qstFinal(env, now) { // chốt tuần trước (chạy 1 lần): 
 async function questApi(env, w, b) {
   if (!env.KV) return [{ ok: false, message: 'Trạm chưa có KV.' }, 503];
   const sid = String(b.sid || ''); if (!/^7656119\d{10}$/.test(sid)) return [{ ok: false, message: 'Chưa đăng nhập Steam trên trang.' }, 400];
+  if (w === 'claim' && SID_STRICT && !(await sidOwn(env, b, sid))) return SID_DENY;
   const now = Date.now(), day = qstDay(now), S = qstStats(b), name = nmStr(b.name);
   const P = await qstLoad(env, sid); let dirty = qstRoll7(P, day);
   // 16/12 20:53 (chủ server): web cũ tắt từ 11/12 → app gửi toàn số 0, không nhiệm vụ nào xong. Lấy số liệu từ trạm chuyển tiếp trên VPS (đếm từ cú hạ + RCON).
@@ -5137,6 +5144,7 @@ async function aiAsk(env, b, ip) {
   if (!aiOn(env)) return [{ ok: false, code: 'off', message: 'Trợ lý AI chưa được bật — chờ chủ server bật nhé.' }, 503];
   const sid = String(b.sid || ''), q = String(b.q || '').replace(/\s+/g, ' ').trim().slice(0, AI_MAXQ);
   if (!/^7656119\d{10}$/.test(sid)) return [{ ok: false, message: 'Đăng nhập Steam trên app trước nhé.' }, 400];
+  if (SID_STRICT && !(await sidOwn(env, b, sid))) return SID_DENY;
   if (q.length < 2) return [{ ok: false, message: 'Bạn hỏi gì nào?' }, 400];
   const w = throttle('ai:' + sid, 4e3); if (w) return [{ ok: false, code: 'too_soon', message: 'Chờ ' + w + ' giây rồi hỏi tiếp nhé.' }, 429];
   const used = await usedToday(env, 'ai', sid), ipk = 'aiip:' + String(ip || 'x').slice(0, 64), ipUsed = await usedToday(env, ipk, '');
