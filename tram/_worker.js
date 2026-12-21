@@ -2474,6 +2474,14 @@ async function qlApi(env, cmd, a) {
     if (a.off != null) L.push('off=' + (Array.isArray(a.off) ? a.off : []).map(String).filter((x) => /^7656119\d{10}$/.test(x)).slice(0, 300).join(','));
     return R('POST', '/adm/bvcfg', L.join('\n'));
   }
+  if (cmd === 'bvis') { // 21/12: chọn mồi ảo nào được hiện (relay v41 + baitmgr bản 10)
+    const L = [], sids = (v) => (Array.isArray(v) ? v : []).map(String).filter((x) => /^7656119\d{10}$/.test(x)).slice(0, 300).join(',');
+    if (a.vismode != null && [0, 1, 2, 3].includes(+a.vismode)) L.push('vismode=' + (+a.vismode));
+    if (a.showsp != null) L.push('showsp=' + (Array.isArray(a.showsp) ? a.showsp : []).map(String).filter((x) => /^[A-Za-z]{2,40}$/.test(x)).slice(0, 40).join(','));
+    if (a.showsid != null) L.push('showsid=' + sids(a.showsid));
+    if (a.hidesid != null) L.push('hidesid=' + sids(a.hidesid));
+    return R('POST', '/adm/bvis', L.join('\n'));
+  }
   if (cmd === 'lmcfg') {
     const L = []; ['on', 'diem', 'phut', 'gan', 'danh', 'dong_on', 'dong', 'dong_bao'].forEach((k) => { if (a[k] != null) L.push(k + '=' + (k === 'on' || k === 'dong_on' ? (a[k] ? 1 : 0) : one(a[k]))); }); // z159: + nhóm đông
     return R('POST', '/adm/lmcfg', L.join('\n'));

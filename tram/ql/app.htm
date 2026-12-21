@@ -1427,10 +1427,25 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
     h += '<div class="sf" style="padding:8px 20px 0">Chỉ con đang hiện mới kêu được (con ẩn thì người chơi không nghe thấy).' + (S.sa && !S.sa.bvready ? ' <span class="orange">Plugin mồi ảo kêu chưa chạy trên server.</span>' : '') + '</div>';
     return h;
   }
+  // 21/12: chọn mồi ảo nào được hiện — baitmgr.cfg vismode 3 + showsp (loài) / showsid / hidesid (từng con)
+  function saBm() { var bm = (S.sa && S.sa.bm) || {}, L = function (v) { return String(v || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); }; return { vm: +bm.vismode || 0, sp: L(bm.showsp), on: L(bm.showsid), off: L(bm.hidesid), all: L(bm.species) }; }
+  function saWant(m, b) { if (m.on.indexOf(b.s) >= 0) return true; if (m.off.indexOf(b.s) >= 0) return false; return m.sp.indexOf(b.c) >= 0; }
+  function saTabVis() {
+    var m = saBm(), B = (S.sa && S.sa.baits) || [], cnt = {}, sps = m.all.slice();
+    B.forEach(function (b) { cnt[b.c] = (cnt[b.c] || 0) + 1; if (sps.indexOf(b.c) < 0) sps.push(b.c); });
+    var h = '<div class="sh" style="padding:0 24px 6px">Chế độ hiện</div>' + saChips([[3, 'Chỉ con tao chọn'], [0, 'Theo số (cũ)'], [1, 'Hiện hết'], [2, 'Ẩn hết']].map(function (x) { return saChip('sqVm', x[0], x[1], m.vm === x[0]); }).join(''));
+    h += '<div class="sh" style="padding:0 24px 6px">Loài được hiện (chạm để bật / tắt)</div>' + saChips(sps.map(function (c) { return saChip('sqVsp', c, c + (cnt[c] ? ' (' + cnt[c] + ')' : ''), m.sp.indexOf(c) >= 0); }).join(''));
+    h += '<div class="sh" style="padding:0 24px 6px">Từng con (' + B.length + ' con · chỉnh riêng)</div><div class="grp" style="max-height:220px;overflow:auto">' +
+      (B.length ? B.map(function (b) { var ex = m.on.indexOf(b.s) >= 0 || m.off.indexOf(b.s) >= 0; return row({ t: esc(b.n) + ' · ' + esc(b.c), s: (b.d ? 'đang chết' : b.h ? 'đang ẩn' : 'đang hiện') + (ex ? ' · chỉnh riêng' : ''), right: '<div class="sw' + (saWant(m, b) ? ' on' : '') + '" data-a="sqVb" data-v="' + esc(b.s) + '"></div>' }); }).join('') : row({ t: 'Chưa có mồi ảo nào' })) + '</div>';
+    if (m.on.length || m.off.length) h += '<div class="grp" style="margin-top:8px"><div class="row tap btnrow" data-a="sqVclr"><div class="bd"><span class="t1">Bỏ hết chỉnh riêng từng con</span></div></div></div>';
+    h += '<div class="sf" style="padding:8px 20px 0">' + (m.vm === 3 ? 'Chỉ con thuộc loài đã bật (hoặc con bật riêng) mới hiện, còn lại ẩn hết. Đổi xong khoảng 10 giây là thấy trong game.' : 'Chạm vào loài hoặc từng con là tự chuyển sang "Chỉ con tao chọn".') + '</div>';
+    return h;
+  }
+  function saVis(o, t) { call('q.bvis', o).then(function (x) { hud(x && x.ok ? t : (x && x.message) || 'Không lưu được', !(x && x.ok)); loadSa(); }); }
   function saBottom() {
-    var t = S.saTab || 0, h = '<div class="seg" style="margin:0 12px 10px;max-width:none">' + ['Tượng', 'Đèn theo', 'Mồi ảo kêu'].map(function (x, i) { return '<button data-a="sqTab" data-v="' + i + '"' + (t === i ? ' class="on"' : '') + '>' + x + '</button>'; }).join('') + '</div>';
+    var t = S.saTab || 0, h = '<div class="seg" style="margin:0 12px 10px;max-width:none">' + ['Tượng', 'Đèn theo', 'Mồi ảo kêu', 'Mồi ảo hiện'].map(function (x, i) { return '<button data-a="sqTab" data-v="' + i + '"' + (t === i ? ' class="on"' : '') + '>' + x + '</button>'; }).join('') + '</div>';
     if (S.saErr && !S.sa) h += '<div class="sf" style="padding:0 20px 10px;color:var(--red)">' + esc(S.saErr) + '</div>';
-    h += t === 1 ? saTabLight() : t === 2 ? saTabBait() : saTabStatue();
+    h += t === 1 ? saTabLight() : t === 2 ? saTabBait() : t === 3 ? saTabVis() : saTabStatue();
     return '<div class="mpanel glass"><div class="ph"><h3>Admin</h3></div><div class="pb">' + h + '</div></div>';
   }
   function saBind(b) {
@@ -1472,6 +1487,16 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
       case 'sqBvOn': { var on2 = !b.classList.contains('on'); b.classList.toggle('on', on2); saBv({ on: on2 }, on2 ? 'Đã bật mồi ảo kêu' : 'Đã tắt mồi ảo kêu'); return true; }
       case 'sqBvE': saBv({ every: +v * 60 }, 'Kêu mỗi ' + v + ' phút'); return true;
       case 'sqBvR': saBv({ range: +v }, 'Khi có người trong ' + v + ' m'); return true;
+      case 'sqVm': saVis({ vismode: +v }, ['Hiện theo số', 'Đã hiện hết', 'Đã ẩn hết', 'Chỉ hiện con mày chọn'][+v]); return true;
+      case 'sqVsp': { var m1 = saBm(), j = m1.sp.indexOf(v); if (j < 0) m1.sp.push(v); else m1.sp.splice(j, 1); saVis({ vismode: 3, showsp: m1.sp }, (j < 0 ? 'Hiện ' : 'Ẩn ') + v); return true; }
+      case 'sqVb': {
+        var m2 = saBm(), bb = ((S.sa && S.sa.baits) || []).filter(function (x) { return x.s === v; })[0]; if (!bb) return true;
+        var want = saWant(m2, bb), spOn = m2.sp.indexOf(bb.c) >= 0;
+        m2.on = m2.on.filter(function (x) { return x !== v; }); m2.off = m2.off.filter(function (x) { return x !== v; });
+        if (want && spOn) m2.off.push(v); else if (!want && !spOn) m2.on.push(v);
+        b.classList.toggle('on', !want); saVis({ vismode: 3, showsid: m2.on, hidesid: m2.off }, (want ? 'Ẩn ' : 'Hiện ') + bb.n); return true;
+      }
+      case 'sqVclr': saVis({ showsid: [], hidesid: [] }, 'Đã bỏ chỉnh riêng'); return true;
       case 'sqBvOff': {
         var off = String(((S.sa && S.sa.bv) || {}).off || '').split(',').filter(Boolean), i = off.indexOf(v), now = i < 0;
         if (now) off.push(v); else off.splice(i, 1);
