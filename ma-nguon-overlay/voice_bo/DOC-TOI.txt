@@ -1,0 +1,9 @@
+Bản GỐC của 2 câu giọng đọc lúc tự vào server (giữ lại phòng khi cần dùng lại; không nhúng vào app):
+
+lj0-goc.mp3 (6,1 giây): "Chào mừng bạn đến với Viet Nam Ultra. Launcher đang tự động vào server, bạn chờ một chút nhé."
+lj3-goc.mp3 (3,3 giây): "Vào server thành công, chúc bạn chơi vui."
+
+12/12/2026 (z89) cắt theo yêu cầu — bản đang dùng nằm trong voice/:
+  voice/lj0.mp3 (3,6 giây): bỏ câu chào mừng, còn "Launcher đang tự động vào server, bạn chờ một chút nhé."
+  voice/lj3.mp3 (1,6 giây): bỏ "chúc bạn chơi vui", còn "Vào server thành công."
+Cắt đúng chỗ ngắt nghỉ giữa hai câu, KHÔNG nén lại (ffmpeg -c copy) nên chất lượng giọng giữ nguyên như bản gốc.

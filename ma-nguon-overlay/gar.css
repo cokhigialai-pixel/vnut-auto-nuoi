@@ -1,0 +1,85 @@
+:root,.dark,html{--background:#132326!important;--foreground:#e6eef0!important;--card:#0a1213!important;--card-foreground:#e6eef0!important;--popover:#0a1213!important;--popover-foreground:#e6eef0!important;--primary:#8eecf5!important;--primary-foreground:#04161a!important;--secondary:#12282c!important;--secondary-foreground:#e6eef0!important;--muted:#12282c!important;--muted-foreground:#93b8bd!important;--accent:#143034!important;--accent-foreground:#e6eef0!important;--border:#3c6a70!important;--input:#3c6a70!important;--ring:#8eecf5!important;--radius:0px!important}
+*{border-radius:0!important;box-shadow:none!important}
+html,body{background:#132326!important;overflow:hidden!important}
+[data-slot=sidebar],[data-slot=sidebar-gap],[data-slot=sidebar-container]{display:none!important}
+[data-slot=sidebar-inset]>header,[data-slot=sidebar-inset]>footer{display:none!important}
+[data-slot=sidebar-wrapper]{--sidebar-width:0px!important}
+.v2-nav,.v2-footer,header.v2-nav,footer.v2-footer,body>div.site-v2>*:not(main),body>section{display:none!important}
+body>div.site-v2{display:block!important}
+div.site-v2{background:#132326!important;min-height:0!important;width:100vw!important;max-width:100vw!important;padding:0!important;margin:0!important}
+main,main.v2-main{background:#132326!important;width:100vw!important;max-width:100vw!important;height:100vh!important;min-height:0!important;padding:14px 14px 40px!important;margin:0!important;box-sizing:border-box!important;overflow:hidden!important}
+main>div>div:first-child{display:none!important}
+main>div{max-width:none!important;width:100%!important;height:100%!important;display:flex!important;flex-direction:column!important;gap:10px!important}
+main [data-slot=card]:not([data-garage-card]){position:fixed!important;right:14px;bottom:5px;z-index:6;width:auto!important;max-width:62vw;margin:0!important;padding:0!important;border:0!important;background:transparent!important}
+main [data-slot=card]:not([data-garage-card])>[data-slot=card-content]{padding:0!important;gap:0!important}
+main [data-slot=card]:not([data-garage-card])>[data-slot=card-content]>div:first-child{flex-wrap:nowrap!important;gap:12px!important}
+main [data-slot=card]:not([data-garage-card])>[data-slot=card-content]>div:first-child>div{display:flex!important;align-items:baseline!important;gap:10px!important;white-space:nowrap!important}
+main [data-slot=card]:not([data-garage-card]) h2{margin:0!important;font:800 11px/1 Consolas,monospace!important;letter-spacing:.14em!important;text-transform:uppercase!important;color:#8eecf5!important}
+main [data-slot=card]:not([data-garage-card]) p{margin:0!important;font:600 11.5px/1 "Segoe UI",sans-serif!important;color:#93b8bd!important}
+main [data-slot=card]:not([data-garage-card]) button{height:28px!important;padding:0 12px!important;border:1px solid #8eecf5!important;background:#0a1213!important;color:#8eecf5!important;font:800 11px/1 "Segoe UI",sans-serif!important;letter-spacing:.1em!important;text-transform:uppercase!important}
+main [data-slot=card][data-vk-map]{left:14px;top:14px;right:14px;bottom:40px;max-width:none;z-index:20;border:1px solid #3c6a70!important;background:#0a1213!important}
+main [data-slot=card][data-vk-map]>[data-slot=card-content]{height:100%!important;padding:10px 12px!important;gap:8px!important;box-sizing:border-box!important;display:flex!important;flex-direction:column!important}
+main [data-slot=card][data-vk-map]>[data-slot=card-content]>div:nth-child(2){flex:1 1 auto!important;min-height:0!important}
+main [data-slot=card][data-vk-map] [class*=aspect-square]{aspect-ratio:auto!important;width:100%!important;max-width:none!important;height:100%!important}
+main div:has(>details){flex:1 1 auto!important;min-height:0!important;display:grid!important;grid-auto-flow:column!important;grid-template-rows:repeat(2,minmax(0,1fr))!important;grid-auto-columns:calc((100% - 42px) / 4)!important;gap:14px!important;overflow-x:auto!important;overflow-y:hidden!important;counter-reset:vk;scrollbar-width:thin;scrollbar-color:#3c6a70 transparent}
+main details{display:contents!important}
+main details>summary{display:none!important}
+main details::details-content{display:contents!important;content-visibility:visible!important}
+main details>div{display:contents!important}
+[data-garage-card]{position:relative!important;display:flex!important;flex-direction:column!important;min-width:0!important;min-height:0!important;height:100%!important;padding:0!important;margin:0!important;gap:0!important;border:1px solid #3c6a70!important;background:#0a1213!important;overflow:hidden!important;counter-increment:vk;color:#e6eef0!important}
+[data-garage-card]::before{content:"Ô " counter(vk,decimal-leading-zero);position:absolute;left:12px;top:10px;z-index:3;font:600 11px/1 Consolas,monospace;letter-spacing:.08em;color:#7fa9ae}
+[data-garage-card]::after{content:attr(data-vk-stg);position:absolute;right:10px;top:8px;z-index:3;padding:4px 9px;border:1px solid #7fa9ae;background:rgba(10,18,19,.85);font:800 10.5px/1 "Segoe UI",sans-serif;letter-spacing:.12em;color:#e0e6e6}
+[data-garage-card][data-vk-young]::after{border-color:#f2c94c;color:#f2c94c}
+[data-garage-card]>div:first-child{position:relative!important;flex:1 1 auto!important;min-height:0!important;height:auto!important;width:auto!important;margin:0!important;background:#060d0e!important;border-bottom:1px solid #3c6a70!important;overflow:hidden!important}
+[data-garage-card]>div:first-child>*{position:relative}
+[data-garage-card]>div:first-child div{width:100%!important;height:100%!important}
+[data-garage-card]>div:first-child canvas{display:block;width:100%!important;height:100%!important}
+[data-garage-card] [data-slot=card-content]{position:static!important;flex:none!important;height:196px!important;padding:14px 18px 0!important;box-sizing:border-box!important}
+[data-garage-card] [data-slot=card-content]>div:first-child>div:first-child{font:300 30px/1.05 "Segoe UI Light","Segoe UI",sans-serif!important;text-transform:uppercase!important;letter-spacing:.02em!important;color:#eef3f4!important}
+[data-garage-card] [data-slot=card-content]>div:first-child>div:nth-child(2){margin-top:4px!important;font:600 10px/1.2 Consolas,monospace!important;letter-spacing:.2em!important;text-transform:uppercase!important;color:#7fa9ae!important}
+[data-garage-card] [data-slot=card-content]>div:nth-child(2){display:inline-flex!important;margin:10px 6px 0 0!important}
+[data-garage-card] [data-slot=card-content]>div:nth-child(2)>span:first-child,[data-garage-card] [data-slot=card-content]>div:nth-child(3)>span:first-child{display:none!important}
+[data-garage-card] [data-slot=card-content]>div:nth-child(2)>span:last-child{padding:4px 8px!important;border:1px solid #528a90!important;font:700 11px/1 "Segoe UI",sans-serif!important;letter-spacing:.06em!important;text-transform:uppercase!important;color:#c9d4d6!important}
+[data-garage-card][data-vk-sex=m] [data-slot=card-content]>div:nth-child(2)>span:last-child::before{content:"♂ "}
+[data-garage-card][data-vk-sex=f] [data-slot=card-content]>div:nth-child(2)>span:last-child::before{content:"♀ "}
+[data-garage-card] [data-slot=card-content]>div:nth-child(3){margin:0!important}
+[data-garage-card] [data-slot=card-content]>div:nth-child(3)>span:last-child{position:absolute!important;right:18px;bottom:210px;z-index:3;font:700 26px/1 Bahnschrift,"Segoe UI",sans-serif!important;color:#7fc8cf!important;text-shadow:0 2px 6px #000}
+[data-garage-card] [data-slot=card-content]>div:has(>button){position:absolute!important;left:0;right:0;bottom:0;margin:0!important;display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:0!important}
+[data-garage-card] [data-slot=card-content]>div:has(>button)>*{grid-row:2;grid-column:span 2;min-width:0!important;height:38px!important;margin:0!important;padding:0 4px!important;display:flex!important;align-items:center!important;justify-content:center!important;gap:6px!important;border:0!important;border-top:1px solid #1d3a3f!important;border-right:1px solid #2f5459!important;background:#0a1213!important;color:#eef3f4!important;font:800 11.5px/1 "Segoe UI",sans-serif!important;letter-spacing:.12em!important;text-transform:uppercase!important;white-space:nowrap!important;overflow:hidden!important;cursor:pointer}
+[data-garage-card] [data-slot=card-content]>div:has(>button)>*:last-child{border-right:0!important}
+[data-garage-card] [data-slot=card-content]>div:has(>button)>*:hover:not(:disabled){background:#12282c!important;color:#f2c94c!important}
+[data-garage-card] [data-slot=card-content]>div:has(>button)>[data-vk-b=out],[data-garage-card] [data-slot=card-content]>div:has(>button)>[data-vk-b=mut]{grid-row:1;grid-column:span 3;height:36px!important;margin:0 5px 12px 18px!important;border:1px solid #528a90!important;background:#0a1213!important;font-size:12.5px!important;letter-spacing:.08em!important}
+[data-garage-card] [data-slot=card-content]>div:has(>button)>[data-vk-b=mut]{margin:0 18px 12px 5px!important}
+[data-garage-card] [data-slot=card-content]>div:has(>button)>[data-vk-b=out]{grid-column:1/4}
+[data-garage-card] [data-slot=card-content]>div:has(>button)>[data-vk-b=mut]{grid-column:4/7}
+[data-garage-card] [data-slot=card-content]>div:has(>button)>[data-vk-b=out]::before{content:"⇪";font-size:14px}
+[data-garage-card] [data-slot=card-content]>div:has(>button)>[data-vk-b=del]{color:#f87171!important}
+[data-garage-card] [data-slot=card-content]>div:has(>button) svg{width:13px!important;height:13px!important}
+[data-garage-card] [data-slot=card-content]>div:has(>button)>[data-vk-b=name] svg,[data-garage-card] [data-slot=card-content]>div:has(>button)>[data-vk-b=del] svg{display:none!important}
+[role=dialog],[role=alertdialog]{border:1px solid #3c6a70!important;background:#0a1213!important}
+#vnut-kft{position:fixed;left:14px;right:14px;bottom:8px;height:24px;display:flex;align-items:center;gap:18px;font:700 11px/1 Consolas,monospace;letter-spacing:.14em;color:#7fa9ae;z-index:5;pointer-events:none}
+#vnut-kft b{color:#8eecf5}
+#vnut-kft i{font-style:normal;color:#8eecf5;display:none}
+#vnut-kft.more i{display:inline}
+#vnut-acct{display:flex;align-items:center;gap:10px;padding:7px 10px;border:1px solid #3c6a70;background:#0a1213;color:#cfe3e6;font:600 12.5px/1.4 "Segoe UI",sans-serif}
+#vnut-acct b{color:#8eecf5}
+#vnut-acct span{flex:1;min-width:0}
+#vnut-acct button{flex:none;height:28px;padding:0 12px;border:1px solid #8eecf5;background:transparent;color:#8eecf5;font:800 11.5px "Segoe UI",sans-serif;letter-spacing:.06em;cursor:pointer}
+#vnut-acct.vnut-acct-fix{position:fixed;top:10px;right:14px;left:14px;z-index:2147483647}
+[data-garage-card] [data-slot=card-content]>div:nth-child(n+5):not(:has(>button)){display:none!important}
+[data-garage-card] [data-slot=card-content]>div:nth-child(2)::after{margin-left:6px;padding:4px 8px;border:1px solid #528a90;font:700 11px/1 "Segoe UI",sans-serif;letter-spacing:.06em;color:#c9d4d6}
+[data-garage-card][data-rarity=common] [data-slot=card-content]>div:nth-child(2)::after{content:"THƯỜNG"}
+[data-garage-card][data-rarity=uncommon] [data-slot=card-content]>div:nth-child(2)::after{content:"KHÁ HIẾM";color:#7fd88a;border-color:#3c6b44}
+[data-garage-card][data-rarity=rare] [data-slot=card-content]>div:nth-child(2)::after{content:"HIẾM";color:#8eecf5;border-color:#3d6f78}
+[data-garage-card][data-rarity=epic] [data-slot=card-content]>div:nth-child(2)::after{content:"SỬ THI";color:#c7a2ff;border-color:#5b4a80}
+[data-garage-card][data-rarity=legendary] [data-slot=card-content]>div:nth-child(2)::after{content:"HUYỀN THOẠI";background:#f2c94c;border-color:#f2c94c;color:#1a1300}
+html[data-vnut-need] main,html[data-vnut-need] main.v2-main{padding-top:56px!important}
+html[data-vnut-need] main [data-slot=card][data-vk-map]{top:56px}
+[data-garage-card] [data-slot=card-content]>div:has(>button)>[data-vk-b=sell]{font-size:0!important;letter-spacing:0!important}
+[data-garage-card] [data-slot=card-content]>div:has(>button)>[data-vk-b=sell]::after{content:"VỊ TRÍ";font:800 11.5px/1 "Segoe UI",sans-serif;letter-spacing:.12em}
+main [data-slot=card]:not([data-garage-card]):not([data-vk-map]){left:-99999px!important;right:auto!important;bottom:auto!important;top:0!important;opacity:0!important;pointer-events:none!important}
+.vk-hl{background:#8eecf5!important;color:#04161a!important;padding:2px 6px!important;outline:2px solid #fff!important;animation:vkhl 1s ease-in-out 3}
+@keyframes vkhl{50%{transform:scale(1.25)}}
+#vnut-kmsg{position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:2147483646;padding:9px 14px;border:1px solid #f2c94c;background:#0a1213;color:#f2c94c;font:700 12.5px/1.3 "Segoe UI",sans-serif;pointer-events:none}
+[data-garage-card] [data-slot=card-content]>div:has(>button)>[data-vk-b=sell] svg{display:none!important}
+html[data-vk-auto] [role=alertdialog],html[data-vk-auto] [role=dialog],html[data-vk-auto] [data-slot$=overlay]{opacity:0!important;transition:none!important;animation:none!important}

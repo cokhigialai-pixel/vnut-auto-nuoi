@@ -1,0 +1,90 @@
+<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;border-radius:0!important;user-select:none}
+html,body{width:100%;height:100%;overflow:hidden;background:#0d0716;color:#e8dcfb;font-family:Montserrat,"Segoe UI",sans-serif}
+.gold{color:#ffd45e}
+.lbl{font:700 11px Montserrat,"Segoe UI";letter-spacing:.28em;text-transform:uppercase;color:#ffd45e}
+.dot{display:inline-block;width:9px;height:9px;background:#3ddc84;box-shadow:0 0 8px #3ddc84;margin-right:8px}
+.dot.off{background:#ff5d6c;box-shadow:0 0 8px #ff5d6c}.dot.wait{background:#ffd45e;box-shadow:0 0 8px #ffd45e}
+#z{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0}
+.tb{position:absolute;top:0;left:0;right:0;height:34px;display:flex;align-items:center;justify-content:space-between;padding-left:14px;background:rgba(8,5,14,.85);border-bottom:1px solid rgba(155,92,255,.35);z-index:9;font:700 12px Montserrat,"Segoe UI";letter-spacing:.2em;color:#c3b2e0}
+.tb .wc{display:flex}.tb .wc span{width:46px;height:34px;display:grid;place-items:center;color:#8f7bb0;font-size:14px;cursor:pointer}
+.tb .wc span:hover{background:rgba(155,92,255,.25);color:#fff}.tb .wc span.x:hover{background:#c0392b}
+.bg{position:absolute;inset:0;background:url({{BG}}) center 30%/cover}
+.bg::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0d0716 28%,rgba(13,7,22,.75) 50%,rgba(13,7,22,.15) 75%),linear-gradient(0deg,#0d0716 4%,transparent 35%)}
+.logo{position:absolute;top:52px;left:48px;z-index:3;font:800 24px Montserrat,"Segoe UI";letter-spacing:.14em;color:#fff}.logo b{color:#ffd45e}
+.cog{position:absolute;top:52px;right:40px;z-index:4;display:flex;gap:8px}
+.cog a{padding:9px 14px;border:1px solid rgba(255,212,94,.6);font:700 11px Montserrat,"Segoe UI";letter-spacing:.18em;color:#ffd45e;background:rgba(0,0,0,.35);cursor:pointer}
+.cog a:hover{background:rgba(255,212,94,.15)}
+.hero{position:absolute;left:48px;top:150px;width:560px;z-index:3}
+.hero h1{font:800 78px/0.95 Montserrat,"Segoe UI";letter-spacing:.02em;color:#fff;margin:14px 0 18px;text-transform:uppercase}
+.hero p{font-size:17px;line-height:1.55;color:#d9c8f5;margin-bottom:30px}
+.play{display:flex;align-items:center;justify-content:center;gap:14px;width:380px;height:86px;background:linear-gradient(90deg,#ffd45e,#ffb81f);color:#1a0f00;font:800 26px Montserrat,"Segoe UI";letter-spacing:.14em;border:0;box-shadow:0 0 40px rgba(255,212,94,.35);cursor:pointer;transition:filter .15s,transform .15s}
+.play:hover{filter:brightness(1.08);transform:translateY(-1px)}.play:disabled{filter:grayscale(.6) brightness(.8);cursor:default;transform:none}
+.sub{margin-top:14px;font:600 13px Montserrat,"Segoe UI";color:#a993c9}
+.news{position:absolute;right:40px;top:150px;width:330px;z-index:3;display:flex;flex-direction:column;gap:12px}
+.n{background:rgba(13,7,22,.82);border:1px solid rgba(155,92,255,.5);border-left:4px solid #ffd45e;padding:14px 16px}
+.n i{font:700 11px Montserrat,"Segoe UI";font-style:normal;letter-spacing:.2em;color:#ffd45e;text-transform:uppercase}
+.n b{display:block;color:#fff;font-size:15px;margin:6px 0 4px}.n span{font-size:13px;color:#c3b2e0;line-height:1.4}
+.bar{position:absolute;left:0;right:0;bottom:0;height:78px;display:flex;align-items:center;background:rgba(8,5,14,.9);border-top:1px solid rgba(155,92,255,.45);z-index:3;padding:0 48px}
+.st{padding:0 34px;border-right:1px solid rgba(155,92,255,.3)}.st:first-child{padding-left:0}
+.st small{display:block;font:700 10px Montserrat,"Segoe UI";letter-spacing:.25em;color:#a993c9;margin-bottom:4px}.st b{font:800 22px Montserrat,"Segoe UI";color:#fff}
+.ver{margin-left:auto;font-size:12px;color:#8f7bb0}.ver a{color:#a993c9;cursor:pointer}.ver a:hover{color:#ffd45e}
+#set{position:absolute;inset:34px 0 0 0;z-index:20;background:rgba(8,5,14,.78);display:none;align-items:center;justify-content:center}
+#set.on{display:flex}
+.sb{width:520px;background:#140a24;border:1px solid rgba(155,92,255,.6);border-top:4px solid #ffd45e;padding:26px 28px}
+.sb h3{font:800 22px Montserrat,"Segoe UI";letter-spacing:.08em;color:#fff;margin:8px 0 18px}
+.op{display:flex;align-items:flex-start;gap:14px;padding:14px 0;border-top:1px solid rgba(155,92,255,.25);cursor:pointer}
+.op .ck{flex:none;width:22px;height:22px;border:2px solid #ffd45e;margin-top:2px;display:grid;place-items:center;color:#1a0f00;font:800 14px Montserrat}
+.op.on .ck{background:#ffd45e}.op.on .ck::after{content:"✓"}
+.op b{display:block;color:#fff;font-size:15px}.op span{font-size:13px;color:#a993c9;line-height:1.4}
+.sb .cl{margin-top:18px;width:100%;height:48px;background:transparent;border:1px solid #ffd45e;color:#ffd45e;font:700 14px Montserrat,"Segoe UI";letter-spacing:.18em;cursor:pointer}
+</style></head><body><div id="z">
+<div class="tb" id="drag">VIET NAM ULTRA · LAUNCHER<div class="wc"><span id="bmin">—</span><span class="x" id="bx">✕</span></div></div>
+<div class="bg"></div>
+<div class="logo">VIET NAM <b>ULTRA</b></div>
+<div class="cog"><a id="bdc">DISCORD</a><a id="bset">⚙ CÀI ĐẶT</a></div>
+<div class="hero"><div class="lbl">The Isle · Evrima · Server Việt Nam</div><h1>Vào đảo<br>ngay thôi</h1>
+<p>Free Dino · X5 Growth · Đột biến. Bấm một nút là vào thẳng server, không phải tìm trong danh sách.</p>
+<button class="play" id="bplay">▶ VÀO SERVER</button>
+<div class="sub" id="sub"><span class="dot wait"></span>Đang kiểm tra Steam…</div></div>
+<div class="news" id="news"><div class="lbl">Tin mới</div></div>
+<div class="bar"><div class="st"><small>ĐANG CHƠI</small><b id="on"><span class="dot wait"></span>—</b></div><div class="st"><small>PING</small><b id="ping">—</b></div><div class="st"><small>MÁY CHỦ</small><b id="srv">—</b></div><div class="st"><small>TỐC ĐỘ LỚN</small><b>X5</b></div>
+<div class="ver">Launcher <span id="ver"></span> · <a id="bdc2">Discord</a> · <a id="bhelp">Hỗ trợ</a></div></div>
+<div id="set"><div class="sb"><div class="lbl">Cài đặt</div><h3>Launcher</h3>
+<div class="op" id="o3"><div class="ck"></div><div><b>Giọng đọc khi vào server</b><span>Giọng AI báo từng bước lúc launcher đang tự vào server.</span></div></div>
+<div class="op" id="o2"><div class="ck"></div><div><b>Thu nhỏ launcher khi mở game</b><span>Launcher tự thu xuống thanh tác vụ sau khi bấm VÀO SERVER.</span></div></div>
+<button class="cl" id="bcl">XONG</button></div></div>
+</div>
+<script>
+var H=function(s){try{window.chrome.webview.postMessage(String(s))}catch(e){}};
+function fit(){var z=Math.min(innerWidth/1280,innerHeight/720),e=document.getElementById('z');e.style.transform='scale('+z+')';}
+addEventListener('resize',fit);fit();
+var O={c:true,m:true,v:true};try{var s=JSON.parse(localStorage.getItem('lch')||'{}');if(s.c===false)O.c=false;if(s.m===false)O.m=false;if(s.v===false)O.v=false;}catch(e){}
+function paintO(){document.getElementById('o2').classList.toggle('on',O.m);document.getElementById('o3').classList.toggle('on',O.v);try{localStorage.setItem('lch',JSON.stringify(O))}catch(e){}}
+paintO();
+document.getElementById('o2').onclick=function(){O.m=!O.m;paintO()};
+document.getElementById('o3').onclick=function(){O.v=!O.v;paintO()};
+document.getElementById('bset').onclick=function(){document.getElementById('set').classList.add('on')};
+document.getElementById('bcl').onclick=function(){document.getElementById('set').classList.remove('on')};
+document.getElementById('bmin').onclick=function(){H('min')};
+document.getElementById('bx').onclick=function(){H('close')};
+document.getElementById('bdc').onclick=document.getElementById('bdc2').onclick=function(){H('discord')};
+document.getElementById('bhelp').onclick=function(){H('discord')};
+document.getElementById('drag').addEventListener('mousedown',function(e){if(e.target.closest('.wc'))return;if(e.button===0)H('drag')});
+var busy=false;
+document.getElementById('bplay').onclick=function(){if(busy)return;busy=true;var b=this;b.disabled=true;b.textContent='ĐANG MỞ GAME…';H('play:0:'+(O.m?1:0)+':'+(O.v?1:0));setTimeout(function(){busy=false;b.disabled=false;b.textContent='▶ VÀO SERVER'},12000)};
+function esc(t){return String(t==null?'':t).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+window.lchSet=function(d){
+ if(!d)return;
+ if(d.ver)document.getElementById('ver').textContent=d.ver;
+ if('n' in d){var e=document.getElementById('on');if(d.n==null)e.innerHTML='<span class="dot off"></span>—';else e.innerHTML='<span class="dot"></span>'+Number(d.n)+(d.max?' / '+Number(d.max):'');}
+ if('ping' in d)document.getElementById('ping').textContent=d.ping>0?d.ping+' ms':'—';
+ if('srv' in d)document.getElementById('srv').innerHTML=d.srv?'<span class="dot"></span>Đang mở':'<span class="dot off"></span>Chưa rõ';
+ if('steam' in d)document.getElementById('sub').innerHTML=d.steam?'<span class="dot"></span>Steam đã sẵn sàng · Overlay tự chạy, vào game nhấn TAB để mở':'<span class="dot wait"></span>Chưa thấy Steam · bấm VÀO SERVER, Steam sẽ tự mở';
+ if(d.msg)document.getElementById('sub').innerHTML='<span class="dot wait"></span>'+esc(d.msg);
+ if(d.news&&d.news.length){var h='<div class="lbl">Tin mới</div>';d.news.slice(0,3).forEach(function(x){h+='<div class="n"><i>'+esc(x.k)+'</i><b>'+esc(x.t)+'</b><span>'+esc(x.d)+'</span></div>'});document.getElementById('news').innerHTML=h;}
+};
+H('ready');
+</script></body></html>
