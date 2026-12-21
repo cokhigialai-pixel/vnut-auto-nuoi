@@ -2807,7 +2807,7 @@ async function payStatus0(env, b) {
 const payMineMem = new Map();
 // 21/12: cửa chỉ hỏi Steam ID → bắt kèm mã đăng nhập Steam (hoặc mã kích hoạt) của ĐÚNG Steam ID đó, không thì ai biết Steam ID cũng gọi thay được
 async function sidOwn(env, b, sid) { try { const pl = await verifyCode(b && (b.idc || b.code), env); return !!(pl && String(pl.s) === String(sid)); } catch (e) { return false; } }
-const SID_STRICT = false; // bật khi app 9.23 (gửi kèm mã) đã phát hành — nhiệm vụ + trợ lý AI
+const SID_STRICT = true; // bật khi app 9.23 (gửi kèm mã) đã phát hành — nhiệm vụ + trợ lý AI
 const SID_DENY = [{ ok: false, code: 'need_login', message: 'Cập nhật app lên bản mới nhất rồi đăng nhập Steam lại.' }, 403];
 async function payMine(env, b) {
   const sid = String(b.sid || ''); if (!/^7656119\d{10}$/.test(sid) || !env.KV) return [{ ok: false, message: 'Steam ID không hợp lệ.' }, 400];
@@ -4689,10 +4689,16 @@ async function dgIsVip(env, sid) { // 7/12: chỉ gói Cao Cấp 999.000đ (k 'v
   const c = vipRoleMem.get(sid); if (c && Date.now() - c.at < 600e3) return c.v;
   let v = false;
   try {
-    const M = memCfg(env), P = M.pkgs.find((x) => x.k === 'vip'), uid = String((await ipDiscordOf(env, sid)) || '');
-    if (P && P.role && /^\d{15,21}$/.test(uid) && env.DISCORD_BOT_TOKEN) { const r = await dc(env, 'GET', '/guilds/' + M.guild + '/members/' + uid); if (r.ok && r.j && Array.isArray(r.j.roles)) v = r.j.roles.map(String).includes(String(P.role)); else if (c) v = c.v; }
+    // 21/12 (chủ server: có Gói Cao Cấp mà bấm Đổi đột biến vẫn báo "chỉ dành cho Gói Cao Cấp"): Discord có thể liên kết trong app (dc_l)
+    // khác / thiếu bên IslePilot → hỏi vai trò cho CẢ HAI tài khoản Discord, có 1 cái mang vai trò Gói Cao Cấp là được
+    const M = memCfg(env), P = M.pkgs.find((x) => x.k === 'vip'), uids = [];
+    try { const a = String((await dcLinked(env, sid)) || ''); if (/^\d{15,21}$/.test(a)) uids.push(a); } catch (e) {}
+    try { const b2 = String((await ipDiscordOf(env, sid)) || ''); if (/^\d{15,21}$/.test(b2) && !uids.includes(b2)) uids.push(b2); } catch (e) {}
+    let asked = false;
+    for (const uid of uids) { if (!(P && P.role && env.DISCORD_BOT_TOKEN) || v) break; const r = await dc(env, 'GET', '/guilds/' + M.guild + '/members/' + uid); if (r.ok && r.j && Array.isArray(r.j.roles)) { asked = true; v = r.j.roles.map(String).includes(String(P.role)); } }
+    if (!asked && c) v = c.v;
   } catch (e) { if (c) v = c.v; }
-  vipRoleMem.set(sid, { at: Date.now(), v }); if (vipRoleMem.size > 3000) vipRoleMem.clear();
+  vipRoleMem.set(sid, { at: v ? Date.now() : Date.now() - 540e3, v }); if (vipRoleMem.size > 3000) vipRoleMem.clear(); // không có gói: chỉ nhớ 1 phút (vừa mua / vừa gắn vai trò là dùng được ngay)
   return v;
 }
 const vipRoleMem = new Map();
