@@ -2446,6 +2446,15 @@ async function qlApi(env, cmd, a) {
     Object.keys(kv).slice(0, 24).forEach((k) => { if (/^[a-z0-9_]{1,12}$/.test(k)) L.push(k + '=' + one(kv[k]).slice(0, 60)); });
     return R('POST', '/adm/' + to, L.join('\n'), 9000);
   }
+  // 21/12: trồng cây tuỳ ý (chủ server) — trạm chuyển tiếp v38 /adm/pa → plantadm.lua
+  if (cmd === 'pa') {
+    if (!a.op) return R('GET', '/adm/pa');
+    const op = one(a.op); if (!/^(here|at|scale|del|cut)$/.test(op)) return [{ ok: false, message: 'Không có lệnh này.' }, 400];
+    const L = ['op=' + op];
+    if (op === 'here') L.push('sid=' + KT_OWNER);
+    ['k', 's', 'x', 'y', 'n', 'r'].forEach((k) => { if (a[k] != null && a[k] !== '') L.push(k + '=' + one(a[k]).slice(0, 20)); });
+    return R('POST', '/adm/pa', L.join('\n'), 9000);
+  }
   if (cmd === 'lmcfg') {
     const L = []; ['on', 'diem', 'phut', 'gan', 'danh', 'dong_on', 'dong', 'dong_bao'].forEach((k) => { if (a[k] != null) L.push(k + '=' + (k === 'on' || k === 'dong_on' ? (a[k] ? 1 : 0) : one(a[k]))); }); // z159: + nhóm đông
     return R('POST', '/adm/lmcfg', L.join('\n'));

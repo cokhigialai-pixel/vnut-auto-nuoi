@@ -793,7 +793,7 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
 
   // ===================== TAB BẢN ĐỒ =====================
   function vMap() {
-    return '<div class="mapfull"></div><div class="mtop"><div class="seg glass">' + [['pl', 'Người chơi'], ['zx', 'Vùng x' + ((S.zx && S.zx.k) || 8)]].concat(S.xrTx && S.xr && S.xr.ex ? [['ex', xR(123)]] : []).map(function (x) { return '<button data-a="mapMode" data-v="' + x[0] + '" class="' + (S.mapMode === x[0] ? 'on' : '') + '">' + esc(x[1]) + '</button>'; }).join('') + '</div><button class="mbtn glass" data-a="mapFit" aria-label="Xem cả đảo">' + I.loc + '</button></div><div class="mbot"></div>';
+    return '<div class="mapfull"></div><div class="mtop"><div class="seg glass">' + [['pl', 'Người chơi'], ['zx', 'Vùng x' + ((S.zx && S.zx.k) || 8)], ['pa', 'Trồng cây']].concat(S.xrTx && S.xr && S.xr.ex ? [['ex', xR(123)]] : []).map(function (x) { return '<button data-a="mapMode" data-v="' + x[0] + '" class="' + (S.mapMode === x[0] ? 'on' : '') + '">' + esc(x[1]) + '</button>'; }).join('') + '</div><button class="mbtn glass" data-a="mapFit" aria-label="Xem cả đảo">' + I.loc + '</button></div><div class="mbot"></div>';
   }
   // đưa các vùng x8 vào phần bản đồ còn thấy (phía trên bảng điều khiển)
   function zxFocus() {
@@ -821,6 +821,7 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
     if (later) zoneDraw(c, mv, later[0], true, false, LB);
     zoneLabels(c, LB);
     if (S.mapMode === 'ex') { exDraw(c, mv); return; }
+    if (S.mapMode === 'pa') { paDraw(c, mv); return; }
     if (S.mapMode !== 'pl') return;
     var L = (S.pl && S.pl.p) || [];
     L.forEach(function (p) {
@@ -831,6 +832,7 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
   }
   function mapTap(g, sx, sy) {
     if (S.mapMode === 'ex') { exTap(g, sx, sy); return; }
+    if (S.mapMode === 'pa') { paTap(g, sx, sy); return; }
     if (S.mapMode === 'pl') {
       var L = (S.pl && S.pl.p) || [], best = null, bd = 22;
       L.forEach(function (p) { var q = MV.cur.xy(p.x, p.y), d = Math.hypot(q[0] - sx, q[1] - sy); if (d < bd) { bd = d; best = p; } });
@@ -844,7 +846,7 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
       var p = S.mapSel && ((S.pl && S.pl.p) || []).filter(function (x) { return x.s === S.mapSel; })[0];
       if (p) h = '<div class="pcard glass">' + avatar(p.n, p.s) + '<div style="flex:1;min-width:0"><div style="font:600 17px var(--f)">' + esc(p.n) + '</div><div class="gray" style="font-size:15px">' + esc(sp(p.c)) + (p.gr != null ? ' · ' + Math.round(p.gr * 100) + '%' : '') + (p.in ? ' · trong vùng x8' : '') + '</div></div><button class="nbtn" data-a="pdetMap" data-v="' + esc(p.s) + '"><b>Chi tiết</b></button></div>';
       else h = '<div class="pcard glass" style="justify-content:center;color:var(--lab2);font-size:15px">' + (((S.pl && S.pl.p) || []).length) + ' người trên bản đồ · chạm vào chấm để xem</div>';
-    } else if (S.mapMode === 'ex') { h = exBottom(); } else {
+    } else if (S.mapMode === 'ex') { h = exBottom(); } else if (S.mapMode === 'pa') { h = paBottom(); } else {
       var Z = zxList(), cur = zxCur(), on = S.zxD ? S.zxD.on : (S.zx && S.zx.on), k = S.zxD ? S.zxD.k : ((S.zx && S.zx.k) || 8);
       h = '<div class="mpanel glass"><div class="ph"><h3>Vùng x' + k + '</h3>' + (S.zxDirty ? '<button class="nbtn" data-a="zxUndo">Bỏ</button><button class="nbtn" data-a="zxSave"><b>Lưu</b></button>' : '') + '</div><div class="pb">' +
         '<div class="grp">' + row({ t: 'Bật vùng tăng trưởng', right: '<div class="sw' + (on ? ' on' : '') + '" data-a="zxOn"></div>' }) +
@@ -854,6 +856,7 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
         '<div class="row tap btnrow" data-a="zxAdd"><div class="bd"><span class="t1">Thêm khung giờ</span></div></div></div></div></div>';
     }
     if (b.innerHTML !== h) b.innerHTML = h;
+    if (S.mapMode === 'pa') paBind(b);
   }
   function zxDraft() { if (!S.zxD) S.zxD = { on: !!(S.zx && S.zx.on), k: (S.zx && S.zx.k) || 8, slots: ((S.zx && S.zx.slots) || []).map(function (z) { return Object.assign({}, z); }) }; S.zxDirty = true; return S.zxD; }
   function zxEditor(i) {
@@ -1267,6 +1270,78 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
       row({ t: xT(172), right: '<span class="v" data-exd="1" style="margin-right:10px">' + xT(174, S.exD) + '</span><div class="stp"><button data-a="exPD" data-v="-20">−</button><button data-a="exPD" data-v="20">+</button></div>' }) +
       '<div class="row tap btnrow" data-a="exNearGo" data-v="' + esc(sid) + '"><div class="bd"><span class="t1"><b data-exgo="1">' + xT(173, S.exN) + '</b></span></div></div></div><div class="sf">' + xT(170) + '</div></div>' });
   }
+
+  // ===== 21/12: TRỒNG CÂY TUỲ Ý (chủ server) — q.pa → trạm chuyển tiếp v38 /adm/pa → plantadm.lua =====
+  var PA_TR = [['redwood', 'Hồng sam'], ['redwood2', 'Hồng sam 2'], ['kapok', 'Gạo rừng'], ['kapok2', 'Gạo rừng 2'], ['acacia', 'Keo'], ['cypress', 'Bụt mọc'], ['mangrove', 'Đước'], ['eucalyptus', 'Bạch đàn'], ['symphonia', 'Symphonia'], ['waxpalm', 'Cọ sáp']];
+  var PA_PL = [['banana', 'Chuối'], ['coconut', 'Dừa'], ['jackfruit', 'Mít'], ['cashew', 'Điều'], ['redcurrant', 'Lý chua đỏ'], ['crimson1', 'Cỏ ba lá đỏ'], ['azure', 'Cỏ ba lá xanh'], ['violet', 'Cỏ ba lá tím'], ['fireweed', 'Liễu lan'], ['juvmush', 'Nấm']];
+  var PA_TK = [0.2, 1, 5, 10, 20, 30];
+  function paName(k) { var a = PA_TR.concat(PA_PL, [['crimson2', 'Cỏ ba lá đỏ 2']]); for (var i = 0; i < a.length; i++) if (a[i][0] === k) return a[i][1]; return k; }
+  function paS2p(v) { for (var i = 0; i < PA_TK.length - 1; i++) if (v <= PA_TK[i + 1]) return (i + (v - PA_TK[i]) / (PA_TK[i + 1] - PA_TK[i])) / (PA_TK.length - 1) * 1000; return 1000; }
+  function paP2s(p) { var f = p / 1000 * (PA_TK.length - 1), i = Math.min(PA_TK.length - 2, Math.floor(f)), v = PA_TK[i] + (f - i) * (PA_TK[i + 1] - PA_TK[i]); return v < 1 ? Math.round(v * 10) / 10 : v < 10 ? Math.round(v * 2) / 2 : Math.round(v); }
+  function paFmt(v) { return 'x' + String(v).replace('.', ','); }
+  function loadPa() { return call('q.pa', {}).then(function (r) { if (r && r.ok) { S.pa = r; if (S.tab === 'map' && S.mapMode === 'pa' && MV.cur) { MV.cur.draw(); mapBottom(A.querySelector('.pg'), true); } } else S.paErr = (r && r.message) || 'Không đọc được danh sách cây'; }); }
+  function paCmd(o, okText) { hud('Đang gửi lệnh…'); return call('q.pa', o).then(function (r) { if (r && r.ok) hud(okText || 'Xong'); else hud((r && r.message) || 'Không làm được', true); return loadPa(); }); }
+  function paList() { return ((S.pa && S.pa.list) || []).map(function (t) { return t._m ? t : Object.assign(t, { _m: 1, x: t.x / 100, y: t.y / 100 }); }); }
+  function paSelT() { var id = S.paSel; return id == null ? null : paList().filter(function (t) { return t.id === id; })[0] || null; }
+  function paDraw(c, mv) {
+    paList().forEach(function (t) {
+      var q = mv.xy(t.x, t.y), sel = S.paSel === t.id, r = sel ? 11 : 8.5;
+      c.beginPath(); c.arc(q[0], q[1], r, 0, Math.PI * 2); c.fillStyle = sel ? '#ff9500' : (t.t ? '#248a3d' : '#34c759'); c.fill(); c.lineWidth = 2; c.strokeStyle = '#fff'; c.stroke();
+      c.fillStyle = '#fff'; c.font = '700 10px -apple-system,Segoe UI,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(t.id), q[0], q[1] + 0.5);
+      if (mv.s > 3 || sel) label(c, paName(t.k) + ' ' + paFmt(t.s), q[0], q[1] - r - 6, '#fff', sel);
+    });
+    if (S.paPt) {
+      var p = mv.xy(S.paPt[0], S.paPt[1]), del = !!S.paDel;
+      if (del) { var rr = Math.max(mv.mr(20), 6); c.beginPath(); c.arc(p[0], p[1], rr, 0, Math.PI * 2); c.fillStyle = 'rgba(255,59,48,.15)'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#ff3b30'; c.stroke(); }
+      c.beginPath(); c.moveTo(p[0], p[1]); c.bezierCurveTo(p[0] - 10, p[1] - 14, p[0] - 10, p[1] - 26, p[0], p[1] - 26); c.bezierCurveTo(p[0] + 10, p[1] - 26, p[0] + 10, p[1] - 14, p[0], p[1]);
+      c.fillStyle = del ? '#ff3b30' : '#ff3b30'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#fff'; c.stroke();
+      c.beginPath(); c.arc(p[0], p[1] - 18, 3.5, 0, Math.PI * 2); c.fillStyle = '#fff'; c.fill();
+    }
+  }
+  function paTap(g, sx, sy) {
+    var best = null, bd = 18;
+    if (!S.paDel) paList().forEach(function (t) { var q = MV.cur.xy(t.x, t.y), d = Math.hypot(q[0] - sx, q[1] - sy); if (d < bd) { bd = d; best = t; } });
+    if (best) { S.paSel = best.id; S.paS = best.s; } else { S.paPt = [Math.round(g[0]), Math.round(g[1])]; }
+    MV.cur.draw(); mapBottom(A.querySelector('.pg'), true);
+  }
+  function paChips(L) { return '<div style="display:flex;flex-wrap:wrap;gap:6px;padding:0 12px 10px">' + L.map(function (x) { var on = (S.paK || 'redwood') === x[0]; return '<button class="chip" data-a="paK" data-v="' + x[0] + '" style="height:30px;padding:0 11px;font-size:14px;' + (on ? 'box-shadow:inset 0 0 0 1.5px var(--blue);color:var(--blue);font-weight:600' : '') + '">' + esc(x[1]) + '</button>'; }).join('') + '</div>'; }
+  function paBottom() {
+    var P = S.pa, sel = paSelT(), s = S.paS || 3, del = !!S.paDel, h = '';
+    h += '<div class="seg" style="margin:0 12px 10px;max-width:none"><button data-a="paMode" data-v="0"' + (del ? '' : ' class="on"') + '>Trồng cây</button><button data-a="paMode" data-v="1"' + (del ? ' class="on"' : '') + '>Xoá cây trên bản đồ</button></div>';
+    if (del) {
+      h += '<div class="sf" style="padding:0 20px 10px">Chạm lên bản đồ: cây ăn được gần chỗ chạm nhất (trong 20 m) sẽ bị xoá — kể cả cây mọc sẵn của bản đồ. Cây rừng của bản đồ (cây cổ thụ có sẵn) không xoá được trên máy người chơi.</div>';
+      if (S.paPt) h += '<div class="grp"><div class="row tap btnrow" data-a="paCut"><div class="bd"><span class="t1" style="color:var(--red)"><b>Xoá cây gần chỗ đã chọn</b></span></div></div></div>';
+    } else {
+      if (sel) h += '<div class="grp" style="margin-bottom:10px">' + row({ t: '<b>Cây số ' + sel.id + ' · ' + esc(paName(sel.k)) + '</b>', s: 'to ' + paFmt(sel.s) + ' · giữ mãi' }) +
+        '<div style="display:flex;gap:6px;padding:8px 12px 10px"><button class="nbtn" data-a="paScale" style="flex:1">Đổi cỡ → ' + paFmt(s) + '</button><button class="nbtn" data-a="paMove" style="flex:1"' + (S.paPt ? '' : ' disabled') + '>Dịch tới ghim</button><button class="nbtn" data-a="paDel" style="flex:1;color:var(--red)">Xoá cây</button></div></div>';
+      h += '<div class="sh" style="padding:0 24px 6px">Cây cổ thụ</div>' + paChips(PA_TR) + '<div class="sh" style="padding:0 24px 6px">Cây ăn được</div>' + paChips(PA_PL);
+      h += '<div class="grp" style="margin-bottom:10px"><div style="padding:10px 14px 8px"><div style="display:flex;justify-content:space-between;align-items:center"><span>Kích thước</span><b data-pas="1" style="font-size:20px;color:var(--blue)">' + paFmt(s) + '</b></div>' +
+        '<input type="range" min="0" max="1000" step="1" value="' + Math.round(paS2p(s)) + '" data-par="1" style="width:100%;margin:10px 0 4px">' +
+        '<div style="display:flex;justify-content:space-between;font-size:11px;color:var(--lab2)">' + PA_TK.map(function (v) { return '<span>' + String(v).replace('.', ',') + '</span>'; }).join('') + '</div></div></div>';
+      h += '<div style="display:flex;gap:8px;padding:0 10px"><button class="nbtn" data-a="paPut" style="flex:1;height:44px;background:var(--blue);color:#fff;border-radius:11px"' + (S.paPt ? '' : ' disabled') + '><b>Trồng vào chỗ đã chọn</b></button><button class="nbtn" data-a="paHere" style="flex:1;height:44px;background:var(--green);color:#fff;border-radius:11px"><b>Trồng trước mặt tao</b></button></div>';
+      h += '<div class="sf" style="padding:8px 20px 0">Chạm lên bản đồ để chọn chỗ · chấm xanh là cây đã trồng (' + paList().length + ' cây), chạm vào để đổi cỡ / dịch / xoá.' + (P && !P.ready ? ' <span class="orange">Plugin trồng cây chưa báo đang chạy.</span>' : '') + '</div>';
+    }
+    return '<div class="mpanel glass"><div class="ph"><h3>Trồng cây</h3></div><div class="pb">' + h + '</div></div>';
+  }
+  function paBind(b) {
+    var r = b.querySelector('[data-par]'); if (!r || r._pa) return; r._pa = 1;
+    r.oninput = function () { S.paS = paP2s(+r.value); var t = b.querySelector('[data-pas]'); if (t) t.textContent = paFmt(S.paS); var sb = b.querySelector('[data-a="paScale"]'); if (sb) sb.textContent = 'Đổi cỡ → ' + paFmt(S.paS); };
+  }
+  function paPanel() { if (MV.cur) MV.cur.draw(); mapBottom(A.querySelector('.pg'), true); }
+  function paClick(a, v, b) {
+    var k = S.paK || 'redwood', s = S.paS || 3, t = paSelT();
+    switch (a) {
+      case 'paK': S.paK = v; S.paSel = null; paPanel(); return true;
+      case 'paMode': S.paDel = v === '1'; S.paPt = null; S.paSel = null; paPanel(); return true;
+      case 'paPut': if (!S.paPt) { hud('Chạm lên bản đồ để chọn chỗ trước', true); return true; } paCmd({ op: 'at', k: k, s: s, x: S.paPt[0] * 100, y: S.paPt[1] * 100 }, 'Đã trồng ' + paName(k) + ' ' + paFmt(s)).then(function () { S.paPt = null; paPanel(); }); return true;
+      case 'paHere': paCmd({ op: 'here', k: k, s: s }, 'Đã trồng ' + paName(k) + ' trước mặt mày'); return true;
+      case 'paScale': if (t) paCmd({ op: 'scale', n: t.id, s: s }, 'Cây số ' + t.id + ' → ' + paFmt(s)); return true;
+      case 'paMove': if (t && S.paPt) { var pt = S.paPt; paCmd({ op: 'del', n: t.id }, 'Đang dịch…').then(function () { return paCmd({ op: 'at', k: t.k, s: t.s, x: pt[0] * 100, y: pt[1] * 100 }, 'Đã dịch cây'); }).then(function () { S.paPt = null; S.paSel = null; paPanel(); }); } return true;
+      case 'paDel': if (t) alertBox('Xoá cây số ' + t.id + '?', paName(t.k) + ' ' + paFmt(t.s) + ' sẽ bị xoá hẳn, không tự mọc lại.', [{ t: 'Huỷ' }, { t: 'Xoá', style: 'dz b', fn: function () { paCmd({ op: 'del', n: t.id }, 'Đã xoá cây số ' + t.id).then(function () { S.paSel = null; paPanel(); }); } }]); return true;
+      case 'paCut': if (S.paPt) { var c0 = S.paPt; paCmd({ op: 'cut', x: c0[0] * 100, y: c0[1] * 100, r: 20 }, 'Đã xoá cây').then(function () { S.paPt = null; paPanel(); }); } return true;
+    }
+    return false;
+  }
   function exDraw(c, mv) {
     var G = exG0(), q, r;
     if (G.cx != null) { q = mv.xy(G.cx, G.cy); r = Math.max(mv.mr(G.r || 120), 4); c.beginPath(); c.arc(q[0], q[1], r, 0, Math.PI * 2); c.fillStyle = 'rgba(175,82,222,.10)'; c.fill(); c.lineWidth = 1.5; c.setLineDash([6, 5]); c.strokeStyle = '#c77dff'; c.stroke(); c.setLineDash([]); }
@@ -1332,6 +1407,7 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
   }
   function xrClick(a, v, b) {
     if (a.slice(0, 2) === 'ex' && exClick(a, v, b)) return true;
+    if (a.slice(0, 2) === 'pa' && paClick(a, v, b)) return true;
     switch (a) {
       case 'xr': xrOpen(); push({ p: 'xr', title: PTT.lm }); loadXr(); return true;
       case 'xrH1': { var on0 = !b.classList.contains('on'); if (on0 && !((S.xr && S.xr.m) || []).length) { hud(xR(91), true); return true; } b.classList.toggle('on', on0); xrCfg({ h1: on0 ? 1 : 0 }, xR(on0 ? 92 : 93)); return true; }
@@ -1792,6 +1868,7 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
     if (t === 'lm' && (now_ || pollN % 6 === 0 || !S.lm)) { ps.push(loadLm()); ps.push(loadDg()); if (!now_) ps.push(loadSt()); }
     if (t !== 'lm' && pollN % 20 === 1) ps.push(loadLm()); // số báo cáo mới trên thanh tab
     var xrPg = t === 'lm' && (top().p === 'xr' || top().p === 'xrrep'), xrRun = S.xr && S.xr.tt && !S.xr.tt.done; // 15/12: trang mở rộng xr
+    if (t === 'map' && S.mapMode === 'pa' && pollN % 5 === 0) ps.push(loadPa());
     if (xrPg || (t === 'map' && S.mapMode === 'ex') || (t === 'lm' && (now_ || pollN % 6 === 0)) || pollN % 20 === 3 || (!S.xr && !S.xrErr)) ps.push(loadXr());
     if (xrPg && !S.pl) ps.push(loadPl());
     if (t === 'kt' && (now_ && (!S.kt || now() - S.ktAt > 60e3))) ps.push(loadKt());
@@ -1851,7 +1928,7 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
       case 'dm': { var p = plBy(v); return textSheet('Nhắn riêng ' + (p.n || ''), 'Tin nhắn hiện trong game của người này…', 'Gửi', function (m) { rcon('dm', { sid: v, msg: m }, 'Đã nhắn'); }); }
       case 'kick': { var p2 = plBy(v); return textSheet('Kick ' + (p2.n || ''), 'Lý do (người chơi thấy khi bị kick)', 'Kick', function (m) { alertBox('Kick ' + (p2.n || v) + '?', m, [{ t: 'Huỷ' }, { t: 'Kick', style: 'dz b', fn: function () { rcon('kick', { sid: v, msg: m }, 'Đã kick'); } }]); }); }
       case 'ban': return banFlow(v);
-      case 'mapMode': S.mapMode = v; S.mapSel = null; S.zxSel = -1; { var sg = b.parentNode; sg.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); }); } mapBottom(A.querySelector('.pg')); if (v === 'zx') zxFocus(); else if (v === 'ex') { S.exPt = null; S.exSel = null; exMapFocus(); loadXr(); } else if (MV.cur) MV.cur.fit(BOX); return;
+      case 'mapMode': S.mapMode = v; S.mapSel = null; S.zxSel = -1; { var sg = b.parentNode; sg.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); }); } mapBottom(A.querySelector('.pg')); if (v === 'zx') zxFocus(); else if (v === 'pa') { S.paPt = null; S.paSel = null; loadPa(); if (MV.cur) MV.cur.fit(BOX); } else if (v === 'ex') { S.exPt = null; S.exSel = null; exMapFocus(); loadXr(); } else if (MV.cur) MV.cur.fit(BOX); return;
       case 'mapFit': if (MV.cur) { if (S.mapMode === 'zx' && zxCur()) MV.cur.fitGame([[zxCur().x, zxCur().y]], zxCur().r * 5); else MV.cur.fit(BOX); } return;
       case 'zxOn': { var d = zxDraft(); d.on = !d.on; return mapRefresh(A.querySelector('.pg')); }
       case 'zxK': { var d2 = zxDraft(); d2.k = Math.max(2, Math.min(20, d2.k + (+v))); return mapRefresh(A.querySelector('.pg')); }
