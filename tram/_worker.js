@@ -2455,6 +2455,25 @@ async function qlApi(env, cmd, a) {
     ['k', 's', 'x', 'y', 'n', 'r'].forEach((k) => { if (a[k] != null && a[k] !== '') L.push(k + '=' + one(a[k]).slice(0, 20)); });
     return R('POST', '/adm/pa', L.join('\n'), 9000);
   }
+  // 21/12 (v40): TAB ADMIN chủ server — tượng khủng long (statueadm.lua) · đèn đi theo (admlite.lua) · mồi ảo tự kêu (baitvoc.lua) qua trạm chuyển tiếp v40
+  if (cmd === 'sa') {
+    if (!a.op) return R('GET', '/adm/sa');
+    const op = one(a.op); if (!/^(here|at|scale|rot|move|light|mat|del|mats)$/.test(op)) return [{ ok: false, message: 'Không có lệnh này.' }, 400];
+    const L = ['op=' + op];
+    if (op === 'here') L.push('sid=' + KT_OWNER);
+    ['k', 's', 'x', 'y', 'n', 'yw', 'v'].forEach((k) => { if (a[k] != null && a[k] !== '') L.push(k + '=' + one(a[k]).slice(0, 20)); });
+    if (a.m != null && a.m !== '') L.push('m=' + one(a.m).slice(0, 220));
+    return R('POST', '/adm/sa', L.join('\n'), 10000);
+  }
+  if (cmd === 'alcfg') {
+    const L = ['sid=' + KT_OWNER]; if (a.on != null) L.push('on=' + (a.on ? 1 : 0)); if (a.z != null) L.push('z=' + one(a.z).slice(0, 8));
+    return R('POST', '/adm/alcfg', L.join('\n'));
+  }
+  if (cmd === 'bvcfg') {
+    const L = []; if (a.on != null) L.push('on=' + (a.on ? 1 : 0)); ['every', 'range'].forEach((k) => { if (a[k] != null) L.push(k + '=' + one(a[k]).slice(0, 8)); });
+    if (a.off != null) L.push('off=' + (Array.isArray(a.off) ? a.off : []).map(String).filter((x) => /^7656119\d{10}$/.test(x)).slice(0, 300).join(','));
+    return R('POST', '/adm/bvcfg', L.join('\n'));
+  }
   if (cmd === 'lmcfg') {
     const L = []; ['on', 'diem', 'phut', 'gan', 'danh', 'dong_on', 'dong', 'dong_bao'].forEach((k) => { if (a[k] != null) L.push(k + '=' + (k === 'on' || k === 'dong_on' ? (a[k] ? 1 : 0) : one(a[k]))); }); // z159: + nhóm đông
     return R('POST', '/adm/lmcfg', L.join('\n'));
