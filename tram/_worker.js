@@ -6494,7 +6494,7 @@ async function ipG88(env, pl, b) {
 // Chọn 1 con CÙNG LOÀI trong kho → đột biến của con kho điền vào các ô CÒN TRỐNG của con đang chơi (cùng nhóm ô: chính / cha mẹ / tổ tiên),
 // % trưởng thành lấy mức CAO HƠN trong 2 con, con trong kho MẤT khỏi kho. 16/12 16:10 (chủ server): miễn phí, không giới hạn cho cả server.
 // Không dùng được khi đang giao tranh (như lấy kho ra). Xoá con kho TRƯỚC rồi mới nhập (không nhân bản được).
-const MG_DAY = 5, MG_CAP = 88 /* lệnh đặt % trên máy chủ game hiện chỉ cho tới 88% */, MG_GRP = ['active', 'parent', 'elderA', 'elderB'];
+const MG_DAY = 5, MG_CAP = 100 /* 22/12 (chủ server): con trong kho 99% thì nhập vào phải ra 99%, không cắt về 88% nữa */, MG_GRP = ['active', 'parent', 'elderA', 'elderB'];
 const mgSlots = (ms) => { const o = {}; const nm = (a) => { const L = (Array.isArray(a) ? a : []).slice(0, 4).map((x) => { const t = String(x && typeof x === 'object' ? (x.name || x.key || '') : x || '').trim(); return t && !/^none$/i.test(t) ? t : ''; }); while (L.length < 4) L.push(''); return L; };
   ms = ms && typeof ms === 'object' ? ms : {}; o.active = nm(ms.active); o.parent = nm(ms.parent || ms.inherited || ms.parents); o.elderA = nm(ms.elderA); o.elderB = nm(ms.elderB); return o; };
 const mgCount = (S) => MG_GRP.reduce((n, k) => n + S[k].filter(Boolean).length, 0);
@@ -6547,7 +6547,16 @@ async function ipMerge(env, pl, b) {
     const rm = await ipApi(env, 'POST', '/commands', { action: 'mutations', steamId: sid, active: none(out.active), parent: none(out.parent), elderA: none(out.elderA), elderB: none(out.elderB) });
     if (!(rm.status >= 200 && rm.status < 300 && !(rm.data && rm.data.error))) bad = 'chưa ghi được đột biến (' + ipErr(rm) + ')';
   }
-  if (up) { const rg = await relayGrow(env, sid, up); if (rg.ok) res.growth = up; else bad += (bad ? ' · ' : '') + 'chưa đưa được lên ' + up + '%'; }
+  if (up) {
+    let rg = null;
+    if (up > RF_PCT) { // trên 88%: dùng lệnh của Tự động trùng sinh (/adm/ent, tới 100%), rồi làm đầy đói / khát / dinh dưỡng như relayGrow
+      rg = await relayEnt(env, sid, -1, up); if (!rg.ok) { await new Promise((z) => setTimeout(z, 2500)); rg = await relayEnt(env, sid, -1, up); }
+      if (rg.ok) { res.growth = up; try { await new Promise((z) => setTimeout(z, 600)); await relayFill(env, sid, ['diet', 'hunger', 'thirst']); } catch (e) {} }
+      else { const r8 = await relayGrow(env, sid, RF_PCT); if (r8.ok) res.growth = RF_PCT; } // lệnh trên 88% trục trặc → ít nhất vẫn được 88%, Trạm canh 10 phút tự nâng tiếp
+      try { await rbGuardAdd(env, sid, sp, up); } catch (e) {}
+    } else { rg = await relayGrow(env, sid, up); if (rg.ok) res.growth = up; }
+    if (!rg.ok) bad += (bad ? ' · ' : '') + 'chưa đưa được lên ' + up + '%';
+  }
   if (!vip) await useAdd(env, 'merge', sid);
   await garDrop(sid);
   await paidAdd(env, sid, { k: 'merge', w: 'nhập kho vào con đang chơi: ' + sp + ' ' + Math.round(g0) + '%' + (res.growth ? ' → ' + res.growth + '%' : '') + (add.length ? ' + ' + add.join(', ') : '') + (bad ? ' · LỖI: ' + bad : ''), f: 0 });
