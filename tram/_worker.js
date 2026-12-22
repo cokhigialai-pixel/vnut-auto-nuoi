@@ -3376,12 +3376,26 @@ async function memInfo(env, b) {
 }
 // 11/12: bảo trì mọi gói trừ Gói Mở Rộng Gara (g2 / g7 / g17)
 const PKG_MAINT = true;
+// 22/12: đang ở trong server → danh sách online của máy chủ kho có sẵn Discord từng người (≤ 15 giây cũ, cả server dùng chung 1 lần đọc) → khỏi hỏi riêng,
+// liên kết / huỷ xong là số slot trong Kho đổi ngay (trước nhớ 10 phút). Vừa hỏi thẳng (fresh) thì tin kết quả đó 20 giây.
+const IPD_F = new Map();
 async function ipDiscordOf(env, sid, fresh) {
+  if (!fresh) try {
+    const f = IPD_F.get(sid); if (f && Date.now() - f.at < 20e3) return f.id;
+    const L = await ipPlayers(env), P = ipFind(L, sid);
+    if (P && Object.prototype.hasOwnProperty.call(P, 'discord')) {
+      const d = P.discord, id = String(d && typeof d === 'object' ? d.id || d.discordId || d.userId || '' : d || '');
+      if (/^\d{15,21}$/.test(id)) { ipDiscSeen = true; return id; }
+      if (!d) { if (L.some((x) => x && x.discord)) ipDiscSeen = true; return ''; }
+    }
+  } catch (e) {}
   try {
     const r = fresh ? await ipApi(env, 'GET', '/players/' + sid) : await ipGetC(env, '/players/' + sid, 600e3, 3600e3); let id = '';
     if (fresh && r.status !== 200) return null; // không đọc được → null (khác '' = chắc chắn chưa liên kết)
     const walk = (o, dep, dk) => { if (id || !o || typeof o !== 'object' || dep > 4) return; for (const k of Object.keys(o)) { const v = o[k], isd = dk || /discord/i.test(k); if (isd && (typeof v === 'string' || typeof v === 'number') && /^\d{15,21}$/.test(String(v)) && /id$|^id|discord/i.test(k)) { id = String(v); return; } if (v && typeof v === 'object') walk(v, dep + 1, isd); } };
-    walk(r.data, 0, false); if (id) ipDiscSeen = true; return id;
+    walk(r.data, 0, false); if (id) ipDiscSeen = true;
+    if (fresh) { if (IPD_F.size > 2000) IPD_F.clear(); IPD_F.set(sid, { at: Date.now(), id }); }
+    return id;
   } catch (e) { return fresh ? null : ''; }
 }
 let ipDiscSeen = false; // đã từng đọc được Discord ID từ máy chủ gara → mới tin kết quả "chưa liên kết" (tránh chặn nhầm cả server nếu máy chủ không trả trường này)
@@ -6369,11 +6383,11 @@ const GAR_CLAN = [{ tag: 'CRK', cap: 15, until: Date.parse('2027-01-22T00:00:00+
 const GAR_ROLE = new Map();
 async function garCap(env, sid) {
   try {
+    if (!env.ISLEPILOT_API_KEY || !env.DISCORD_BOT_TOKEN) return 0;
+    const uid = await ipDiscordOf(env, sid);
     let c = GAR_ROLE.get(sid);
-    if (!c || Date.now() - c.at > 300e3) { // nhớ 5 phút mỗi người
-      if (!env.ISLEPILOT_API_KEY || !env.DISCORD_BOT_TOKEN) return 0;
+    if (!c || c.uid !== uid || Date.now() - c.at > 300e3) { // nhớ 5 phút mỗi người (đổi Discord thì tính lại ngay)
       let rc = 0;
-      const uid = await ipDiscordOf(env, sid);
       if (/^\d{15,21}$/.test(uid)) {
         const M = memCfg(env); await memRoles(env, M); await garStackLoad(env);
         const r = await dc(env, 'GET', '/guilds/' + M.guild + '/members/' + uid);
@@ -6383,7 +6397,7 @@ async function garCap(env, sid) {
         for (const id in GAR_ROLE_EXTRA) if (have.includes(id)) rc = Math.max(rc, GAR_ROLE_EXTRA[id]);
         for (const x of GAR_CLAN) if (Date.now() < x.until) { try { const db = await gdDb(env), g = await db.prepare("SELECT role FROM gd_g WHERE dead = 0 AND tag = ? AND role <> ''").bind(x.tag).first(); if (g && have.includes(String(g.role))) rc = Math.max(rc, x.cap); } catch (e) {} }
       }
-      c = { at: Date.now(), cap: Math.max(GAR_BASE, rc) }; if (GAR_ROLE.size > 5000) GAR_ROLE.clear(); GAR_ROLE.set(sid, c);
+      c = { at: Date.now(), uid, cap: Math.max(GAR_BASE, rc) }; if (GAR_ROLE.size > 5000) GAR_ROLE.clear(); GAR_ROLE.set(sid, c);
     }
     return c.cap;
   } catch (e) { return 0; }
@@ -8578,13 +8592,15 @@ async function dcApi(env, pl, b) {
 // máy chủ kho có Discord rồi mà Trạm chưa có → Trạm ghi luôn (khỏi liên kết lần 2). st: 1 đã liên kết · 0 chưa · -1 chưa biết (không đọc được).
 async function garLinkSt(env, db, sid, fresh) {
   if (!env.ISLEPILOT_API_KEY) return [{ ok: true, st: -1 }, 200];
+  // fresh = vừa bấm xong → hỏi thẳng máy chủ kho. Không fresh = đọc danh sách online (không tốn lượt hỏi); người ngoài server thì hỏi thẳng 20 giây / lần.
   if (fresh && throttle('dc:g:' + sid, 1500)) fresh = false;
+  if (!fresh) { let P = null; try { P = ipFind(await ipPlayers(env), sid); } catch (e) {} if (!P && !throttle('dc:g2:' + sid, 20000)) fresh = true; }
   const id = await ipDiscordOf(env, sid, fresh);
   if (id === null || (!id && !ipDiscSeen)) return [{ ok: true, st: -1 }, 200];
   if (!id) return [{ ok: true, st: 0 }, 200];
   const o = { ok: true, st: 1, uid: id, name: '', av: '' };
   const L = await db.prepare('SELECT uid, name, av FROM dc_l WHERE sid = ?').bind(sid).first();
-  if (L) { if (String(L.uid) !== id) o.diff = true; else { o.name = String(L.name); o.av = String(L.av); } }
+  if (L) { if (String(L.uid) !== id) { o.diff = true; o.old = String(L.name); } else { o.name = String(L.name); o.av = String(L.av); } }
   else if (!(await dcSidOf(env, id))) {
     try { const r = await dc(env, 'GET', '/users/' + id); if (r.ok && r.j) { o.name = String(r.j.global_name || r.j.username || '').replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 40); if (/^(a_)?[a-f0-9]{32}$/i.test(String(r.j.avatar || ''))) o.av = 'https://cdn.discordapp.com/avatars/' + id + '/' + r.j.avatar + '.png?size=128'; } } catch (e) {}
     try {
