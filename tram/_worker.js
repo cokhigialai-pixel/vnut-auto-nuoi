@@ -5356,12 +5356,13 @@ async function dsInteract(env, req, ctx) {
 // 20/12 (chủ server): TICKET trên Discord bằng bot VNUT Tram — bấm nút ở #tạo-ticket → mở LUỒNG RIÊNG (chỉ người mở + ban quản lý thấy),
 // nhắc tên vai trò admin + support (riêng "Báo cáo quản trị viên" chỉ nhắc admin). Đóng ticket: người mở hoặc admin/support bấm "Đóng ticket".
 const TK_TOPICS = [
-  ['hoi', 'Câu hỏi', '❓', 'Hỏi đội ngũ bất cứ điều gì.'],
-  ['luat', 'Vi phạm luật', '⚖️', 'Người chơi vi phạm luật.'],
-  ['loi', 'Lỗi', '🐞', 'Có gì đó không hoạt động.'],
-  ['hack', 'Báo hack', '🚨', 'Gian lận hoặc lợi dụng lỗi.'],
-  ['khang', 'Kháng cáo cấm', '📝', 'Kháng cáo lệnh cấm.'],
-  ['qtv', 'Báo cáo quản trị viên', '🛡️', 'Chỉ ban quản lý xem được.'],
+  // 22/12 (chủ server): ticket chỉ dùng tiếng Anh (người Việt không dùng ticket)
+  ['hoi', 'Question', '❓', 'Ask the staff team anything.'],
+  ['luat', 'Rule violation', '⚖️', 'Report a player breaking the rules.'],
+  ['loi', 'Bug', '🐞', 'Something is not working.'],
+  ['hack', 'Report a cheater', '🚨', 'Cheating or exploiting.'],
+  ['khang', 'Ban appeal', '📝', 'Appeal your ban.'],
+  ['qtv', 'Report a staff member', '🛡️', 'Only the admins can see this.'],
 ];
 let TK_ROLES = { at: 0, admin: [], support: [] };
 async function tkRoles(env) {
@@ -5373,66 +5374,84 @@ async function tkRoles(env) {
   return TK_ROLES;
 }
 async function tkOpen(env, it, k) {
-  const T = TK_TOPICS.find((x) => x[0] === k); if (!T) return dsEdit(it.application_id, it.token, { content: 'Chủ đề không còn.' });
+  const T = TK_TOPICS.find((x) => x[0] === k); if (!T) return dsEdit(it.application_id, it.token, { content: 'This topic is no longer available.' });
   const u = (it.member && it.member.user) || it.user || {}, uid = String(u.id || ''), ch = String(it.channel_id || it.channel && it.channel.id || '');
-  if (!/^\d{15,21}$/.test(uid) || !/^\d{15,21}$/.test(ch)) return dsEdit(it.application_id, it.token, { content: 'Không mở được ticket.' });
+  if (!/^\d{15,21}$/.test(uid) || !/^\d{15,21}$/.test(ch)) return dsEdit(it.application_id, it.token, { content: 'Could not open a ticket. Please try again.' });
   const okey = 'tk:open:' + uid + ':' + k, old = await env.KV.get(okey);
-  if (old) { const t = await dc(env, 'GET', '/channels/' + old); if (t.ok && t.j && !(t.j.thread_metadata && t.j.thread_metadata.archived)) return dsEdit(it.application_id, it.token, { content: 'Bạn đang có ticket "' + T[1] + '" chưa đóng: <#' + old + '>' }); }
-  const nick = String((it.member && it.member.nick) || u.global_name || u.username || 'người chơi').replace(/[^\p{L}\p{N} _.-]/gu, '').trim().slice(0, 40) || 'người chơi';
+  if (old) { const t = await dc(env, 'GET', '/channels/' + old); if (t.ok && t.j && !(t.j.thread_metadata && t.j.thread_metadata.archived)) return dsEdit(it.application_id, it.token, { content: 'You already have an open "' + T[1] + '" ticket: <#' + old + '>' }); }
+  const nick = String((it.member && it.member.nick) || u.global_name || u.username || 'player').replace(/[^\p{L}\p{N} _.-]/gu, '').trim().slice(0, 40) || 'player';
   const th = await dcPost(env, '/channels/' + ch + '/threads', { name: T[2] + ' ' + T[1] + ' · ' + nick, type: 12, invitable: false, auto_archive_duration: 10080 });
-  if (!th.ok || !th.j || !th.j.id) { console.log('ticket thread', th.st, JSON.stringify(th.j || '').slice(0, 200)); return dsEdit(it.application_id, it.token, { content: '⚠️ Bot chưa mở được luồng ticket (thiếu quyền?). Báo admin giúp nhé.' }); }
+  if (!th.ok || !th.j || !th.j.id) { console.log('ticket thread', th.st, JSON.stringify(th.j || '').slice(0, 200)); return dsEdit(it.application_id, it.token, { content: '⚠️ The bot could not open your ticket. Please message an admin.' }); }
   const tid = th.j.id;
   await dc(env, 'PUT', '/channels/' + tid + '/thread-members/' + uid);
   const R = await tkRoles(env), roles = k === 'qtv' ? R.admin : R.admin.concat(R.support);
   await dcPost(env, '/channels/' + tid + '/messages', {
     content: '<@' + uid + '> ' + roles.map((x) => '<@&' + x + '>').join(' '),
     allowed_mentions: { users: [uid], roles },
-    embeds: [{ color: 0x5865f2, title: T[2] + ' Ticket: ' + T[1], description: 'Chào <@' + uid + '>, ban quản lý sẽ trả lời sớm.\nHãy mô tả rõ vấn đề ngay trong luồng này: Steam ID hoặc tên trong game, thời gian xảy ra, ảnh chụp hoặc video nếu có.\n\nXong việc thì bấm **Đóng ticket**.', footer: { text: 'Viet Nam Ultra · chỉ bạn và ban quản lý thấy luồng này' } }],
-    components: [{ type: 1, components: [{ type: 2, style: 4, label: 'Đóng ticket', emoji: { name: '🔒' }, custom_id: 'tkclose' }] }],
+    embeds: [{ color: 0x5865f2, title: T[2] + ' Ticket: ' + T[1], description: 'Hi <@' + uid + '>, the staff team will reply soon.\nPlease describe your issue here: your Steam ID or in-game name, when it happened, and screenshots or a video if you have them.\n\nWhen you are done, press **Close ticket**.', footer: { text: 'Viet Nam Ultra · only you and the staff can see this thread' } }],
+    components: [{ type: 1, components: [{ type: 2, style: 4, label: 'Close ticket', emoji: { name: '🔒' }, custom_id: 'tkclose' }] }],
   });
   await env.KV.put(okey, tid, { expirationTtl: 30 * 86400 });
   await env.KV.put('tk:by:' + tid, JSON.stringify({ uid, k }), { expirationTtl: 30 * 86400 });
-  return dsEdit(it.application_id, it.token, { content: '✅ Đã mở ticket "' + T[1] + '": <#' + tid + '>' });
+  return dsEdit(it.application_id, it.token, { content: '✅ Your "' + T[1] + '" ticket is open: <#' + tid + '>' });
 }
 async function tkClose(env, it) {
   const u = (it.member && it.member.user) || it.user || {}, uid = String(u.id || ''), tid = String(it.channel_id || '');
   const by = await env.KV.get('tk:by:' + tid, 'json'), R = await tkRoles(env), my = (it.member && it.member.roles) || [];
   const staff = my.some((x) => R.admin.includes(String(x)) || R.support.includes(String(x))) || (BigInt((it.member && it.member.permissions) || '0') & 0x8n) === 0x8n;
-  if (!(staff || (by && by.uid === uid))) return dsEdit(it.application_id, it.token, { content: 'Chỉ người mở ticket hoặc ban quản lý được đóng.' });
-  await dcPost(env, '/channels/' + tid + '/messages', { content: '🔒 Ticket đã được đóng bởi <@' + uid + '>.', allowed_mentions: { parse: [] } });
+  if (!(staff || (by && by.uid === uid))) return dsEdit(it.application_id, it.token, { content: 'Only the ticket owner or staff can close this ticket.' });
+  await dcPost(env, '/channels/' + tid + '/messages', { content: '🔒 Ticket closed by <@' + uid + '>.', allowed_mentions: { parse: [] } });
   await dcPost(env, '/channels/' + tid, { archived: true, locked: true }, 'PATCH');
   if (by) { try { await env.KV.delete('tk:open:' + by.uid + ':' + by.k); } catch (e) {} }
-  return dsEdit(it.application_id, it.token, { content: 'Đã đóng ticket.' });
+  return dsEdit(it.application_id, it.token, { content: 'Ticket closed.' });
 }
 // 20/12 (chủ server chọn kiểu 1): bài giới thiệu trong #link-web-server — ảnh bìa + 3 nút (Website · Tải launcher · Mời bạn vào Discord), đăng 1 lần
+const LW_V = 'en1'; let lwAt = 0; // 22/12 (chủ server): bài link web chuyển sang tiếng Anh
 async function lwPost(env) {
-  if (await env.KV.get('lw:post')) return;
-  const r = await dc(env, 'GET', '/guilds/' + MEM_GUILD + '/channels'); if (!r.ok || !Array.isArray(r.j)) return;
-  const c = r.j.filter((x) => x.type === 0 && /link[-\s]?web/i.test(String(x.name || ''))).sort((a, b) => a.position - b.position)[0]; if (!c) return;
+  if (Date.now() - lwAt < 300e3) return; lwAt = Date.now(); // 5 phút xét 1 lần
+  const old = await env.KV.get('lw:post', 'json'); if (old && old.v === LW_V) return;
   const btn = (label, emoji, url) => ({ type: 2, style: 5, label, url, emoji: { name: emoji } });
-  const p = await dcPost(env, '/channels/' + c.id + '/messages', {
+  const body = {
     embeds: [{ color: 0xf1c40f, image: { url: 'https://vnut-tram.pages.dev/ds/link-web.jpg?v=1' }, title: '🌐 VIET NAM ULTRA · THE ISLE EVRIMA', url: 'https://vietnamultra.com/',
-      description: 'Trang chủ của server: kho khủng long, bản đồ trực tiếp, voice chat theo khoảng cách, bảng điều khiển.' }],
+      description: 'The official server website: dino storage, live map, proximity voice chat and your player dashboard.' }],
     components: [{ type: 1, components: [
       btn('Website', '🌐', 'https://vietnamultra.com/'),
-      btn('Tải launcher', '⬇️', 'https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VietNamUltra-Setup.exe'),
-      btn('Mời bạn vào Discord', '💬', 'https://discord.gg/auMvsVyMjf'),
+      btn('Download launcher', '⬇️', 'https://raw.githubusercontent.com/cokhigialai-pixel/vnut-auto-nuoi/main/release/VietNamUltra-Setup.exe'),
+      btn('Join our Discord', '💬', 'https://discord.gg/auMvsVyMjf'),
     ] }],
-  });
-  if (p.ok && p.j && p.j.id) await env.KV.put('lw:post', JSON.stringify({ ch: c.id, id: p.j.id }));
+  };
+  if (old && old.ch && old.id) { // đã có bài → sửa tại chỗ
+    const e = await dcPost(env, '/channels/' + old.ch + '/messages/' + old.id, body, 'PATCH');
+    if (e.ok) { await env.KV.put('lw:post', JSON.stringify({ ch: old.ch, id: old.id, v: LW_V })); return; }
+    if (e.st !== 404) { console.log('link web sua', e.st, JSON.stringify(e.j || '').slice(0, 200)); return; }
+  }
+  const r = await dc(env, 'GET', '/guilds/' + MEM_GUILD + '/channels'); if (!r.ok || !Array.isArray(r.j)) return;
+  const c = r.j.filter((x) => x.type === 0 && /link[-\s]?web/i.test(String(x.name || ''))).sort((a, b) => a.position - b.position)[0]; if (!c) return;
+  const p = await dcPost(env, '/channels/' + c.id + '/messages', body);
+  if (p.ok && p.j && p.j.id) await env.KV.put('lw:post', JSON.stringify({ ch: c.id, id: p.j.id, v: LW_V }));
   else console.log('link web', p.st, JSON.stringify(p.j || '').slice(0, 200));
 }
 // đăng bảng "Mở ticket" vào kênh tạo-ticket 1 lần (chạy nền trên Trạm VPS)
+const TK_PANEL_V = 'en1'; // đổi nội dung bảng → đổi số này, bot tự sửa bài cũ (không đăng bài mới)
+let tkPanelAt = 0;
 async function tkPanel(env) {
-  if (await env.KV.get('tk:panel')) return;
-  const r = await dc(env, 'GET', '/guilds/' + MEM_GUILD + '/channels'); if (!r.ok || !Array.isArray(r.j)) return;
-  const c = r.j.filter((x) => x.type === 0 && /t[aạ]o[-\s]?ticket/i.test(String(x.name || ''))).sort((a, b) => a.position - b.position)[0]; if (!c) return;
+  if (Date.now() - tkPanelAt < 300e3) return; tkPanelAt = Date.now(); // 5 phút xét 1 lần
+  const old = await env.KV.get('tk:panel', 'json');
+  if (old && old.v === TK_PANEL_V) return;
   const btns = TK_TOPICS.map((t, i) => ({ type: 2, style: i ? 2 : 1, label: t[1], emoji: { name: t[2] }, custom_id: 'tk:' + t[0] }));
-  const p = await dcPost(env, '/channels/' + c.id + '/messages', {
-    embeds: [{ color: 0x5865f2, title: '🎫 Mở ticket', description: 'Chọn chủ đề bên dưới.\n\n' + TK_TOPICS.map((t) => t[2] + ' **' + t[1] + '** — ' + t[3]).join('\n') + '\n\nBot sẽ mở một luồng riêng, chỉ bạn và ban quản lý thấy.', footer: { text: 'Viet Nam Ultra' } }],
+  const body = {
+    embeds: [{ color: 0x5865f2, title: '🎫 Open a ticket', description: 'Choose a topic below.\n\n' + TK_TOPICS.map((t) => t[2] + ' **' + t[1] + '** — ' + t[3]).join('\n') + '\n\nThe bot will open a private thread that only you and the staff can see.', footer: { text: 'Viet Nam Ultra' } }],
     components: [{ type: 1, components: btns.slice(0, 3) }, { type: 1, components: btns.slice(3) }],
-  });
-  if (p.ok && p.j && p.j.id) await env.KV.put('tk:panel', JSON.stringify({ ch: c.id, id: p.j.id }));
+  };
+  if (old && old.ch && old.id) { // đã có bảng → sửa tại chỗ
+    const e = await dcPost(env, '/channels/' + old.ch + '/messages/' + old.id, body, 'PATCH');
+    if (e.ok) { await env.KV.put('tk:panel', JSON.stringify({ ch: old.ch, id: old.id, v: TK_PANEL_V })); return; }
+    if (e.st !== 404) { console.log('ticket panel sua', e.st, JSON.stringify(e.j || '').slice(0, 200)); return; }
+  }
+  const r = await dc(env, 'GET', '/guilds/' + MEM_GUILD + '/channels'); if (!r.ok || !Array.isArray(r.j)) return;
+  const c = r.j.filter((x) => x.type === 0 && /ticket/i.test(String(x.name || ''))).sort((a, b) => a.position - b.position)[0]; if (!c) return;
+  const p = await dcPost(env, '/channels/' + c.id + '/messages', body);
+  if (p.ok && p.j && p.j.id) await env.KV.put('tk:panel', JSON.stringify({ ch: c.id, id: p.j.id, v: TK_PANEL_V }));
   else console.log('ticket panel', p.st, JSON.stringify(p.j || '').slice(0, 200));
 }
 // chủ server (app, ký khoá chủ): đăng / cập nhật bài cửa hàng vào kênh { ch }
