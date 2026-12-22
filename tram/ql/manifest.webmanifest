@@ -1,14 +1,14 @@
 {
   "name": "Quản lý Viet Nam Ultra",
   "short_name": "Quản lý VNU",
-  "description": "Máy chủ, người chơi, vùng x8, báo cáo liên minh và kế toán của server Viet Nam Ultra",
+  "description": "Quản lý server Viet Nam Ultra cho chủ server và admin",
   "lang": "vi",
   "start_url": "/ql/",
   "scope": "/ql/",
   "display": "standalone",
-  "orientation": "portrait",
-  "background_color": "#f2f2f7",
-  "theme_color": "#f2f2f7",
+  "orientation": "any",
+  "background_color": "#071317",
+  "theme_color": "#071317",
   "icons": [
     { "src": "/ql/i192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "/ql/i512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }

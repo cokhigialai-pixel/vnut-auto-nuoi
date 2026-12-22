@@ -833,7 +833,7 @@ async function admin(env, b) {
   if (cmd === 'rflog') { const by = {}; for (const x of rfLogMem) by[x.code] = (by[x.code] || 0) + 1; return [{ ok: true, n: rfLogMem.length, by, last: rfLogMem.slice(-60).reverse() }, 200]; } // 19/12: lý do các lần hỏi khôi phục khi chết
   if (cmd === 'giftcfg') { // z36: số khủng long quà / ngày — ngày thường (wd) và thứ Bảy / Chủ nhật (we)
     if (!env.KV) return [{ ok: false, message: 'Trạm chưa có KV.' }, 503];
-    if (a.set) { const wd = Math.floor(Number(a.wd)), wk = Math.floor(Number(a.we)); if (!(wd >= 0 && wd <= 100 && wk >= 0 && wk <= 100)) return [{ ok: false, message: 'Số con phải từ 0 tới 100.' }, 400]; await env.KV.put('giftcfg', JSON.stringify({ wd, we: wk })); }
+    if (a.set) { const wd = Math.floor(Number(a.wd)), wk = Math.floor(Number(a.we)); if (!(wd >= 0 && wd <= 100 && wk >= 0 && wk <= 100)) return [{ ok: false, message: 'Số con phải từ 0 tới 100.' }, 400]; await env.KV.put('giftcfg', JSON.stringify(Object.assign(await giftCfg(env), { wd, we: wk }))); }
     return [{ ok: true, cfg: await giftCfg(env) }, 200];
   }
   if (cmd === 'rcon') { // lệnh RCON của chủ server (đã kiểm chữ ký khoá chủ ở trên)
@@ -2408,7 +2408,8 @@ async function relayAdm(env, method, path, body, ms) {
   } finally { try { await w.close(); } catch (e) {} try { sock.close(); } catch (e) {} }
 }
 // lệnh của app quản lý (đã kiểm khoá thiết bị + đăng nhập Steam chủ server ở ktApi)
-async function qlApi(env, cmd, a) {
+async function qlApi(env, cmd, a, who) {
+  const me = who && !who.own ? who.sid : KT_OWNER;
   const one = (v) => String(v == null ? '' : v).replace(/[\r\n]+/g, ' ').trim().slice(0, 300);
   const R = async (m, p, body, ms) => {
     try {
@@ -2418,8 +2419,8 @@ async function qlApi(env, cmd, a) {
     } catch (e) { return [{ ok: false, code: 'relay', message: 'Không nối được trạm chuyển tiếp trên VPS: ' + String(e && e.message || e).slice(0, 80) }, 200]; }
   };
   if (cmd === 'perf') return perfList(env, a); // z211: đo giật lag máy người chơi
-  if (cmd === 'st') return R('GET', '/adm/st');
-  if (cmd === 'pl') return R('GET', '/adm/pl');
+  if (cmd === 'st') { const [x, f] = await Promise.all([R('GET', '/adm/st'), qlFps(env)]); if (f && x[0] && x[0].ok) x[0].fps = f; if (a.dbg && who && who.own) x[0].srv = qlFpsMem.raw; return x; } // 23/12: kèm FPS máy chủ
+  if (cmd === 'pl') { const x = await R('GET', '/adm/pl'); if (who && !who.own && !who.p.map && x[0] && Array.isArray(x[0].p)) x[0].p = x[0].p.map((q) => Object.assign({}, q, { x: null, y: null })); return x; } // 23/12: admin chưa có quyền bản đồ → không thấy vị trí
   if (cmd === 'lm') return R('GET', '/adm/lm' + (a.id ? '?id=' + encodeURIComponent(one(a.id).slice(0, 40)) : ''));
   if (cmd === 'dg') return R('GET', '/adm/dg' + (a.id ? '?id=' + encodeURIComponent(one(a.id).slice(0, 40)) : '')); // z159: nhật ký nhóm đông (trạm chuyển tiếp v26)
   if (cmd === 'rcon') {
@@ -2453,7 +2454,7 @@ async function qlApi(env, cmd, a) {
     if (!a.op) return R('GET', '/adm/pa');
     const op = one(a.op); if (!/^(here|at|scale|del|cut)$/.test(op)) return [{ ok: false, message: 'Không có lệnh này.' }, 400];
     const L = ['op=' + op];
-    if (op === 'here') L.push('sid=' + KT_OWNER);
+    if (op === 'here') L.push('sid=' + me);
     ['k', 's', 'x', 'y', 'n', 'r'].forEach((k) => { if (a[k] != null && a[k] !== '') L.push(k + '=' + one(a[k]).slice(0, 20)); });
     return R('POST', '/adm/pa', L.join('\n'), 9000);
   }
@@ -2462,7 +2463,7 @@ async function qlApi(env, cmd, a) {
     if (!a.op) return R('GET', '/adm/sa');
     const op = one(a.op); if (!/^(here|at|scale|rot|move|light|mat|del|mats)$/.test(op)) return [{ ok: false, message: 'Không có lệnh này.' }, 400];
     const L = ['op=' + op];
-    if (op === 'here') L.push('sid=' + KT_OWNER);
+    if (op === 'here') L.push('sid=' + me);
     ['k', 's', 'x', 'y', 'n', 'yw', 'v'].forEach((k) => { if (a[k] != null && a[k] !== '') L.push(k + '=' + one(a[k]).slice(0, 20)); });
     if (a.m != null && a.m !== '') L.push('m=' + one(a.m).slice(0, 220));
     return R('POST', '/adm/sa', L.join('\n'), 10000);
@@ -3521,7 +3522,7 @@ async function memCheck(env) {
 
 // ===== 8/12: KẾ TOÁN TRÊN ĐIỆN THOẠI (/kt) — chỉ đọc. Điện thoại tự tạo khoá ECDSA (không xuất ra được), xin mã ghép;
 // chủ server nhập mã ghép trong app (lệnh 'ktpair' ký bằng khoá chủ) → Trạm nhớ khoá công khai của điện thoại. Tối đa 5 máy, xoá được.
-const KT_MAX = 8; // 14/12: 5 → 8 (máy tính + điện thoại dùng chung app quản lý)
+const KT_MAX = 8, KT_ALL = 80; // 14/12: 5 → 8 (máy tính + điện thoại dùng chung app quản lý) · 23/12: 8 máy MỖI NGƯỜI (chủ server / từng admin), tối đa 80 máy
 const ktB64 = (s) => typeof s === 'string' && /^[A-Za-z0-9_-]{43}$/.test(s);
 const ktId = (x) => String(x).slice(0, 16);
 async function ktDevs(env) { try { return (await env.KV.get('ktdev', 'json')) || []; } catch (e) { return []; } }
@@ -3532,8 +3533,10 @@ async function ktPairNew(env, b, ip) {
   try { await crypto.subtle.importKey('jwk', { kty: 'EC', crv: 'P-256', x: b.x, y: b.y, ext: true }, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']); } catch (e) { return [{ ok: false, message: 'Khoá điện thoại không hợp lệ.' }, 400]; }
   const rn = new Uint32Array(1); crypto.getRandomValues(rn);
   const code = String(10000000 + (rn[0] % 90000000));
-  await env.KV.put('ktp:' + code, JSON.stringify({ x: b.x, y: b.y, at: Date.now(), ua: String(b.ua || '').replace(/[\x00-\x1f<>]/g, '').slice(0, 60) }), { expirationTtl: 600 });
-  let dm = false; try { dm = await ktPairDm(env, code, String(b.ua || '').replace(/[\x00-\x1f<>]/g, '').slice(0, 60), ip); } catch (e) {}
+  const as = QL_SID.test(String(b.sid || '')) && String(b.sid) !== KT_OWNER ? { sid: String(b.sid), nm: qlTxt(b.nm, 32) } : null; // 23/12: máy của admin (tự khai Steam ID, chủ server duyệt mới vào được)
+  if (as && !as.nm) { const q = (await qlAdms(env)).find((z) => z.sid === as.sid); if (q) as.nm = q.name; }
+  await env.KV.put('ktp:' + code, JSON.stringify({ x: b.x, y: b.y, at: Date.now(), ua: String(b.ua || '').replace(/[\x00-\x1f<>]/g, '').slice(0, 60), sid: as ? as.sid : undefined, nm: as ? as.nm : undefined }), { expirationTtl: 600 });
+  let dm = false; try { dm = await ktPairDm(env, code, String(b.ua || '').replace(/[\x00-\x1f<>]/g, '').slice(0, 60), ip, as); } catch (e) {}
   return [{ ok: true, code, id: ktId(b.x), ttl: 600, dm }, 200];
 }
 // 14/12: máy mới xin vào app quản lý bằng mã ghép → bot nhắn riêng cho chủ server trên Discord, bấm "Cho vào" là xong
@@ -3544,21 +3547,26 @@ async function dcPost(env, path, body, method) {
   const r = await fetch('https://discord.com/api/v10' + path, { method: method || 'POST', headers: { Authorization: 'Bot ' + env.DISCORD_BOT_TOKEN, 'content-type': 'application/json' }, body: JSON.stringify(body) });
   let j = null; try { j = await r.json(); } catch (e) {} return { ok: r.ok, st: r.status, j };
 }
-async function ktPairDm(env, code, ua, ip) {
+async function ktPairDm(env, code, ua, ip, as) {
   if (!env.DISCORD_BOT_TOKEN || !env.KV || Date.now() - ktDmAt < 20e3) return false;
   const dk = 'ktdm:' + new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10), n = Number(await env.KV.get(dk)) || 0; if (n >= 30) return false;
   const uid = await ktOwnerDc(env); if (!uid) return false;
   ktDmAt = Date.now(); await env.KV.put(dk, String(n + 1), { expirationTtl: 2 * 86400 });
   const ch = await dcPost(env, '/users/@me/channels', { recipient_id: uid }); if (!ch.ok || !ch.j || !ch.j.id) return false;
   const r = await dcPost(env, '/channels/' + ch.j.id + '/messages', {
-    content: '🔐 **Có máy xin vào app Quản lý Viet Nam Ultra**\nMáy: **' + (ua || 'Không rõ') + '**\nMã ghép trên máy đó: **' + code.slice(0, 4) + ' ' + code.slice(4) + '**' + (ip ? '\nIP: ' + String(ip).slice(0, 45) : '') + '\nKhông phải mày thì bấm **Từ chối**. Mã hết hạn sau 10 phút.',
-    components: [{ type: 1, components: [{ type: 2, style: 3, label: 'Cho vào', custom_id: 'kt:ok:' + code }, { type: 2, style: 4, label: 'Từ chối', custom_id: 'kt:no:' + code }] }] });
+    content: (as ? '🔐 **Admin xin vào app Quản lý Viet Nam Ultra**\nTự khai: **' + (as.nm || 'chưa ghi tên') + '** · Steam ID `' + as.sid + '`\nMáy: **' : '🔐 **Có máy xin vào app Quản lý Viet Nam Ultra với TOÀN QUYỀN chủ server**\nMáy: **') + (ua || 'Không rõ') + '**\nMã ghép trên máy đó: **' + code.slice(0, 4) + ' ' + code.slice(4) + '**' + (ip ? '\nIP: ' + String(ip).slice(0, 45) : '') + (as ? '\nHỏi lại người đó xem đúng mã này không. Vào rồi chỉ dùng được các quyền mày bật trong mục Admin.' : '\nKhông phải máy của mày thì bấm **Từ chối**.') + ' Mã hết hạn sau 10 phút.',
+    components: [{ type: 1, components: [{ type: 2, style: 3, label: as ? 'Cho vào với quyền admin' : 'Cho vào (toàn quyền)', custom_id: 'kt:ok:' + code }, { type: 2, style: 4, label: 'Từ chối', custom_id: 'kt:no:' + code }] }] });
   return !!r.ok;
 }
 async function ktPairCmd(env, a) { // lệnh của app chủ (đã kiểm chữ ký khoá chủ)
   if (!env.KV) return [{ ok: false, message: 'Trạm chưa có KV.' }, 503];
   const op = String(a.op || 'list'); let L = await ktDevs(env);
-  const view = () => L.map((d) => ({ id: d.id, name: d.name, at: d.at, seen: d.seen || 0, exp: d.exp || 0 }));
+  const AD = await qlAdms(env), whoN = (d) => (!d.sid || d.sid === KT_OWNER ? '' : (AD.find((q) => q.sid === d.sid) || {}).name || d.sid), ofP = (d) => d.sid || KT_OWNER;
+  const view = () => L.map((d) => ({ id: d.id, name: d.name, at: d.at, seen: d.seen || 0, exp: d.exp || 0, who: whoN(d) }));
+  if (op === 'peek') { // 23/12: xem mã ghép này là của ai trước khi duyệt
+    const p = /^\d{8}$/.test(String(a.code || '').replace(/\D/g, '')) ? await env.KV.get('ktp:' + String(a.code).replace(/\D/g, ''), 'json') : null;
+    return p ? [{ ok: true, ua: p.ua || '', sid: p.sid || '', nm: p.nm || '' }, 200] : [{ ok: false, message: 'Mã ghép sai hoặc đã hết hạn (10 phút).' }, 200];
+  }
   if (op === 'add') {
     const code = String(a.code || '').replace(/\D/g, '');
     if (!/^\d{8}$/.test(code)) return [{ ok: false, message: 'Mã ghép gồm 8 chữ số (hiện trên điện thoại).' }, 400];
@@ -3566,11 +3574,13 @@ async function ktPairCmd(env, a) { // lệnh của app chủ (đã kiểm chữ 
     if (!p) return [{ ok: false, message: 'Mã ghép sai hoặc đã hết hạn (10 phút) — mở lại trang trên điện thoại để lấy mã mới.' }, 404];
     const id = ktId(p.x), name = String(a.name || p.ua || 'Điện thoại').replace(/[\x00-\x1f<>]/g, '').slice(0, 40).trim() || 'Điện thoại';
     L = L.filter((d) => d.id !== id);
-    if (L.length >= KT_MAX) return [{ ok: false, message: 'Đã ghép đủ ' + KT_MAX + ' máy — xoá bớt máy cũ rồi ghép lại.' }, 409];
-    L.push({ id, x: p.x, y: p.y, name, at: Date.now() });
+    const asid = a.as === 'own' ? '' : QL_SID.test(String(a.as || '')) && String(a.as) !== KT_OWNER ? String(a.as) : (p.sid || ''); // 23/12: máy của chủ server ('') hay của admin nào
+    if (L.length >= KT_ALL || L.filter((d) => ofP(d) === (asid || KT_OWNER)).length >= KT_MAX) return [{ ok: false, message: 'Người này đã ghép đủ ' + KT_MAX + ' máy — xoá bớt máy cũ rồi ghép lại.' }, 409];
+    let anm = ''; if (asid) { const x = await qlAdmAdd(env, asid, p.sid === asid ? p.nm : ''); anm = x.name; AD.length = 0; AD.push(...(await qlAdms(env))); }
+    L.push(Object.assign({ id, x: p.x, y: p.y, name, at: Date.now() }, asid ? { sid: asid } : {}));
     await env.KV.put('ktdev', JSON.stringify(L)); try { await env.KV.delete('ktp:' + code); } catch (e) {}
     ktKeyMem.clear(); ktDevMem = null;
-    return [{ ok: true, devs: view(), message: 'Đã ghép ' + name + '.' }, 200];
+    return [{ ok: true, devs: view(), message: asid ? 'Đã cho admin ' + anm + ' vào app.' : 'Đã ghép ' + name + '.' }, 200];
   }
   if (op === 'del') { L = L.filter((d) => d.id !== String(a.id || '')); await env.KV.put('ktdev', JSON.stringify(L)); ktKeyMem.clear(); ktDevMem = null; }
   return [{ ok: true, devs: view() }, 200];
@@ -3591,8 +3601,391 @@ async function ktVerify(env, b) {
   let ok = false; try { ok = await crypto.subtle.verify(ECDSA, k, unb64u(String(b.sig || '')), msg); } catch (e) {}
   if (!ok) return 'Chữ ký điện thoại không hợp lệ.';
   usedN.set('kt' + n, 1); if (usedN.size > 5000) usedN.clear();
+  b._dev = d; // 23/12: máy nào gọi (phân quyền admin)
   if (!d.seen || Date.now() - d.seen > 6 * 3600e3) { d.seen = Date.now(); try { const L = await ktDevs(env), x = L.find((y) => y.id === id); if (x) { x.seen = d.seen; await env.KV.put('ktdev', JSON.stringify(L)); } } catch (e) {} }
   return '';
+}
+// ===================================================================================================================================
+// 23/12 (chủ server): APP QUẢN LÝ MỚI (mẫu A) — hồ sơ người chơi (chỉ số, đột biến, kho, con đã chết, ví, gói), quà và cửa hàng, phân quyền admin,
+// nhật ký "ai đã làm gì". Mọi quyền kiểm Ở TRẠM (qlNeed), app chỉ ẩn nút cho gọn.
+// Quyền: pl xem + nhắn + cảnh cáo · dino sửa khủng long / đột biến / kho / khôi phục · ban kick + cấm · watch liên minh, nhóm đông · xr dò wall + người chơi ảo
+//        map bản đồ (vị trí mọi người, vùng x8, cây, tượng, đèn) · srv máy chủ · gift quà và cửa hàng · ult cộng Ultra + gói · money tiền · sys hệ thống
+const QL_PERM = ['pl', 'dino', 'ban', 'watch', 'xr', 'map', 'srv', 'gift', 'ult', 'money', 'sys'];
+const QL_DEF = { pl: 1, dino: 1, ban: 1, watch: 1 }; // admin mới: chỉ các quyền này, còn lại chủ server bật
+const QL_PN = { pl: 'người chơi', dino: 'khủng long', ban: 'kick và cấm', watch: 'giám sát', xr: 'mở rộng', map: 'bản đồ', srv: 'máy chủ', gift: 'quà và cửa hàng', ult: 'Ultra và gói', money: 'xem tiền', sys: 'hệ thống' };
+const QL_SID = /^7656119\d{10}$/;
+const qlTxt = (v, n) => String(v == null ? '' : v).replace(/[\x00-\x1f<>]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n || 80);
+let qlAdmMem = null;
+async function qlAdms(env, fresh) {
+  if (!fresh && qlAdmMem && Date.now() - qlAdmMem.at < 15e3) return qlAdmMem.L;
+  let L = []; try { L = (await env.KV.get('qladm', 'json')) || []; } catch (e) {}
+  qlAdmMem = { at: Date.now(), L: Array.isArray(L) ? L : [] }; return qlAdmMem.L;
+}
+async function qlAdmPut(env, L) { await env.KV.put('qladm', JSON.stringify(L)); qlAdmMem = null; }
+async function qlAdmAdd(env, sid, name) { // thêm admin (đã có thì giữ quyền cũ, chỉ mở lại)
+  const L = (await qlAdms(env, true)).slice(); let x = L.find((q) => q.sid === sid);
+  if (x) { if (name && (!x.name || x.name === sid)) x.name = name; delete x.off; } else { x = { sid, name: name || sid, p: Object.assign({}, QL_DEF), at: Date.now() }; L.push(x); }
+  await qlAdmPut(env, L); return x;
+}
+async function qlWho(env, d) { // máy nào là của ai: không ghi sid (máy ghép cũ) hoặc đúng Steam ID chủ → chủ server
+  const sid = String((d && d.sid) || '');
+  if (!sid || sid === KT_OWNER) return { own: true, sid: KT_OWNER, name: 'Chủ server', p: {} };
+  const x = (await qlAdms(env)).find((q) => q.sid === sid && !q.off); if (!x) return null;
+  return { own: false, sid, name: x.name || sid, p: x.p || {} };
+}
+const QL_PP = { find: 'pl', off: 'pl', mems: 'pl', tags: 'pl', get: 'pl', live: 'pl', gen: 'pl', deaths: 'pl', gar: 'pl', warns: 'pl', warn: 'pl', bans: 'pl', tps: 'dino', species: 'dino',
+  set: 'dino', fill: 'dino', mut: 'dino', prime: 'dino', freeze: 'dino', pow: 'dino', scale: 'dino', swap: 'dino', setgen: 'dino', tp: 'dino', unstuck: 'dino', bait: 'dino', slay: 'dino',
+  restore: 'dino', garadd: 'dino', gardel: 'dino', ban: 'ban', unban: 'ban' };
+function qlNeed(cmd, a) { // '' = ai vào được app cũng xem được · 'own' = chỉ chủ server
+  if (cmd === 'data') return 'money';
+  const g = cmd.slice(0, 2), c = cmd.slice(2), op = String((a && a.op) || '');
+  if (g === 'q.') {
+    if (c === 'st' || c === 'pl') return '';
+    if (c === 'lm' || c === 'dg' || c === 'lmcfg') return 'watch';
+    if (c === 'perf') return 'sys';
+    if (c === 'rcon') return op === 'dm' ? 'pl' : op === 'kick' || op === 'ban' ? 'ban' : 'srv';
+    if (c === 'rs' || c === 'gapcfg') return 'srv';
+    if (c === 'zx' || c === 'pa' || c === 'sa' || c === 'alcfg') return 'map';
+    if (c === 'xr' || c === 'xrp' || c === 'bvcfg' || c === 'bvis') return 'xr';
+    return 'own';
+  }
+  if (g === 'k.') {
+    if (c === 'ult' || c === 'mem' || c === 'auto') return 'ult';
+    if (c === 'plog') return 'pl';
+    if (c === 'ds') return 'gift';
+    if (c === 'cf') return 'sys';
+    if (c === 'hist' || c === 'ord' || c === 'exp' || c === 'alt') return 'money';
+    return 'own'; // k.dev (duyệt máy) và lệnh lạ
+  }
+  if (g === 'p.') return QL_PP[c] || 'own';
+  if (g === 'g.') return 'gift';
+  return 'own'; // a.* (admin, nhật ký)
+}
+// ---- nhật ký việc đã làm (ai · lúc nào · với ai) — D1, giữ 120 ngày ----
+let qlLogReady = false;
+async function qlLogDb(env) {
+  if (!env.DB) return null;
+  if (!qlLogReady) {
+    await env.DB.batch(["CREATE TABLE IF NOT EXISTS ql_log (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, bs TEXT NOT NULL, bn TEXT NOT NULL DEFAULT '', sid TEXT NOT NULL DEFAULT '', pn TEXT NOT NULL DEFAULT '', w TEXT NOT NULL)",
+      'CREATE INDEX IF NOT EXISTS ql_log_at ON ql_log (at)', 'CREATE INDEX IF NOT EXISTS ql_log_sid ON ql_log (sid)'].map((q) => env.DB.prepare(q)));
+    qlLogReady = true;
+  }
+  return env.DB;
+}
+async function qlLog(env, who, w, sid, pn) {
+  try {
+    const db = await qlLogDb(env); if (!db) return;
+    await db.prepare('INSERT INTO ql_log (at, bs, bn, sid, pn, w) VALUES (?, ?, ?, ?, ?, ?)').bind(Date.now(), who.sid, qlTxt(who.name, 40), QL_SID.test(String(sid || '')) ? String(sid) : '', qlTxt(pn, 40), qlTxt(w, 300)).run();
+    if (Math.random() < 0.01) await db.prepare('DELETE FROM ql_log WHERE at < ?').bind(Date.now() - 120 * 86400e3).run();
+  } catch (e) {}
+}
+function qlSay(cmd, a) { // lệnh cũ (q.* / k.*) → câu ghi nhật ký; lệnh chỉ xem → ''
+  const op = String(a.op || ''), t = (v, n) => qlTxt(v, n || 120), on = (v) => (v ? 'bật' : 'tắt');
+  if (cmd === 'q.rcon') return op === 'announce' ? 'thông báo toàn server: ' + t(a.msg) : op === 'dm' ? 'nhắn riêng: ' + t(a.msg) : op === 'kick' ? 'kick' + (a.msg ? ': ' + t(a.msg) : '') : op === 'ban' ? 'cấm ' + (Number(a.min) ? a.min + ' phút' : 'vĩnh viễn') + (a.msg ? ': ' + t(a.msg) : '') : op === 'save' ? 'lưu thế giới' : op === 'wipe' ? 'xoá xác' : 'lệnh máy chủ ' + t(op, 20);
+  if (cmd === 'q.rs') return a.set ? 'sửa lịch tự khởi động lại' + (a.set.on != null ? ' (' + on(a.set.on) + ')' : a.set.times != null ? ': ' + (t(a.set.times).replace(/,/g, ', ') || 'bỏ hết mốc giờ') : a.set.warn != null ? ' (báo trước ' + t(a.set.warn, 40) + ' phút)' : '') : '';
+  if (cmd === 'q.gapcfg') return on(a.on) + ' gắp khủng long (phím G)';
+  if (cmd === 'q.zx') return a.set ? 'sửa vùng tăng trưởng (' + on(a.set.on) + ', x' + (Number(a.set.k) || '?') + ')' : '';
+  if (cmd === 'q.pa') return op ? { here: 'trồng cây trước mặt', at: 'trồng cây trên bản đồ', scale: 'đổi cỡ cây', del: 'xoá cây đã trồng', cut: 'chặt cây có sẵn' }[op] || '' : '';
+  if (cmd === 'q.sa') return op && op !== 'mats' ? { here: 'đặt tượng trước mặt', at: 'đặt tượng trên bản đồ', scale: 'đổi cỡ tượng', rot: 'xoay tượng', move: 'dời tượng', light: 'đổi đèn tượng', mat: 'đổi màu tượng', del: 'xoá tượng' }[op] || '' : '';
+  if (cmd === 'q.alcfg') return a.on != null ? on(a.on) + ' đèn đi theo' : 'chỉnh đèn đi theo';
+  if (cmd === 'q.bvcfg' || cmd === 'q.bvis') return 'chỉnh người chơi ảo';
+  if (cmd === 'q.xrp') return 'lệnh dò wall';
+  if (cmd === 'q.lmcfg') return 'chỉnh máy dò liên minh / nhóm đông';
+  if (cmd === 'k.ult') return op === 'give' ? (Number(a.amt) > 0 ? 'cộng ' : 'trừ ') + Math.abs(Number(a.amt) || 0).toLocaleString('vi-VN') + ' Ultra' + (a.note ? ' (' + t(a.note, 80) + ')' : '') : '';
+  if (cmd === 'k.mem') return op === 'list' ? '' : 'cộng ' + ({ vip: 'Gói Cao Cấp', bp: 'Battle Pass', g17: 'gói Garage 17', g7: 'gói Garage 7', g2: 'gói Garage 2', skin: 'Skin Nâng Cao' }[a.k] || 'gói ' + t(a.k, 12)) + ' tới hết ngày ' + t(a.until, 12).split('-').reverse().join('/');
+  if (cmd === 'k.auto') return op === 'add' ? 'cộng ' + (Number(a.days) || 0) + ' ngày Tự Động Nuôi' : '';
+  if (cmd === 'k.exp') return op === 'add' ? 'ghi khoản chi ' + (Number(a.amt) || 0).toLocaleString('vi-VN') + ' đ: ' + t(a.note, 80) : op === 'del' ? 'xoá 1 khoản chi' : '';
+  if (cmd === 'k.alt') return op === 'get' || !op ? '' : 'ngân hàng 2: ' + (op === 'ok' ? 'duyệt đơn ' : op === 'no' ? 'từ chối đơn ' : op === 'set' ? on(a.on) + ' chế độ ngân hàng 1 bảo trì' : t(op, 20)) + t(a.code, 16);
+  if (cmd === 'k.ds') return 'đăng cửa hàng lên Discord';
+  if (cmd === 'k.dev') return op === 'add' ? 'cho 1 máy vào app' : op === 'del' ? 'xoá 1 máy' : '';
+  return '';
+}
+// ---- đọc bản ghi người chơi của máy chủ kho ----
+const qlRec = (r) => { const d = r && r.data; const p = d && (d.data || d.player || d); return p && typeof p === 'object' && !Array.isArray(p) ? p : null; };
+const qlOk = (r) => !!(r && r.status >= 200 && r.status < 300 && !(r.data && (r.data.error || r.data.ok === false)));
+const qlT = (v) => { if (v == null || v === '') return 0; if (typeof v === 'number') return v > 1e12 ? v : v > 1e9 ? v * 1000 : 0; const t = Date.parse(String(v)); return isFinite(t) ? t : 0; };
+const qlYes = (v) => v === true || v === 1 || v === 'true';
+const qlArr = (d, ks) => { if (Array.isArray(d)) return d; for (const k of ks) if (d && Array.isArray(d[k])) return d[k]; for (const k of Object.keys(d || {})) if (Array.isArray(d[k])) return d[k]; return []; };
+const qlSex = (v) => { v = String(v == null ? '' : v).toLowerCase(); return /^f|cái|cai/.test(v) ? 'f' : /^m|đực|duc/.test(v) ? 'm' : ''; };
+function qlDino(P) {
+  const D = P && P.dino && typeof P.dino === 'object' ? Object.assign({}, P, P.dino) : P; if (!D) return null;
+  const sp = ipSp(ipPick(D, ['species', 'class', 'dino'])), g = ipGr(ipPick(D, ['growth', 'growthPercent'])); if (!sp || g == null) return null;
+  const S = ipStatsOf(P), o = { sp, g: Math.round(g * 10) / 10, st: {} };
+  for (const k of ['carb', 'protein', 'lipid']) if (S[k].v != null && !S[k].max && S.hunger.max) S[k].max = S.hunger.max;
+  for (const k of ['health', 'stamina', 'hunger', 'thirst', 'carb', 'protein', 'lipid', 'oxygen', 'blood']) { const p = ipPct(S[k]); if (p != null) o.st[k] = Math.round(p); }
+  o.sex = qlSex(ipPick(D, ['gender', 'sex'])); if (!o.sex) { const f = ipPick(D, ['isFemale', 'female']); if (f != null) o.sex = qlYes(f) ? 'f' : 'm'; }
+  const pr = ipPick(D, ['isPrimeElder', 'primeElder', 'isPrime']); o.prime = pr == null ? null : qlYes(pr);
+  for (const k of Object.keys(D)) if (/frozen|growth_?paused|growthPaused|growth_?stopped/i.test(k) && typeof D[k] !== 'object') { o.frozen = qlYes(D[k]); break; }
+  const wt = Number(ipPick(D, ['weight', 'mass', 'bodyWeight'])); if (isFinite(wt) && wt > 0) o.wt = Math.round(wt);
+  const ms = (P.dino && P.dino.mutationSlots) || P.mutationSlots; if (ms && typeof ms === 'object') o.m = mgSlots(ms);
+  return o;
+}
+function qlDisc(P) { // Discord đã liên kết: tìm ở mọi chỗ có chữ "discord" trong bản ghi (như ipDiscordOf)
+  let id = '', name = ''; const nm = (o) => qlTxt(o.username || o.globalName || o.global_name || o.displayName || o.name || o.tag, 40);
+  const walk = (o, dep, dk) => { if (id || !o || typeof o !== 'object' || dep > 4) return; for (const k of Object.keys(o)) { const v = o[k], isd = dk || /discord/i.test(k); if (isd && (typeof v === 'string' || typeof v === 'number') && /^\d{15,21}$/.test(String(v)) && /id$|^id|discord/i.test(k)) { id = String(v); if (dk) name = nm(o); return; } if (v && typeof v === 'object') walk(v, dep + 1, isd); } };
+  walk(P, 0, false); if (!id) return null; return { id, name: name || qlTxt(P.discordName || P.discordUsername || P.discordTag, 40) };
+}
+function qlBan(P) { const b = P && (P.ban || P.activeBan || (P.banned && typeof P.banned === 'object' ? P.banned : null)); if (b && typeof b === 'object') { if (b.active === false || b.banned === false) return null; return { why: qlTxt(b.reason || b.message, 120), until: qlT(b.expiresAt || b.until || b.expires || b.endsAt), at: qlT(b.createdAt || b.at || b.bannedAt) }; } return P && qlYes(P.banned || P.isBanned) ? { why: qlTxt(P.banReason, 120), until: qlT(P.banExpiresAt || P.bannedUntil), at: 0 } : null; }
+function qlPRow(P) { // 1 dòng trong danh sách tìm / vừa thoát
+  const sid = String((P && (P.steamId || P.steam_id || P.steamID || P.id)) || ''); if (!QL_SID.test(sid)) return null;
+  const D = qlDino(P); return { s: sid, n: qlTxt(ipPick(P, ['name', 'persona', 'displayName', 'playerName', 'lastName']), 40) || sid, on: qlYes(P.online), at: qlT(ipPick(P, ['lastSeen', 'lastSeenAt', 'last_seen', 'lastOnline', 'lastOnlineAt', 'lastJoin', 'updatedAt'])), sp: D ? D.sp : '', g: D ? D.g : null };
+}
+let qlPowMem = null;
+async function qlPow(env, sid) { // công tắc đang bật của người này (bất tử, thể lực vô hạn, da cầu vồng, khoá tăng trưởng) — cả server đọc chung, nhớ 12 giây
+  if (!qlPowMem || Date.now() - qlPowMem.at > 12e3) {
+    const [a, b] = await Promise.all([ipApi(env, 'GET', '/player-powers'), ipApi(env, 'GET', '/growth-overrides')]), M = {};
+    const id = (x) => String((x && (x.steamId || x.steam_id || x.playerSteamId || (x.player && x.player.steamId))) || '');
+    for (const x of qlOk(a) ? qlArr(a.data, ['powers', 'players', 'items', 'data']) : []) { const s = id(x); if (!QL_SID.test(s)) continue; M[s] = Object.assign(M[s] || {}, { god: qlYes(ipPick(x, ['godmode', 'god', 'godMode'])), stam: qlYes(ipPick(x, ['infiniteStamina', 'stamina', 'infinite_stamina'])), rb: qlYes(ipPick(x, ['rainbowSkin', 'rainbow', 'rainbow_skin'])) }); }
+    for (const x of qlOk(b) ? qlArr(b.data, ['overrides', 'players', 'items', 'data']) : []) { const s = id(x); if (!QL_SID.test(s)) continue; const f = ipPick(x, ['frozen', 'stopped', 'growthStopped', 'isFrozen', 'paused']); M[s] = Object.assign(M[s] || {}, { frozen: f == null ? /stop|frozen|freeze/i.test(String(ipPick(x, ['mode', 'state', 'status', 'action']) || 'stop')) : qlYes(f) }); }
+    qlPowMem = { at: Date.now(), M, ok: qlOk(a), ok2: qlOk(b) };
+  }
+  return Object.assign({ god: false, stam: false, rb: false, frozen: false, ok: qlPowMem.ok }, qlPowMem.M[sid] || {});
+}
+let qlTagMem = null; // thẻ bang hội [ABC] theo Steam ID — nhớ 60 giây
+async function qlTags(env) {
+  if (qlTagMem && Date.now() - qlTagMem.at < 60e3) return qlTagMem.T; const T = {};
+  try { const db = await gdDb(env); if (db) for (const r of (await db.prepare('SELECT m.sid AS sid, g.tag AS tag FROM gd_m m JOIN gd_g g ON g.id = m.gid WHERE g.dead = 0 LIMIT 5000').all()).results || []) T[r.sid] = r.tag; } catch (e) { if (qlTagMem) return qlTagMem.T; }
+  qlTagMem = { at: Date.now(), T }; return T;
+}
+let qlFpsMem = { at: 0, v: 0, raw: null }; // FPS máy chủ cho thanh trên của app — hỏi nền 30 giây/lần, không bắt app chờ
+function qlFpsGet(o, d) { if (!o || typeof o !== 'object' || d > 3) return 0; for (const k of Object.keys(o)) if (/fps|tick_?rate/i.test(k) && !/max|target|limit/i.test(k)) { const v = Number(o[k] && typeof o[k] === 'object' ? o[k].current ?? o[k].value ?? o[k].now : o[k]); if (v > 0 && v < 1000) return Math.round(v); } for (const k of Object.keys(o)) { const v = qlFpsGet(o[k], d + 1); if (v) return v; } return 0; }
+async function qlFps(env) {
+  if (!env.ISLEPILOT_API_KEY) return 0;
+  if (Date.now() - qlFpsMem.at > 30e3) { qlFpsMem.at = Date.now(); const p = ipApi(env, 'GET', '/server').then((r) => { if (qlOk(r)) { qlFpsMem.v = qlFpsGet(r.data, 0); qlFpsMem.raw = r.data; } else qlFpsMem.v = 0; }).catch(() => { qlFpsMem.v = 0; }); await Promise.race([p, qlSleep(900)]); }
+  return qlFpsMem.v;
+}
+const qlSleep = (ms) => new Promise((z) => setTimeout(z, ms));
+const qlMutOk = (x) => !x || /^[A-Za-z][A-Za-z '\-]{1,39}$/.test(x);
+function qlMut16(m) { // 16 ô gửi từ app → { active, parent, elderA, elderB } (mỗi nhóm không trùng) hoặc null
+  const S = mgSlots(m); for (const k of MG_GRP) { if (S[k].some((x) => !qlMutOk(x))) return null; const L = S[k].filter(Boolean).map((x) => x.toLowerCase()); if (new Set(L).size !== L.length) return null; }
+  return S;
+}
+async function qlMutPut(env, sid, S) { return ipApi(env, 'POST', '/commands', { action: 'mutations', steamId: sid, active: rbNone(S.active), parent: rbNone(S.parent), elderA: rbNone(S.elderA), elderB: rbNone(S.elderB) }); }
+async function qlEnt(env, sid, n, g) { let r = await relayEnt(env, sid, n, g); if (!r.ok && !/khong thay|chet/i.test(String(r.message || ''))) { await qlSleep(2600); r = await relayEnt(env, sid, n, g); } return r; }
+// Tặng 1 con vào kho: mua con mẫu cùng loài ở Shop khủng long (bù đúng giá, ví người chơi không đổi), Trạm NHỚ đột biến + số đời + % (rbpend) —
+// người chơi lấy ra khỏi kho là app tự cộng lại (cùng cách con F3 của Tự động trùng sinh).
+async function qlGive(env, sid, q, why) {
+  const sh = await ipShopDinos(env), it = rbTpl(sh.list, q.sp) || vsdTpl(sh.list, q.sp);
+  if (!it) return { ok: false, message: 'Shop khủng long chưa có con mẫu ' + q.sp + ' nên chưa đưa vào kho được. Thêm loài này vào Shop rồi làm lại.' };
+  const G0 = await rbGarIds(env, sid); if (!G0) return { ok: false, message: 'Chưa đọc được kho của người này — thử lại sau vài giây.' };
+  const oid = 'vnqg:' + sid + ':' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); let paid = false;
+  if (it.price > 0) { const c = await ipApi(env, 'POST', '/players/' + sid + '/currency', { amount: it.price, reason: 'Viet Nam Ultra · admin tặng khủng long (bù giá)' }, oid + ':c'); if (!qlOk(c)) return { ok: false, message: 'Chưa đưa vào kho được — ' + ipErr(c) }; paid = true; }
+  const br = await ipApi(env, 'POST', '/shop/dinos/' + encodeURIComponent(it.ipid) + '/buy', { steamId: sid }, oid + ':b'); await garDrop(sid);
+  if (!qlOk(br)) {
+    if (paid) { try { await ipApi(env, 'POST', '/players/' + sid + '/currency', { amount: -it.price, reason: 'Viet Nam Ultra · thu lại (chưa đưa được vào kho)' }, oid + ':r'); } catch (e) {} }
+    const e = ipErr(br); return { ok: false, message: /garage is full/i.test(e) ? 'Kho của người này đã đầy' + (((e.match(/max (\d+)/) || [])[1]) ? ' (' + e.match(/max (\d+)/)[1] + ' chỗ)' : '') + '.' : 'Chưa đưa vào kho được — ' + e };
+  }
+  let nid = ''; for (let i = 0; i < 4 && !nid; i++) { if (i) await qlSleep(900); const G1 = await rbGarIds(env, sid); if (G1) { const n = G1.filter((o) => !G0.some((y) => y.id === o.id) && spKeyT(o.sp) === spKeyT(q.sp)); if (n.length) nid = n[n.length - 1].id; } }
+  if (!nid) return { ok: false, message: 'Đã đưa con mẫu vào kho nhưng chưa nhận ra nó nên chưa ghi được đột biến. Vào mục Kho kiểm tra lại.' };
+  const pk = 'rbpend:' + sid; let P = []; try { P = (await env.KV.get(pk, 'json')) || []; } catch (e) {}
+  const g = Math.max(RB_AT, Math.min(100, Math.round(q.g)));
+  P.push({ id: nid, sp: q.sp, m: q.m, st: q.gen, g: it.growth, want: g, at: Date.now(), adm: 1, pr: q.prime ? 1 : 0 }); await env.KV.put(pk, JSON.stringify(P.slice(-60)), { expirationTtl: 120 * 86400 });
+  await paidAdd(env, sid, { k: 'qlgive', w: why + ': ' + q.sp + ' F' + q.gen + ' ' + g + '% · ' + mgCount(q.m) + ' đột biến vào kho', f: 0 });
+  return { ok: true, id: nid, g };
+}
+// ---- p.*: HỒ SƠ NGƯỜI CHƠI ---- trả [kết quả, mã, câu nhật ký]
+async function plyApi(env, cmd, a, who) {
+  const bad = (m, code) => [{ ok: false, message: m, code: code || undefined }, 200], own = who.own;
+  if (!env.ISLEPILOT_API_KEY) return bad('Trạm chưa nối được máy chủ quản lý.');
+  const dbg = (r) => (own && a.dbg ? JSON.stringify(r && r.data).slice(0, 6000) : undefined);
+  if (cmd === 'find') {
+    const q = qlTxt(a.q, 40); if (q.length < 2) return [{ ok: true, L: [] }, 200];
+    const [r, all] = await Promise.all([ipGetC(env, '/players?online=false&search=' + encodeURIComponent(q), 15e3, 60e3), Promise.race([ipGetC(env, '/players?online=false', 60e3, 300e3), qlSleep(2500)])]); if (!qlOk(r) && !qlOk(all)) return bad('Chưa tìm được — ' + ipErr(r));
+    const rows = (x) => (qlOk(x) ? qlArr(x.data, ['players', 'data', 'items']).map(qlPRow).filter(Boolean) : []), L = rows(r), nf = (s) => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd'), k = nf(q);
+    for (const x of rows(all)) if (nf(x.n).includes(k) && !L.some((y) => y.s === x.s)) L.push(x); // gõ không dấu vẫn ra tên có dấu
+    return [{ ok: true, L: L.sort((x, y) => (y.on - x.on) || y.at - x.at).slice(0, 25), raw: dbg(r) }, 200];
+  }
+  if (cmd === 'off') {
+    const r = await ipGetC(env, '/players?online=false', 60e3, 300e3); if (!qlOk(r)) return bad('Chưa đọc được — ' + ipErr(r));
+    const L = qlArr(r.data, ['players', 'data', 'items']).map(qlPRow).filter((x) => x && !x.on).sort((x, y) => y.at - x.at);
+    return [{ ok: true, L: L.slice(0, 120), n: L.length, raw: dbg(r) }, 200];
+  }
+  if (cmd === 'bans') {
+    const r = await ipGetC(env, '/bans', a.fresh ? 1 : 20e3, 120e3); if (!qlOk(r)) return bad('Chưa đọc được danh sách cấm — ' + ipErr(r));
+    const L = qlArr(r.data, ['bans', 'data', 'items']).map((b) => { const s = String((b && (b.steamId || b.steam_id || (b.player && b.player.steamId))) || ''); if (!QL_SID.test(s) || b.active === false) return null; const u = qlT(b.expiresAt || b.until || b.expires || b.endsAt); if (u && u < Date.now()) return null;
+      return { s, n: qlTxt(b.playerName || b.name || (b.player && b.player.name), 40) || s, why: qlTxt(b.reason || b.message, 160), by: qlTxt(b.bannedBy || b.by || b.admin || b.source, 40), at: qlT(b.createdAt || b.at || b.bannedAt), until: u }; }).filter(Boolean).sort((x, y) => y.at - x.at);
+    return [{ ok: true, L: L.slice(0, 500), raw: dbg(r) }, 200];
+  }
+  if (cmd === 'mems') { // người đang có gói thành viên còn hạn (sắp hết hạn xếp trước)
+    const t = Math.floor(Date.now() / 1000), M = memCfg(env), G = new Map();
+    for (const x of (await memListGet(env)) || []) { if (!x || x.off || !(x.e > t) || !QL_SID.test(String(x.sid))) continue; const g = G.get(x.sid) || { s: x.sid, n: '', k: [] }; g.k.push({ k: x.k, name: (M.pkgs.find((p) => p.k === x.k) || {}).name || x.k, e: x.e }); G.set(x.sid, g); }
+    if (G.size) { const r = await ipGetC(env, '/players?online=false', 60e3, 300e3); for (const P of qlOk(r) ? qlArr(r.data, ['players', 'data', 'items']) : []) { const z = qlPRow(P), g = z && G.get(z.s); if (g) g.n = z.n; } }
+    const L = [...G.values()]; for (const g of L) { if (!g.n) g.n = g.s; g.k.sort((x, y) => x.e - y.e); } return [{ ok: true, L: L.sort((x, y) => x.k[0].e - y.k[0].e) }, 200];
+  }
+  if (cmd === 'tags') return [{ ok: true, tags: await qlTags(env) }, 200];
+  if (cmd === 'tps') { const L = await ipTpLocs(env); return L ? [{ ok: true, L: L.map((x) => ({ id: x.id, n: x.name })) }, 200] : bad('Chưa đọc được các điểm dịch chuyển.'); }
+  if (cmd === 'species') { let L = []; try { const [r] = await spList(env); L = (r && r.species) || []; } catch (e) {} const sh = await ipShopDinos(env); return [{ ok: true, L, tpl: [...new Set((sh.list || []).map((x) => x.sp))], muts: SHOP_MUTS }, 200]; }
+  const sid = String(a.sid || '').trim(); if (!QL_SID.test(sid)) return bad('Steam ID không đúng (17 số, bắt đầu 7656119).');
+  const C = (body) => ipApi(env, 'POST', '/commands', Object.assign({ steamId: sid }, body));
+  const say = (r, okText, log) => (qlOk(r) ? [{ ok: true, message: okText }, 200, log] : bad('Chưa làm được — ' + ipErr(r)));
+  if (cmd === 'get') {
+    const r = await ipApi(env, 'GET', '/players/' + sid), P = qlRec(r);
+    if (r.status === 404 || (r.status === 200 && !P)) return [{ ok: false, code: 'unknown', message: 'Server chưa thấy người chơi này bao giờ.' }, 200];
+    if (r.status !== 200) return bad('Chưa đọc được hồ sơ — ' + ipErr(r));
+    const M = memCfg(env), t = Math.floor(Date.now() / 1000), dino = qlDino(P), dc0 = qlDisc(P);
+    const [bal, mem, auto, dl, pow] = await Promise.all([ipBal(env, sid), memListGet(env), env.KV.get('lice:' + sid).catch(() => 0), dc0 ? Promise.resolve('') : dcLinked(env, sid), dino ? qlPow(env, sid) : Promise.resolve(null)]);
+    const pt = Number(ipPick(P, ['playtimeSeconds', 'playtimeSec', 'playtime', 'playTime', 'totalPlaytime'])), pm = Number(ipPick(P, ['playtimeMinutes', 'playtimeMin', 'minutesPlayed']));
+    return [{ ok: true, sid, name: qlTxt(ipPick(P, ['name', 'persona', 'displayName', 'playerName', 'lastName']), 40) || sid, on: qlYes(P.online) || (P.online == null && !!dino), at: qlT(ipPick(P, ['lastSeen', 'lastSeenAt', 'last_seen', 'lastOnline', 'lastOnlineAt', 'updatedAt'])),
+      play: isFinite(pm) && pm > 0 ? Math.round(pm) : isFinite(pt) && pt > 0 ? Math.round(pt / 60) : 0, disc: dc0 || (dl ? { id: dl, name: '', app: 1 } : null), bal, ban: qlBan(P), dino, pow,
+      mem: (mem || []).filter((x) => x && !x.off && x.sid === sid && x.e > t).map((x) => ({ k: x.k, name: (M.pkgs.find((p) => p.k === x.k) || {}).name || x.k, e: x.e, man: x.man ? 1 : 0 })), auto: Number(auto) > t ? Number(auto) : 0, raw: dbg(r) }, 200];
+  }
+  if (cmd === 'live') { const L = await ipPlayers(env), P = ipFind(L, sid); return [{ ok: true, on: !!P, dino: P ? qlDino(P) : null }, 200]; } // danh sách online chung (≤ 15 giây cũ) → không tốn lượt hỏi
+  if (cmd === 'gen') { const r = await relayEnt(env, sid, -1); return r.ok ? [{ ok: true, gen: r.before }, 200] : bad(r.message); }
+  if (cmd === 'warns') { const r = await ipApi(env, 'GET', '/players/' + sid + '/warnings'); if (!qlOk(r)) return bad('Chưa đọc được — ' + ipErr(r)); return [{ ok: true, L: qlArr(r.data, ['warnings', 'data', 'items']).map((x) => ({ w: qlTxt(x.message || x.reason || x.text, 200), at: qlT(x.createdAt || x.at), by: qlTxt(x.by || x.admin || x.issuedBy, 40), on: x.active !== false })).slice(0, 60), raw: dbg(r) }, 200]; }
+  if (cmd === 'deaths') {
+    const r = await ipApi(env, 'GET', '/players/' + sid + '/deaths'); if (!qlOk(r)) return bad('Chưa đọc được các con đã chết — ' + ipErr(r));
+    let done = {}; try { done = (await env.KV.get('qlrs:' + sid, 'json')) || {}; } catch (e) {}
+    const sn = await rfGet(env, sid);
+    const L = qlArr(r.data, ['deaths', 'data', 'items']).map((x, i) => {
+      if (!x || typeof x !== 'object') return null; const sp = ipSp(ipPick(x, ['species', 'victimSpecies', 'dino.species', 'class', 'dino'])), g = ipGr(ipPick(x, ['growth', 'victimGrowth', 'dino.growth', 'growthPercent'])); if (!sp) return null;
+      const at = qlT(ipPick(x, ['diedAt', 'at', 'createdAt', 'time', 'timestamp', 'date'])), k = x.killer && typeof x.killer === 'object' ? x.killer : null, id = String(x.id || x.deathId || (at + ':' + i));
+      const ms = x.mutationSlots || (x.dino && x.dino.mutationSlots), am = ipPick(x, ['activeMutations', 'mutations', 'dino.mutations', 'mutationSlots.active']);
+      const m = mgSlots(ms && typeof ms === 'object' ? ms : { active: Array.isArray(am) ? am : [] }); let full = !!ms;
+      // bản lưu của Trạm (Gói Cao Cấp, app gửi lúc con còn sống) có đủ 16 ô → dùng nếu đúng con này
+      if (!full && sn && sn.muts && spKeyT(sn.species) === spKeyT(sp) && Math.abs(Number(sn.growth) - (g || 0)) < 6 && at && Math.abs(at - Number(sn.at)) < 40 * 60e3) { const el = Array.isArray(sn.muts.elder) ? sn.muts.elder : []; const z = mgSlots({ active: sn.muts.own, parent: sn.muts.parent, elderA: el.slice(0, 4), elderB: el.slice(4, 8) }); if (mgCount(z) >= mgCount(m)) { MG_GRP.forEach((q) => { m[q] = z[q]; }); full = true; } }
+      return { id, sp, g: g == null ? null : Math.round(g), sex: qlSex(ipPick(x, ['gender', 'sex', 'dino.gender'])), at, cause: qlTxt(ipPick(x, ['cause', 'reason', 'damageType']), 60), kn: qlTxt(k ? k.name || k.playerName : ipPick(x, ['killerName', 'killer']), 40), ks: k ? ipSp(k.species || '') : ipSp(ipPick(x, ['killerSpecies']) || ''), prime: (() => { const v = ipPick(x, ['isPrimeElder', 'prime', 'dino.isPrimeElder']); return v == null ? (sn && full ? sn.prime !== false : null) : qlYes(v); })(),
+        m, full, back: done[id] || qlT(x.restoredAt) || 0 };
+    }).filter(Boolean).sort((x, y) => y.at - x.at);
+    return [{ ok: true, L: L.slice(0, 30), raw: dbg(r) }, 200];
+  }
+  if (cmd === 'gar') {
+    const r = await ipApi(env, 'GET', '/players/' + sid + '/garage'); if (r.status !== 200 || !r.data) return bad('Chưa đọc được kho — ' + ipErr(r));
+    let P = []; try { P = (await env.KV.get('rbpend:' + sid, 'json')) || []; } catch (e) {} const cap = await garCap(env, sid);
+    const L = qlArr(r.data, ['garage', 'dinos', 'slots', 'data']).map((x) => { const id = String((x && (x.id || x.garageDinoId)) || ''); if (!id) return null; const q = P.find((y) => y && y.id === id), g = ipGr(x.growth);
+      return { id, sp: ipSp(x.species || x.class || ''), n: qlTxt(x.name, 40), g: q && q.want ? q.want : g == null ? null : Math.round(g * 10) / 10, sex: qlSex(x.gender), prime: qlYes(x.isPrimeElder) || !!(q && q.pr), at: qlT(x.parkedAt || x.createdAt), m: q ? mgSlots(q.m) : mgSlots(x.mutationSlots || { active: x.mutations }), gen: q ? q.st : null, wait: q ? 1 : 0 }; }).filter(Boolean).sort((x, y) => y.at - x.at);
+    return [{ ok: true, L, cap: cap || 0, raw: dbg(r) }, 200];
+  }
+  if (cmd === 'warn') { const m = qlTxt(a.msg, 200); if (!m) return bad('Chưa có nội dung.'); return say(await C({ action: 'warn', message: m, name: qlTxt(a.nm, 40) || undefined }), 'Đã cảnh cáo.', 'cảnh cáo: ' + m); }
+  if (cmd === 'ban') {
+    const h = Math.max(0, Math.min(87600, Number(a.hours) || 0)), m = qlTxt(a.msg, 160) || 'Admin', nm = qlTxt(a.nm, 40), lt = h ? (h >= 24 ? Math.round(h / 24) + ' ngày' : h + ' giờ') : 'vĩnh viễn';
+    if (sid === KT_OWNER || (!own && (await qlAdms(env)).some((q) => q.sid === sid && !q.off))) return bad('Không cấm được chủ server hoặc admin khác.');
+    const r = await C({ action: 'ban', playerName: nm || undefined, reason: m, hours: h });
+    if (!qlOk(r)) { const [z] = await qlApi(env, 'rcon', { op: 'ban', sid, name: nm, msg: m, min: h * 60 }); if (!z || !z.ok) return bad('Chưa cấm được — ' + ipErr(r)); }
+    return [{ ok: true, message: 'Đã cấm ' + lt + '.' }, 200, 'cấm ' + lt + ': ' + m];
+  }
+  if (cmd === 'unban') return say(await C({ action: 'unban' }), 'Đã bỏ cấm.', 'bỏ cấm');
+  // ---- từ đây là lệnh sửa con đang chơi (người chơi phải đang trong server) ----
+  if (cmd === 'set') {
+    const k = String(a.k || ''), p = Math.max(0, Math.min(100, Number(a.p))), NM = { health: 'máu', hunger: 'no bụng', thirst: 'nước', stamina: 'thể lực', carb: 'tinh bột', protein: 'đạm', lipid: 'béo', growth: 'lớn' }; if (!NM[k] || !isFinite(p)) return bad('Chỉ số không đúng.');
+    const lg = 'đặt ' + NM[k] + ' ' + Math.round(p) + '%';
+    if (k === 'growth') { const g = Math.max(1, Math.round(p)), r = await qlEnt(env, sid, -1, g); if (!r.ok) { const z = await C({ action: 'setstats', growth: g / 100 }); if (!qlOk(z)) return bad('Chưa đổi được % lớn — ' + (r.message || ipErr(z))); } try { await qlSleep(500); await relayFill(env, sid, ['diet', 'hunger', 'thirst']); } catch (e) {} return [{ ok: true, message: 'Đã đặt ' + g + '%.' }, 200, lg]; }
+    if (k === 'health' && p < 1) return bad('Máu thấp nhất là 1%. Muốn giết thì dùng nút Hạ sát.');
+    const X = await ipMaxes(env, sid); if (!X) return bad('Chưa đọc được con đang chơi — người này phải đang ở trong server.');
+    if (k === 'stamina') { if (!X.stamina) return bad('Chưa đọc được thể lực tối đa.'); return say(await C({ action: 'setstamina', stamina: X.stamina * p / 100, maxStamina: X.stamina }), 'Đã đặt ' + NM[k] + ' ' + Math.round(p) + '%.', lg); }
+    if (k === 'carb' || k === 'protein' || k === 'lipid') { if (!X.hunger) return bad('Chưa đọc được dinh dưỡng.'); return say(await C({ action: 'setnutrition', [k]: X.hunger * p / 100 }), 'Đã đặt ' + NM[k] + ' ' + Math.round(p) + '%.', lg); }
+    if (!X[k]) return bad('Chưa đọc được mức tối đa.'); return say(await C({ action: 'setstats', [k]: Math.max(k === 'health' ? 1 : 0, X[k] * p / 100) }), 'Đã đặt ' + NM[k] + ' ' + Math.round(p) + '%.', lg);
+  }
+  if (cmd === 'fill') {
+    const W = { heal: 'máu', stamina: 'thể lực', hunger: 'no bụng', thirst: 'nước', diet: 'dinh dưỡng' }, ws = (Array.isArray(a.w) ? a.w : []).map(String).filter((x) => W[x]).slice(0, 5); if (!ws.length) return bad('Chưa chọn gì để làm đầy.');
+    const lg = 'làm đầy ' + ws.map((x) => W[x]).join(', '), r = await relayFill(env, sid, ws); if (r && r.ok) return [{ ok: true, message: 'Đã làm đầy.' }, 200, lg]; if (r && r.hard) return bad('Người này không có khủng long đang sống trong server.');
+    let okN = 0, err = ''; for (const x of ws) { const c = await ipCareCmd(env, sid, x === 'heal' ? { a: 'dino.heal' } : x === 'diet' ? { a: 'dino.fill_diet' } : { a: 'dino.vitals', b: { [x]: 1 } }); if (!c.cmd) { err = c.err || c.maint; continue; } const z = await ipApi(env, 'POST', '/commands', c.cmd); if (qlOk(z)) okN++; else err = ipErr(z); }
+    return okN ? [{ ok: true, message: okN < ws.length ? 'Đã làm đầy ' + okN + '/' + ws.length + ' (' + err + ').' : 'Đã làm đầy.' }, 200, lg] : bad('Chưa làm đầy được — ' + String(err || 'thử lại sau').replace(/của bạn/g, 'của người này'));
+  }
+  if (cmd === 'mut') { const S = qlMut16(a.m); if (!S) return bad('Trong mỗi nhóm 4 ô không được chọn trùng.'); return say(await qlMutPut(env, sid, S), 'Đã lưu ' + mgCount(S) + ' đột biến.', 'đặt ' + mgCount(S) + ' đột biến: ' + MG_GRP.map((k) => S[k].filter(Boolean).join(', ')).filter(Boolean).join(' | ')); }
+  if (cmd === 'prime') return say(await C({ action: 'setprime', eligible: !!a.on }), a.on ? 'Đã cấp Prime.' : 'Đã bỏ Prime.', a.on ? 'cấp Prime' : 'bỏ Prime');
+  if (cmd === 'freeze') { const r = await C({ action: 'setgrowth', frozen: !!a.on }); qlPowMem = null; return say(r, a.on ? 'Đã khoá tăng trưởng.' : 'Đã cho lớn tiếp.', a.on ? 'khoá tăng trưởng' : 'mở khoá tăng trưởng'); }
+  if (cmd === 'pow') { const K = { god: ['godmode', 'bất tử'], stam: ['infiniteStamina', 'thể lực vô hạn'], rb: ['rainbowSkin', 'da cầu vồng'] }[String(a.k)]; if (!K) return bad('Không có công tắc này.'); const r = await C({ action: 'setpowers', [K[0]]: !!a.on }); qlPowMem = null; return say(r, (a.on ? 'Đã bật ' : 'Đã tắt ') + K[1] + '.', (a.on ? 'bật ' : 'tắt ') + K[1]); }
+  if (cmd === 'scale') { const v = Math.max(0.1, Math.min(100, Number(a.v))); if (!isFinite(v)) return bad('Kích thước không đúng.'); return say(await C({ action: 'scale', scale: v }), 'Đã đổi kích thước x' + String(v).replace('.', ',') + '.', 'đổi kích thước x' + v); }
+  if (cmd === 'swap') { const sp = String(a.sp || ''), g = Math.max(1, Math.min(100, Math.round(Number(a.g) || 100))); if (!/^[A-Za-z]{3,30}$/.test(sp)) return bad('Chưa chọn loài.'); return say(await C({ action: 'swap', species: sp, growth: g / 100 }), 'Đã đổi sang ' + sp + ' ' + g + '%.', 'đổi loài sang ' + sp + ' ' + g + '%'); }
+  if (cmd === 'setgen') { const n = Math.max(0, Math.min(10, Math.round(Number(a.n)))); if (!isFinite(n)) return bad('Số đời không đúng.'); const r = await qlEnt(env, sid, n); return r.ok ? [{ ok: true, gen: r.after, message: 'Đã đặt đời F' + n + '.' }, 200, 'đặt đời F' + n] : bad('Chưa đặt được số đời — ' + r.message); }
+  if (cmd === 'tp') { const L = (await ipTpLocs(env)) || [], z = L.find((x) => x.id === String(a.id || '')); if (!z) return bad('Không còn điểm này.'); return say(await ipApi(env, 'POST', '/players/' + sid + '/teleport', { locationId: z.id }), 'Đã đưa tới ' + z.name + '.', 'dịch chuyển tới ' + z.name); }
+  if (cmd === 'unstuck') { let j = null; try { const r = await relayAdm(env, 'POST', '/adm/unstuck', 'sid=' + sid, 9000); j = r && r.json; } catch (e) {} return j && j.ok ? [{ ok: true, message: 'Đã gỡ kẹt.' }, 200, 'gỡ kẹt'] : bad(String((j && j.message) || 'Chưa gỡ kẹt được — thử lại sau.')); }
+  if (cmd === 'bait') return say(await C({ action: 'carcass', species: 'Triceratops', growth: 1, aheadM: 4 }), 'Đã thả 1 xác Triceratops trước mặt.', 'thả mồi cho ăn');
+  if (cmd === 'slay') return say(await C({ action: 'slay' }), 'Đã hạ sát.', 'hạ sát khủng long');
+  if (cmd === 'garadd' || (cmd === 'restore' && a.to === 'gar')) {
+    const sp = String(a.sp || ''), S = qlMut16(a.m || {}); if (!/^[A-Za-z]{3,30}$/.test(sp)) return bad('Chưa chọn loài.'); if (!S) return bad('Trong mỗi nhóm 4 ô không được chọn trùng.');
+    const w = throttle('qlgive:' + sid, 6e3); if (w) return bad('Vừa đưa 1 con vào kho — chờ ' + w + ' giây.');
+    const q = { sp, g: Math.max(1, Math.min(100, Number(a.g) || 88)), gen: Math.max(0, Math.min(10, Math.round(Number(a.gen) || 0))), prime: !!a.prime, m: S }, r = await qlGive(env, sid, q, cmd === 'restore' ? 'khôi phục con đã chết' : 'admin tặng khủng long');
+    if (!r.ok) { last.delete('qlgive:' + sid); return bad(r.message); }
+    if (cmd === 'restore') await qlBack(env, sid, a.did);
+    return [{ ok: true, id: r.id, g: r.g, message: 'Đã đưa ' + sp + ' ' + r.g + '% vào kho. Người chơi lấy ra là có đủ ' + mgCount(S) + ' đột biến.' }, 200, (cmd === 'restore' ? 'khôi phục vào kho: ' : 'tặng vào kho: ') + sp + ' F' + q.gen + ' ' + r.g + '%, ' + mgCount(S) + ' đột biến'];
+  }
+  if (cmd === 'gardel') {
+    const id = String(a.id || ''), [r] = await ipDel(env, sid, id); if (!r || !r.ok) return bad(String((r && r.message) || 'Chưa xoá được.').replace(/Kho của bạn/g, 'kho của người này'));
+    try { const pk = 'rbpend:' + sid, P = (await env.KV.get(pk, 'json')) || []; if (P.some((x) => x && x.id === id)) await env.KV.put(pk, JSON.stringify(P.filter((x) => x && x.id !== id)), { expirationTtl: 120 * 86400 }); } catch (e) {}
+    return [{ ok: true, message: r.message }, 200, 'xoá khỏi kho: ' + qlTxt(a.sp, 40)];
+  }
+  if (cmd === 'restore') { // trả con đã chết vào CON ĐANG CHƠI: đúng loài, % lớn, số đời, 16 đột biến, Prime rồi làm đầy chỉ số
+    const sp = String(a.sp || ''), g = Math.max(1, Math.min(100, Math.round(Number(a.g) || 88))), gen = Math.max(0, Math.min(10, Math.round(Number(a.gen) || 0))), S = qlMut16(a.m || {});
+    if (!/^[A-Za-z]{3,30}$/.test(sp)) return bad('Chưa chọn loài.'); if (!S) return bad('Trong mỗi nhóm 4 ô không được chọn trùng.');
+    const w = throttle('qlrs:' + sid, 8e3); if (w) return bad('Vừa khôi phục xong — chờ ' + w + ' giây.');
+    const live = await rbLive(env, sid); if (!live) { last.delete('qlrs:' + sid); return bad('Người này phải đang ở trong server với 1 con còn sống. Không thì bấm "Cất vào kho".', 'no_dino'); }
+    const miss = []; let changed = false;
+    if (spKeyT(live.sp) !== spKeyT(sp)) { const r = await C({ action: 'swap', species: sp, growth: g / 100 }); if (!qlOk(r)) { last.delete('qlrs:' + sid); return bad('Chưa đổi được sang ' + sp + ' — ' + ipErr(r) + '. Con đang chơi còn nguyên.'); } changed = true; await qlSleep(2600); }
+    const e = await qlEnt(env, sid, gen, g); if (!e.ok) { const z = await C({ action: 'setstats', growth: g / 100 }); miss.push(qlOk(z) ? 'số đời' : '% lớn và số đời'); }
+    const m = await qlMutPut(env, sid, S); if (!qlOk(m)) { await qlSleep(1500); const m2 = await qlMutPut(env, sid, S); if (!qlOk(m2)) miss.push('đột biến (' + ipErr(m2) + ')'); }
+    if (a.prime) { const r = await C({ action: 'setprime', eligible: true }); if (!qlOk(r)) miss.push('Prime'); }
+    try { await qlSleep(600); await relayFill(env, sid, ['heal', 'stamina', 'diet', 'hunger', 'thirst']); } catch (x) {}
+    if (miss.length < 3) { await qlBack(env, sid, a.did); try { await rfPut(env, sid, null, true); } catch (x) {} }
+    await paidAdd(env, sid, { k: 'qlback', w: 'admin khôi phục: ' + sp + ' F' + gen + ' ' + g + '% · ' + mgCount(S) + ' đột biến' + (a.prime ? ' + Prime' : '') + (miss.length ? ' · THIẾU: ' + miss.join(', ') : ''), f: 0 });
+    const lg = 'khôi phục ' + sp + ' F' + gen + ' ' + g + '%, ' + mgCount(S) + ' đột biến' + (a.prime ? ', Prime' : '') + (miss.length ? ' (thiếu ' + miss.join(', ') + ')' : '');
+    return [{ ok: true, part: miss.length ? 1 : 0, swap: changed, message: miss.length ? 'Đã trả ' + sp + ' nhưng chưa được: ' + miss.join(', ') + '. Bấm lại phần đó ở mục Khủng long / Đột biến.' : 'Đã trả ' + sp + ' F' + gen + ' ' + g + '%' + (mgCount(S) ? ' với ' + mgCount(S) + ' đột biến' : '') + '.' }, 200, lg];
+  }
+  return [{ ok: false, message: 'Không có lệnh này.' }, 400];
+}
+async function qlBack(env, sid, did) { if (!did) return; try { const k = 'qlrs:' + sid, o = (await env.KV.get(k, 'json')) || {}; o[String(did).slice(0, 80)] = Date.now(); const ks = Object.keys(o); if (ks.length > 60) ks.sort((x, y) => o[x] - o[y]).slice(0, ks.length - 60).forEach((x) => delete o[x]); await env.KV.put(k, JSON.stringify(o), { expirationTtl: 60 * 86400 }); } catch (e) {} }
+// ---- g.*: QUÀ VÀ CỬA HÀNG ----
+async function qlGift(env, cmd, a) {
+  if (!env.KV) return [{ ok: false, message: 'Trạm chưa có KV.' }, 503];
+  if (cmd === 'codes') return rcAdmin(env, 'rcode_list', a);
+  if (cmd === 'codeadd') { const x = await rcAdmin(env, 'rcode_add', a); return [x[0], x[1] >= 500 ? x[1] : 200, x[0].ok ? 'tạo code ' + x[0].code + (a.t === 'dino' ? ' (khủng long ' + a.nm + ' đột biến)' : ' (' + a.pts + ' Ultra)') : '']; }
+  if (cmd === 'codedel') { const x = await rcAdmin(env, 'rcode_del', a); return [x[0], 200, x[0].ok ? 'xoá code ' + qlTxt(a.code, 24) : '']; }
+  if (cmd === 'day' || cmd === 'dayset') {
+    let lg = '';
+    if (cmd === 'dayset') {
+      const C = await giftCfg(env), n = (v, d) => { v = Math.floor(Number(v)); return v >= 0 && v <= 100 ? v : d; };
+      const o = { wd: n(a.wd, C.wd), we: n(a.we, C.we), vip: n(a.vip, C.vip), on: a.on == null ? C.on : !!a.on, off: Array.isArray(a.off) ? [...new Set(a.off.map(giftK))].filter(Boolean).slice(0, 60) : C.off };
+      await env.KV.put('giftcfg', JSON.stringify(o)); lg = 'sửa khủng long miễn phí mỗi ngày: ' + (o.on ? 'ngày thường ' + o.wd + ', cuối tuần ' + o.we + ', Gói Cao Cấp ' + o.vip + (o.off.length ? ', tắt ' + o.off.length + ' loài' : '') : 'TẮT');
+    }
+    const C = await giftCfg(env), sh = await ipShopDinos(env), day = gDay(), got = []; let cur, n = 0;
+    for (let i = 0; i < 4; i++) { const l = await env.KV.list({ prefix: 'gift:' + day + ':', cursor: cur }); for (const k of l.keys) { if (got.length >= 300) break; let v = null; try { v = await env.KV.get(k.name, 'json'); } catch (e) {} const c = v && typeof v === 'object' ? Number(v.n) || 0 : Number(v) || 0; if (c) { n += c; got.push({ s: k.name.slice(16), n: c }); } } if (l.list_complete) break; cur = l.cursor; }
+    let log = []; try { log = ((await env.KV.get('giftlog', 'json')) || []).filter((x) => x && x.step === 'buy').slice(-40).reverse().map((x) => ({ at: x.at, s: x.s, sp: x.sp, ok: x.st < 300 && !/"ok":false|"error"/.test(String(x.d || '')) })); } catch (e) {}
+    return [{ ok: true, cfg: C, we: giftWeekend(), sp: giftPick(sh.list, true).map((x) => ({ sp: x.sp, g: x.growth, price: x.price, on: !C.off.includes(giftK(x.sp)) })), today: { n, p: got.length, L: got.sort((x, y) => y.n - x.n).slice(0, 60) }, log }, 200, lg];
+  }
+  if (cmd === 'dayback') { // trả lại lượt nhận hôm nay (cả server hoặc 1 người)
+    const pre = 'gift:' + gDay() + ':', s = String(a.sid || ''); if (QL_SID.test(s)) { await env.KV.delete(pre + s); return [{ ok: true, n: 1, message: 'Đã trả lại lượt nhận hôm nay.' }, 200, 'trả lại lượt nhận khủng long miễn phí hôm nay']; }
+    let n = 0, cur; do { const l = await env.KV.list({ prefix: pre, cursor: cur }); for (const k of l.keys) { await env.KV.delete(k.name); n++; } cur = l.list_complete ? null : l.cursor; } while (cur);
+    return [{ ok: true, n, message: 'Đã trả lại lượt hôm nay cho ' + n + ' người.' }, 200, 'trả lại lượt nhận khủng long miễn phí hôm nay cho ' + n + ' người'];
+  }
+  if (cmd === 'chest') return qlChest(env, a);
+  if (cmd === 'shop') { const sh = await ipShopDinos(env); return [{ ok: true, items: await vsdGet(env), sp: [...new Set((sh.list || []).map((x) => x.sp))].sort(), base: (sh.list || []).map((x) => ({ sp: x.sp, n: x.name, g: x.growth, price: x.price })) }, 200]; }
+  if (cmd === 'shopset') {
+    if (!Array.isArray(a.items)) return [{ ok: false, message: 'Thiếu danh sách.' }, 400];
+    const seen = new Set(), clean = []; for (const it of a.items.slice(0, 80)) { const c = vsdClean(it); if (c && !seen.has(c.id)) { seen.add(c.id); clean.push(c); } }
+    await env.KV.put('vsd', JSON.stringify(clean)); return [{ ok: true, items: clean }, 200, qlTxt(a.say, 120) || 'sửa cửa hàng khủng long'];
+  }
+  return [{ ok: false, message: 'Không có lệnh này.' }, 400];
+}
+async function qlChest(env, a) { // rương lớn của nhiệm vụ chờ duyệt (như questrv của app chủ)
+  const op = String(a.op || 'list'), R = (await env.KV.get('qst_review', 'json')) || [];
+  if (op === 'list') { const rows = []; for (const c of R.slice(-50)) { const g = await qgGet(env, c); if (g && g.review) rows.push({ code: c, sid: g.sid, name: g.name, pts: g.pts, src: g.src, at: g.at }); } return [{ ok: true, rows: rows.reverse() }, 200]; }
+  const code = String(a.code || ''), g = await qgGet(env, code); if (!g || !g.review) return [{ ok: false, message: 'Rương này đã được xử lý rồi.' }, 200];
+  delete g.review; if (op === 'no') g.hold = 'tuchoi';
+  await env.KV.put('qg:' + code, JSON.stringify(g), { expirationTtl: 60 * 86400 }); await env.KV.put('qst_review', JSON.stringify(R.filter((x) => x !== code)));
+  if (op === 'ok') await ultraDue(env, code, true);
+  await payLog(env, { k: op === 'ok' ? 'quest_review_ok' : 'quest_review_no', code, sid: g.sid, pts: g.pts, src: g.src });
+  return [{ ok: true, message: op === 'ok' ? 'Đã duyệt.' : 'Đã từ chối.' }, 200, (op === 'ok' ? 'duyệt' : 'từ chối') + ' rương ' + Number(g.pts || 0).toLocaleString('vi-VN') + ' Ultra của ' + qlTxt(g.name || g.sid, 40)];
+}
+// ---- a.*: ADMIN + NHẬT KÝ (chỉ chủ server) ----
+async function qlAdmApi(env, cmd, a) {
+  const view = async () => { const D = await ktDevs(env); return (await qlAdms(env, true)).filter((x) => !x.off).map((x) => { const d = D.filter((y) => y.sid === x.sid); return { sid: x.sid, name: x.name, p: x.p || {}, at: x.at || 0, dev: d.length, seen: Math.max(0, ...d.map((y) => y.seen || y.at || 0)) }; }); };
+  if (cmd === 'list') return [{ ok: true, L: await view() }, 200];
+  if (cmd === 'log') {
+    const db = await qlLogDb(env); if (!db) return [{ ok: true, L: [] }, 200];
+    const w = [], v = []; if (Number(a.before) > 0) { w.push('id < ?'); v.push(Number(a.before)); } if (QL_SID.test(String(a.by || ''))) { w.push('bs = ?'); v.push(String(a.by)); } if (QL_SID.test(String(a.sid || ''))) { w.push('sid = ?'); v.push(String(a.sid)); }
+    const r = await db.prepare('SELECT id, at, bs, bn, sid, pn, w FROM ql_log' + (w.length ? ' WHERE ' + w.join(' AND ') : '') + ' ORDER BY id DESC LIMIT 100').bind(...v).all();
+    return [{ ok: true, L: r.results || [] }, 200];
+  }
+  const sid = String(a.sid || '').trim(); if (!QL_SID.test(sid)) return [{ ok: false, message: 'Steam ID không đúng (17 số, bắt đầu 7656119).' }, 200];
+  if (sid === KT_OWNER) return [{ ok: false, message: 'Đây là Steam ID của chủ server.' }, 200];
+  if (cmd === 'add') {
+    let nm = qlTxt(a.name, 32); if (!nm) { try { const P = qlRec(await ipApi(env, 'GET', '/players/' + sid)); nm = qlTxt(P && ipPick(P, ['name', 'persona', 'displayName', 'playerName']), 32); } catch (e) {} }
+    const x = await qlAdmAdd(env, sid, nm); return [{ ok: true, L: await view(), message: 'Đã thêm admin ' + x.name + '.' }, 200, 'thêm admin ' + x.name];
+  }
+  const L = (await qlAdms(env, true)).slice(), x = L.find((q) => q.sid === sid); if (!x) return [{ ok: false, message: 'Không có admin này.' }, 200];
+  if (cmd === 'set') { const k = String(a.k || ''); if (k === 'name') { x.name = qlTxt(a.v, 32) || x.name; } else { if (!QL_PERM.includes(k)) return [{ ok: false, message: 'Không có quyền này.' }, 400]; x.p = Object.assign({}, x.p); if (a.on) x.p[k] = 1; else delete x.p[k]; } await qlAdmPut(env, L); return [{ ok: true, L: await view() }, 200, k === 'name' ? 'đổi tên admin thành ' + x.name : (a.on ? 'mở' : 'tắt') + ' quyền ' + QL_PN[k] + ' của admin ' + x.name]; }
+  if (cmd === 'del') { await qlAdmPut(env, L.filter((q) => q.sid !== sid)); const D = await ktDevs(env); await env.KV.put('ktdev', JSON.stringify(D.filter((d) => d.sid !== sid))); ktKeyMem.clear(); ktDevMem = null; return [{ ok: true, L: await view(), message: 'Đã xoá admin ' + x.name + '.' }, 200, 'xoá admin ' + x.name]; }
+  return [{ ok: false, message: 'Không có lệnh này.' }, 400];
 }
 async function ktApi(env, b) {
   if (!env.KV) return [{ ok: false, message: 'Trạm chưa có KV.' }, 503];
@@ -3600,9 +3993,17 @@ async function ktApi(env, b) {
   if (bad === 'not_paired') return [{ ok: false, code: 'not_paired', message: 'Điện thoại này chưa được ghép (hoặc đã bị xoá).' }, 403];
   if (bad) return [{ ok: false, code: 'bad_sig', message: bad }, 403];
   const cmd = String(b.cmd || ''), a = b.a || {};
-  if (cmd === 'ping') return [{ ok: true, now: Date.now() }, 200];
-  if (cmd.startsWith('q.')) return qlApi(env, cmd.slice(2), a); // 13/12: app quản lý (/ql)
-  if (cmd.startsWith('k.')) return ktOwnerCmd(env, cmd.slice(2), a); // 14/12: KẾ TOÁN chuyển hẳn sang app quản lý (bỏ khỏi Overlay)
+  const who = await qlWho(env, b._dev); // 23/12: chủ server hay admin nào
+  if (!who) return [{ ok: false, code: 'not_paired', message: 'Tài khoản này không còn là admin.' }, 403];
+  if (cmd === 'ping') return [{ ok: true, now: Date.now(), me: who }, 200];
+  const need = qlNeed(cmd, a);
+  if (!who.own && need && !who.p[need]) return [{ ok: false, code: 'no_perm', message: 'Bạn chưa được chủ server mở quyền này.' }, 200];
+  if (/^[qkpga]\./.test(cmd)) {
+    const g = cmd[0], c = cmd.slice(2);
+    const x = g === 'q' ? await qlApi(env, c, a, who) : g === 'k' ? await ktOwnerCmd(env, c, a, who) : g === 'p' ? await plyApi(env, c, a, who) : g === 'g' ? await qlGift(env, c, a) : await qlAdmApi(env, c, a);
+    if (x[0] && x[0].ok) { const w = x[2] !== undefined ? x[2] : qlSay(cmd, a); if (w) await qlLog(env, who, w, g === 'a' ? '' : a.sid, g === 'a' ? '' : a.nm || a.name || x[0].name); }
+    return [x[0], x[1]];
+  }
   if (cmd !== 'data') return [{ ok: false, message: 'Không có lệnh này.' }, 400];
   const [h] = await payHistView(env), exp = (await env.KV.get('payexp', 'json')) || [];
   let ord = []; try { const [o] = await payOrdList(env, { days: 30, force: !!a.force }); ord = o.rows || []; } catch (e) {}
@@ -3630,7 +4031,7 @@ async function payExpCmd(env, a) {
 }
 // 14/12: KẾ TOÁN đầy đủ trong APP QUẢN LÝ (máy tính + điện thoại) — trước nằm trong tab KẾ TOÁN của Overlay (ký khoá chủ).
 // Máy gọi đã được ghép (đăng nhập Steam chủ server hoặc được duyệt mã ghép) và đã kiểm chữ ký thiết bị ở ktVerify.
-async function ktOwnerCmd(env, cmd, a) {
+async function ktOwnerCmd(env, cmd, a, who) {
   a = a && typeof a === 'object' ? a : {};
   if (cmd === 'hist') return payHistView(env);
   if (cmd === 'ord') return payOrdList(env, a);
@@ -3639,7 +4040,7 @@ async function ktOwnerCmd(env, cmd, a) {
   if (cmd === 'cf') return cfUse(env, a);
   if (cmd === 'ds') return dsPost(env, a);
   if (cmd === 'dev') return ktPairCmd(env, a);
-  if (cmd === 'ult') return ktUltCmd(env, a);
+  if (cmd === 'ult') return ktUltCmd(env, a, who);
   if (cmd === 'mem') return ktMemCmd(env, a); // 14/12: cộng gói thành viên tay
   if (cmd === 'plog') { // 20/12 (chủ server): nhật ký Trạm của 1 người chơi (trùng sinh, dịch vụ…) — chỉ đọc
     const sid = String(a.sid || '').trim(); if (!/^7656119\d{10}$/.test(sid)) return [{ ok: false, message: 'ID Steam không đúng.' }, 400];
@@ -3695,7 +4096,7 @@ async function ktMemCmd(env, a) {
   return [{ ok: true, sid, k: P.k, name: P.name, e, uid, role: !!r.ok, garErr: garNo, roleErr: (r.ok ? '' : 'Chưa gán được vai trò Discord (mã ' + r.st + ') — quyền lợi trong app vẫn có.') + (garNo ? (r.ok ? '' : ' · ') + garNo : '') }, 200];
 }
 // 14/12 (chủ server): CỘNG / TRỪ ULTRA cho người chơi từ app Quản lý — ví IslePilot (tiền chính "Ultra"), khoá chống trùng theo mã lệnh của app.
-async function ktUltCmd(env, a) {
+async function ktUltCmd(env, a, who) {
   const op = String(a.op || '');
   const logGet = async () => { try { return JSON.parse((env.KV && await env.KV.get('ult_log')) || '[]'); } catch (e) { return []; } };
   if (op === 'log') return [{ ok: true, log: (await logGet()).slice(0, 200) }, 200];
@@ -3712,11 +4113,11 @@ async function ktUltCmd(env, a) {
     const oid = String(a.oid || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40); if (oid.length < 8) return [{ ok: false, message: 'Thiếu mã lệnh — tải lại app.' }, 400];
     const note = String(a.note || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 80), name = String(a.name || '').replace(/[\r\n]+/g, ' ').slice(0, 40);
     if (amt < 0) { const b0 = await ipBal(env, sid); if (b0 != null && b0 + amt < 0) return [{ ok: false, message: 'Ví chỉ còn ' + b0.toLocaleString('vi-VN') + ' Ultra — không trừ được ' + (-amt).toLocaleString('vi-VN') + '.' }, 200]; }
-    const r = await ipApi(env, 'POST', '/players/' + sid + '/currency', { amount: amt, reason: 'Chủ server ' + (amt > 0 ? 'cộng' : 'trừ') + (note ? ' · ' + note : '') }, 'vnql-ult-' + oid);
+    const r = await ipApi(env, 'POST', '/players/' + sid + '/currency', { amount: amt, reason: (who && !who.own ? 'Admin ' : 'Chủ server ') + (amt > 0 ? 'cộng' : 'trừ') + (note ? ' · ' + note : '') }, 'vnql-ult-' + oid);
     const ok = r.status >= 200 && r.status < 300 && !(r.data && (r.data.ok === false || r.data.error));
     if (!ok) return [{ ok: false, message: 'Chưa ' + (amt > 0 ? 'cộng' : 'trừ') + ' được — ' + ipErr(r) }, 200];
     const bal = await ipBal(env, sid);
-    try { if (env.KV) { const L = await logGet(); if (!L.some((x) => x.oid === oid)) { L.unshift({ at: Date.now(), sid, name, amt, note, bal, oid }); await env.KV.put('ult_log', JSON.stringify(L.slice(0, 300))); } } } catch (e) {}
+    try { if (env.KV) { const L = await logGet(); if (!L.some((x) => x.oid === oid)) { L.unshift(Object.assign({ at: Date.now(), sid, name, amt, note, bal, oid }, who && !who.own ? { by: who.name } : {})); await env.KV.put('ult_log', JSON.stringify(L.slice(0, 300))); } } } catch (e) {}
     return [{ ok: true, sid, amt, bal, message: 'Đã ' + (amt > 0 ? 'cộng ' : 'trừ ') + Math.abs(amt).toLocaleString('vi-VN') + ' Ultra' + (name ? (amt > 0 ? ' cho ' : ' của ') + name : '') + '.' }, 200];
   }
   return [{ ok: false, message: 'Không có lệnh này.' }, 400];
@@ -3748,11 +4149,13 @@ async function ktSteamBack(env, url) {
   const chk = new URLSearchParams(); for (const [k, v] of P) if (k.startsWith('openid.')) chk.set(k, v); chk.set('openid.mode', 'check_authentication');
   let txt = '', vst = 0; try { const r = await steamFetch(env, KT_STEAM, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: chk.toString() }); vst = r.status; txt = await r.text(); } catch (e) { return back('Không kết nối được Steam để xác minh — thử lại. (Lý do: ' + String(e && e.message || e).slice(0, 160) + ')'); }
   if (!/(^|\n)is_valid\s*:\s*true(\n|$)/.test(txt)) return back('Steam không xác nhận lần đăng nhập này — thử lại. (Steam trả ' + vst + ': ' + txt.replace(/\s+/g, ' ').slice(0, 60) + ')');
-  if (m[1] !== KT_OWNER) { try { await payLog(env, { k: 'kt_deny', sid: m[1] }); } catch (e) {} return back(ql ? 'Tài khoản Steam này không phải chủ server — không được vào app quản lý.' : 'Tài khoản Steam này không phải chủ server — không được xem kế toán.'); }
+  const adm = m[1] !== KT_OWNER && ql ? (await qlAdms(env, true)).find((q) => q.sid === m[1] && !q.off) : null; // 23/12: admin đăng nhập bằng Steam của chính họ
+  if (m[1] !== KT_OWNER && !adm) { try { await payLog(env, { k: 'kt_deny', sid: m[1] }); } catch (e) {} return back(ql ? 'Tài khoản Steam này chưa được chủ server thêm làm admin.' : 'Tài khoản Steam này không phải chủ server — không được xem kế toán.'); }
   const id = ktId(pend.x); let L = (await ktDevs(env)).filter((d) => d.id !== id && !(d.exp && Date.now() > d.exp));
-  while (L.length >= KT_MAX) { const i = L.findIndex((d) => d.exp); if (i < 0) break; L.splice(i, 1); } // đầy → bỏ lần đăng nhập Steam cũ nhất
-  if (L.length >= KT_MAX) return back('Đã ghép đủ ' + KT_MAX + ' máy — xoá bớt trong app máy tính (KẾ TOÁN → Điện thoại).');
-  L.push({ id, x: pend.x, y: pend.y, name: 'Steam · ' + (pend.ua || 'Điện thoại'), at: Date.now(), exp: Date.now() + KT_DAYS * 86400e3, via: 'steam' });
+  const mine = () => L.filter((d) => (d.sid || KT_OWNER) === m[1]).length;
+  while (mine() >= KT_MAX) { const i = L.findIndex((d) => d.exp && (d.sid || KT_OWNER) === m[1]); if (i < 0) break; L.splice(i, 1); } // đầy → bỏ lần đăng nhập Steam cũ nhất của chính người này
+  if (mine() >= KT_MAX || L.length >= KT_ALL) return back('Đã ghép đủ ' + KT_MAX + ' máy — xoá bớt trong app máy tính (KẾ TOÁN → Điện thoại).');
+  L.push({ id, x: pend.x, y: pend.y, name: 'Steam · ' + (pend.ua || 'Điện thoại'), at: Date.now(), exp: Date.now() + KT_DAYS * 86400e3, via: 'steam', ...(adm ? { sid: m[1] } : {}) });
   await env.KV.put('ktdev', JSON.stringify(L)); ktKeyMem.clear(); ktDevMem = null;
   return back('');
 }
@@ -3760,7 +4163,8 @@ const KT_FILES = { '/kt': ['app.htm', 'text/html; charset=utf-8', 'no-cache'], '
 // 13/12: APP QUẢN LÝ (/ql) — giao diện kiểu iPhone; dùng chung khoá thiết bị + đăng nhập Steam chủ server với Kế toán (/kt)
 const QL_FILES = { '/ql': ['app.htm', 'text/html; charset=utf-8', 'no-cache'], '/ql/': ['app.htm', 'text/html; charset=utf-8', 'no-cache'], '/ql/manifest.webmanifest': ['manifest.webmanifest', 'application/manifest+json', 'no-cache'], '/ql/sw.js': ['sw.js', 'text/javascript; charset=utf-8', 'no-cache'], '/ql/i180.png': ['i180.png', 'image/png', 'public, max-age=86400'], '/ql/i192.png': ['i192.png', 'image/png', 'public, max-age=86400'], '/ql/i512.png': ['i512.png', 'image/png', 'public, max-age=86400'] };
 async function qlFile(env, url) {
-  const f = QL_FILES[url.pathname]; if (!f || !env.ASSETS) return null;
+  const dm = /^\/ql\/d\/([A-Za-z]{3,30})\.webp$/.exec(url.pathname); // 23/12: hình khủng long
+  const f = url.pathname === '/ql/cu' ? ['cu.htm', 'text/html; charset=utf-8', 'no-cache'] : QL_FILES[url.pathname] || (dm ? ['d/' + dm[1] + '.webp', 'image/webp', 'public, max-age=604800'] : null); if (!f || !env.ASSETS) return null;
   let r = await env.ASSETS.fetch(new Request(new URL('/ql/' + f[0], url.origin)));
   if (r.status >= 300 && r.status < 400 && r.headers.get('location')) r = await env.ASSETS.fetch(new Request(new URL(r.headers.get('location'), url.origin)));
   return new Response(r.body, { status: r.status, headers: { 'content-type': f[1], 'cache-control': f[2], 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY' } });
@@ -6655,8 +7059,8 @@ async function rbApply(env, sid) { // vừa lấy 1 con ra khỏi kho → nếu 
   if (c) {
     const M = mgSlots(c.m), rm = await ipApi(env, 'POST', '/commands', { action: 'mutations', steamId: sid, active: rbNone(M.active), parent: rbNone(M.parent), elderA: rbNone(M.elderA), elderB: rbNone(M.elderB) });
     if (rbOkR(rm)) { const wg = Number(c.want) >= RB_AT && Number(c.want) <= 100 && Math.abs(Number(c.want) - live.g) > 0.6 ? Number(c.want) : 0; // 20/12: con mẫu trong kho khác mức người chơi đã chọn → đặt lại đúng mức đó
-      let re = c.shop ? { ok: true } : await relayEnt(env, sid, Math.max(0, Math.min(10, Number(c.st) | 0)), wg); if (!re.ok && wg) re = await relayEnt(env, sid, Math.max(0, Math.min(10, Number(c.st) | 0))); done = { sp: c.sp, muts: mgCount(M), st: c.st, ent: re.ok, growth: wg || live.g }; P = P.filter((q) => q !== c); ch = true; if (Number(c.want) >= RB_AT && !c.shop) { try { await rbGuardAdd(env, sid, c.sp, Number(c.want)); } catch (e) {} };
-      await paidAdd(env, sid, { k: 'rbapply', w: (c.shop ? 'lấy khủng long mua ở Cửa hàng ra khỏi kho: ' : 'lấy con F' + c.st + ' tự động trùng sinh ra khỏi kho: ') + c.sp + ' · cộng lại ' + mgCount(M) + ' đột biến' + (wg ? ' · đặt ' + wg + '%' : '') + (re.ok ? '' : ' · CHƯA đặt được số đời' + (wg ? ' / mức %' : '')), f: 0 }); }
+      let re = c.shop ? { ok: true } : await relayEnt(env, sid, Math.max(0, Math.min(10, Number(c.st) | 0)), wg); if (!re.ok && wg) re = await relayEnt(env, sid, Math.max(0, Math.min(10, Number(c.st) | 0))); done = { sp: c.sp, muts: mgCount(M), st: c.st, ent: re.ok, growth: wg || live.g }; P = P.filter((q) => q !== c); ch = true; if (c.pr) { try { await ipApi(env, 'POST', '/commands', { action: 'setprime', steamId: sid, eligible: true }); } catch (e) {} } if (Number(c.want) >= RB_AT && !c.shop) { try { await rbGuardAdd(env, sid, c.sp, Number(c.want)); } catch (e) {} };
+      await paidAdd(env, sid, { k: 'rbapply', w: (c.shop ? 'lấy khủng long mua ở Cửa hàng ra khỏi kho: ' : c.adm ? 'lấy khủng long admin đưa vào kho: ' + 'F' + c.st + ' · ' : 'lấy con F' + c.st + ' tự động trùng sinh ra khỏi kho: ') + c.sp + ' · cộng lại ' + mgCount(M) + ' đột biến' + (wg ? ' · đặt ' + wg + '%' : '') + (re.ok ? '' : ' · CHƯA đặt được số đời' + (wg ? ' / mức %' : '')), f: 0 }); }
   }
   const P2 = P.filter((q) => !(q.gone && now - q.gone > 15 * 60e3)); if (P2.length !== P.length) ch = true; // đã rời kho quá 15 phút (bán / trao đổi / lấy ra mà không khớp) → thôi nhớ
   if (ch) { try { await env.KV.put(pk, JSON.stringify(P2.slice(-60)), { expirationTtl: 120 * 86400 }); } catch (e) {} }
@@ -7212,7 +7616,7 @@ let spMem = null;
 // (L = 2 với 2 loài → mỗi loài 1 con). Người nhận tự chọn 4 đột biến → Trạm nhớ (KV gpend:<sid>), lấy con đó ra khỏi kho
 // là app tự cộng 4 đột biến (op 'mut'). Con có giá → Trạm bù đúng giá vào ví rồi mua giúp (người chơi không mất ULTRA).
 const GIFT_VIP_N = 4;
-async function giftCfg(env) { let c = null; try { c = await env.KV.get('giftcfg', 'json'); } catch (e) {} return { wd: c && c.wd >= 0 ? Math.floor(c.wd) : 2, we: c && c.we >= 0 ? Math.floor(c.we) : 2 }; }
+async function giftCfg(env) { let c = null; try { c = await env.KV.get('giftcfg', 'json'); } catch (e) {} return { wd: c && c.wd >= 0 ? Math.floor(c.wd) : 2, we: c && c.we >= 0 ? Math.floor(c.we) : 2, vip: c && c.vip >= 0 ? Math.floor(c.vip) : GIFT_VIP_N, on: !(c && c.on === false), off: c && Array.isArray(c.off) ? c.off.map(String) : [] }; } // 23/12: on / off / vip đặt trong app quản lý
 const giftWeekend = () => { const d = new Date(Date.now() + 7 * 3600e3).getUTCDay(); return d === 0 || d === 6; };
 const giftK = (x) => String(x || '').toLowerCase().replace(/[^a-z]/g, '');
 async function giftApi(env, pl, b) {
@@ -7222,7 +7626,7 @@ async function giftApi(env, pl, b) {
   const C = await giftCfg(env), we = giftWeekend(), L0 = we ? C.we : C.wd;
   // 17/12 (chủ server): người có Gói Cao Cấp 999 (còn hạn) nhận 4 con/ngày, người khác giữ như cài đặt (2 con)
   let gVip = false; try { gVip = await dgIsVip(env, sid); } catch (e) {}
-  const L = gVip ? Math.max(L0, GIFT_VIP_N) : L0;
+  const L = !C.on ? 0 : gVip ? Math.max(L0, C.vip) : L0;
   const pk = 'gpend:' + sid; let P = []; try { P = (await env.KV.get(pk, 'json')) || []; } catch (e) {}
   if (op === 'mut') { // lấy con quà ra khỏi kho → cộng 4 đột biến đã chọn
     const sp = giftK(b && b.sp), i = P.findIndex((x) => { const a = giftK(x.sp); return Array.isArray(x.m) && x.m.length && a && sp && (a === sp || a.includes(sp) || sp.includes(a)); }); // z48: quà mới không có đột biến tự chọn
@@ -7240,11 +7644,11 @@ async function giftApi(env, pl, b) {
     return [{ ok: true, sp: done.sp, m: done.m, message: 'Đã cộng 4 đột biến quà cho ' + done.sp + '.' }, 200];
   }
   // 15/12: chủ server đổi — MỌI NGƯỜI đều nhận bản 88% như Gói Cao Cấp (trước đó người không có gói chỉ nhận bản 75%)
-  const sh0 = await ipShopDinos(env), sh = { list: giftPick(sh0.list, true), err: sh0.err };
+  const sh0 = await ipShopDinos(env), sh = { list: C.on ? giftPick(sh0.list, true).filter((x) => !C.off.includes(giftK(x.sp))) : [], err: sh0.err };
   const cap = Math.max(1, Math.ceil(L / Math.max(1, sh.list.length)));
   const items = sh.list.map((x) => ({ id: x.id, name: x.name, sp: x.sp, growth: x.growth, got: S.by[x.id] || 0, muts: x.muts || [], prime: !!x.prime, pick: true }));
   const base = { max: L, left: Math.max(0, L - S.n), cap, weekend: we, cfg: C, pend: P.filter((x) => Array.isArray(x.m) && x.m.length).map((x) => ({ sp: x.sp, m: x.m, f: x.f || [] })), items };
-  if (op !== 'claim') return [Object.assign({ ok: true, err: items.length ? '' : (sh.err ? 'Máy chủ đang bận — đóng rồi mở lại sau vài giây.' : 'Chưa có khủng long nào để nhận — quay lại sau nhé.') }, base), 200];
+  if (op !== 'claim') return [Object.assign({ ok: true, err: items.length ? '' : !C.on ? 'Khủng long miễn phí mỗi ngày đang tạm dừng — quay lại sau nhé.' : (sh.err ? 'Máy chủ đang bận — đóng rồi mở lại sau vài giây.' : 'Chưa có khủng long nào để nhận — quay lại sau nhé.') }, base), 200];
   if (S.n >= L) return [Object.assign({ ok: false, code: 'used', message: 'Hôm nay bạn đã nhận đủ ' + L + ' con — 0h mai nhận tiếp nhé.' }, base), 200];
   const it = sh.list.find((x) => x.id === String((b && b.id) || ''));
   if (!it) return [{ ok: false, message: 'Khủng long này không còn trong danh sách quà.' }, 404];
