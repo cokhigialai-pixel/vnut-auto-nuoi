@@ -345,6 +345,8 @@ async function perfPost(env, pl, b) {
   old.lt += num(d.lt, 0, 1e6) || 0; old.ltmax = Math.max(old.ltmax, num(d.ltmax, 0, 60000) || 0);
   old.vis = (old.vis || 0) + (num(d.vis, 0, 3600) || 0);
   { const m = Array.isArray(d.mm) ? d.mm : [], o = Array.isArray(old.mm) ? old.mm : [0, 0, 0]; old.mm = [o[0] + (num(m[0], 0, 1e7) || 0), o[1] + (num(m[1], 0, 1e7) || 0), Math.max(o[2] || 0, num(m[2], 0, 60000) || 0)]; } // z321: bản đồ tròn — số lần vẽ / vẽ chậm / lâu nhất (ms)
+  if (Array.isArray(d.st) && d.st.length) old.st = (Array.isArray(old.st) ? old.st : []).concat(d.st.slice(0, 20).map((x) => String(x).replace(/[<>]/g, '').slice(0, 80))).slice(-60); // 9.31: từng lần nghẽn (giờ · cách vẽ · mục · ms · trang bận · card trả lời)
+  if (d.ve) old.ve = String(d.ve).replace(/[<>]/g, '').slice(0, 20);
   await env.KV.put(key, JSON.stringify(old), { expirationTtl: 7 * 86400 });
   return [{ ok: true }, 200];
 }
