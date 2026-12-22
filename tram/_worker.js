@@ -5407,6 +5407,17 @@ async function tkClose(env, it) {
 }
 // 20/12 (chủ server chọn kiểu 1): bài giới thiệu trong #link-web-server — ảnh bìa + 3 nút (Website · Tải launcher · Mời bạn vào Discord), đăng 1 lần
 const LW_V = 'en1'; let lwAt = 0; // 22/12 (chủ server): bài link web chuyển sang tiếng Anh
+// 22/12 (chủ server duyệt): lời chào kênh english-chat — đăng 1 lần, không tag ai
+let ecAt = 0;
+async function ecPost(env) {
+  if (Date.now() - ecAt < 300e3) return; ecAt = Date.now();
+  if (await env.KV.get('ec:post')) return;
+  const r = await dc(env, 'GET', '/guilds/' + MEM_GUILD + '/channels'); if (!r.ok || !Array.isArray(r.j)) return;
+  const c = r.j.find((x) => x.type === 0 && /english-chat/i.test(String(x.name || ''))); if (!c) return;
+  const p = await dcPost(env, '/channels/' + c.id + '/messages', { content: "👋 **Welcome to Viet Nam Ultra!**\n\nThis is the English chat for all international players. Ask questions, find a group, share your clips or just say hi.\n\n• Server news in English: check the **announcements** channel\n• Need staff? Open a ticket in the ticket channel\n• Download our launcher and overlay: https://app.vietnamultra.com\n\nHave fun and good hunting! 🦖", allowed_mentions: { parse: [] }, flags: 4 });
+  if (p.ok && p.j && p.j.id) await env.KV.put('ec:post', JSON.stringify({ ch: c.id, id: p.j.id }));
+  else console.log('english chat', p.st, JSON.stringify(p.j || '').slice(0, 200));
+}
 async function lwPost(env) {
   if (Date.now() - lwAt < 300e3) return; lwAt = Date.now(); // 5 phút xét 1 lần
   const old = await env.KV.get('lw:post', 'json'); if (old && old.v === LW_V) return;
@@ -6213,6 +6224,7 @@ async function dcFeedBg(env) {
   try {
     if (!(await ipLock('dcfeed', 9000))) return;
     try { await tkPanel(env); } catch (e) { console.log('ticket panel err', String(e).slice(0, 120)); }
+    try { await ecPost(env); } catch (e) { console.log('english chat err', String(e).slice(0, 120)); }
     try { await lwPost(env); } catch (e) { console.log('link web err', String(e).slice(0, 120)); }
     const ch = await dcfChans(env); if (!ch) return;
     if (ch.kf) { try { await dcfKill(env, ch.kf); } catch (e) { console.log('dcf kill err', String(e).slice(0, 120)); } }
