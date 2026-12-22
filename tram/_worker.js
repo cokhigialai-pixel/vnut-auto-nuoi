@@ -3428,7 +3428,7 @@ async function memNew(env, b) {
   // (đã có người trả 299k mà vẫn 3 slot) → chưa cho tạo đơn, hướng dẫn liên kết trước. Liên kết khác tài khoản Discord cũng chặn.
   if (GAR_ROLE_CAP[pk.k] && env.ISLEPILOT_API_KEY) {
     let gd = await ipDiscordOf(env, sid); if (!gd) gd = await ipDiscordOf(env, sid, true);
-    if (gd === '' && ipDiscSeen) return [{ ok: false, code: 'no_gar_discord', message: 'Gói này có thêm chỗ trong Kho khủng long, nhưng tài khoản Steam của bạn CHƯA liên kết Discord ở trang Kho khủng long nên mua xong sẽ chưa được cộng chỗ. Hãy mở trang Kho khủng long của server, đăng nhập bằng Discord và liên kết Steam trước, rồi quay lại mua.' }, 400];
+    if (gd === '' && ipDiscSeen) return [{ ok: false, code: 'no_gar_discord', message: 'Gói này có thêm chỗ trong Kho khủng long, nhưng tài khoản Steam của bạn CHƯA liên kết Discord ở trang Kho khủng long nên mua xong sẽ chưa được cộng chỗ. Đóng bảng này rồi bấm nút LIÊN KẾT DISCORD trong app (chỉ 1 lần), xong quay lại mua.' }, 400];
     if (gd && gd !== uid) return [{ ok: false, code: 'gar_discord_diff', message: 'Tài khoản Discord bạn liên kết ở trang Kho khủng long KHÁC với tài khoản Discord liên kết trong app. Dùng cùng 1 tài khoản Discord ở cả 2 nơi rồi mua lại, không thì mua xong sẽ không được cộng chỗ.' }, 400];
   }
   await memRoles(env, M); if (!pk.role) return [{ ok: false, code: 'soon', message: 'Gói này sắp mở bán — chủ server đang cài đặt.' }, 409];
@@ -3672,8 +3672,10 @@ async function ktMemCmd(env, a) {
   if (m) { m.e = e; m.uid = uid; m.rid = P.role; } else { m = { sid, uid, k: P.k, rid: P.role, e, man: 1 }; L.push(m); }
   await env.KV.put('memlist', JSON.stringify(L)); dgVip.at = 0;
   const r = P.role ? await memRole(env, uid, P.role, true) : { ok: false, st: 0 };
+  // 22/12: gói có slot kho mà tài khoản chưa liên kết Discord bên Kho → máy chủ kho chưa tính slot (vẫn 3) → báo chủ server
+  let garNo = ''; if (GAR_ROLE_CAP[P.k] && env.ISLEPILOT_API_KEY) { const gd = await ipDiscordOf(env, sid, true); if (gd === '') garNo = 'Người này CHƯA liên kết Discord ở Kho nên slot vẫn là 3 — bảo họ mở Kho trong app, bấm LIÊN KẾT DISCORD 1 lần.'; else if (gd && gd !== uid) garNo = 'Discord liên kết ở Kho KHÁC Discord nhận gói nên chưa cộng slot.'; }
   await payLog(env, { k: 'mem_manual', sid, pk: P.k, e, uid, err: r.ok ? undefined : 'Discord ' + r.st });
-  return [{ ok: true, sid, k: P.k, name: P.name, e, uid, role: !!r.ok, roleErr: r.ok ? '' : 'Chưa gán được vai trò Discord (mã ' + r.st + ') — quyền lợi trong app vẫn có.' }, 200];
+  return [{ ok: true, sid, k: P.k, name: P.name, e, uid, role: !!r.ok, garErr: garNo, roleErr: (r.ok ? '' : 'Chưa gán được vai trò Discord (mã ' + r.st + ') — quyền lợi trong app vẫn có.') + (garNo ? (r.ok ? '' : ' · ') + garNo : '') }, 200];
 }
 // 14/12 (chủ server): CỘNG / TRỪ ULTRA cho người chơi từ app Quản lý — ví IslePilot (tiền chính "Ultra"), khoá chống trùng theo mã lệnh của app.
 async function ktUltCmd(env, a) {
@@ -6362,6 +6364,8 @@ const garIds = (r) => (r && Array.isArray(r.slots) ? r.slots.map((x) => String((
 // Trạm KHÔNG chặn cất kho — chỉ tính lại đúng con số đó để app hiện "số slot của bạn", cùng cách IslePilot tính:
 // lấy vai trò của tài khoản Discord ĐÃ LIÊN KẾT trên IslePilot (chưa liên kết → 3). Không tính được → không gửi số (app chỉ hiện số con).
 const GAR_BASE = 3, GAR_ROLE_CAP = { g2: 5, g7: 10, g17: 20, vip: 12 };
+// 22/12 (chủ server): clan CRK được 15 slot miễn phí 30 ngày đầu (vai trò clan đã đặt 15 trong IslePilot → Garage → Limits)
+const GAR_CLAN = [{ tag: 'CRK', cap: 15, until: Date.parse('2027-01-22T00:00:00+07:00') }];
 const GAR_ROLE = new Map();
 async function garCap(env, sid) {
   try {
@@ -6377,6 +6381,7 @@ async function garCap(env, sid) {
         const have = r.ok && r.j && Array.isArray(r.j.roles) ? r.j.roles : [];
         for (const pk of M.pkgs) if (pk.role && GAR_ROLE_CAP[pk.k] && have.includes(String(pk.role))) rc = Math.max(rc, GAR_ROLE_CAP[pk.k]);
         for (const id in GAR_ROLE_EXTRA) if (have.includes(id)) rc = Math.max(rc, GAR_ROLE_EXTRA[id]);
+        for (const x of GAR_CLAN) if (Date.now() < x.until) { try { const db = await gdDb(env), g = await db.prepare("SELECT role FROM gd_g WHERE dead = 0 AND tag = ? AND role <> ''").bind(x.tag).first(); if (g && have.includes(String(g.role))) rc = Math.max(rc, x.cap); } catch (e) {} }
       }
       c = { at: Date.now(), cap: Math.max(GAR_BASE, rc) }; if (GAR_ROLE.size > 5000) GAR_ROLE.clear(); GAR_ROLE.set(sid, c);
     }
@@ -8560,6 +8565,7 @@ async function dcApi(env, pl, b) {
     if (o.st === 'ok') { const L = await db.prepare('SELECT uid, name, av FROM dc_l WHERE sid = ?').bind(sid).first(); if (L) Object.assign(o, { uid: String(L.uid), name: String(L.name), av: String(L.av) }); }
     return [o, 200];
   }
+  if (op === 'gar') return garLinkSt(env, db, sid, !!(b && b.fresh)); // 22/12: đã liên kết Discord ở trang Kho chưa
   if (op === 'me') {
     const L = await db.prepare('SELECT uid, name, av FROM dc_l WHERE sid = ?').bind(sid).first();
     if (L) return [{ ok: true, linked: true, uid: String(L.uid), name: String(L.name), av: String(L.av) }, 200];
@@ -8567,6 +8573,28 @@ async function dcApi(env, pl, b) {
     return [{ ok: true, linked: !!id, uid: id, name: '', av: '' }, 200];
   }
   return [{ ok: false, message: 'Không có.' }, 404];
+}
+// 22/12 (chủ server: "đăng nhập đơn giản nhất"): app 9.28 mở trang Ủy quyền Discord của Kho trong cửa sổ app → liên kết 1 lần là đủ:
+// máy chủ kho có Discord rồi mà Trạm chưa có → Trạm ghi luôn (khỏi liên kết lần 2). st: 1 đã liên kết · 0 chưa · -1 chưa biết (không đọc được).
+async function garLinkSt(env, db, sid, fresh) {
+  if (!env.ISLEPILOT_API_KEY) return [{ ok: true, st: -1 }, 200];
+  if (fresh && throttle('dc:g:' + sid, 1500)) fresh = false;
+  const id = await ipDiscordOf(env, sid, fresh);
+  if (id === null || (!id && !ipDiscSeen)) return [{ ok: true, st: -1 }, 200];
+  if (!id) return [{ ok: true, st: 0 }, 200];
+  const o = { ok: true, st: 1, uid: id, name: '', av: '' };
+  const L = await db.prepare('SELECT uid, name, av FROM dc_l WHERE sid = ?').bind(sid).first();
+  if (L) { if (String(L.uid) !== id) o.diff = true; else { o.name = String(L.name); o.av = String(L.av); } }
+  else if (!(await dcSidOf(env, id))) {
+    try { const r = await dc(env, 'GET', '/users/' + id); if (r.ok && r.j) { o.name = String(r.j.global_name || r.j.username || '').replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 40); if (/^(a_)?[a-f0-9]{32}$/i.test(String(r.j.avatar || ''))) o.av = 'https://cdn.discordapp.com/avatars/' + id + '/' + r.j.avatar + '.png?size=128'; } } catch (e) {}
+    try {
+      await db.prepare('INSERT OR IGNORE INTO dc_l (sid, uid, name, av, at) VALUES (?, ?, ?, ?, ?)').bind(sid, id, o.name, o.av, gdNow()).run();
+      if (env.KV) await env.KV.put('dcid:' + sid, id, { expirationTtl: 86400 });
+      await db.prepare('UPDATE gd_m SET uid = ?, rs = 0 WHERE sid = ?').bind(id, sid).run();
+    } catch (e) {}
+  }
+  if (fresh) GAR_ROLE.delete(sid); // tính lại số slot ngay
+  return [o, 200];
 }
 const dcEsc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // trang kết quả (mở trên trình duyệt của người chơi) — màu app, góc vuông, chữ to

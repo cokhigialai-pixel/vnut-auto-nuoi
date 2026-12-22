@@ -2150,7 +2150,7 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
         mg.until = fu ? fu.value : mg.until; mg.uid = fd ? fd.value.trim() : mg.uid;
         if (!confirm('Cộng ' + mg.k + ' cho ' + uu.sid + ' tới hết ngày ' + mg.until + '?')) return;
         mg.msg = 'Đang cộng…'; refresh();
-        return call('k.mem', { sid: uu.sid, k: mg.k, until: mg.until, uid: mg.uid }).then(function (r) { if (r && r.ok) { memLoad(); memLoad(uu.sid); } mg.msg = r && r.ok ? '<span class="green">✓ Đã cộng ' + esc(r.name) + ' tới ' + esc(mg.until) + (r.role ? ' · đã gán vai trò Discord' : ' · ' + esc(r.roleErr)) + '</span>' : '<span class="red">' + esc((r && r.message) || 'Lỗi') + '</span>'; refresh(); });
+        return call('k.mem', { sid: uu.sid, k: mg.k, until: mg.until, uid: mg.uid }).then(function (r) { if (r && r.ok) { memLoad(); memLoad(uu.sid); } mg.msg = r && r.ok ? '<span class="green">✓ Đã cộng ' + esc(r.name) + ' tới ' + esc(mg.until) + (r.role ? ' · đã gán vai trò Discord' : ' · ' + esc(r.roleErr)) + '</span>' + (r.role && r.garErr ? '<br><span class="red">⚠ ' + esc(r.garErr) + '</span>' : '') : '<span class="red">' + esc((r && r.message) || 'Lỗi') + '</span>'; refresh(); });
       }
       case 'ultDo': { var u2 = U(); return ultDo(u2.sid, +v, u2.amt, u2.note, function () { u2.amt = ''; u2.note = ''; }); }
       case 'ultSQ': { var sa = document.querySelector('.sheet [data-f=samt]'); if (sa) sa.value = Number(v).toLocaleString('vi-VN'); return; }
