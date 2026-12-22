@@ -3687,9 +3687,19 @@ function qlSay(cmd, a) { // lệnh cũ (q.* / k.*) → câu ghi nhật ký; lệ
   if (cmd === 'q.zx') return a.set ? 'sửa vùng tăng trưởng (' + on(a.set.on) + ', x' + (Number(a.set.k) || '?') + ')' : '';
   if (cmd === 'q.pa') return op ? { here: 'trồng cây trước mặt', at: 'trồng cây trên bản đồ', scale: 'đổi cỡ cây', del: 'xoá cây đã trồng', cut: 'chặt cây có sẵn' }[op] || '' : '';
   if (cmd === 'q.sa') return op && op !== 'mats' ? { here: 'đặt tượng trước mặt', at: 'đặt tượng trên bản đồ', scale: 'đổi cỡ tượng', rot: 'xoay tượng', move: 'dời tượng', light: 'đổi đèn tượng', mat: 'đổi màu tượng', del: 'xoá tượng' }[op] || '' : '';
-  if (cmd === 'q.alcfg') return a.on != null ? on(a.on) + ' đèn đi theo' : 'chỉnh đèn đi theo';
-  if (cmd === 'q.bvcfg' || cmd === 'q.bvis') return 'chỉnh người chơi ảo';
-  if (cmd === 'q.xrp') return 'lệnh dò wall';
+  if (cmd === 'q.alcfg') return a.on != null ? on(a.on) + ' đèn đi theo' : 'đặt đèn F7 cao ' + String(Math.round((Number(a.z) || 0) / 10) / 10).replace('.', ',') + ' m';
+  if (cmd === 'q.bvcfg') return 'chỉnh tiếng kêu người chơi ảo'; if (cmd === 'q.bvis') return 'chọn người chơi ảo được hiện';
+  if (cmd === 'q.xrp') {
+    const k = a.kv && typeof a.kv === 'object' ? a.kv : {}, o2 = String(k.op || ''), so = (v) => String(Math.round(Number(v) || 0));
+    if (a.to === 't') return o2 === 'stop' ? 'dừng dò wall' : 'dò wall người chơi';
+    if (a.to === 'm') {
+      if (o2 === 'v2') return 'đặt ' + so(k.n) + ' người chơi ảo lên bản đồ'; if (o2 === 'v3') return 'đặt ' + so(k.n) + ' người chơi ảo quanh người chơi';
+      if (o2 === 'v4') return 'gỡ 1 nhóm người chơi ảo'; if (o2 === 'v5') return 'gỡ hết nhóm người chơi ảo đặt tay';
+      const P = []; if (k.n != null) P.push('số lượng ' + so(k.n)); if (k.vm != null) P.push({ 0: 'hiện theo số', 1: 'hiện hết', 2: 'ẩn hết' }[k.vm] || 'đổi kiểu hiện'); if (k.v != null) P.push('hiện ' + so(k.v) + ' con'); if (k.mv != null) P.push(on(k.mv) + ' đi lại'); if (k.cx != null) P.push('đổi vùng thả'); else if (k.r != null) P.push('vùng thả rộng ' + so(k.r) + ' m');
+      return 'người chơi ảo' + (P.length ? ': ' + P.join(', ') : '');
+    }
+    return k.on != null ? on(k.on) + ' máy dò wall' : k.h1 != null ? on(k.h1) + ' mồi tàng hình' : k.m_add != null ? 'thêm nick mồi' : k.m_del != null ? 'bỏ nick mồi' : 'chỉnh dò wall';
+  }
   if (cmd === 'q.lmcfg') return 'chỉnh máy dò liên minh / nhóm đông';
   if (cmd === 'k.ult') return op === 'give' ? (Number(a.amt) > 0 ? 'cộng ' : 'trừ ') + Math.abs(Number(a.amt) || 0).toLocaleString('vi-VN') + ' Ultra' + (a.note ? ' (' + t(a.note, 80) + ')' : '') : '';
   if (cmd === 'k.mem') return op === 'list' ? '' : 'cộng ' + ({ vip: 'Gói Cao Cấp', bp: 'Battle Pass', g17: 'gói Garage 17', g7: 'gói Garage 7', g2: 'gói Garage 2', skin: 'Skin Nâng Cao' }[a.k] || 'gói ' + t(a.k, 12)) + ' tới hết ngày ' + t(a.until, 12).split('-').reverse().join('/');
@@ -3737,7 +3747,7 @@ async function qlPow(env, sid) { // công tắc đang bật của người này 
     const id = (x) => String((x && (x.steamId || x.steam_id || x.playerSteamId || (x.player && x.player.steamId))) || '');
     for (const x of qlOk(a) ? qlArr(a.data, ['powers', 'players', 'items', 'data']) : []) { const s = id(x); if (!QL_SID.test(s)) continue; M[s] = Object.assign(M[s] || {}, { god: qlYes(ipPick(x, ['godmode', 'god', 'godMode'])), stam: qlYes(ipPick(x, ['infiniteStamina', 'stamina', 'infinite_stamina'])), rb: qlYes(ipPick(x, ['rainbowSkin', 'rainbow', 'rainbow_skin'])) }); }
     for (const x of qlOk(b) ? qlArr(b.data, ['overrides', 'players', 'items', 'data']) : []) { const s = id(x); if (!QL_SID.test(s)) continue; const f = ipPick(x, ['frozen', 'stopped', 'growthStopped', 'isFrozen', 'paused']); M[s] = Object.assign(M[s] || {}, { frozen: f == null ? /stop|frozen|freeze/i.test(String(ipPick(x, ['mode', 'state', 'status', 'action']) || 'stop')) : qlYes(f) }); }
-    qlPowMem = { at: Date.now(), M, ok: qlOk(a), ok2: qlOk(b) };
+    qlPowMem = { at: Date.now(), M, ok: qlOk(a), ok2: qlOk(b), st: [a && a.status, qlTxt(JSON.stringify((a && a.data) || '').slice(0, 160), 160), b && b.status, qlTxt(JSON.stringify((b && b.data) || '').slice(0, 160), 160)] };
   }
   return Object.assign({ god: false, stam: false, rb: false, frozen: false, ok: qlPowMem.ok }, qlPowMem.M[sid] || {});
 }
@@ -3821,7 +3831,7 @@ async function plyApi(env, cmd, a, who) {
     const pt = Number(ipPick(P, ['totalPlaySec', 'playtimeSeconds', 'playtimeSec', 'playtime', 'playTime', 'totalPlaytime'])), pm = Number(ipPick(P, ['playtimeMinutes', 'playtimeMin', 'minutesPlayed']));
     return [{ ok: true, sid, name: qlTxt(ipPick(P, ['name', 'persona', 'displayName', 'playerName', 'lastName']), 40) || sid, on: qlYes(P.online) || (P.online == null && !!dino), at: qlT(ipPick(P, ['lastSeen', 'lastSeenAt', 'last_seen', 'lastOnline', 'lastOnlineAt', 'updatedAt'])),
       play: isFinite(pm) && pm > 0 ? Math.round(pm) : isFinite(pt) && pt > 0 ? Math.round(pt / 60) : 0, disc: dc0 || (dl ? { id: dl, name: '', app: 1 } : null), bal, ban: qlBan(P), dino, pow,
-      mem: (mem || []).filter((x) => x && !x.off && x.sid === sid && x.e > t).map((x) => ({ k: x.k, name: (M.pkgs.find((p) => p.k === x.k) || {}).name || qlPkg(x.k), e: x.e, man: x.man ? 1 : 0 })), auto: Number(auto) > t ? Number(auto) : 0, raw: dbg(r) }, 200];
+      mem: (mem || []).filter((x) => x && !x.off && x.sid === sid && x.e > t).map((x) => ({ k: x.k, name: (M.pkgs.find((p) => p.k === x.k) || {}).name || qlPkg(x.k), e: x.e, man: x.man ? 1 : 0 })), auto: Number(auto) > t ? Number(auto) : 0, raw: dbg(r), powSt: own && a.dbg && qlPowMem ? qlPowMem.st : undefined }, 200];
   }
   if (cmd === 'live') { const L = await ipPlayers(env), P = ipFind(L, sid); return [{ ok: true, on: !!P, dino: P ? qlDino(P) : null }, 200]; } // danh sách online chung (≤ 15 giây cũ) → không tốn lượt hỏi
   if (cmd === 'gen') { const r = await relayEnt(env, sid, -1); return r.ok ? [{ ok: true, gen: r.before }, 200] : bad(r.message); }
@@ -4068,7 +4078,7 @@ async function ktMemCmd(env, a) {
   const M = memCfg(env), sid = String(a.sid || '').trim(), P = M.pkgs.find((p) => p.k === String(a.k || ''));
   if (a.op === 'list') { // gói còn hạn (của 1 người, hoặc tất cả)
     const L = await memListGet(env), now = Math.floor(Date.now() / 1000);
-    return [{ ok: true, list: L.filter((x) => !x.off && x.e > now && (!sid || x.sid === sid)).map((x) => ({ sid: x.sid, k: x.k, name: (M.pkgs.find((p) => p.k === x.k) || {}).name || x.k, e: x.e, man: x.man ? 1 : 0 })).sort((x, y) => y.e - x.e) }, 200];
+    return [{ ok: true, list: L.filter((x) => !x.off && x.e > now && (!sid || x.sid === sid)).map((x) => ({ sid: x.sid, k: x.k, name: (M.pkgs.find((p) => p.k === x.k) || {}).name || qlPkg(x.k), e: x.e, man: x.man ? 1 : 0 })).sort((x, y) => y.e - x.e) }, 200];
   }
   if (!/^7656119\d{10}$/.test(sid)) return [{ ok: false, message: 'Steam ID không đúng (17 số, bắt đầu 7656119).' }, 200];
   if (!P) return [{ ok: false, message: 'Chưa chọn gói.' }, 200];

@@ -305,7 +305,7 @@ html.desk #side{display:flex;position:fixed;left:0;top:var(--top);bottom:0;width
 #side .ft{margin-top:auto;padding:14px 16px 16px;font-size:16px;line-height:22px;color:var(--lab2)}
 #side .ft b{display:block;color:var(--lab);font-weight:600}
 html.desk #app{left:var(--side);top:var(--top)}
-html.desk .pg{padding:0 24px 40px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:22px;align-content:start;grid-auto-flow:row dense}
+html.desk .pg{padding:0 24px 40px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:22px;align-content:start;grid-auto-flow:row dense;grid-auto-rows:max-content}
 html.desk .pg.one{grid-template-columns:minmax(0,1fr)}
 html.desk .pg>*{grid-column:1/-1;min-width:0}
 html.desk .pg>.sec{grid-column:auto}
@@ -661,7 +661,10 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
   function b64u(buf) { var s = '', b = new Uint8Array(buf); for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
   function nonce() { var a = new Uint8Array(12); crypto.getRandomValues(a); return b64u(a); }
   function syncClock() { return fetch('/v1/ping', { cache: 'no-store' }).then(function (r) { var d = Date.parse(r.headers.get('date') || ''); if (isFinite(d)) S.off = d - Date.now(); }).catch(function () {}); }
-  function call(cmd, a) {
+  var RO = / (ping|data|q\.(st|pl|lm|dg|xr|perf)|p\.(get|gar|live|gen|deaths|off|mems|tags|tps|species|find|bans|warns)|g\.(codes|day|shop)|a\.(list|log)|k\.(plog|cf)) /;
+  function chiDoc(cmd, a) { var op = a && a.op; if (op) return op === 'list' || op === 'get' || op === 'mats' || op === 'look' || op === 'log'; return RO.test(' ' + cmd + ' ') || ((cmd === 'q.sa' || cmd === 'q.pa') && !(a && Object.keys(a).length)); }
+  function call(cmd, a) { return call1(cmd, a).then(function (r) { return r && r.code === 'tram_restart' && chiDoc(cmd, a) ? new Promise(function (ok) { setTimeout(ok, 1500); }).then(function () { return call1(cmd, a); }) : r; }); }
+  function call1(cmd, a) {
     a = a || {}; var d = S.dev, t = Math.floor((Date.now() + S.off) / 1000), n = nonce();
     var msg = new TextEncoder().encode('VNUTKT1|' + d.id + '|' + t + '|' + n + '|' + cmd + '|' + JSON.stringify(a));
     return crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, d.priv, msg).then(function (sig) {
@@ -1097,6 +1100,7 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
   function di(c, n, st) { return '<span class="di"' + (st ? ' style="' + st + '"' : '') + '>' + (dimg(c) || '<span class="q">' + esc((String(n || '?').trim()[0] || '?').toUpperCase()) + '</span>') + '</span>'; }
   function n0(v) { return Number(v || 0).toLocaleString('vi-VN'); }
   function plOn(sid) { return ((S.pl && S.pl.p) || []).filter(function (x) { return x.s === sid; })[0] || null; }
+  function giaiTen(s) { return String(s || '').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/&(q|qu|quo|quot|a|am|amp|l|lt|g|gt|#|#\d{1,3})?$/, ''); } // tên game cũ lưu kèm mã HTML, có khi bị cắt giữa chừng
   function nmOf(sid) { var r = plOn(sid), o = S.pp[sid]; return (r && r.n) || (o && o.r && o.r.name) || PN[sid] || sid; }
   function plBy(sid) { return plOn(sid) || { s: sid, n: nmOf(sid) }; }
   function tagOf(sid) { return S.tags[sid] || ''; }
@@ -1683,7 +1687,7 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
       row({ t: 'Tính điểm trong', right: '<span class="v vb" style="margin-right:4px">' + (c.phut || 15) + ' phút</span><div class="stp"><button data-a="lmStep" data-v="phut:-5">−</button><button data-a="lmStep" data-v="phut:5">+</button></div>' }),
       'Chỉ ghi báo cáo ở đây, không tự cảnh báo và không tự kick ai. Cùng cắn 1 người của nhóm thứ 3 cộng 3 điểm, cùng hạ cộng 5, đi cùng nhau mỗi 5 phút cộng 4, hai bên cắn nhau là xoá điểm. ' + (c.grp === 0 ? '<span class="orange">Plugin chưa đọc được nhóm nên máy dò đang nghỉ.</span>' : 'Đang theo dõi ' + (c.np || 0) + ' người.'));
     return h + sec('Báo cáo' + (L.length ? ' (' + L.length + ')' : ''), L.length ? L.map(function (r) {
-      var nw = S.seenLm && r.id > S.seenLm ? '<span class="dot" style="background:var(--acc)"></span>' : '';
+      var nw = S.seenLm && lmT(r.id) > lmT(S.seenLm) ? '<span class="dot" style="background:var(--acc)"></span>' : '';
       return '<div class="row tap" data-a="lmrep" data-v="' + esc(r.id) + '"><div class="ico" style="color:' + (r.p >= 16 ? IC.red : r.p >= 12 ? IC.orange : IC.blue) + '">' + I.link + '</div><div class="bd"><div class="tx"><div class="t1">' + nw + esc(r.a) + '</div><div class="t2" style="color:var(--lab)">+ ' + esc(r.b) + '</div><div class="t3">' + r.p + ' điểm, ' + r.ev + ' lần, ' + (r.na + r.nb) + ' người, ' + esc(tm(r.at * 1000)) + '</div></div>' + I.chev + '</div></div>';
     }).join('') : (S.lm ? '<div class="empty">Chưa có báo cáo nào.</div>' : wait_()));
   }
@@ -2717,9 +2721,10 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
   // ---------- tải dữ liệu (chỉ khi app đang mở, chỉ mục đang xem) ----------
   function loadSt() { return call('q.st').then(function (r) { if (r && r.ok) { S.st = r; S.stAt = now(); S.stErr = ''; if (r.zx) { S.zx = r.zx; } } else S.stErr = (r && r.message) || 'Chưa đọc được trạng thái máy chủ'; if (S.tab === 'srv' || S.tab === 'lm' || S.tab === 'map') refresh(); else navUpd(); }); }
   function loadPl() { return call('q.pl').then(function (r) { if (r && r.ok) { S.pl = r; S.plAt = now(); S.plErr = ''; } else S.plErr = (r && r.message) || 'Chưa đọc được người chơi'; if (S.tab === 'pl' || S.tab === 'map' || top().p === 'pdet') refresh(); else navUpd(); }); }
-  function loadLm() { return call('q.lm').then(function (r) { if (r && r.ok) { S.lm = r; S.lmAt = now(); var L = r.r || []; S.lmBadge = L.filter(function (x) { return !S.seenLm || x.id > S.seenLm; }).length; if (S.tab === 'lm' && top().p === 'lm' && L.length) markSeen(L[0].id); } if (S.tab === 'lm') refresh(); else navUpd(); }); }
+  function loadLm() { return call('q.lm').then(function (r) { if (r && r.ok) { S.lm = r; S.lmAt = now(); var L = r.r || []; S.lmBadge = L.filter(function (x) { return !S.seenLm || lmT(x.id) > lmT(S.seenLm); }).length; if (S.tab === 'lm' && top().p === 'lm' && L.length) markSeen(L[0].id); } if (S.tab === 'lm') refresh(); else navUpd(); }); }
   function loadDg() { return call('q.dg').then(function (r) { if (r && r.ok) { S.dg = r; S.dgErr = ''; } else S.dgErr = (r && r.message) || 'Chưa đọc được nhật ký nhóm đông'; if (S.tab === 'lm') refresh(); }); } // z159
-  function markSeen(id) { if (!id || id <= S.seenLm) return; S.seenLm = id; S.lmBadge = 0; try { localStorage.setItem('ql_seen_lm', id); } catch (e) {} }
+  function lmT(id) { return +((String(id || '').match(/\d{9,}/) || [0])[0]); }
+  function markSeen(id) { if (!id || lmT(id) <= lmT(S.seenLm)) return; S.seenLm = id; S.lmBadge = 0; try { localStorage.setItem('ql_seen_lm', id); } catch (e) {} }
   function loadKt() { S.ktBusy = 1; if (S.tab === 'kt') refresh(); loadAlt(); return call('data', {}).then(function (r) { S.ktBusy = 0; if (r && r.ok) { S.kt = r; S.ktAt = now(); S.ktErr = ''; } else S.ktErr = (r && r.message) || 'Chưa đọc được số liệu'; if (S.tab === 'kt') refresh(); }); }
   function navUpd() { if (!S.paired) return; var tb = A.querySelector('.tb'), h = tabBar(); if (tb && tb.__h !== h) { tb.outerHTML = h; A.querySelector('.tb').__h = h; } var pt = A.querySelector('.pg:not(.under) #ptop'), ph = pTop(); if (pt && ph && pt.__h !== ph) { pt.outerHTML = ph; var p2 = A.querySelector('.pg:not(.under) #ptop'); if (p2) p2.__h = ph; } sideUpd(); }
   function loadAlt() { if (!can('money')) return Promise.resolve(); return call('k.alt', { op: 'get' }).then(function (r) { if (r && r.ok) { S.ktAlt = r; S.ktAltAt = now(); } if (S.tab === 'kt') refresh(); else navUpd(); }); }
@@ -2784,7 +2789,7 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
       var s = codeSt(c); return '<tr><td><b style="font-weight:600;font-size:18px">' + esc(c.code) + '</b></td><td>' + esc(codeWhat(c)) + (c.per > 1 ? '<br><span class="gray">mỗi người ' + c.per + ' lần</span>' : '') + '</td><td class="r">' + n0(c.used || 0) + (c.max ? ' / ' + n0(c.max) : '') + '</td><td>' + (c.exp ? esc(tm(c.exp)) : 'Không hết hạn') + '</td><td><span class="pill ' + s[1] + '" style="margin:0">' + s[0] + '</span></td><td style="white-space:normal;color:var(--lab2)">' + esc(c.note || '') + '</td><td><div class="acts"><button data-a="copy" data-v="' + esc(c.code) + '">Chép</button><button class="dz" data-a="codeDel" data-v="' + esc(c.code) + '">Xoá</button></div></td></tr>';
     }).join('') + '</tbody></table></div>';
     else h += sec(L.length + ' code', L.map(function (c) { var s = codeSt(c); return row({ t: esc(c.code) + ' <span class="pill ' + s[1] + '">' + s[0] + '</span>', s: esc(codeWhat(c)) + ', đã dùng ' + n0(c.used || 0) + (c.max ? '/' + n0(c.max) : ''), a: 'codeAct', v: c.code }); }).join(''));
-    h += '<div class="sec w"><div class="sh"><span>Vừa nhập code</span></div><div class="grp">' + (G.length ? G.map(function (x) { return row({ ico: avatar(x.n || x.s, x.s, 's'), t: esc(x.n || nmOf(x.s)), s: 'nhập ' + esc(x.c) + ', nhận ' + (x.d ? esc(String(x.d).replace(' · ', ', ')) : n0(x.p) + ' Ultra'), val: esc(tm(x.at)), a: can('pl') ? 'pOpen' : null, v: x.s, nochev: 1 }); }).join('') : '<div class="empty">Chưa có ai nhập code.</div>') + '</div></div>';
+    h += '<div class="sec w"><div class="sh"><span>Vừa nhập code</span></div><div class="grp">' + (G.length ? G.map(function (x) { return row({ ico: avatar(x.n || x.s, x.s, 's'), t: esc(giaiTen(x.n) || nmOf(x.s)), s: 'nhập ' + esc(x.c) + ', nhận ' + (x.d ? esc(String(x.d).replace(' · ', ', ')) : n0(x.p) + ' Ultra'), val: esc(tm(x.at)), a: can('pl') ? 'pOpen' : null, v: x.s, nochev: 1 }); }).join('') : '<div class="empty">Chưa có ai nhập code.</div>') + '</div></div>';
     return h;
   }
   function rndCode() { var A_ = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', o = 'VNU'; for (var i = 0; i < 6; i++) o += A_[Math.floor(Math.random() * A_.length)]; return o; }
