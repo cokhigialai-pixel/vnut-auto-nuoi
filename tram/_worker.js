@@ -1854,7 +1854,7 @@ async function ipLiveDino(env, sid, noMut) {
   let muts = null, pr = ipPick(d, ['isPrimeElder', 'primeElder', 'isPrime']); // 16/12: cờ Prime (để khôi phục khi chết trả lại Prime)
   if (!noMut) {
     try {
-      const r = await ipGetC(env, '/players/' + sid, 60e3, 300e3), Q = r && r.data && (r.data.data || r.data.player || r.data);
+      const r = await ipGetC(env, '/players/' + sid, 120e3, 300e3), Q = r && r.data && (r.data.data || r.data.player || r.data);
       if (pr == null && Q) pr = ipPick(Q, ['dino.isPrimeElder', 'isPrimeElder', 'dino.primeElder', 'dino.isPrime']);
       const ms = Q && ((Q.dino && Q.dino.mutationSlots) || Q.mutationSlots);
       const nm = (a) => (Array.isArray(a) ? a : []).map((x) => { const t = String(x && typeof x === 'object' ? (x.name || x.key || '') : x || '').trim(); return t && !/^none$/i.test(t) ? t : null; });
@@ -6054,13 +6054,13 @@ async function ipApi(env, method, path, body, idem) {
   const h = { Authorization: 'Bearer ' + env.ISLEPILOT_API_KEY, Accept: 'application/json' };
   if (body !== undefined) h['Content-Type'] = 'application/json';
   if (method !== 'GET') h['Idempotency-Key'] = idem ? String(idem).slice(0, 120) : crypto.randomUUID(); // IslePilot đòi khoá chống gửi trùng cho lệnh ghi
-  if (method !== 'GET') { try { const ws = (/^\/players\/(\d{17})\//.exec(path) || [])[1] || (body && /^\d{17}$/.test(String(body.steamId || '')) ? String(body.steamId) : ''); if (ws) { ipGetDrop('/players/' + ws + '/wallet'); RB_ST.delete(ws); } } catch (e) {} }
+  if (method !== 'GET') { try { const ws = (/^\/players\/(\d{17})\//.exec(path) || [])[1] || (body && /^\d{17}$/.test(String(body.steamId || '')) ? String(body.steamId) : ''); if (ws) { ipGetDrop('/players/' + ws + '/wallet'); RB_ST.delete(ws); if (/\/garage\//.test(path) || (body && /^(mutations|setprime|swap)$/.test(String(body.action || '')))) ipGetDrop('/players/' + ws); } } catch (e) {} }
   // 11/12 (z60): IslePilot giới hạn 120 lần gọi/phút/khoá → gặp 429: lệnh ghi (hồi máu, ăn uống...) chờ rồi gửi lại tối đa 3 lần
   // (cùng khoá chống gửi trùng nên không bị làm 2 lần); đồng thời báo "đang quá tải" để các vòng hỏi đọc (danh sách người chơi,
   // nhật ký sát thương) nghỉ vài giây, nhường lượt cho lệnh.
   for (let i = 0; ; i++) {
     IPSTAT.calls++; if (!IPSTAT.since) IPSTAT.since = Date.now(); // 13/12 tối: Date.now() ở phạm vi ngoài cùng của Worker = 0 → đặt khi gọi lần đầu
-    const pk = method + ' ' + String(path).replace(/\?.*$/, '').replace(/\d{5,}/g, '#'); IPSTAT.paths[pk] = (IPSTAT.paths[pk] || 0) + 1; if (Object.keys(IPSTAT.paths).length > 200) IPSTAT.paths = {};
+    const pk = method + ' ' + String(path).replace(/\?.*$/, '').replace(/\d{5,}/g, '#'); IPSTAT.paths[pk] = (IPSTAT.paths[pk] || 0) + 1; ipSrc(pk); if (Object.keys(IPSTAT.paths).length > 200) IPSTAT.paths = {};
     let r; try { r = await fetch(IP_BASE + path, { method, headers: h, body: body !== undefined ? JSON.stringify(body) : undefined }); } catch (e) { return { status: 0, data: { error: String(e && e.message || e).slice(0, 120) } }; }
     if (r.status === 429) {
       IPSTAT.r429++; ipC429(); { const pk2 = method + ' ' + String(path).replace(/\?.*$/, '').replace(/\d{5,}/g, '#'); IPSTAT.p429[pk2] = (IPSTAT.p429[pk2] || 0) + 1; }
@@ -6074,7 +6074,8 @@ async function ipApi(env, method, path, body, idem) {
 }
 let IP_HOT = 0;
 // 13/12 tối: ĐẾM TẢI IslePilot cho /v1/health — số lần gọi / bị chặn (429) của tiến trình này + số lần bị chặn theo từng 10 phút (chung cả vùng)
-const IPSTAT = { calls: 0, r429: 0, since: 0, paths: {}, p429: {} }; // 13/12 tối: + đếm theo đường dẫn (tìm chỗ gọi IslePilot nhiều nhất)
+const IPSTAT = { calls: 0, r429: 0, since: 0, paths: {}, p429: {}, src: {} };
+function ipSrc(pk) { try { const F = [...String(new Error().stack || '').matchAll(/at (?:async )?(?:Object\.)?([A-Za-z_$][\w$]*)/g)].map((m) => m[1]).filter((n) => !/^(ipSrc|ipApi|ipGetC|ipFly|flyShare|Object|Promise|async|Map|Array|fetch)$/.test(n)), k = pk + ' < ' + (F.slice(0, 2).join(' < ') || '?'); IPSTAT.src[k] = (IPSTAT.src[k] || 0) + 1; if (Object.keys(IPSTAT.src).length > 200) IPSTAT.src = {}; } catch (e) {} } // 22/12: đếm theo hàm gọi // 13/12 tối: + đếm theo đường dẫn (tìm chỗ gọi IslePilot nhiều nhất)
 async function ipC429() {
   try { const k = new Request('https://tram-cache.vnut/ip/c429/' + Math.floor(Date.now() / 600e3)), h = await caches.default.match(k), n = h ? Number(await h.text()) || 0 : 0; await caches.default.put(k, new Response(String(n + 1), { headers: { 'Cache-Control': 'max-age=7200' } })); } catch (e) {}
 }
@@ -6086,7 +6087,7 @@ async function healthNow(env) {
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
-    v.islepilot = { dang_chan: Date.now() < u, chan_moi_10_phut: c, tien_trinh: { goi: IPSTAT.calls, bi_chan: IPSTAT.r429, phut: IPSTAT.since ? Math.round((Date.now() - IPSTAT.since) / 60000) : 0, nhieu_nhat: Object.entries(IPSTAT.paths).sort((a, b) => b[1] - a[1]).slice(0, 12).map((e) => e[0] + ' = ' + e[1] + (IPSTAT.p429[e[0]] ? ' (chặn ' + IPSTAT.p429[e[0]] + ')' : '')) } };
+    v.islepilot = { dang_chan: Date.now() < u, chan_moi_10_phut: c, tien_trinh: { goi: IPSTAT.calls, bi_chan: IPSTAT.r429, phut: IPSTAT.since ? Math.round((Date.now() - IPSTAT.since) / 60000) : 0, nhieu_nhat: Object.entries(IPSTAT.paths).sort((a, b) => b[1] - a[1]).slice(0, 12).map((e) => e[0] + ' = ' + e[1] + (IPSTAT.p429[e[0]] ? ' (chặn ' + IPSTAT.p429[e[0]] + ')' : '')), tu_ham: Object.entries(IPSTAT.src).sort((a, b) => b[1] - a[1]).slice(0, 14).map((e) => e[0] + ' = ' + e[1]) } };
   } catch (e) { v.islepilot = { err: String(e && e.message || e).slice(0, 80) }; }
   try { const r = await relayAdm(env, 'GET', '/adm/st', '', 3000), j = r && r.json; v.relay = j && j.ok ? { v: j.v, chay_giay: j.up, app_noi: j.apps, rcon: j.rcon, rcon_tuoi_ms: j.pd_age, nguoi_rcon: j.np, game_chay: j.proc } : { err: r ? r.status : 0 }; } catch (e) { v.relay = { err: String(e && e.message || e).slice(0, 80) }; }
   try { const o = await onlineNow(env); v.online = o && o.n; } catch (e) {}
@@ -6359,10 +6360,10 @@ async function garPut(sid, res) {
 }
 async function garDrop(sid) { // z46: vừa cất / lấy / nhận quà → 2 phút tới đọc kho mới liên tục (app đang chờ thấy thay đổi)
   let base = ''; try { const o = await garGet(sid); base = o ? garIds(o.res) : ''; } catch (e) {} // 13/12 tối: nhớ kho TRƯỚC khi cất/lấy để biết lúc nào đã đổi
-  GAR_MEM.delete(sid); GAR_FAST.set(sid, Date.now() + 120e3); GAR_PRE.set(sid, base); RB_ST.delete(sid);
-  try { await caches.default.delete(garKey(sid)); await caches.default.put(new Request('https://tram-cache.vnut/garfast/' + sid), new Response('1', { headers: { 'Cache-Control': 'max-age=120', 'x-at': String(Date.now() + 120e3), 'x-b': base.slice(0, 3000) } })); } catch (e) {}
+  GAR_MEM.delete(sid); GAR_FAST.set(sid, Date.now() + GAR_FAST_MS); GAR_PRE.set(sid, base); RB_ST.delete(sid);
+  try { await caches.default.delete(garKey(sid)); await caches.default.put(new Request('https://tram-cache.vnut/garfast/' + sid), new Response('1', { headers: { 'Cache-Control': 'max-age=120', 'x-at': String(Date.now() + GAR_FAST_MS), 'x-b': base.slice(0, 3000) } })); } catch (e) {}
 }
-const GAR_FAST = new Map(), GAR_PRE = new Map();
+const GAR_FAST = new Map(), GAR_PRE = new Map(), GAR_FAST_MS = 40e3; // 22/12: 40 giây (trước 2 phút)
 async function garTtl(sid) {
   let u = GAR_FAST.get(sid) || 0;
   if (!u) { try { const h = await caches.default.match(new Request('https://tram-cache.vnut/garfast/' + sid)); u = h ? Number(h.headers.get('x-at') || 0) : 0; GAR_FAST.set(sid, u || 1); if (h && h.headers.has('x-b')) GAR_PRE.set(sid, h.headers.get('x-b') || ''); } catch (e) {} }
@@ -6617,6 +6618,9 @@ async function rbGuardAdd(env, sid, sp, want) {
   L.push({ s: sid, sp, want, until: Date.now() + RBG_MS, next: Date.now() + 8e3, fix: 0 });
   await env.KV.put('rbguard', JSON.stringify(L.slice(-200)), { expirationTtl: 86400 });
 }
+async function rbLiveL(env, sid) { // loài + % từ RCON qua trạm chuyển tiếp (mới ≤ vài giây, không tốn lượt hỏi IslePilot)
+  try { const L = await rconLive(env, sid), g = L ? Number(L.growth) : NaN; return L && L.species && isFinite(g) ? { sp: L.species, g } : null; } catch (e) { return null; }
+}
 async function rbGuardTick(env) {
   if (rbgBusy || Date.now() - rbgAt < 5e3) return; rbgAt = Date.now(); rbgBusy = true;
   try {
@@ -6627,7 +6631,7 @@ async function rbGuardTick(env) {
       if (!q || now > q.until) { ch = true; if (q && q.fix) await paidAdd(env, q.s, { k: 'rbguard', w: 'giữ ' + q.sp + ' đúng ' + q.want + '% sau khi lấy khỏi kho (đặt lại ' + q.fix + ' lần)', f: 0 }); continue; }
       if (now < q.next) { keep.push(q); continue; }
       ch = true; q.next = now + RBG_GAP;
-      const live = await rbLive(env, q.s);
+      const live = await rbLiveL(env, q.s); if (!live) { keep.push(q); continue; } // chưa thấy con đang chơi → không đặt gì, chờ lượt sau
       if (live && (spKeyT(live.sp) !== spKeyT(q.sp) || live.g < q.want - 15)) { if (q.fix) await paidAdd(env, q.s, { k: 'rbguard', w: 'thôi giữ % (đã đổi con) · đặt lại ' + q.fix + ' lần', f: 0 }); continue; }
       if (live && live.g >= q.want - 0.6) { q.okn = (q.okn | 0) + 1; } else { q.okn = 0; }
       const re = await relayEnt(env, q.s, -1, q.want);
@@ -6657,7 +6661,7 @@ async function rbApply(env, sid) { // vừa lấy 1 con ra khỏi kho → nếu 
 }
 // 22/12 tối: app hỏi 'state' 20 giây / lần suốt lúc khủng long từ 87,5% trở lên (Tự động trùng sinh), kho đầy thì hỏi mãi. Mỗi lần tốn 2 lượt hỏi IslePilot
 // (con đang chơi + kho) → ~20 người là vượt trần 120 lượt / phút của cả server (19:30–20:00 bị chặn hơn 600 lượt). Giờ nhớ kết quả ≤ 3 phút, % trưởng thành
-// lấy từ danh sách online dùng chung (không tốn lượt). Gần 100% mà kho còn chỗ thì chỉ nhớ 25 giây. Đổi con, tụt %, vừa cất / lấy kho, vừa trùng sinh → đọc lại ngay.
+// lấy từ danh sách online dùng chung (không tốn lượt). (22/12 21:00: gần 100% cũng nhớ — % lấy từ danh sách online, lệnh trùng sinh tự đọc lại con thật.) Đổi con, tụt %, vừa cất / lấy kho, vừa trùng sinh → đọc lại ngay.
 // Lệnh trùng sinh / đưa vào kho vẫn tự đọc lại con thật trước khi làm, y như cũ.
 const RB_ST = new Map(), RB_ST_MS = 180e3;
 const rbPendV = (P) => (P || []).filter((q) => !q.gone).map((q) => ({ id: q.id, sp: q.sp, st: q.st, muts: mgCount(mgSlots(q.m)), m: mgSlots(q.m) }));
@@ -6670,8 +6674,6 @@ async function rbStCached(env, sid) {
     const D = P.dino && typeof P.dino === 'object' ? Object.assign({}, P, P.dino) : P, sp = ipSp(ipPick(D, ['species', 'class', 'dino'])); g = ipGr(ipPick(D, ['growth', 'growthPercent']));
     if (!sp || g == null || spKeyT(sp) !== spKeyT(c.sp) || g < c.g - 1.5) return null;
   }
-  const G = c.res.gar || {}, full = G.cap > 0 && G.n >= G.cap;
-  if (g >= 98.5 && !full && age > 25e3) return null;
   c.g = g; let P2 = []; try { P2 = (await env.KV.get('rbpend:' + sid, 'json')) || []; } catch (e) {}
   return Object.assign({}, c.res, { live: Object.assign({}, c.res.live, { growth: Math.round(g * 10) / 10 }), pend: rbPendV(P2) });
 }
@@ -6679,12 +6681,21 @@ async function ipRb(env, pl, b) {
   const sid = String(pl.s), op = String((b && b.op) || 'state');
   if (op === 'state') { const c = await rbStCached(env, sid); if (c) return [c, 200]; } else RB_ST.delete(sid);
   if (op === 'apply') { const d = await rbApply(env, sid); return [{ ok: true, done: d }, 200]; }
+  if (op === 'state') { // không có trong danh sách online (thoát / chưa vào) → chắc chắn không có con đang chơi, khỏi hỏi riêng
+    let L = null; try { L = await ipPlayers(env); } catch (e) {}
+    if (Array.isArray(L) && !ipFind(L, sid)) {
+      const sh = await ipShopDinos(env), tpl = {}; for (const x of sh.list || []) if (x.growth >= 76) tpl[spKeyT(x.sp)] = x.sp;
+      let P = []; try { P = (await env.KV.get('rbpend:' + sid, 'json')) || []; } catch (e) {}
+      const o = GAR_MEM.get(sid), n = o && o.res && Array.isArray(o.res.slots) ? o.res.slots.length : null;
+      return [{ ok: true, live: null, tpl: Object.values(tpl), max: RB_MAX, at: RB_AT, grow: RB_GROW, gar: { n, cap: null }, pend: rbPendV(P) }, 200];
+    }
+  }
   const live = await rbLive(env, sid);
   if (op === 'state') {
     const sh = await ipShopDinos(env), ent = live ? await relayEnt(env, sid, -1) : { ok: false };
     let P = []; try { P = (await env.KV.get('rbpend:' + sid, 'json')) || []; } catch (e) {}
     const tpl = {}; for (const x of sh.list || []) if (x.growth >= 76) tpl[spKeyT(x.sp)] = x.sp;
-    const G = await rbGarIds(env, sid); let cap = 0; try { cap = await garCap(env, sid); } catch (e) {}
+    const gm = GAR_MEM.get(sid), G = gm && Date.now() - gm.at < 60e3 && gm.res && Array.isArray(gm.res.slots) ? gm.res.slots : await rbGarIds(env, sid); let cap = 0; try { cap = await garCap(env, sid); } catch (e) {}
     const res = { ok: true, live: live ? { species: live.sp, growth: Math.round(live.g * 10) / 10, gen: ent.ok ? ent.after : rbGenSlots(live.S), genSure: !!ent.ok, tpl: !!rbTpl(sh.list, live.sp), m: live.S } : null, tpl: Object.values(tpl), max: RB_MAX, at: RB_AT, grow: RB_GROW, gar: { n: G ? G.length : null, cap: cap > 0 ? cap : null },
       pend: rbPendV(P) };
     if (live && G && ent.ok) { if (RB_ST.size > 2000) RB_ST.clear(); RB_ST.set(sid, { at: Date.now(), sp: live.sp, g: live.g, res }); }
@@ -6751,7 +6762,15 @@ async function ipRb(env, pl, b) {
   }
   return [{ ok: false, message: 'Lệnh không đúng.' }, 400];
 }
+// 22/12 21:00: máy chủ kho không báo "đã giao" → sau khi LẤY RA, app cũ hỏi kho 2,5 giây / lần suốt 15 phút. Trạm tự báo đã giao (3 phút sau lần lấy ra thành công) → app thôi hỏi.
+const RD_OK = new Map();
 async function ipGar(env, pl) {
+  const x = await ipGar0(env, pl), o = RD_OK.get(String(pl.s));
+  if (!o || !x[0] || x[0].ok !== true) return x;
+  if (Date.now() - o.at > 180e3) { RD_OK.delete(String(pl.s)); return x; }
+  return [Object.assign({}, x[0], { redeem_outcome: { status: 'delivered', at: Math.floor(Date.now() / 1000), species: o.sp || '' } }), x[1]];
+}
+async function ipGar0(env, pl) {
   const sid = String(pl.s), old = await garGet(sid);
   if (old && Date.now() - old.at < (await garTtl(sid))) return [old.res, 200]; // z46: thường 45 giây, ngay sau cất / lấy 2 giây
   if (old && Date.now() - old.at < 60e3 && (await ipIsHot())) return [Object.assign({}, old.res, { stale: true }), 200]; // z42: chỉ dùng bản cũ ≤ 1 phút khi máy chủ đang bận
@@ -6897,6 +6916,7 @@ async function ipRestore(env, pl, b, ctx) {
   if (gi >= 0 && Array.isArray(P[gi].m) && P[gi].m.length === 4) { r = await ipApi(env, 'POST', path, { mutations: P[gi].m }); withMut = okR(r); if (!withMut) { try { await env.KV.put('iprerr:' + sid, JSON.stringify({ at: Date.now(), mut: true, st: r.status, d: r.data }), { expirationTtl: 7 * 86400 }); } catch (e) {} } }
   if (!withMut) r = await ipApi(env, 'POST', path, {});
   const ok = okR(r);
+  if (ok) { if (RD_OK.size > 2000) RD_OK.clear(); RD_OK.set(sid, { at: Date.now(), sp: '' }); }
   if (ok) { try { const p = restHeal(env, sid).catch(() => {}); if (ctx && ctx.waitUntil) ctx.waitUntil(p); } catch (e) {} }
   if (ok && gi >= 0) { P.splice(gi, 1); try { await env.KV.put(pk, JSON.stringify(P), { expirationTtl: 60 * 86400 }); } catch (e) {} }
   let primed = false;
