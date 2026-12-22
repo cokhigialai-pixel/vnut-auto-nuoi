@@ -885,7 +885,7 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
       tp.innerHTML = '<button class="brand" data-a="tab" data-v="' + (grps()[0] || GR[0]).k + '"><img src="/ql/i180.png" alt=""><b>Quản lý Viet Nam Ultra</b></button><div class="gs"><label>' + I.srch + '<input type="text" data-gs="1" placeholder="Gõ tên người, Steam ID hoặc tên chức năng" autocomplete="off" spellcheck="false" aria-label="Tìm"></label><div class="gsr" hidden></div></div><div class="info"></div>';
       document.body.appendChild(tp); gsBind(tp.querySelector('input'), tp.querySelector('.gsr'));
     }
-    var t = S.st, rs = (t && t.rs) || {}, inf = S.stErr && t ? '<span class="orange"><span class="dot" style="background:var(--orange)"></span>Mất kết nối, đang thử lại</span>' : t ? '<span><span class="dot" style="background:' + (t.proc ? 'var(--green)' : 'var(--red)') + '"></span>' + (t.proc ? 'Đang chạy' : 'Máy chủ tắt') + '</span><span><b>' + t.np + '</b> người</span>' + (t.fps ? '<span class="p"><b>' + t.fps + '</b> FPS</span>' : '') + '<span class="m">' + (rs.on && rs.next ? 'Tự khởi động lại <b>' + hm(rs.next * 1000) + '</b>' : 'Không tự khởi động lại') + '</span>' : '<span class="gray">' + (S.stErr ? 'Chưa nối được máy chủ' : 'Đang đọc máy chủ…') + '</span>';
+    var t = S.st, rs = (t && t.rs) || {}, inf = S.stErr && t ? '<span class="orange"><span class="dot" style="background:var(--orange)"></span>Mất kết nối, đang thử lại</span>' : t ? '<span><span class="dot" style="background:' + (t.proc ? 'var(--green)' : 'var(--red)') + '"></span>' + (t.proc ? 'Đang chạy' : 'Máy chủ tắt') + '</span><span><b>' + t.np + '</b> người</span>' + (t.fps ? '<span class="p"><b>' + Math.round(t.fps) + '</b> FPS</span>' : '') + '<span class="m">' + (rs.on && rs.next ? 'Tự khởi động lại <b>' + hm(rs.next * 1000) + '</b>' : 'Không tự khởi động lại') + '</span>' : '<span class="gray">' + (S.stErr ? 'Chưa nối được máy chủ' : 'Đang đọc máy chủ…') + '</span>';
     if (tp.__h !== inf) { tp.querySelector('.info').innerHTML = inf; tp.__h = inf; }
   }
 
@@ -1035,7 +1035,7 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
     var rc = /đã nối/.test(t.rcon || ''), on = t.proc && rc, rs = t.rs || {}, zx = t.zx || {}, cur = zx.cur;
     if (S.stErr) h += '<div class="sec w"><div class="ntc w" style="margin:0">' + esc(S.stErr) + '. Số dưới đây là lúc ' + esc(hms(S.stAt)) + '.</div></div>';
     var cd = function (i, t1, b, n) { return '<div class="card"><small>' + I[i].replace('<svg', '<svg style="width:18px;height:18px;color:var(--acc)"') + t1 + '</small><b>' + b + '</b><span class="n">' + n + '</span></div>'; };
-    h += '<div class="cards">' + cd('srv', 'Máy chủ', '<span style="color:' + (on ? 'var(--green)' : t.proc ? 'var(--orange)' : 'var(--red)') + '">' + (on ? 'Đang chạy' : t.proc ? 'Đang khởi động' : 'Đang tắt') + '</span>', t.fps ? t.fps + ' FPS' : 'cập nhật ' + esc(hms(S.stAt))) +
+    h += '<div class="cards">' + cd('srv', 'Máy chủ', '<span style="color:' + (on ? 'var(--green)' : t.proc ? 'var(--orange)' : 'var(--red)') + '">' + (on ? 'Đang chạy' : t.proc ? 'Đang khởi động' : 'Đang tắt') + '</span>', t.fps ? Math.round(t.fps) + ' FPS' : 'cập nhật ' + esc(hms(S.stAt))) +
       cd('ppl', 'Người chơi', t.np, t.apps + ' người đang mở app') + cd('clock', 'Tự khởi động lại', rs.on && rs.next ? hm(rs.next * 1000) : 'Đang tắt', rs.on && rs.next ? 'còn ' + dur(rs.next - now() / 1000) : 'không có lịch') +
       cd('leaf', 'Vùng x' + (zx.k || 8), cur ? cur.inn + ' người' : zx.on ? 'Chưa mở' : 'Đang tắt', cur ? esc(cur.n || 'đang mở') + ', tới ' + hm(cur.until * 1000) : zx.on ? 'chưa tới giờ' : '') + '</div>';
     h += sec('Lệnh nhanh', row({ ico: ico('mega'), t: 'Thông báo toàn server', s: 'Hiện giữa màn hình mọi người chơi', a: 'ann' }) + row({ ico: ico('save'), t: 'Lưu thế giới', s: 'Lưu khủng long, tổ và xác ngay bây giờ', a: 'save', nochev: 1 }) + row({ ico: ico('trash'), t: 'Xoá xác', s: 'Dọn hết xác trên bản đồ cho đỡ lag', a: 'wipe', nochev: 1 }));
@@ -1417,7 +1417,7 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
   }
 
   // ---- Đã chết ----
-  var CHET = [[/starv|hunger/i, 'chết đói'], [/thirst|dehydrat/i, 'chết khát'], [/bleed/i, 'chảy hết máu'], [/drown|suffoc|oxygen/i, 'chết đuối'], [/fall|gravity/i, 'té ngã'], [/venom|poison/i, 'trúng độc'], [/admin|slay|command/i, 'admin hạ sát'], [/suicide|respawn/i, 'tự bỏ con'], [/disease|sick/i, 'bệnh'], [/combat|attack|bite|player|damage|killed/i, 'bị đánh']];
+  var CHET = [[/starv|hunger/i, 'chết đói'], [/thirst|dehydrat/i, 'chết khát'], [/bleed/i, 'chảy hết máu'], [/drown|suffoc|oxygen/i, 'chết đuối'], [/fall|gravity/i, 'té ngã'], [/venom|poison/i, 'trúng độc'], [/admin|slay|command/i, 'admin hạ sát'], [/suicide|respawn/i, 'tự bỏ con'], [/disease|sick/i, 'bệnh'], [/natural/i, 'chết tự nhiên'], [/environment|world/i, 'chết do môi trường'], [/combat|attack|bite|player|damage|killed/i, 'bị đánh']];
   function chetVi(c) { c = String(c || ''); for (var i = 0; i < CHET.length; i++) if (CHET[i][0].test(c)) return CHET[i][1]; return c ? c.charAt(0).toLowerCase() + c.slice(1) : ''; }
   function dieSel(sid, x) {
     var gen = x.full ? (x.m.elderB.some(Boolean) ? 3 : x.m.elderA.some(Boolean) ? 2 : x.m.parent.some(Boolean) ? 1 : 0) : 0;

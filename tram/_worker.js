@@ -2419,7 +2419,7 @@ async function qlApi(env, cmd, a, who) {
     } catch (e) { return [{ ok: false, code: 'relay', message: 'Không nối được trạm chuyển tiếp trên VPS: ' + String(e && e.message || e).slice(0, 80) }, 200]; }
   };
   if (cmd === 'perf') return perfList(env, a); // z211: đo giật lag máy người chơi
-  if (cmd === 'st') { const [x, f] = await Promise.all([R('GET', '/adm/st'), qlFps(env)]); if (f && x[0] && x[0].ok) x[0].fps = f; if (a.dbg && who && who.own) x[0].srv = qlFpsMem.raw; return x; } // 23/12: kèm FPS máy chủ
+  if (cmd === 'st') return R('GET', '/adm/st'); // FPS máy chủ (fps) do trạm chuyển tiếp v46 trả kèm
   if (cmd === 'pl') { const x = await R('GET', '/adm/pl'); if (who && !who.own && !who.p.map && x[0] && Array.isArray(x[0].p)) x[0].p = x[0].p.map((q) => Object.assign({}, q, { x: null, y: null })); return x; } // 23/12: admin chưa có quyền bản đồ → không thấy vị trí
   if (cmd === 'lm') return R('GET', '/adm/lm' + (a.id ? '?id=' + encodeURIComponent(one(a.id).slice(0, 40)) : ''));
   if (cmd === 'dg') return R('GET', '/adm/dg' + (a.id ? '?id=' + encodeURIComponent(one(a.id).slice(0, 40)) : '')); // z159: nhật ký nhóm đông (trạm chuyển tiếp v26)
@@ -3747,13 +3747,7 @@ async function qlTags(env) {
   try { const db = await gdDb(env); if (db) for (const r of (await db.prepare('SELECT m.sid AS sid, g.tag AS tag FROM gd_m m JOIN gd_g g ON g.id = m.gid WHERE g.dead = 0 LIMIT 5000').all()).results || []) T[r.sid] = r.tag; } catch (e) { if (qlTagMem) return qlTagMem.T; }
   qlTagMem = { at: Date.now(), T }; return T;
 }
-let qlFpsMem = { at: 0, v: 0, raw: null }; // FPS máy chủ cho thanh trên của app — hỏi nền 30 giây/lần, không bắt app chờ
-function qlFpsGet(o, d) { if (!o || typeof o !== 'object' || d > 3) return 0; for (const k of Object.keys(o)) if (/fps|tick_?rate/i.test(k) && !/max|target|limit/i.test(k)) { const v = Number(o[k] && typeof o[k] === 'object' ? o[k].current ?? o[k].value ?? o[k].now : o[k]); if (v > 0 && v < 1000) return Math.round(v); } for (const k of Object.keys(o)) { const v = qlFpsGet(o[k], d + 1); if (v) return v; } return 0; }
-async function qlFps(env) {
-  if (!env.ISLEPILOT_API_KEY) return 0;
-  if (Date.now() - qlFpsMem.at > 30e3) { qlFpsMem.at = Date.now(); const p = ipApi(env, 'GET', '/server').then((r) => { if (qlOk(r)) { qlFpsMem.v = qlFpsGet(r.data, 0); qlFpsMem.raw = r.data; } else qlFpsMem.v = 0; }).catch(() => { qlFpsMem.v = 0; }); await Promise.race([p, qlSleep(900)]); }
-  return qlFpsMem.v;
-}
+function qlPkg(k) { const m = /^g(\d+)$/.exec(String(k)); return m ? 'Gói Mở Rộng Garage ' + m[1] : k === 'vip' ? 'Gói Cao Cấp' : String(k); }
 const qlSleep = (ms) => new Promise((z) => setTimeout(z, ms));
 const qlMutOk = (x) => !x || /^[A-Za-z][A-Za-z '\-]{1,39}$/.test(x);
 function qlMut16(m) { // 16 ô gửi từ app → { active, parent, elderA, elderB } (mỗi nhóm không trùng) hoặc null
@@ -3808,7 +3802,7 @@ async function plyApi(env, cmd, a, who) {
   }
   if (cmd === 'mems') { // người đang có gói thành viên còn hạn (sắp hết hạn xếp trước)
     const t = Math.floor(Date.now() / 1000), M = memCfg(env), G = new Map();
-    for (const x of (await memListGet(env)) || []) { if (!x || x.off || !(x.e > t) || !QL_SID.test(String(x.sid))) continue; const g = G.get(x.sid) || { s: x.sid, n: '', k: [] }; g.k.push({ k: x.k, name: (M.pkgs.find((p) => p.k === x.k) || {}).name || x.k, e: x.e }); G.set(x.sid, g); }
+    for (const x of (await memListGet(env)) || []) { if (!x || x.off || !(x.e > t) || !QL_SID.test(String(x.sid))) continue; const g = G.get(x.sid) || { s: x.sid, n: '', k: [] }; g.k.push({ k: x.k, name: (M.pkgs.find((p) => p.k === x.k) || {}).name || qlPkg(x.k), e: x.e }); G.set(x.sid, g); }
     if (G.size) { const r = await ipGetC(env, '/players?online=false', 60e3, 300e3); for (const P of qlOk(r) ? qlArr(r.data, ['players', 'data', 'items']) : []) { const z = qlPRow(P), g = z && G.get(z.s); if (g) g.n = z.n; } }
     const L = [...G.values()]; for (const g of L) { if (!g.n) g.n = g.s; g.k.sort((x, y) => x.e - y.e); } return [{ ok: true, L: L.sort((x, y) => x.k[0].e - y.k[0].e) }, 200];
   }
@@ -3824,10 +3818,10 @@ async function plyApi(env, cmd, a, who) {
     if (r.status !== 200) return bad('Chưa đọc được hồ sơ — ' + ipErr(r));
     const M = memCfg(env), t = Math.floor(Date.now() / 1000), dino = qlDino(P), dc0 = qlDisc(P);
     const [bal, mem, auto, dl, pow] = await Promise.all([ipBal(env, sid), memListGet(env), env.KV.get('lice:' + sid).catch(() => 0), dc0 ? Promise.resolve('') : dcLinked(env, sid), dino ? qlPow(env, sid) : Promise.resolve(null)]);
-    const pt = Number(ipPick(P, ['playtimeSeconds', 'playtimeSec', 'playtime', 'playTime', 'totalPlaytime'])), pm = Number(ipPick(P, ['playtimeMinutes', 'playtimeMin', 'minutesPlayed']));
+    const pt = Number(ipPick(P, ['totalPlaySec', 'playtimeSeconds', 'playtimeSec', 'playtime', 'playTime', 'totalPlaytime'])), pm = Number(ipPick(P, ['playtimeMinutes', 'playtimeMin', 'minutesPlayed']));
     return [{ ok: true, sid, name: qlTxt(ipPick(P, ['name', 'persona', 'displayName', 'playerName', 'lastName']), 40) || sid, on: qlYes(P.online) || (P.online == null && !!dino), at: qlT(ipPick(P, ['lastSeen', 'lastSeenAt', 'last_seen', 'lastOnline', 'lastOnlineAt', 'updatedAt'])),
       play: isFinite(pm) && pm > 0 ? Math.round(pm) : isFinite(pt) && pt > 0 ? Math.round(pt / 60) : 0, disc: dc0 || (dl ? { id: dl, name: '', app: 1 } : null), bal, ban: qlBan(P), dino, pow,
-      mem: (mem || []).filter((x) => x && !x.off && x.sid === sid && x.e > t).map((x) => ({ k: x.k, name: (M.pkgs.find((p) => p.k === x.k) || {}).name || x.k, e: x.e, man: x.man ? 1 : 0 })), auto: Number(auto) > t ? Number(auto) : 0, raw: dbg(r) }, 200];
+      mem: (mem || []).filter((x) => x && !x.off && x.sid === sid && x.e > t).map((x) => ({ k: x.k, name: (M.pkgs.find((p) => p.k === x.k) || {}).name || qlPkg(x.k), e: x.e, man: x.man ? 1 : 0 })), auto: Number(auto) > t ? Number(auto) : 0, raw: dbg(r) }, 200];
   }
   if (cmd === 'live') { const L = await ipPlayers(env), P = ipFind(L, sid); return [{ ok: true, on: !!P, dino: P ? qlDino(P) : null }, 200]; } // danh sách online chung (≤ 15 giây cũ) → không tốn lượt hỏi
   if (cmd === 'gen') { const r = await relayEnt(env, sid, -1); return r.ok ? [{ ok: true, gen: r.before }, 200] : bad(r.message); }
@@ -3843,7 +3837,7 @@ async function plyApi(env, cmd, a, who) {
       const m = mgSlots(ms && typeof ms === 'object' ? ms : { active: Array.isArray(am) ? am : [] }); let full = !!ms;
       // bản lưu của Trạm (Gói Cao Cấp, app gửi lúc con còn sống) có đủ 16 ô → dùng nếu đúng con này
       if (!full && sn && sn.muts && spKeyT(sn.species) === spKeyT(sp) && Math.abs(Number(sn.growth) - (g || 0)) < 6 && at && Math.abs(at - Number(sn.at)) < 40 * 60e3) { const el = Array.isArray(sn.muts.elder) ? sn.muts.elder : []; const z = mgSlots({ active: sn.muts.own, parent: sn.muts.parent, elderA: el.slice(0, 4), elderB: el.slice(4, 8) }); if (mgCount(z) >= mgCount(m)) { MG_GRP.forEach((q) => { m[q] = z[q]; }); full = true; } }
-      return { id, sp, g: g == null ? null : Math.round(g), sex: qlSex(ipPick(x, ['gender', 'sex', 'dino.gender'])), at, cause: qlTxt(ipPick(x, ['cause', 'reason', 'damageType']), 60), kn: qlTxt(k ? k.name || k.playerName : ipPick(x, ['killerName', 'killer']), 40), ks: k ? ipSp(k.species || '') : ipSp(ipPick(x, ['killerSpecies']) || ''), prime: (() => { const v = ipPick(x, ['isPrimeElder', 'prime', 'dino.isPrimeElder']); return v == null ? (sn && full ? sn.prime !== false : null) : qlYes(v); })(),
+      return { id, sp, g: g == null ? null : Math.round(g), sex: qlSex(ipPick(x, ['gender', 'sex', 'dino.gender'])) || (typeof x.isFemale === 'boolean' ? (x.isFemale ? 'f' : 'm') : ''), at, cause: qlTxt(ipPick(x, ['cause', 'reason', 'damageType']), 60), kn: qlTxt(k ? k.name || k.playerName : ipPick(x, ['killerName', 'killer']), 40), ks: k ? ipSp(k.species || '') : ipSp(ipPick(x, ['killerSpecies']) || ''), prime: (() => { const v = ipPick(x, ['isPrimeElder', 'prime', 'dino.isPrimeElder']); return v == null ? (sn && full ? sn.prime !== false : null) : qlYes(v); })(),
         m, full, back: done[id] || qlT(x.restoredAt) || 0 };
     }).filter(Boolean).sort((x, y) => y.at - x.at);
     return [{ ok: true, L: L.slice(0, 30), raw: dbg(r) }, 200];
