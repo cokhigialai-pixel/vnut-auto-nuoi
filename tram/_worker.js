@@ -3663,6 +3663,7 @@ async function ktMemCmd(env, a) {
   const day = String(a.until || ''), e = /^\d{4}-\d{2}-\d{2}$/.test(day) ? Math.floor(Date.parse(day + 'T23:59:59+07:00') / 1000) : NaN, now = Math.floor(Date.now() / 1000);
   if (!(e > now)) return [{ ok: false, message: 'Ngày hết hạn phải sau hôm nay.' }, 200];
   let uid = String(a.uid || '').trim();
+  if (!/^\d{16,21}$/.test(uid)) { const ln = await dcLinked(env, sid); if (ln) uid = ln; } // 22/12: người chơi liên kết qua Trạm (web / app) — trước chỉ hỏi máy chủ nên báo nhầm "chưa liên kết"
   if (!/^\d{16,21}$/.test(uid) && env.ISLEPILOT_API_KEY) { // lấy Discord đã liên kết trên máy chủ
     try { const r = await ipApi(env, 'GET', '/players/' + sid), d = r.data && (r.data.player || r.data.data || r.data); const x = d && (d.discordId || d.discord_id || (d.discord && (d.discord.id || d.discord.userId)) || d.discordUserId); if (x) uid = String(x); } catch (x) {}
   }
