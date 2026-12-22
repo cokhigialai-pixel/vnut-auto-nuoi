@@ -684,6 +684,7 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
       '<div class="card"><small>' + I.clock.replace('<svg', '<svg style="width:15px;height:15px"') + 'Khởi động lại</small><b>' + (rs.on && rs.next ? hm(rs.next * 1000) : 'Tắt') + '</b><span class="n">' + (rs.on && rs.next ? 'còn ' + dur(rs.next - now() / 1000) : 'không có lịch') + '</span></div>' +
       '<div class="card"><small>' + I.leaf.replace('<svg', '<svg style="width:15px;height:15px"') + 'Vùng x' + (zx.k || 8) + '</small><b>' + (cur ? cur.inn : '–') + '</b><span class="n">' + (cur ? esc(cur.n || 'đang mở') + ' · tới ' + hm(cur.until * 1000) : zx.on ? 'chưa tới giờ mở' : 'đang tắt') + '</span></div>' +
       '<div class="card"><small>' + I.link.replace('<svg', '<svg style="width:15px;height:15px"') + 'Liên minh</small><b>' + ((t.lm && t.lm.reps24) || 0) + '</b><span class="n">báo cáo 24 giờ qua</span></div></div>';
+    h += gapSec(t.gap);
     h += sec('Tình trạng', row({ ico: ico('srv', 'green'), t: 'Máy chủ game', val: '<span class="dot" style="background:' + (t.proc ? IC.green : IC.red) + '"></span>' + (t.proc ? 'Đang chạy' : 'Tắt') }) +
       row({ ico: ico('bolt', 'indigo'), t: 'RCON', val: '<span class="dot" style="background:' + (/đã nối/.test(t.rcon || '') ? IC.green : IC.red) + '"></span>' + esc(cap(t.rcon || '')) }) +
       row({ ico: ico('phone', 'blue'), t: 'Trạm chuyển tiếp', s: esc('Bản ' + t.v + ' · đã chạy ' + dur(t.up)) }) +
@@ -696,6 +697,13 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
     h += sec('Lệnh nhanh', row({ ico: ico('mega', 'blue'), t: 'Thông báo toàn server', a: 'ann' }) + row({ ico: ico('save', 'green'), t: 'Lưu thế giới', a: 'save', nochev: 1 }) + row({ ico: ico('trash', 'orange'), t: 'Xoá xác', a: 'wipe', nochev: 1 }),
       'Lệnh chạy trên kết nối RCON cố định của trạm chuyển tiếp, không mở thêm kết nối tới máy chủ.');
     return h;
+  }
+  // 22/12 21:09 (chủ server): công tắc gắp khủng long (phím G) cho cả server. g.on = đã lưu · g.act = plugin đang chạy theo (-1: plugin cũ không báo) · g.n = số con đang bị ngậm
+  function gapSec(g) {
+    if (!g) return '';
+    var s = !g.ready ? '<span class="orange">Plugin gắp chưa chạy trên server</span>' : g.act >= 0 && g.act !== g.on ? 'Đang chờ server nhận…' : g.on ? 'Đang mở cho mọi người' + (g.n ? ' · ' + g.n + ' con đang bị ngậm' : '') : 'Đang tắt, không ai gắp được';
+    return sec('Tính năng trong game', row({ ico: ico('bite', 'purple'), t: 'Gắp khủng long (phím G)', s: s, right: '<div class="sw' + (g.on ? ' on' : '') + '" data-a="gapOn"></div>' }),
+      'Tắt là cả server không gắp được nữa, con đang bị ngậm được thả ra ngay. Đổi xong vài giây là có hiệu lực, server khởi động lại vẫn giữ nguyên.');
   }
   function tsel(name, val, end) { // ô chọn giờ:phút (24 giờ); end = cho phép 24:00
     var hh = String(val || '00:00').slice(0, 2), mm = String(val || '00:00').slice(3, 5), h = '<span class="tsel"><select data-f="' + name + 'h">';
@@ -2083,6 +2091,14 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
       case 'set': return push({ p: 'set', title: 'Máy chủ' });
       case 'rtimes': return push({ p: 'rtimes', title: 'Máy chủ' });
       case 'rwarn': return push({ p: 'rwarn', title: 'Máy chủ' });
+      case 'gapOn': {
+        if (S.gapBusy) return; S.gapBusy = 1; var og = !b.classList.contains('on'); b.classList.toggle('on', og);
+        return call('q.gapcfg', { on: og ? 1 : 0 }).then(function (r) {
+          S.gapBusy = 0;
+          if (r && r.ok) { if (S.st && r.gap) S.st.gap = r.gap; hud(r.gap && r.gap.act !== r.gap.on ? 'Đã lưu, chờ server nhận' : og ? 'Đã bật: mọi người gắp được' : 'Đã tắt gắp khủng long'); } else hud((r && r.message) || 'Không đổi được', true);
+          refresh(); loadSt();
+        });
+      }
       case 'rsOn': { var on = !b.classList.contains('on'); b.classList.toggle('on', on); return rsSave({ on: on ? 1 : 0 }, on ? 'Đã bật tự khởi động lại' : 'Đã tắt tự khởi động lại'); }
       case 'rtDel': { var L = ((S.st.rs.times || '').split(',')).filter(function (x) { return x && x !== v; }); return rsSave({ times: L.join(',') }, 'Đã xoá ' + v); }
       case 'rtAdd': { var tv = tget(A, 'rt'); if (tv === '24:00') tv = '00:00'; if (!/^\d{2}:\d{2}$/.test(tv || '')) return hud('Chọn giờ trước', true); var L2 = ((S.st.rs.times || '').split(',')).filter(Boolean); if (L2.indexOf(tv) >= 0) return hud('Đã có giờ này', true); L2.push(tv); return rsSave({ times: L2.join(',') }, 'Đã thêm ' + tv); }
