@@ -6054,7 +6054,7 @@ async function ipApi(env, method, path, body, idem) {
   const h = { Authorization: 'Bearer ' + env.ISLEPILOT_API_KEY, Accept: 'application/json' };
   if (body !== undefined) h['Content-Type'] = 'application/json';
   if (method !== 'GET') h['Idempotency-Key'] = idem ? String(idem).slice(0, 120) : crypto.randomUUID(); // IslePilot đòi khoá chống gửi trùng cho lệnh ghi
-  if (method !== 'GET') { try { const ws = (/^\/players\/(\d{17})\//.exec(path) || [])[1] || (body && /^\d{17}$/.test(String(body.steamId || '')) ? String(body.steamId) : ''); if (ws) ipGetDrop('/players/' + ws + '/wallet'); } catch (e) {} }
+  if (method !== 'GET') { try { const ws = (/^\/players\/(\d{17})\//.exec(path) || [])[1] || (body && /^\d{17}$/.test(String(body.steamId || '')) ? String(body.steamId) : ''); if (ws) { ipGetDrop('/players/' + ws + '/wallet'); RB_ST.delete(ws); } } catch (e) {} }
   // 11/12 (z60): IslePilot giới hạn 120 lần gọi/phút/khoá → gặp 429: lệnh ghi (hồi máu, ăn uống...) chờ rồi gửi lại tối đa 3 lần
   // (cùng khoá chống gửi trùng nên không bị làm 2 lần); đồng thời báo "đang quá tải" để các vòng hỏi đọc (danh sách người chơi,
   // nhật ký sát thương) nghỉ vài giây, nhường lượt cho lệnh.
@@ -6359,7 +6359,7 @@ async function garPut(sid, res) {
 }
 async function garDrop(sid) { // z46: vừa cất / lấy / nhận quà → 2 phút tới đọc kho mới liên tục (app đang chờ thấy thay đổi)
   let base = ''; try { const o = await garGet(sid); base = o ? garIds(o.res) : ''; } catch (e) {} // 13/12 tối: nhớ kho TRƯỚC khi cất/lấy để biết lúc nào đã đổi
-  GAR_MEM.delete(sid); GAR_FAST.set(sid, Date.now() + 120e3); GAR_PRE.set(sid, base);
+  GAR_MEM.delete(sid); GAR_FAST.set(sid, Date.now() + 120e3); GAR_PRE.set(sid, base); RB_ST.delete(sid);
   try { await caches.default.delete(garKey(sid)); await caches.default.put(new Request('https://tram-cache.vnut/garfast/' + sid), new Response('1', { headers: { 'Cache-Control': 'max-age=120', 'x-at': String(Date.now() + 120e3), 'x-b': base.slice(0, 3000) } })); } catch (e) {}
 }
 const GAR_FAST = new Map(), GAR_PRE = new Map();
@@ -6655,8 +6655,29 @@ async function rbApply(env, sid) { // vừa lấy 1 con ra khỏi kho → nếu 
   if (ch) { try { await env.KV.put(pk, JSON.stringify(P2.slice(-60)), { expirationTtl: 120 * 86400 }); } catch (e) {} }
   return done;
 }
+// 22/12 tối: app hỏi 'state' 20 giây / lần suốt lúc khủng long từ 87,5% trở lên (Tự động trùng sinh), kho đầy thì hỏi mãi. Mỗi lần tốn 2 lượt hỏi IslePilot
+// (con đang chơi + kho) → ~20 người là vượt trần 120 lượt / phút của cả server (19:30–20:00 bị chặn hơn 600 lượt). Giờ nhớ kết quả ≤ 3 phút, % trưởng thành
+// lấy từ danh sách online dùng chung (không tốn lượt). Gần 100% mà kho còn chỗ thì chỉ nhớ 25 giây. Đổi con, tụt %, vừa cất / lấy kho, vừa trùng sinh → đọc lại ngay.
+// Lệnh trùng sinh / đưa vào kho vẫn tự đọc lại con thật trước khi làm, y như cũ.
+const RB_ST = new Map(), RB_ST_MS = 180e3;
+const rbPendV = (P) => (P || []).filter((q) => !q.gone).map((q) => ({ id: q.id, sp: q.sp, st: q.st, muts: mgCount(mgSlots(q.m)), m: mgSlots(q.m) }));
+async function rbStCached(env, sid) {
+  const c = RB_ST.get(sid), age = c ? Date.now() - c.at : 0; if (!c || age > RB_ST_MS) return null;
+  let L = null; try { L = await ipPlayers(env); } catch (e) {}
+  let g = c.g;
+  if (Array.isArray(L)) {
+    const P = ipFind(L, sid); if (!P) return null; // không còn trong danh sách → chết / thoát
+    const D = P.dino && typeof P.dino === 'object' ? Object.assign({}, P, P.dino) : P, sp = ipSp(ipPick(D, ['species', 'class', 'dino'])); g = ipGr(ipPick(D, ['growth', 'growthPercent']));
+    if (!sp || g == null || spKeyT(sp) !== spKeyT(c.sp) || g < c.g - 1.5) return null;
+  }
+  const G = c.res.gar || {}, full = G.cap > 0 && G.n >= G.cap;
+  if (g >= 98.5 && !full && age > 25e3) return null;
+  c.g = g; let P2 = []; try { P2 = (await env.KV.get('rbpend:' + sid, 'json')) || []; } catch (e) {}
+  return Object.assign({}, c.res, { live: Object.assign({}, c.res.live, { growth: Math.round(g * 10) / 10 }), pend: rbPendV(P2) });
+}
 async function ipRb(env, pl, b) {
   const sid = String(pl.s), op = String((b && b.op) || 'state');
+  if (op === 'state') { const c = await rbStCached(env, sid); if (c) return [c, 200]; } else RB_ST.delete(sid);
   if (op === 'apply') { const d = await rbApply(env, sid); return [{ ok: true, done: d }, 200]; }
   const live = await rbLive(env, sid);
   if (op === 'state') {
@@ -6664,8 +6685,10 @@ async function ipRb(env, pl, b) {
     let P = []; try { P = (await env.KV.get('rbpend:' + sid, 'json')) || []; } catch (e) {}
     const tpl = {}; for (const x of sh.list || []) if (x.growth >= 76) tpl[spKeyT(x.sp)] = x.sp;
     const G = await rbGarIds(env, sid); let cap = 0; try { cap = await garCap(env, sid); } catch (e) {}
-    return [{ ok: true, live: live ? { species: live.sp, growth: Math.round(live.g * 10) / 10, gen: ent.ok ? ent.after : rbGenSlots(live.S), genSure: !!ent.ok, tpl: !!rbTpl(sh.list, live.sp), m: live.S } : null, tpl: Object.values(tpl), max: RB_MAX, at: RB_AT, grow: RB_GROW, gar: { n: G ? G.length : null, cap: cap > 0 ? cap : null },
-      pend: P.filter((q) => !q.gone).map((q) => ({ id: q.id, sp: q.sp, st: q.st, muts: mgCount(mgSlots(q.m)), m: mgSlots(q.m) })) }, 200];
+    const res = { ok: true, live: live ? { species: live.sp, growth: Math.round(live.g * 10) / 10, gen: ent.ok ? ent.after : rbGenSlots(live.S), genSure: !!ent.ok, tpl: !!rbTpl(sh.list, live.sp), m: live.S } : null, tpl: Object.values(tpl), max: RB_MAX, at: RB_AT, grow: RB_GROW, gar: { n: G ? G.length : null, cap: cap > 0 ? cap : null },
+      pend: rbPendV(P) };
+    if (live && G && ent.ok) { if (RB_ST.size > 2000) RB_ST.clear(); RB_ST.set(sid, { at: Date.now(), sp: live.sp, g: live.g, res }); }
+    return [res, 200];
   }
   if (!live) return [{ ok: false, code: 'no_dino', message: 'Chưa thấy khủng long đang chơi — vào game với khủng long còn sống rồi thử lại.' }, 200];
   const plan = rbNames(b && b.plan);
@@ -8594,7 +8617,7 @@ async function garLinkSt(env, db, sid, fresh) {
   if (!env.ISLEPILOT_API_KEY) return [{ ok: true, st: -1 }, 200];
   // fresh = vừa bấm xong → hỏi thẳng máy chủ kho. Không fresh = đọc danh sách online (không tốn lượt hỏi); người ngoài server thì hỏi thẳng 20 giây / lần.
   if (fresh && throttle('dc:g:' + sid, 1500)) fresh = false;
-  if (!fresh) { let P = null; try { P = ipFind(await ipPlayers(env), sid); } catch (e) {} if (!P && !throttle('dc:g2:' + sid, 20000)) fresh = true; }
+  if (!fresh) { let L = null; try { L = await ipPlayers(env); } catch (e) {} if (Array.isArray(L) && !ipFind(L, sid) && !throttle('dc:g2:' + sid, 20000)) fresh = true; } // không đọc được danh sách (máy chủ kho quá tải) → dùng bản nhớ, không hỏi thêm
   const id = await ipDiscordOf(env, sid, fresh);
   if (id === null || (!id && !ipDiscSeen)) return [{ ok: true, st: -1 }, 200];
   if (!id) return [{ ok: true, st: 0 }, 200];
