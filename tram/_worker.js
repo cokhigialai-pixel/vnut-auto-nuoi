@@ -261,8 +261,41 @@ async function relayFill(env, sid, ws) {
   try { const r = await relayAdm(env, 'POST', '/adm/fill', 'sid=' + sid + '\nw=' + ws.join(','), 7000); j = r && r.json; } catch (e) { return null; }
   if (!j) return null;
   if (j.ok) return { ok: true };
+  if (j.code === 'dautruong') return { ok: false, hard: true, message: DT_MSG }; // 23/12: con đấu trường không được làm đầy
   if (/khong thay khung long|da chet/i.test(String(j.message || ''))) return { ok: false, hard: true, message: 'Chưa thấy khủng long đang sống của bạn trên máy chủ — vào game rồi thử lại.' };
   return null;
+}
+// ===== 23/12 (chủ server 18:33): ĐẤU TRƯỜNG — con trong đấu trường là con MƯỢN (100%, Prime sẵn), ra là trả lại con cũ.
+// Trạm chuyển tiếp v48 cho biết ai đang ở trong (/adm/dt?ngan=1). Đang ở trong thì Trạm không nhận lệnh nào đụng vào con đang chơi:
+// cất kho, lấy ra, nhập, trùng sinh, khôi phục khi chết, cho ăn, hồi máu, dịch chuyển, đổi đột biến, mua món dùng ngay…
+// Trạm chuyển tiếp bản cũ hoặc không trả lời: giữ danh sách cũ tối đa 60 giây rồi coi như không có ai (đấu trường cũng không chạy lúc đó).
+const DTM = { at: 0, ok: 0, v: null, fly: null };
+async function dtNow(env, moi) {
+  if (!env.RCON_PASS) return null;
+  const tuoi = moi && DTM.v ? 400 : !DTM.v ? 20e3 : DTM.v.on || DTM.v.ds.size ? 3e3 : 15e3;
+  if (Date.now() - DTM.at < tuoi) return DTM.v;
+  if (!DTM.fly) DTM.fly = (async () => {
+    let j = null; try { const r = await relayAdm(env, 'GET', '/adm/dt?ngan=1', '', 2500); j = r && r.json; } catch (e) {}
+    DTM.at = Date.now();
+    if (j && j.ok && Array.isArray(j.ds)) { const sk = DTM.at - (Number(j.now) || DTM.at); DTM.ok = DTM.at; DTM.v = { on: !!j.on, rieng: !!j.rieng, ds: new Set(j.ds.map(String)), ls: (Array.isArray(j.ls) ? j.ls : []).map((x) => [String(x[0]), Number(x[1]) + sk, Number(x[2]) > 0 ? Number(x[2]) + sk : 0]), canh: Array.isArray(j.canh) ? j.canh : [] }; }
+    else if (DTM.v && DTM.at - DTM.ok > 60e3) DTM.v = null;
+    return DTM.v;
+  })().finally(() => { DTM.fly = null; });
+  return DTM.fly;
+}
+async function dtIn(env, sid, moi) { const v = await dtNow(env, moi); return !!(v && v.ds.has(String(sid))); }
+// mạng hạ gục lúc t (mili giây) có phải ở trong đấu trường không (ai trong 2 bên đang ở trong lúc đó, ± 15 giây)
+function dtLuc(v, a, b, t) { return !!v && v.ls.some((x) => (x[0] === a || x[0] === b) && t >= x[1] - 15e3 && (!x[2] || t <= x[2] + 15e3)); }
+const DT_MSG = 'Đang ở trong đấu trường. Thoát ra rồi dùng.';
+const DT_NEN = /^\/v1\/(rfsnap|guard|psnap|pfix|restore|danger|giftprime|notify)$/; // app tự gọi nền → trả lời êm, không hiện gì
+const DT_KHOA = /^\/v1\/(feed|mutlive|care|grow|sex|svc|snap|entomb|winheal|refund|autofreeze|tp|ipskin|ipsvc|ipprime|ippark|ipvipmut|ipmerge|iprb|ipg88|iprestore)$/;
+async function dtGate(env, sid, path, b) { // null = cho qua
+  const nen = DT_NEN.test(path), doi = path === '/v1/gift' || path === '/v1/iprcode';
+  if (!nen && !DT_KHOA.test(path) && !(doi && b && b.op === 'mut')) return null;
+  if (path === '/v1/ipsvc' && b && b.k === 'free') return null; // chỉ xem còn lượt miễn phí không
+  const v = await dtNow(env); if (!v || (!v.on && !v.ds.size)) return null;
+  if (!(await dtIn(env, sid, !nen))) return null;
+  return [nen ? { ok: true, code: 'dautruong', off: true, events: [] } : { ok: false, code: 'dautruong', message: DT_MSG }, 200];
 }
 // 15/12 (chủ server): đặt % trưởng thành qua plugin trên VPS (trạm chuyển tiếp v29 /adm/grow → SetGrowth của game). Máy chủ quản lý không có lệnh đặt %.
 async function relayGrow(env, sid, pct) {
@@ -435,6 +468,7 @@ async function shopBuyIP(env, sid, own, it, b) {
     if (pickS && !auto) { try { const pk = 'rcdp:' + sid; let P = (await env.KV.get(pk, 'json')) || []; P.push({ sp: it.sp, name: it.name, m: pickS, n: it.nm, code: 'CỬA HÀNG', at: Date.now(), pr: 0 }); if (P.length > 20) P = P.slice(-20); await env.KV.put(pk, JSON.stringify(P), { expirationTtl: 90 * 86400 }); } catch (e) { pickS = null; } }
     return [{ ok: true, fee, state: 'delivered', item: it.id, name: label, cd: 0, bal: await ipBal(env, sid), message: 'Đã mua ' + label + ' — khủng long đã vào kho.' + (pickS && auto ? ' Lấy con này ra khỏi kho là tự có đủ ' + it.nm + ' đột biến bạn đã chọn.' : pickS ? ' Lấy con này ra chơi rồi bấm CỘNG ĐỘT BIẾN ở ô NHẬP CODE (tab Nhiệm vụ) để đổi sang ' + it.nm + ' đột biến bạn đã chọn.' : '') }, 200];
   }
+  if (await dtIn(env, sid, true)) { last.delete('shop:' + sid); return [{ ok: false, code: 'dautruong', message: DT_MSG }, 409]; } // 23/12: món dùng ngay cho con đang chơi
   if (it.cat === 'plant') { // 16/12: trừ ULTRA → mọc cây; không mọc được thì hoàn tiền
     const fee = own ? 0 : it.price;
     if (fee > 0) {
@@ -2477,6 +2511,13 @@ async function qlApi(env, cmd, a, who) {
     if (a.off != null) L.push('off=' + (Array.isArray(a.off) ? a.off : []).map(String).filter((x) => /^7656119\d{10}$/.test(x)).slice(0, 300).join(','));
     return R('POST', '/adm/bvcfg', L.join('\n'));
   }
+  if (cmd === 'dt') { // 23/12 (chủ server): công tắc đấu trường. on: 0 tắt (ai đang ở trong được đưa ra) · 1 mở cho mọi người · 2 chỉ mình chủ server
+    if (a.on != null) {
+      const v = Number(a.on), x = await R('POST', '/adm/dt', v === 1 ? 'on=1\nsid=\nduoi=1' : v === 2 ? 'on=1\nsid=' + KT_OWNER + '\nduoi=0' : 'on=0');
+      DTM.at = 0; if (!x[0] || !x[0].ok) return x;
+    }
+    return R('GET', '/adm/dt?ngan=1');
+  }
   if (cmd === 'gapcfg') return R('POST', '/adm/gapcfg', 'on=' + (a.on ? 1 : 0)); // 22/12 21:09 (chủ server): công tắc gắp khủng long (phím G) cho cả server — relay v45 → gapdino.cfg
   if (cmd === 'bvis') { // 21/12: chọn mồi ảo nào được hiện (relay v41 + baitmgr bản 10)
     const L = [], sids = (v) => (Array.isArray(v) ? v : []).map(String).filter((x) => /^7656119\d{10}$/.test(x)).slice(0, 300).join(',');
@@ -3649,7 +3690,7 @@ function qlNeed(cmd, a) { // '' = ai vào được app cũng xem được · 'ow
     if (c === 'lm' || c === 'dg' || c === 'lmcfg') return 'watch';
     if (c === 'perf') return 'sys';
     if (c === 'rcon') return op === 'dm' ? 'pl' : op === 'kick' || op === 'ban' ? 'ban' : 'srv';
-    if (c === 'rs' || c === 'gapcfg') return 'srv';
+    if (c === 'rs' || c === 'gapcfg' || c === 'dt') return 'srv';
     if (c === 'zx' || c === 'pa' || c === 'sa' || c === 'alcfg') return 'map';
     if (c === 'xr' || c === 'xrp' || c === 'bvcfg' || c === 'bvis') return 'xr';
     return 'own';
@@ -3689,6 +3730,7 @@ function qlSay(cmd, a) { // lệnh cũ (q.* / k.*) → câu ghi nhật ký; lệ
   if (cmd === 'q.rcon') return op === 'announce' ? 'thông báo toàn server: ' + t(a.msg) : op === 'dm' ? 'nhắn riêng: ' + t(a.msg) : op === 'kick' ? 'kick' + (a.msg ? ': ' + t(a.msg) : '') : op === 'ban' ? 'cấm ' + (Number(a.min) ? a.min + ' phút' : 'vĩnh viễn') + (a.msg ? ': ' + t(a.msg) : '') : op === 'save' ? 'lưu thế giới' : op === 'wipe' ? 'xoá xác' : 'lệnh máy chủ ' + t(op, 20);
   if (cmd === 'q.rs') return a.set ? 'sửa lịch tự khởi động lại' + (a.set.on != null ? ' (' + on(a.set.on) + ')' : a.set.times != null ? ': ' + (t(a.set.times).replace(/,/g, ', ') || 'bỏ hết mốc giờ') : a.set.warn != null ? ' (báo trước ' + t(a.set.warn, 40) + ' phút)' : '') : '';
   if (cmd === 'q.gapcfg') return on(a.on) + ' gắp khủng long (phím G)';
+  if (cmd === 'q.dt') return a.on == null ? '' : Number(a.on) === 1 ? 'mở đấu trường cho mọi người' : Number(a.on) === 2 ? 'mở đấu trường cho riêng chủ server' : 'tắt đấu trường';
   if (cmd === 'q.zx') return a.set ? 'sửa vùng tăng trưởng (' + on(a.set.on) + ', x' + (Number(a.set.k) || '?') + ')' : '';
   if (cmd === 'q.pa') return op ? { here: 'trồng cây trước mặt', at: 'trồng cây trên bản đồ', scale: 'đổi cỡ cây', del: 'xoá cây đã trồng', cut: 'chặt cây có sẵn' }[op] || '' : '';
   if (cmd === 'q.sa') return op && op !== 'mats' ? { here: 'đặt tượng trước mặt', at: 'đặt tượng trên bản đồ', scale: 'đổi cỡ tượng', rot: 'xoay tượng', move: 'dời tượng', light: 'đổi đèn tượng', mat: 'đổi màu tượng', del: 'xoá tượng' }[op] || '' : '';
@@ -4996,6 +5038,7 @@ export default {
     if (S.rev.includes(String(pl.s) + ':' + Number(pl.i))) return out({ ok: false, code: 'bad_code', message: 'Mã kích hoạt này đã bị thu hồi.' }, 403, origin);
     if (S.paused) return out({ ok: false, code: 'paused', message: 'Trạm đang tạm dừng (chủ server bảo trì).' }, 503, origin);
     { const g = await autoGate(env, pl, S, url.pathname); if (g) return out(g[0], g[1], origin); } // z35: hết 5 ngày dùng thử
+    try { const g = await dtGate(env, String(pl.s), url.pathname, b); if (g) return out(g[0], g[1], origin); } catch (e) {} // 23/12: đang ở trong đấu trường
     gskWatchBg(env, ctx); // z185: Trạm tự áp lại skin bang khi người có gói TỰ ĐỘNG chết / đổi con
     try {
       try { if (ctx && ctx.waitUntil) ctx.waitUntil(garFree(env, String(pl.s)).catch(() => {})); } catch (e) {} // 19/12: +2 slot gara miễn phí 15 ngày cho người mới
@@ -5047,6 +5090,7 @@ const RX_GAP = 120e3, RX_ADD = 30;
 async function rexHeal(env, b) {
   const sid = String(b && b.sid || '');
   if (!/^7656119\d{10}$/.test(sid)) return [{ ok: false, message: 'Sai mã Steam.' }, 400];
+  if (await dtIn(env, sid, true)) return [{ ok: true, code: 'dautruong' }, 200]; // 23/12: trong đấu trường không tự hồi máu
   const w = await kvWait(env, 'rx:' + sid, RX_GAP) || throttle('rx:' + sid, RX_GAP);
   if (w) return [{ ok: false, code: 'too_soon', retry_in: w }, 429];
   const raw = await dinoRaw(env, sid).catch(() => null);
@@ -7961,10 +8005,11 @@ async function gdKills(env, a) {
     if (!fresh.length) return;
     GDK.last = top;
     await db.prepare("UPDATE gd_kv SET v = ? WHERE k = 'kfid' AND CAST(v AS INTEGER) < CAST(? AS INTEGER)").bind(top, top).run();
-    const M = await gdMap(db), rel = [];
+    const M = await gdMap(db), rel = [], dtv = await dtNow(env).catch(() => null);
     for (const k of fresh) {
       const ks = String(k.killerSteamId || ''), vs = String(k.victimSteamId || '');
       if (!/^7656119\d{10}$/.test(ks) || !/^7656119\d{10}$/.test(vs) || ks === vs) continue;
+      if (dtLuc(dtv, ks, vs, Date.parse(k.emittedAt || k.at || '') || Date.now())) continue; // 23/12 (chủ server): hạ trong đấu trường chỉ hiện popup, không tính điểm bang
       if (k.cause != null && String(k.cause).toLowerCase() !== 'player') continue;
       if (M.has(ks) || M.has(vs)) rel.push(k);
     }
