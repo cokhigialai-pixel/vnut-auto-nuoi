@@ -2939,6 +2939,8 @@ async function garFree(env, sid) {
   const fs = Number(await env.KV.get('fs:' + sid)) || 0;
   if (!fs || fs < GFREE_FROM) { if (fs) gfreeMem.set(sid, { done: 1 }); return; }
   if (await env.KV.get('gfree:' + sid)) { gfreeMem.set(sid, { done: 1 }); return; }
+  const L0 = await memListGet(env), tay = L0.find((x) => x && x.sid === sid && x.k === 'g2' && x.man && !x.off && x.e > now / 1000); // 23/12: chủ server đã cộng tay 2 slot → coi như đã nhận, không cộng chồng
+  if (tay) { await env.KV.put('gfree:' + sid, JSON.stringify({ at: Math.floor(now / 1000), man: 1 })); gfreeMem.set(sid, { done: 1 }); return; }
   const o = { sid };
   await garBonus(env, o, '', GFREE_DAYS, 'free15');
   if (!o.gb) return; // chưa liên kết Discord / chưa đọc được → lần sau thử lại
@@ -3293,6 +3295,7 @@ const MEM_GIFT = [{ id: 'g17-songheo-1212', sid: '76561198821430153', uid: '5278
   { id: 'g2-s956093-1412', sid: '76561199813956093', uid: '', k: 'g2' }, // 14/12 13:15: chủ server cấp Gói Garage 2 = tổng 5 slot đến 30/12, hết hạn về lại 3 slot
   { id: 'g4-s940160-1612', sid: '76561198646940160', uid: '', k: 'g4', rid: '1582311255618887820' }, // 16/12 01:15: đã có 5 slot (Garage 2 từ trước) rồi mua thêm Garage 2 lúc 00:25 (gói không cộng dồn slot) → chủ server cấp đúng 7 slot = vai trò riêng "Gói Garage 4" đến 30/12 (Discord ID tự tìm theo Steam ID)
   { id: 'g4-copcon98-1512', sid: '76561198637936258', uid: '1550574468504485919', k: 'g4', rid: '1582311255618887820' }]; // 15/12 15:20: COP CON 98 đã có Garage 2 (5 slot) rồi mua thêm Garage 2 → chủ server cấp đúng 7 slot = vai trò riêng "Gói Garage 4" (IslePilot Garage → Limits = 7) đến 30/12
+const MEM_THUA = [{ sid: '76561199317550852', k: 'g4', src: 'free15' }]; // 23/12 17:16: Optimussss được cộng tay 2 slot, 12 giây sau máy tự tặng thêm 2 (thành 7) → gỡ phần tự tặng, giữ phần cộng tay (5 slot tới hết 7/1/2027)
 const MEM_REVOKE = ['g7-copcon98-1512']; // 15/12 15:20: gỡ Garage 7 (10 slot) cấp nhầm cho COP CON 98 — chủ server muốn đúng 7 slot
 const GAR4_ROLE = '1582311255618887820'; // vai trò "Gói Garage 4" = tổng 7 slot (IslePilot Garage → Limits = 7)
 // 16/12 02:00 (chủ server: "đang 7 slot mua thêm 2 thì thành 9, sao lại cộng ngày"): MỖI LẦN MUA GARAGE 2 KHI ĐÃ CÓ SLOT MUA THÊM → +2 SLOT (5 → 7 → 9 → 11 → 13).
@@ -3333,6 +3336,7 @@ async function memJobs(env, L, now) {
   let ch = false; const M = memCfg(env); await memRoles(env, M);
   try { await garStackEnsure(env, M); } catch (e) {} // 16/12: vai trò của các mức gara cộng dồn (9 / 11 / 13 chỗ)
   for (const m of L) if (m.gift && MEM_REVOKE.includes(m.gift) && !m.off && m.e > now) { m.e = now - 1; ch = true; } // hết hạn ngay → vòng quét gỡ vai trò
+  for (const m of L) if (!m.off && m.e > now && MEM_THUA.some((x) => x.sid === m.sid && x.k === m.k && x.src === m.src)) { m.e = now - 1; ch = true; } // phần bị cộng chồng
   for (const G of MEM_GIFT) {
     if (now >= MEM_END) continue;
     const jk = 'memjob:' + G.id, a = Number(await env.KV.get(jk)) || 0; if (a < 0 || a >= 5) continue; // xong rồi / thử 5 lần không được
@@ -3447,6 +3451,7 @@ async function memNew(env, b) {
   if (GAR_ROLE_CAP[pk.k] && env.ISLEPILOT_API_KEY) {
     let gd = await ipDiscordOf(env, sid); if (!gd) gd = await ipDiscordOf(env, sid, true);
     if (gd === '' && ipDiscSeen) return [{ ok: false, code: 'no_gar_discord', message: 'Gói này có thêm chỗ trong Kho khủng long, nhưng tài khoản Steam của bạn CHƯA liên kết Discord ở trang Kho khủng long nên mua xong sẽ chưa được cộng chỗ. Đóng bảng này rồi bấm nút LIÊN KẾT DISCORD trong app (chỉ 1 lần), xong quay lại mua.' }, 400];
+    if (gd && gd !== uid && (await dcTheoKho(env, sid, gd))) uid = gd; // 23/12: 2 Discord khác nhau → tự theo Discord của Kho
     if (gd && gd !== uid) return [{ ok: false, code: 'gar_discord_diff', message: 'Tài khoản Discord bạn liên kết ở trang Kho khủng long KHÁC với tài khoản Discord liên kết trong app. Dùng cùng 1 tài khoản Discord ở cả 2 nơi rồi mua lại, không thì mua xong sẽ không được cộng chỗ.' }, 400];
   }
   await memRoles(env, M); if (!pk.role) return [{ ok: false, code: 'soon', message: 'Gói này sắp mở bán — chủ server đang cài đặt.' }, 409];
@@ -9066,7 +9071,10 @@ async function garLinkSt(env, db, sid, fresh) {
   if (!id) return [{ ok: true, st: 0 }, 200];
   const o = { ok: true, st: 1, uid: id, name: '', av: '' };
   const L = await db.prepare('SELECT uid, name, av FROM dc_l WHERE sid = ?').bind(sid).first();
-  if (L) { if (String(L.uid) !== id) { o.diff = true; o.old = String(L.name); } else { o.name = String(L.name); o.av = String(L.av); } }
+  if (L) {
+    if (String(L.uid) !== id && !(await dcTheoKho(env, sid, id))) { o.diff = true; o.old = String(L.name); }
+    else { const N = await db.prepare('SELECT name, av FROM dc_l WHERE sid = ?').bind(sid).first(); if (N) { o.name = String(N.name); o.av = String(N.av); } }
+  }
   else if (!(await dcSidOf(env, id))) {
     try { const r = await dc(env, 'GET', '/users/' + id); if (r.ok && r.j) { o.name = String(r.j.global_name || r.j.username || '').replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 40); if (/^(a_)?[a-f0-9]{32}$/i.test(String(r.j.avatar || ''))) o.av = 'https://cdn.discordapp.com/avatars/' + id + '/' + r.j.avatar + '.png?size=128'; } } catch (e) {}
     try {
@@ -9075,8 +9083,24 @@ async function garLinkSt(env, db, sid, fresh) {
       await db.prepare('UPDATE gd_m SET uid = ?, rs = 0 WHERE sid = ?').bind(id, sid).run();
     } catch (e) {}
   }
-  if (fresh) GAR_ROLE.delete(sid); // tính lại số slot ngay
+  if (fresh) { GAR_ROLE.delete(sid); try { const g = gfreeMem.get(sid); if (!g || !g.done) { gfreeMem.delete(sid); await garFree(env, sid); GAR_ROLE.delete(sid); } } catch (e) {} } // tính lại số slot ngay · 23/12: vừa liên kết xong thì tặng 2 slot 15 ngày liền, khỏi chờ 10 phút
   return [o, 200];
+}
+// 23/12 17:10 (chủ server: "cộng tự động cho người ta đi"): người chơi liên kết 2 Discord khác nhau (app 1 cái, Kho 1 cái) → máy chủ kho chỉ tính slot theo Discord của Kho
+// → Trạm tự đổi Discord trong app theo Kho (cả 2 nơi người chơi đều tự bấm Ủy quyền), khỏi bắt liên kết lại. Discord đó đang gắn với tài khoản Steam KHÁC thì không tự đổi.
+async function dcTheoKho(env, sid, gd) {
+  gd = String(gd || ''); if (!/^\d{15,21}$/.test(gd)) return false;
+  try {
+    const db = await dcDb(env); if (!db) return false;
+    const L = await db.prepare('SELECT uid FROM dc_l WHERE sid = ?').bind(String(sid)).first(); if (L && String(L.uid) === gd) return true;
+    const who = await dcSidOf(env, gd); if (who && who !== String(sid)) return false;
+    let nm = '', av = '';
+    try { const r = await dc(env, 'GET', '/users/' + gd); if (r.ok && r.j) { nm = String(r.j.global_name || r.j.username || '').replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 40); if (/^(a_)?[a-f0-9]{32}$/i.test(String(r.j.avatar || ''))) av = 'https://cdn.discordapp.com/avatars/' + gd + '/' + r.j.avatar + '.png?size=128'; } } catch (e) {}
+    await db.prepare('INSERT INTO dc_l (sid, uid, name, av, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(sid) DO UPDATE SET uid = excluded.uid, name = excluded.name, av = excluded.av, at = excluded.at').bind(String(sid), gd, nm, av, gdNow()).run();
+    try { if (env.KV) { await env.KV.put('dcid:' + sid, gd, { expirationTtl: 86400 }); await env.KV.put('dsid:' + gd, String(sid), { expirationTtl: 3600 }); if (L && L.uid) await env.KV.delete('dsid:' + L.uid); } } catch (e) {}
+    try { await db.prepare('UPDATE gd_m SET uid = ?, rs = 0 WHERE sid = ?').bind(gd, String(sid)).run(); } catch (e) {} // vai trò bang đi theo Discord mới
+    return true;
+  } catch (e) { return false; }
 }
 const dcEsc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // trang kết quả (mở trên trình duyệt của người chơi) — màu app, góc vuông, chữ to
