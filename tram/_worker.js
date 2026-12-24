@@ -4852,6 +4852,129 @@ async function webShop(env, req, url, ctx) {
   }
   return new Response('Không tìm thấy.', { status: 404 });
 }
+// ===== 24/12 06:07 (chủ server): KHUNG CHAT TRONG GAME ↔ KÊNH DISCORD "bàn luận chiến sự" — hai bên đồng bộ =====
+// App mở 1 đường POST /v1/chat {op:'live', after, ep}: Trạm trả dần, mỗi dòng 1 JSON (dòng trống = còn sống), ~110 giây thì đóng cho app nối lại.
+// Gửi tin: POST /v1/chat {op:'send', t} → hiện ngay cho mọi app + đăng lên Discord bằng webhook của kênh (tên trong game, ảnh Steam).
+// Tin trên Discord: hỏi kênh 2 giây / lần, CHỈ lúc có người mở app. Không ghi gì vào kho dữ liệu, Trạm khởi động lại thì đọc lại 30 tin gần nhất.
+// Chỉ Trạm trên VPS chạy (biến TRAM_LOCAL_HOST); bản Cloudflare cũ trả 'off' → app dùng chat của game như cũ, không tốn lượt Cloudflare.
+const CT = { ep: Date.now().toString(36), boot: Date.now(), n: 0, L: [], ids: new Set(), ch: '', ten: '', chAt: 0, wh: null, whAt: 0, whErr: '', last: '', pollAt: 0, busyAt: 0, live: new Map(), lk: 0, err: '', rong: 0, dc: 0, gui: 0, nick: new Map(), av: new Map() };
+const CT_WH = 'Viet Nam Ultra chat', CT_DUOI = ' (trong game)', CT_API = 'https://discord.com/api/v10';
+const ctH = (env) => ({ Authorization: 'Bot ' + env.DISCORD_BOT_TOKEN, 'content-type': 'application/json' });
+const ctNgu = (ms) => new Promise((r) => setTimeout(r, ms));
+const ctLon = (a, b) => { a = String(a || ''); b = String(b || ''); return a.length !== b.length ? a.length - b.length : a < b ? -1 : a > b ? 1 : 0; }; // so mã tin Discord
+function ctOn(env) { return !!(env.TRAM_LOCAL_HOST && env.DISCORD_BOT_TOKEN); }
+function ctDc(env, method, path, body) { return fetch(CT_API + path, { method, headers: ctH(env), body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(6000) }); }
+function ctPush(x) { x.n = ++CT.n; CT.L.push(x); if (x.id) CT.ids.add(x.id); while (CT.L.length > 120) { const y = CT.L.shift(); if (y.id) CT.ids.delete(y.id); } return x; }
+// kênh: tìm theo tên trong Discord của server (có / không có chữ "bàn luận", không lấy kênh thoại), nhớ 10 phút
+async function ctKenh(env) {
+  if (CT.ch && Date.now() - CT.chAt < 600e3) return CT.ch;
+  if (!CT.ch && Date.now() - CT.chAt < 15e3) return '';
+  CT.chAt = Date.now();
+  const r = await ctDc(env, 'GET', '/guilds/' + String(env.DISCORD_GUILD || MEM_GUILD) + '/channels'); if (!r.ok) { CT.err = 'ds kenh ' + r.status; return CT.ch; }
+  const L = await r.json(), ten = (c) => String(c.name || '').normalize('NFC').toLowerCase();
+  const c = (Array.isArray(L) ? L : []).filter((c) => (c.type === 0 || c.type === 5) && /chiến[-\s_]*sự/.test(ten(c))).sort((a, b) => (/bàn[-\s_]*luận/.test(ten(b)) ? 1 : 0) - (/bàn[-\s_]*luận/.test(ten(a)) ? 1 : 0) || a.name.length - b.name.length)[0];
+  if (!c) { CT.err = 'khong thay kenh'; return CT.ch; }
+  if (CT.ch && CT.ch !== c.id) { CT.last = ''; CT.wh = null; CT.whAt = 0; }
+  CT.ch = c.id; CT.ten = c.name; return CT.ch;
+}
+async function ctTen(env, m) { // tên hiện: biệt danh trong server > tên hiển thị > tên đăng nhập (nhớ 15 phút)
+  const a = m.author || {}, k = CT.nick.get(a.id); if (k && Date.now() - k.at < 900e3) return k.v;
+  let v = a.global_name || a.username || 'Discord';
+  if (m.member && m.member.nick) v = m.member.nick;
+  else { try { const r = await ctDc(env, 'GET', '/guilds/' + String(env.DISCORD_GUILD || MEM_GUILD) + '/members/' + a.id); if (r.ok) { const j = await r.json(); if (j && j.nick) v = j.nick; } } catch (e) {} }
+  if (CT.nick.size > 500) CT.nick.clear();
+  CT.nick.set(a.id, { at: Date.now(), v }); return v;
+}
+const ctSach = (s, n) => String(s || '').normalize('NFC').replace(/[\u0000-\u001f\u007f\u00ad\u200b-\u200f\u2028-\u202e\u2060-\u2064\ufeff]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+function ctChu(m) { // nội dung tin Discord → 1 dòng chữ
+  let t = String(m.content || '');
+  for (const u of m.mentions || []) t = t.replaceAll('<@' + u.id + '>', '@' + (u.global_name || u.username)).replaceAll('<@!' + u.id + '>', '@' + (u.global_name || u.username));
+  t = t.replace(/<@&\d+>/g, '@vai trò').replace(/<#\d+>/g, '#kênh').replace(/<a?:(\w+):\d+>/g, ':$1:').replace(/<t:\d+(:\w)?>/g, '').replace(/\|\|([^|]+)\|\|/g, '$1').replace(/(\*\*|__|~~|`{1,3})/g, '');
+  const n = (m.attachments || []).length; if (n) t += n > 1 ? ' [' + n + ' hình]' : ' [hình]'; if ((m.sticker_items || []).length) t += ' [nhãn dán]';
+  return ctSach(t, 300);
+}
+async function ctNhan(env, m) {
+  if (!m || !m.id || CT.ids.has(m.id)) return;
+  const at = Date.parse(m.timestamp) || Date.now(), ours = m.webhook_id && CT.wh && m.webhook_id === CT.wh.id;
+  if (ours) { if (at > CT.boot) return; const ten = String(m.author && m.author.username || ''); const t = ctChu(m); if (t) ctPush({ id: m.id, at, k: 'g', nm: ctSach(ten.endsWith(CT_DUOI) ? ten.slice(0, -CT_DUOI.length) : ten, 48), t }); return; } // tin trong game trước lúc Trạm khởi động lại
+  if (m.webhook_id || (m.author && m.author.bot) || (m.type !== 0 && m.type !== 19)) return;
+  const t = ctChu(m); if (!t) { if (!(m.embeds || []).length) CT.rong++; return; } // rỗng = bot chưa được bật quyền đọc nội dung tin
+  CT.dc++; ctPush({ id: m.id, at, k: 'd', nm: ctSach(await ctTen(env, m), 48), t });
+}
+async function ctPoll(env) {
+  const now = Date.now(); if (now < CT.pollAt || now - CT.busyAt < 9000) return;
+  CT.pollAt = now + 2000; CT.busyAt = now;
+  try {
+    const ch = await ctKenh(env); if (!ch) return;
+    if (!CT.wh) await ctWh(env); // biết trước webhook của mình để khỏi hiện lại tin vừa gửi
+    const r = await ctDc(env, 'GET', '/channels/' + ch + '/messages?limit=' + (CT.last ? '50&after=' + CT.last : '30'));
+    if (r.status === 429) { let s = 5; try { s = Number((await r.json()).retry_after) || 5; } catch (e) {} CT.pollAt = Date.now() + Math.min(60, s + 1) * 1000; CT.err = 'doc 429'; return; }
+    if (!r.ok) { CT.err = 'doc ' + r.status; CT.pollAt = Date.now() + 15e3; if (r.status === 404) { CT.ch = ''; CT.chAt = 0; } return; }
+    const M = (await r.json()).sort((a, b) => ctLon(a.id, b.id)); CT.err = '';
+    for (const m of M) { await ctNhan(env, m); if (ctLon(m.id, CT.last) > 0) CT.last = m.id; }
+  } catch (e) { CT.err = 'doc: ' + String(e && e.message || e).slice(0, 60); CT.pollAt = Date.now() + 5000; } finally { CT.busyAt = 0; }
+}
+async function ctWh(env) { // webhook của kênh: có sẵn thì dùng, chưa có thì bot tạo (cần quyền Quản lý webhook)
+  if (CT.wh || !CT.ch || Date.now() - CT.whAt < 60e3) return CT.wh;
+  CT.whAt = Date.now();
+  try {
+    const r = await ctDc(env, 'GET', '/channels/' + CT.ch + '/webhooks'); if (!r.ok) { CT.whErr = 'webhook ' + r.status; return null; }
+    let w = (await r.json()).find((x) => x && x.name === CT_WH && x.token);
+    if (!w) { const c = await ctDc(env, 'POST', '/channels/' + CT.ch + '/webhooks', { name: CT_WH }); if (!c.ok) { CT.whErr = 'tao webhook ' + c.status; return null; } w = await c.json(); }
+    CT.whErr = ''; return CT.wh = { id: w.id, token: w.token };
+  } catch (e) { CT.whErr = 'webhook: ' + String(e && e.message || e).slice(0, 50); return null; }
+}
+const ctThoat = (t) => t.replace(/([\\*_~`|>#\[\]])/g, '\\$1').replace(/@/g, '@\u200b'); // chữ nguyên văn, không in đậm / không gọi @everyone
+async function ctNguoi(env, pl) { // tên trong game + ảnh Steam
+  const sid = String(pl.s); let nm = '';
+  try { const p = ipFind(await ipPlayers(env), sid); nm = ctSach(p && (p.name || p.persona_name || p.playerName), 40); } catch (e) {}
+  if (!nm) nm = ctSach(pl.n, 40) || 'Người chơi ' + sid.slice(-4);
+  let av = CT.av.get(sid); if (av === undefined) { av = ''; try { const v = env.KV && await env.KV.get('stav:' + sid); if (v && v !== '-') av = v; else { const s = await steamAvatar(sid, env); if (s) av = s; } } catch (e) {} if (CT.av.size > 500) CT.av.clear(); CT.av.set(sid, av); }
+  return { nm, av };
+}
+async function ctGui(env, pl, b) {
+  const sid = String(pl.s), t = ctSach(b.t, 200); if (!t) return [{ ok: false, code: 'rong', message: 'Chưa gõ gì.' }, 200];
+  if (throttle('ct1:' + sid, 900)) return [{ ok: false, code: 'nhanh', message: 'Nhắn chậm lại chút.' }, 200];
+  const now = Date.now(), G = (CT.nh = CT.nh || new Map()), l = (G.get(sid) || []).filter((x) => now - x < 15e3); if (l.length >= 7) return [{ ok: false, code: 'nhanh', message: 'Nhắn nhanh quá, đợi vài giây nhé.' }, 200];
+  l.push(now); if (G.size > 1000) G.clear(); G.set(sid, l);
+  const p = await ctNguoi(env, pl), x = ctPush({ at: now, k: 'g', nm: p.nm, t, sid }); CT.gui++;
+  let dc = false;
+  try {
+    if (!CT.ch) await ctKenh(env);
+    const w = await ctWh(env), ten = p.nm.replace(/discord|clyde/gi, (s) => s[0] + '.' + s.slice(1)).slice(0, 80 - CT_DUOI.length) + CT_DUOI;
+    for (let i = 0; i < 2 && !dc && CT.ch; i++) {
+      const r = w ? await fetch(CT_API + '/webhooks/' + w.id + '/' + w.token + '?wait=true', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: ten, avatar_url: p.av || undefined, content: ctThoat(t), allowed_mentions: { parse: [] }, flags: 4 }), signal: AbortSignal.timeout(6000) })
+        : await ctDc(env, 'POST', '/channels/' + CT.ch + '/messages', { content: '**' + ctThoat(ten) + ':** ' + ctThoat(t), allowed_mentions: { parse: [] }, flags: 4 });
+      if (r.ok) { const j = await r.json().catch(() => null); if (j && j.id) { x.id = j.id; CT.ids.add(j.id); } dc = true; break; }
+      if (r.status === 404 && w) { CT.wh = null; CT.whAt = 0; break; }
+      if (r.status !== 429) { CT.whErr = 'gui ' + r.status; break; }
+      let s = 1; try { s = Number((await r.json()).retry_after) || 1; } catch (e) {} if (s > 5) break; await ctNgu(s * 1000 + 100);
+    }
+  } catch (e) { CT.whErr = 'gui: ' + String(e && e.message || e).slice(0, 50); }
+  return [{ ok: true, n: x.n, dc }, 200];
+}
+const ctRow = (x, sid) => JSON.stringify({ n: x.n, at: x.at, k: x.k, nm: x.nm, t: x.t, me: x.sid === sid || undefined });
+function ctLive(env, pl, b, ctx, origin) {
+  const { readable, writable } = new TransformStream(), w = writable.getWriter(), E = new TextEncoder(), sid = String(pl.s), ma = ++CT.lk, ghi = (s) => w.write(E.encode(s + '\n'));
+  const chay = (async () => {
+    let from = b.ep === CT.ep ? Math.max(0, Math.floor(Number(b.after)) || 0) : 0, den = Date.now() + 110e3, nhip = Date.now(), dut = false; w.closed.then(() => { dut = true; }, () => { dut = true; }); // app đóng đường → thôi ngay
+    try {
+      CT.live.set(ma, Date.now()); await ctPoll(env); for (let i = 0; i < 40 && !CT.ch && CT.busyAt; i++) await ctNgu(100);
+      await ghi(JSON.stringify({ ok: true, ep: CT.ep, now: Date.now(), ten: CT.ten, kenh: !!CT.ch }));
+      while (Date.now() < den && !dut) {
+        CT.live.set(ma, Date.now()); ctPoll(env).catch(() => {});
+        const R = CT.L.filter((x) => x.n > from);
+        if (R.length) { from = R[R.length - 1].n; nhip = Date.now(); await ghi(R.map((x) => ctRow(x, sid)).join('\n')); }
+        else if (Date.now() - nhip > 6e3) { nhip = Date.now(); await ghi(''); }
+        await ctNgu(300);
+      }
+    } catch (e) {} finally { CT.live.delete(ma); try { await w.close(); } catch (e) {} }
+  })();
+  try { ctx.waitUntil(chay); } catch (e) {}
+  return new Response(readable, { headers: { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no', 'Access-Control-Allow-Origin': origin, Vary: 'Origin' } });
+}
+function ctTinhTrang(env) { let live = 0; const now = Date.now(); for (const [k, v] of CT.live) { if (now - v < 4000) live++; else CT.live.delete(k); } return { bat: ctOn(env), kenh: CT.ten || null, webhook: !!CT.wh, app_dang_nghe: live, tin: CT.n, tu_discord: CT.dc, tu_game: CT.gui, tin_rong: CT.rong, loi: CT.err || undefined, loi_gui: CT.whErr || undefined }; }
+
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url), origin = req.headers.get('Origin') || '';
@@ -5018,7 +5141,7 @@ export default {
       try { const [r, st] = url.pathname === '/v1/kt/pair' ? await ktPairNew(env, kb, req.headers.get('CF-Connecting-IP')) : url.pathname === '/v1/kt/steam' ? await ktSteamStart(env, kb, req.headers.get('CF-Connecting-IP'), url.origin) : await ktApi(env, kb); return new Response(JSON.stringify(r), { status: st, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } }); }
       catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
     }
-    if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage|care|grow|sex|svc|notify|tp|tppt|pos|del|zones|info|me|snap|restore|psnap|pfix|guard|admin|pvp|entomb|danger|near|winheal|rfsnap|refund|autofreeze|gbet|gstart|gscore|gtop|gmis|gwal|gmine|gcrash|tl|shop|gift|giftprime|species|guild|xs|dc|perf|ip[a-z0-9]+)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
+    if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage|care|grow|sex|svc|notify|tp|tppt|pos|del|zones|info|me|snap|restore|psnap|pfix|guard|admin|pvp|entomb|danger|near|winheal|rfsnap|refund|autofreeze|gbet|gstart|gscore|gtop|gmis|gwal|gmine|gcrash|tl|shop|gift|giftprime|species|guild|xs|dc|perf|chat|ip[a-z0-9]+)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
     // 1) Chỉ nhận yêu cầu gửi từ trang vietnamultra.com (app chạy trên trang này)
     if (!ALLOW_ORIGINS.includes(origin)) return out({ ok: false, code: 'bad_origin', message: 'Nguồn gửi không được phép.' }, 403, origin);
     // 2) Giới hạn tần suất theo IP
@@ -5029,7 +5152,7 @@ export default {
     if (!b || typeof b !== 'object' || Array.isArray(b)) return out({ ok: false, message: 'Sai dữ liệu.' }, 400, origin);
     // 3) Lệnh của chủ server (ký bằng khoá chủ)
     if (url.pathname === '/v1/admin') { try { const [r, st] = await admin(env, b); return out(r, st, origin); } catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); } }
-    if (!env.SQM_KEY && url.pathname !== '/v1/me' && url.pathname !== '/v1/dc' && !(env.ISLEPILOT_API_KEY && /^\/v1\/(shop|svc|care|feed|mutlive|notify|info|zones|tp|tppt|grow|sex|guild|xs)$/.test(url.pathname)) && !/^\/v1\/ip/.test(url.pathname)) return out({ ok: false, code: 'no_key', message: 'Trạm chưa được cài khoá API.' }, 503, origin); // 9/12: /v1/me đọc RCON, không cần Synstack
+    if (!env.SQM_KEY && url.pathname !== '/v1/me' && url.pathname !== '/v1/dc' && !(env.ISLEPILOT_API_KEY && /^\/v1\/(shop|svc|care|feed|mutlive|notify|info|zones|tp|tppt|grow|sex|guild|xs)$/.test(url.pathname)) && url.pathname !== '/v1/chat' && !/^\/v1\/ip/.test(url.pathname)) return out({ ok: false, code: 'no_key', message: 'Trạm chưa được cài khoá API.' }, 503, origin); // 9/12: /v1/me đọc RCON, không cần Synstack
     // 4) Mã kích hoạt: chữ ký khoá chủ + còn hạn + chưa bị thu hồi / cấm
     const pl = await verifyCode(b.code, env);
     if (!pl) return out({ ok: false, code: 'bad_code', message: 'Mã kích hoạt không hợp lệ hoặc đã hết hạn.' }, 403, origin);
@@ -5039,6 +5162,11 @@ export default {
     if (S.paused) return out({ ok: false, code: 'paused', message: 'Trạm đang tạm dừng (chủ server bảo trì).' }, 503, origin);
     { const g = await autoGate(env, pl, S, url.pathname); if (g) return out(g[0], g[1], origin); } // z35: hết 5 ngày dùng thử
     try { const g = await dtGate(env, String(pl.s), url.pathname, b); if (g) return out(g[0], g[1], origin); } catch (e) {} // 23/12: đang ở trong đấu trường
+    if (url.pathname === '/v1/chat') { // 24/12: khung chat trong game ↔ Discord
+      if (!ctOn(env)) return out({ ok: false, code: 'off', message: 'Chat đang tắt.' }, 200, origin);
+      if (b.op === 'live') return ctLive(env, pl, b, ctx, origin);
+      try { const [r, st] = b.op === 'send' ? await ctGui(env, pl, b) : [{ ok: false, message: 'Sai lệnh.' }, 400]; return out(r, st, origin); } catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
+    }
     gskWatchBg(env, ctx); // z185: Trạm tự áp lại skin bang khi người có gói TỰ ĐỘNG chết / đổi con
     try {
       try { if (ctx && ctx.waitUntil) ctx.waitUntil(garFree(env, String(pl.s)).catch(() => {})); } catch (e) {} // 19/12: +2 slot gara miễn phí 15 ngày cho người mới
@@ -6553,6 +6681,7 @@ async function healthNow(env) {
   try { const o = await onlineNow(env); v.online = o && o.n; } catch (e) {}
   try { const f = await relayFeed(env); v.cu_danh_ha_guc = f ? 'tram chuyen tiep VPS' : 'IslePilot'; } catch (e) {} // 13/12 tối: nguồn cú đánh / hạ gục
   try { const u = await env.KV.get('altundo:1312', 'json'); if (u) v.huy_nh2 = { st: u.st, n: (u.done || []).filter((x) => x.ok).length, bo_qua: (u.done || []).filter((x) => !x.ok).length, ma: (u.done || []).map((x) => String(x.code).slice(-4) + (x.ok ? '' : '?')) }; } catch (e) {}
+  try { v.chat = ctTinhTrang(env); } catch (e) {}
   HL = { at: Date.now(), v };
   return v;
 }
