@@ -3256,7 +3256,7 @@ async function ultraGive(env, o, code) {
       const st = q ? q.status : 0;
       o.err = 'Chưa cộng được ULTRA (mã ' + st + (q && q.data && (q.data.error || q.data.message) ? ': ' + String(q.data.error || q.data.message).slice(0, 80) : '') + ')';
       if (st === 0 || st >= 500) o.amb = 1;
-      if (st === 401 || st === 403 || st === 429 || st >= 500) await ultraDown(env, 'IslePilot ' + st);
+      if (st === 401 || st === 403 || st === 429 || (st >= 500 && st !== 599)) await ultraDown(env, 'IslePilot ' + st); // 599 = chỉ mất mạng chốc lát
       return false;
     }
     o.given = Date.now(); o.gv = 3; o.by = 'islepilot'; delete o.err; delete o.amb; return true;
@@ -6671,7 +6671,13 @@ async function ipApi(env, method, path, body, idem) {
   for (let i = 0; ; i++) {
     IPSTAT.calls++; if (!IPSTAT.since) IPSTAT.since = Date.now(); // 13/12 tối: Date.now() ở phạm vi ngoài cùng của Worker = 0 → đặt khi gọi lần đầu
     const pk = method + ' ' + String(path).replace(/\?.*$/, '').replace(/\d{5,}/g, '#'); IPSTAT.paths[pk] = (IPSTAT.paths[pk] || 0) + 1; ipSrc(pk); if (Object.keys(IPSTAT.paths).length > 200) IPSTAT.paths = {};
-    let r; try { r = await fetch(IP_BASE + path, { method, headers: h, body: body !== undefined ? JSON.stringify(body) : undefined }); } catch (e) { return { status: 0, data: { error: String(e && e.message || e).slice(0, 120) } }; }
+    let r; try { r = await fetch(IP_BASE + path, { method, headers: h, body: body !== undefined ? JSON.stringify(body) : undefined }); } catch (e) {
+      // 25/12: mất mạng giữa chừng → gửi lại CÙNG khoá chống gửi trùng (không bị làm 2 lần). Hết lượt thì trả 599 = HỎNG;
+      // trước đây trả 0 nên nhiều nơi (chỉ hỏi "status >= 300") tưởng là xong: người mua mất ULTRA mà không có món.
+      if (i < (method === 'GET' ? 1 : 3)) { await new Promise((res) => setTimeout(res, 300 * (i + 1))); continue; }
+      return { status: 599, data: { error: 'Mất kết nối tới máy chủ, thử lại sau ít giây.' } };
+    }
+    if (r.status >= 500 && i < 3 && method === 'POST' && /\/currency$/.test(path) && body && body.amount > 0) { try { await r.body?.cancel(); } catch (e) {} await new Promise((res) => setTimeout(res, 500 * (i + 1))); continue; } // 25/12: trả lại / tặng ULTRA mà ví đang lỗi → thử lại, không để người chơi mất tiền
     if (r.status === 429) {
       IPSTAT.r429++; ipC429(); { const pk2 = method + ' ' + String(path).replace(/\?.*$/, '').replace(/\d{5,}/g, '#'); IPSTAT.p429[pk2] = (IPSTAT.p429[pk2] || 0) + 1; }
       const ra = Number(r.headers.get('retry-after')), wait = Math.min(2500, Math.max(700, isFinite(ra) && ra > 0 ? ra * 1000 : 900 * (i + 1)));
