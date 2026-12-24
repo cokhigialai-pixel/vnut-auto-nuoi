@@ -4858,7 +4858,7 @@ async function webShop(env, req, url, ctx) {
 // Tin trên Discord: hỏi kênh 2 giây / lần, CHỈ lúc có người mở app. Không ghi gì vào kho dữ liệu, Trạm khởi động lại thì đọc lại 30 tin gần nhất.
 // Chỉ Trạm trên VPS chạy (biến TRAM_LOCAL_HOST); bản Cloudflare cũ trả 'off' → app dùng chat của game như cũ, không tốn lượt Cloudflare.
 const CT = { ep: Date.now().toString(36), boot: Date.now(), n: 0, L: [], ids: new Set(), ch: '', ten: '', chAt: 0, wh: null, whAt: 0, whErr: '', last: '', pollAt: 0, busyAt: 0, live: new Map(), lk: 0, err: '', rong: 0, dc: 0, gui: 0, nick: new Map(), av: new Map() };
-const CT_WH = 'Viet Nam Ultra chat', CT_DUOI = ' (trong game)', CT_API = 'https://discord.com/api/v10';
+const CT_WH = 'Viet Nam Ultra chat', CT_DUOI = ' (trong game)', CT_API = 'https://discord.com/api/v10'; // 24/12 18:55 (chủ server): tên đăng lên Discord bỏ chữ "(trong game)" → CT_DUOI chỉ còn để cắt khỏi tin cũ
 const ctH = (env) => ({ Authorization: 'Bot ' + env.DISCORD_BOT_TOKEN, 'content-type': 'application/json' });
 const ctNgu = (ms) => new Promise((r) => setTimeout(r, ms));
 const ctLon = (a, b) => { a = String(a || ''); b = String(b || ''); return a.length !== b.length ? a.length - b.length : a < b ? -1 : a > b ? 1 : 0; }; // so mã tin Discord
@@ -4941,12 +4941,13 @@ async function ctGui(env, pl, b) {
   let dc = false;
   try {
     if (!CT.ch) await ctKenh(env);
-    const w = await ctWh(env), ten = p.nm.replace(/discord|clyde/gi, (s) => s[0] + '.' + s.slice(1)).slice(0, 80 - CT_DUOI.length) + CT_DUOI;
+    const w = await ctWh(env); let ten = p.nm.replace(/discord|clyde/gi, (s) => s[0] + '.' + s.slice(1)).slice(0, 80);
     for (let i = 0; i < 2 && !dc && CT.ch; i++) {
       const r = w ? await fetch(CT_API + '/webhooks/' + w.id + '/' + w.token + '?wait=true', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: ten, avatar_url: p.av || undefined, content: ctThoat(t), allowed_mentions: { parse: [] }, flags: 4 }), signal: AbortSignal.timeout(6000) })
         : await ctDc(env, 'POST', '/channels/' + CT.ch + '/messages', { content: '**' + ctThoat(ten) + ':** ' + ctThoat(t), allowed_mentions: { parse: [] }, flags: 4 });
       if (r.ok) { const j = await r.json().catch(() => null); if (j && j.id) { x.id = j.id; CT.ids.add(j.id); } dc = true; break; }
       if (r.status === 404 && w) { CT.wh = null; CT.whAt = 0; break; }
+      if (r.status === 400 && w && i === 0) { ten = 'Người chơi ' + sid.slice(-4); continue; } // Discord không nhận tên này (tên bị cấm) → đăng lại bằng tên thay
       if (r.status !== 429) { CT.whErr = 'gui ' + r.status; break; }
       let s = 1; try { s = Number((await r.json()).retry_after) || 1; } catch (e) {} if (s > 5) break; await ctNgu(s * 1000 + 100);
     }
