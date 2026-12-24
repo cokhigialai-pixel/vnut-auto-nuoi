@@ -2141,7 +2141,10 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
   // ===== 21/12 (v40): TAB ADMIN (chỉ chủ server) — q.sa / q.alcfg / q.bvcfg → trạm chuyển tiếp v40 → statueadm.lua · admlite.lua · baitvoc.lua =====
   var SA_TK = [0.2, 0.5, 1, 2, 5, 10];
   var SA_PART = { Body: 'da', Eye: 'mắt', Egg: 'trứng', Yolk: 'lòng đỏ', Gore: 'thịt', Organs: 'nội tạng', Vertebrae: 'xương', Chunks: 'thịt vụn', Small: 'nhỏ', Medium: 'vừa', Large: 'lớn' };
-  function saKN(k) { return k === 'trike' ? 'Trike' : 'T-Rex'; }
+  // 25/12 (chủ server 03:11): tượng cho tất cả các loài. Mã cũ trex / trike giữ nguyên (tượng đã đặt), loài khác dùng thẳng tên — phải khớp SaLoai của trạm chuyển tiếp v56 + LOAI của statueadm.lua v4
+  var SA_THIT = ['trex', 'Allosaurus', 'Austroraptor', 'Carnotaurus', 'Ceratosaurus', 'Deinosuchus', 'Dilophosaurus', 'Herrerasaurus', 'Omniraptor', 'Pteranodon', 'Troodon'],
+    SA_CO = ['trike', 'Diabloceratops', 'Dryosaurus', 'Hypsilophodon', 'Kentrosaurus', 'Maiasaura', 'Pachycephalosaurus', 'Stegosaurus', 'Tenontosaurus', 'Beipiaosaurus', 'Gallimimus', 'Oviraptor'];
+  function saKN(k) { return k === 'trike' ? 'Trike' : !k || k === 'trex' ? 'T-Rex' : k; }
   function saMatName(p) { // 21/12: tách tên bằng split (không dùng regex) — "…/Dinosaurs/<loài>/…/MI_<loài>_<phần>.MI_…" → "<loài> · <phần>"
     p = String(p || '').trim();
     if (!p || p === '-') return 'Xám bạc (mặc định)';
@@ -2164,7 +2167,7 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
     if ((S.saTab || 0) !== 0) return;
     saList().forEach(function (t) {
       var q = mv.xy(t.x, t.y), sel = S.saSel === t.id, r = sel ? 11 : 8.5;
-      c.beginPath(); c.arc(q[0], q[1], r, 0, Math.PI * 2); c.fillStyle = sel ? '#ff9500' : (t.k === 'trike' ? '#5856d6' : '#8e8e93'); c.fill(); c.lineWidth = 2; c.strokeStyle = '#fff'; c.stroke();
+      c.beginPath(); c.arc(q[0], q[1], r, 0, Math.PI * 2); c.fillStyle = sel ? '#ff9500' : (SA_CO.indexOf(t.k) >= 0 ? '#5856d6' : '#8e8e93'); c.fill(); c.lineWidth = 2; c.strokeStyle = '#fff'; c.stroke();
       c.fillStyle = '#fff'; c.font = '700 10px -apple-system,Segoe UI,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(t.id), q[0], q[1] + 0.5);
       if (mv.s > 3 || sel) label(c, saKN(t.k) + ' ' + saFmt(t.s), q[0], q[1] - r - 6, '#fff', sel);
     });
@@ -2193,13 +2196,13 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
     var sel = saSelT(), D = saD(), h = '', mats = ['-'].concat((S.sa && S.sa.mats) || []);
     if (sel) h += '<div class="grp" style="margin-bottom:10px">' + row({ t: '<b>Tượng số ' + sel.id + ', ' + saKN(sel.k) + '</b>', s: saFmt(sel.s) + ', hướng ' + Math.round(sel.yw) + '°, đèn ' + (sel.l ? 'bật' : 'tắt') + ', ' + esc(saMatName(sel.m)) }) +
       '<div style="display:flex;gap:6px;padding:8px 12px 10px"><button class="nbtn" data-a="sqApply" style="flex:1">Áp dụng</button><button class="nbtn" data-a="sqMove" style="flex:1"' + (S.saPt ? '' : ' disabled') + '>Dịch tới ghim</button><button class="nbtn" data-a="sqDel" style="flex:1;color:var(--red)">Xoá</button><button class="nbtn" data-a="sqUnsel" style="flex:none;padding:0 12px">✕</button></div></div>';
-    if (!sel) h += '<div class="sh">Loài</div>' + saChips(saChip('sqK', 'trex', 'T-Rex', D.k === 'trex') + saChip('sqK', 'trike', 'Trike', D.k === 'trike'));
+    if (!sel) h += '<div class="sh">Loài (' + (SA_THIT.length + SA_CO.length) + ')</div><div data-sak="1" style="max-height:178px;overflow:auto">' + saChips(SA_THIT.concat(SA_CO).map(function (k) { return saChip('sqK', k, saKN(k), D.k === k); }).join('')) + '</div>';
     h += '<div class="sh">Màu (' + (mats.length - 1) + ' màu)</div><div style="max-height:150px;overflow:auto">' + saChips(mats.map(function (p) { return saChip('sqM', p, saMatName(p), (D.m || '-') === p); }).join('')) + '</div>';
     h += '<div class="grp" style="margin-bottom:10px">' + saSlider('Kích thước', saFmt(D.s), saS2p(D.s), SA_TK.map(function (v) { return String(v).replace('.', ','); })) +
       saSlider('Xoay hướng', D.yw + '°', D.yw / 359 * 1000, ['0°', '90°', '180°', '270°', '359°']) +
       row({ t: 'Đèn dọi xuống tượng', right: '<div class="sw' + (D.l ? ' on' : '') + '" data-a="sqL"></div>' }) + '</div>';
     if (!sel) h += '<div style="display:flex;gap:8px;padding:0 10px"><button class="nbtn" data-a="sqPut" style="flex:1;height:44px;background:var(--blue);color:#fff;border-radius:11px"' + (S.saPt ? '' : ' disabled') + '><b>Đặt vào chỗ ghim</b></button><button class="nbtn" data-a="sqHere" style="flex:1;height:44px;border-radius:11px"><b>Đặt trước mặt mình</b></button></div>';
-    h += '<div class="sf" style="padding:8px 20px 0">Bấm lên bản đồ để ghim chỗ. Chấm xám là tượng T-Rex, chấm tím là Trike (' + saList().length + ' tượng), bấm vào để sửa.' + (S.sa && !S.sa.ready ? ' <span class="orange">Plugin tượng chưa chạy trên server.</span>' : '') + '</div>';
+    h += '<div class="sf" style="padding:8px 20px 0">Bấm lên bản đồ để ghim chỗ. Chấm xám là loài ăn thịt, chấm tím là loài ăn cỏ và ăn tạp (' + saList().length + ' tượng), bấm vào để sửa.' + (S.sa && !S.sa.ready ? ' <span class="orange">Plugin tượng chưa chạy trên server.</span>' : '') + '</div>';
     if (!(S.sa && S.sa.mats && S.sa.mats.length)) h += '<div class="grp" style="margin-top:8px"><div class="row tap btnrow" data-a="sqMats"><div class="bd"><span class="t1">Tải danh sách màu</span></div></div></div>';
     return h;
   }
@@ -2257,7 +2260,7 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
   function saClick(a, v, b) {
     var D = saD(), t = saSelT();
     switch (a) {
-      case 'sqK': D.k = v; saPanel(); return true;
+      case 'sqK': { var cu = document.querySelector('[data-sak]'), y0 = cu ? cu.scrollTop : 0; D.k = v; saPanel(); cu = document.querySelector('[data-sak]'); if (cu) cu.scrollTop = y0; return true; } // giữ chỗ đang cuộn
       case 'sqM': D.m = v; saPanel(); return true;
       case 'sqL': D.l = D.l ? 0 : 1; b.classList.toggle('on', !!D.l); return true;
       case 'sqUnsel': S.saSel = null; S.saD = null; saPanel(); return true;

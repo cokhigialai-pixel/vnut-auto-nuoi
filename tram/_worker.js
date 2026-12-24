@@ -76,6 +76,13 @@ const SHOP_MUTS = ['Cellular Regeneration', 'Hydroregenerative', 'Nocturnal', 'P
 const SHOP_DAY = 60; // mỗi người tối đa 60 lần mua / ngày
 const SHOP_GAP = 600e3; // 8/12: món chăm sóc / thức ăn — mỗi món mua cách nhau 10 phút (chống spam)
 const shopGapOn = (it) => it.cat === 'care' || it.cat === 'food';
+// 25/12 (chủ server 03:08 "cho tao bán thêm nhiều loại xác chết"): chủ server tự thêm món XÁC trong app (nút + THÊM XÁC): chọn loài + giá.
+// 23 loài = các loài trong màn chọn của game. Mọi loại xác dùng chung 1 lượt chờ 10 phút (không thì mỗi loài mua 1 con là rải đầy xác).
+const XAC_SP = ['Tyrannosaurus', 'Allosaurus', 'Austroraptor', 'Carnotaurus', 'Ceratosaurus', 'Deinosuchus', 'Dilophosaurus', 'Herrerasaurus', 'Omniraptor', 'Pteranodon', 'Troodon',
+  'Triceratops', 'Diabloceratops', 'Dryosaurus', 'Hypsilophodon', 'Kentrosaurus', 'Maiasaura', 'Pachycephalosaurus', 'Stegosaurus', 'Tenontosaurus', 'Beipiaosaurus', 'Gallimimus', 'Oviraptor'];
+const xacSp = (s) => XAC_SP.find((n) => n.toLowerCase() === String(s || '').trim().toLowerCase()) || '';
+const isXac = (it) => !!it && it.a === 'dino.body_drop';
+const shopGapKey = (it) => isXac(it) ? 'body' : it.id;
 // 16/12 (chủ server): CỬA HÀNG THỰC VẬT — mua là cây mọc thật ngay trước mặt khủng long (plugin trên VPS: trạm chuyển tiếp /adm/plant → plantcmd.lua). Cây to 10, cây nhỏ 5 ULTRA.
 const PLANTS = [['cashew', 'Cashew', 1], ['banana', 'Banana Tree', 1], ['jackfruit', 'Jackfruit Tree', 1],
   ['redcurrant', 'Red Currant', 0], ['crimson1', 'Crimson Apollan K Trifolium 01', 0], ['crimson2', 'Crimson Apollan K Trifolium 02', 0], ['azure', 'Azure Apollan K Trifolium', 0],
@@ -105,7 +112,7 @@ function shopClean(it) {
     o.a = it.a; o.b = {};
     for (const [k, v] of Object.entries(it.b || {})) if (/^[a-z_]{1,20}$/.test(k) && (typeof v === 'number' || typeof v === 'boolean' || (typeof v === 'string' && v.length < 40))) o.b[k] = v;
     if (it.pick === 'species') o.pick = 'species';
-    if (o.a === 'dino.body_drop') { o.b.species = 'Triceratops'; delete o.pick; } // 8/12: xác mặc định 1 con Triceratops trưởng thành
+    if (o.a === 'dino.body_drop') { o.b = { species: xacSp(o.b.species) || 'Triceratops' }; delete o.pick; } // 8/12: xác 1 con trưởng thành, mặc định Triceratops · 25/12: loài nào cũng được
     return o;
   }
   const g = it.g || {};
@@ -438,7 +445,7 @@ const vsdName = (v) => v.name || (v.sp + (v.nm ? ' · ' + v.nm + ' đột biến
 async function shopBuyIP(env, sid, own, it, b) {
   const label = it.name, oid = sid + ':' + it.id + ':' + Date.now() + ':' + Math.random().toString(36).slice(2, 8);
   if (it.cat === 'skin') return [{ ok: false, code: 'maint', message: 'Cửa hàng skin đang tạm bảo trì.' }, 503];
-  if (!own && shopGapOn(it)) { const cw = await kvWait(env, 'shop:' + it.id + ':' + sid, SHOP_GAP); if (cw) return [{ ok: false, code: 'too_soon', retry_in: cw, message: 'Món này mỗi 10 phút mua được 1 lần — thử lại sau ' + waitTxt(cw) + '.' }, 429]; }
+  if (!own && shopGapOn(it)) { const cw = await kvWait(env, 'shop:' + shopGapKey(it) + ':' + sid, SHOP_GAP); if (cw) return [{ ok: false, code: 'too_soon', retry_in: cw, message: 'Món này mỗi 10 phút mua được 1 lần — thử lại sau ' + waitTxt(cw) + '.' }, 429]; }
   const w = throttle('shop:' + sid, 4000); if (w) return [{ ok: false, code: 'too_soon', retry_in: w, message: 'Chờ ' + w + ' giây rồi mua tiếp.' }, 429];
   if (it.ip) { // khủng long: IslePilot tự trừ tiền + đưa vào garage
     // 19/12 22:39 (chủ server): người mua TỰ CHỌN đột biến (đúng số ô của con trong cửa hàng). Con vào kho vẫn mang bộ mặc định;
@@ -519,7 +526,7 @@ async function shopBuyIP(env, sid, own, it, b) {
     const r = await ipApi(env, 'POST', '/commands', C.cmd, 'vnshc:' + oid);
     if (r.status >= 300) return shopBack(ipErr(r));
   }
-  if (!own) { await useAdd(env, 'shop', sid); if (shopGapOn(it)) await kvMark(env, 'shop:' + it.id + ':' + sid, SHOP_GAP); }
+  if (!own) { await useAdd(env, 'shop', sid); if (shopGapOn(it)) await kvMark(env, 'shop:' + shopGapKey(it) + ':' + sid, SHOP_GAP); }
   await shopLog(env, { s: sid, i: it.id, n: label, f: fee, r: 'ok ' + via });
   return [{ ok: true, fee, state: 'delivered', item: it.id, name: label, cd: !own && shopGapOn(it) ? SHOP_GAP / 1000 : 0, bal: await ipBal(env, sid), message: 'Đã mua ' + label + '.' }, 200];
 }
@@ -527,21 +534,21 @@ async function shopApi(env, pl, b) {
   const sid = String(pl.s), op = String(b.op || 'list'), S = await getSec(env), own = S.owners.includes(sid);
   if (op === 'list' && env.ISLEPILOT_API_KEY) { // 11/12: qua IslePilot
     const L = (await shopCfg(env)).filter((x) => x.cat === 'care' || x.cat === 'food');
-    const vis = L.filter((x) => x.on || own), cds = own ? [] : await Promise.all(vis.map((x) => shopGapOn(x) ? kvWait(env, 'shop:' + x.id + ':' + sid, SHOP_GAP) : 0));
+    const vis = L.filter((x) => x.on || own), cds = own ? [] : await Promise.all(vis.map((x) => shopGapOn(x) ? kvWait(env, 'shop:' + shopGapKey(x) + ':' + sid, SHOP_GAP) : 0));
     const ID = await ipShopDinos(env);
-    const care = vis.map((x, i) => ({ id: x.id, cat: x.cat, name: x.name, price: own ? 0 : x.price, real: x.price, on: x.on, pick: '', sp: x.sp || '', img: x.img || '', growth: 0, uses: 0, cd: cds[i] || 0, maint: x.a === 'dino.fracture' }));
+    const care = vis.map((x, i) => ({ id: x.id, cat: x.cat, name: x.name, price: own ? 0 : x.price, real: x.price, on: x.on, pick: '', sp: isXac(x) ? x.b.species : x.sp || '', img: x.img || '', growth: 0, uses: 0, cd: cds[i] || 0, maint: x.a === 'dino.fracture', xac: isXac(x) ? 1 : 0 }));
     const V = await vsdGet(env);
     const dinos = V.length
       ? V.map((v) => ({ v, t: vsdTpl(ID.list, v.sp) })).filter((q) => own || (q.v.on && q.t)).map((q) => ({ id: q.v.id, cat: 'dino', name: vsdName(q.v), price: own ? 0 : q.v.price, real: q.v.price, on: q.v.on, pick: '', sp: q.v.sp, img: '', growth: q.t ? q.t.growth : 0, uses: 0, cd: 0, ip: 1, vd: 1, nm: q.v.nm, notpl: !q.t }))
       : ID.list.map((x) => ({ id: x.id, cat: 'dino', name: x.name, price: x.price, real: x.price, on: true, pick: '', sp: x.sp, img: '', growth: x.growth, uses: 0, cd: 0, ip: 1, nm: x.nm || 0 }));
     const plants = PLANTS.map((x) => ({ id: x.id, cat: 'plant', name: x.name, price: own ? 0 : x.price, real: x.price, on: true, pick: '', sp: x.name, img: '', growth: 0, uses: 0, cd: 0, big: x.big }));
     const o = { ok: true, owner: own, ip: true, skin_maint: SHOP_SKIN_MAINT, gap: SHOP_GAP / 1000, items: dinos.concat(care, plants), left: Math.max(0, SHOP_DAY - (await usedToday(env, 'shop', sid))), bal: await ipBal(env, sid) };
-    if (own) { o.ip_err = ID.err || ''; o.ip_raw = ID.raw || ''; o.vsd = V; o.vsp = [...new Set(ID.list.map((x) => x.sp))].sort(); }
+    if (own) { o.ip_err = ID.err || ''; o.ip_raw = ID.raw || ''; o.vsd = V; o.vsp = [...new Set(ID.list.map((x) => x.sp))].sort(); o.xsp = XAC_SP; }
     return [o, 200];
   }
   if (op === 'list') {
     const L = await shopCfg(env);
-    const vis = L.filter((x) => x.on || own), cds = own ? [] : await Promise.all(vis.map((x) => shopGapOn(x) ? kvWait(env, 'shop:' + x.id + ':' + sid, SHOP_GAP) : 0));
+    const vis = L.filter((x) => x.on || own), cds = own ? [] : await Promise.all(vis.map((x) => shopGapOn(x) ? kvWait(env, 'shop:' + shopGapKey(x) + ':' + sid, SHOP_GAP) : 0));
     const o = { ok: true, owner: own, gap: SHOP_GAP / 1000, items: vis.map((x, i) => ({ id: x.id, cat: x.cat, name: x.name, price: own ? 0 : x.price, real: x.price, on: x.on, pick: x.pick || '', sp: x.sp || (x.g && x.g.kind === 'dino' ? String(x.g.species).replace(/^BP_|_C$/g, '') : ''), img: x.img || '', growth: x.g && x.g.growth_pct || 0, uses: x.g && x.g.uses || 0, cd: cds[i] || 0 })), left: Math.max(0, SHOP_DAY - (await usedToday(env, 'shop', sid))), bal: await gBal(env, sid) };
     if (L.some((x) => x.on && x.pick === 'species')) o.species = (await shopSpecies(env)).map((x) => ({ id: x.id, name: x.name }));
     return [o, 200];
@@ -553,6 +560,20 @@ async function shopApi(env, pl, b) {
     const seen = new Set(), clean = []; for (const it of b.items.slice(0, 80)) { const c = vsdClean(it); if (c && !seen.has(c.id)) { seen.add(c.id); clean.push(c); } }
     await env.KV.put('vsd', JSON.stringify(clean));
     return [{ ok: true, items: clean }, 200];
+  }
+  if (op === 'xadd') { // 25/12: chủ server thêm nhiều món xác một lần (đã bán rồi thì chỉ đổi giá + bật lại)
+    if (!own) return [{ ok: false, code: 'not_owner', message: 'Chỉ chủ server.' }, 403];
+    if (!env.KV) return [{ ok: false, message: 'Trạm chưa có KV.' }, 503];
+    const sps = [...new Set((Array.isArray(b.sp) ? b.sp.slice(0, 40) : []).map(xacSp).filter(Boolean))], price = Math.round(Number(b.price) || 0);
+    if (!sps.length) return [{ ok: false, message: 'Chọn ít nhất 1 loài.' }, 400];
+    if (!(price > 0 && price <= 1e6)) return [{ ok: false, message: 'Nhập giá bán (ULTRA).' }, 400];
+    shopCfgMem = null; const L = (await shopCfg(env)).slice(); // đọc bản mới nhất, không dùng bản nhớ 20 giây
+    for (const sp of sps) {
+      const cu = L.find((x) => isXac(x) && x.b.species === sp);
+      if (cu) { cu.price = price; cu.on = true; } else L.push(shopClean({ id: 'xac_' + sp.toLowerCase(), cat: 'food', name: 'Xác ' + sp, price, on: true, a: 'dino.body_drop', b: { species: sp } }));
+    }
+    await env.KV.put('shopcfg', JSON.stringify(L)); shopCfgMem = null;
+    return [{ ok: true, n: sps.length }, 200];
   }
   if (op === 'cfg' || op === 'save' || op === 'log') {
     if (!own) return [{ ok: false, code: 'not_owner', message: 'Chỉ chủ server.' }, 403];
@@ -577,7 +598,7 @@ async function shopApi(env, pl, b) {
   }
   if (!it || (!it.on && !own)) return [{ ok: false, code: 'gone', message: 'Món này hiện không bán.' }, 404];
   if (!own && (await usedToday(env, 'shop', sid)) >= SHOP_DAY) return [{ ok: false, code: 'day_limit', message: 'Hôm nay bạn đã mua đủ ' + SHOP_DAY + ' lần — mai quay lại nhé.' }, 429];
-  if (!own && shopGapOn(it)) { const cw = await kvWait(env, 'shop:' + it.id + ':' + sid, SHOP_GAP); if (cw) return [{ ok: false, code: 'too_soon', retry_in: cw, message: 'Món này mỗi 10 phút mua được 1 lần — thử lại sau ' + waitTxt(cw) + '.' }, 429]; }
+  if (!own && shopGapOn(it)) { const cw = await kvWait(env, 'shop:' + shopGapKey(it) + ':' + sid, SHOP_GAP); if (cw) return [{ ok: false, code: 'too_soon', retry_in: cw, message: 'Món này mỗi 10 phút mua được 1 lần — thử lại sau ' + waitTxt(cw) + '.' }, 429]; }
   if (env.ISLEPILOT_API_KEY) return await shopBuyIP(env, sid, own, it, b); // 11/12: Synstack đã bỏ → mua qua IslePilot
   const w = throttle('shop:' + sid, 4000);
   if (w) return [{ ok: false, code: 'too_soon', retry_in: w, message: 'Chờ ' + w + ' giây rồi mua tiếp.' }, 429];
@@ -628,7 +649,7 @@ async function shopApi(env, pl, b) {
     res = await deliveryResult(env, r);
   }
   if (res.startsWith('fail')) { await refund('game từ chối'); await shopLog(env, { s: sid, i: it.id, n: label, f: fee, r: res }); return [{ ok: false, refunded: fee > 0, message: res.slice(5) + (fee ? ' (đã hoàn ' + fee + ' ULTRA)' : '') }, 502]; }
-  if (!own) { await useAdd(env, 'shop', sid); if (shopGapOn(it)) await kvMark(env, 'shop:' + it.id + ':' + sid, SHOP_GAP); }
+  if (!own) { await useAdd(env, 'shop', sid); if (shopGapOn(it)) await kvMark(env, 'shop:' + shopGapKey(it) + ':' + sid, SHOP_GAP); }
   await shopLog(env, { s: sid, i: it.id, n: label, f: fee, r: res });
   return [{ ok: true, fee, state: res, item: it.id, name: label, cd: !own && shopGapOn(it) ? SHOP_GAP / 1000 : 0, bal: await gBal(env, sid), message: res === 'waiting' ? 'Đã mua ' + label + ' — hàng sẽ giao khi bạn vào game với khủng long đang sống.' : 'Đã mua ' + label + '.' }, 200];
 }
