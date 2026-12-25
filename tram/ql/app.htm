@@ -2008,7 +2008,7 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
       if (r && r.ok) {
         if (r.tx) { xrTxSet(r.tx, r.txv, true); delete r.tx; }
         else if (r.txv && r.txv !== S.xrTxV && !needTx) return loadXr(true); // bảng chữ trên VPS đã đổi → lấy lại
-        S.xr = r; S.xrErr = '';
+        S.xr = r; S.xrErr = ''; if (S.koCho && r.ex && r.ex.ko) { r.ex.ko.dot = S.koCho.dot; r.ex.ko.phut = S.koCho.phut; } // vừa bấm, chưa kịp gửi
         var L = r.r || [], mx = 0; L.forEach(function (x) { if (x.at > mx) mx = x.at; });
         if (S.tab === 'cg' && top().p === 'xr' && mx > (S.seenXrAt || 0)) { if (S.xrMark == null) S.xrMark = S.seenXrAt || 0; S.seenXrAt = mx; try { localStorage.setItem('ql_seen_xr', String(mx)); } catch (e) {} }
         S.xrBadge = L.filter(function (x) { return x.p > 0 && x.at > (S.seenXrAt || 0); }).length;
@@ -2054,6 +2054,16 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
   // ---------- 16/12: mục "ex" của trang mở rộng (số lượng + điểm đặt trên bản đồ). Chữ vẫn do trạm chuyển tiếp gửi kèm, gọi theo số. ----------
   // q.xr → ex { run, n, v, vm, mv, cx, cy, r, an, gn, al, go, q, max, gone, gall, list[], grp[] } · lệnh: q.xrp { to: 'm', kv: { op: 'v1'…'v5', … } }
   function exG0() { return (S.xr && S.xr.ex) || {}; }
+  // số cái mỗi đợt + bao lâu một đợt ↔ "dot" + "phut" (trung bình mấy cái mỗi phút) mà trạm chuyển tiếp nhận
+  var KO_T = [20, 30, 45, 60, 90, 120, 180, 300];
+  function koDot(k) { return Math.max(1, Math.min(5, +k.dot || 3)); }
+  function koTb(d) { return d >= 3 ? 1.7 : d === 2 ? 1.5 : 1; } // một đợt trung bình ra mấy cái
+  function koGiay(k) { var s = koTb(koDot(k)) / (+k.phut || 2.5) * 60; return KO_T.slice().sort(function (a, b) { return Math.abs(Math.log(a / s)) - Math.abs(Math.log(b / s)); })[0]; }
+  function koChu(s) { return s < 60 ? s + ' giây' : String(s / 60).replace('.', ',') + ' phút'; }
+  function koGui(k, dot, giay) {
+    k.dot = dot; k.phut = Math.max(.2, Math.min(6, Math.round(koTb(dot) / giay * 600) / 10)); refresh(); S.koCho = { dot: k.dot, phut: k.phut };
+    clearTimeout(S.koT); S.koT = setTimeout(function () { var o = S.koCho; S.koCho = null; if (o) exCmd({ op: 'k1', dot: o.dot, phut: o.phut }, function () { hud(xR(151)); }); }, 600);
+  }
   function exStp(a, val, step) { return '<span class="v" style="margin-right:10px">' + val + '</span><div class="stp"><button data-a="' + a + '" data-v="-' + step + '">−</button><button data-a="' + a + '" data-v="' + step + '">+</button></div>'; }
   function exGT(g, raw) { var f = raw ? xR : xT, nm = g.n || g.s; return g.k === 'n' ? f(135, g.want, raw ? nm : esc(nm)) : f(136, g.want, g.x, g.y); }
   function exBSt(b) { return (b.d ? '<span class="gray">' + xT(147) + '</span>' : b.h ? xT(145) : '<span class="green">' + xT(146) + '</span>') + (b.nd >= 0 ? ', ' + xT(148, b.nd) : ''); }
@@ -2064,7 +2074,7 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
       (G.vm != null ? '<div class="row noic"><div class="bd" style="display:block;padding-top:10px;padding-bottom:12px"><div class="t1">' + xT(180) + ' <span class="gray" style="font-weight:400">· ' + xT(184, L.filter(function (b) { return !b.h && !b.d; }).length, L.length) + '</span></div><div class="seg" style="margin:9px 0 0;max-width:none">' + [[2, 181], [0, 182], [1, 183]].map(function (x) { return '<button data-a="exVm" data-v="' + x[0] + '"' + (G.vm === x[0] ? ' class="on"' : '') + '>' + xT(x[1]) + '</button>'; }).join('') + '</div></div></div>' : '') +
       (G.vm ? '' : row({ t: xT(128), s: '<span style="white-space:normal">' + xT(129) + '</span>', right: exStp('exV', G.v || 0, 1), cls: 'noic' })) +
       row({ t: xT(130), right: xrSw(G.mv, 'exMv'), cls: 'noic' }) +
-      (G.ko ? row({ t: xT(186), right: xrSw(G.ko.on, 'exKo'), cls: 'noic' }) + (G.ko.on ? row({ t: xT(187), s: G.ko.cho && !G.ko.dem ? xT(189, esc(G.ko.cho)) : '', right: exStp('exKp', String(G.ko.phut).replace('.', ','), 1), cls: 'noic' }) : '') : '') +
+      (G.ko ? row({ t: xT(186), right: xrSw(G.ko.on, 'exKo'), cls: 'noic' }) + (G.ko.on ? row({ t: 'Mỗi đợt nhiều nhất', s: 'Có đợt ít hơn, không đợt nào giống đợt nào', right: exStp('exKd', koDot(G.ko) + ' cái', 1), cls: 'noic' }) + row({ t: 'Bao lâu một đợt', s: '<span style="white-space:normal">' + (G.ko.cho && !G.ko.dem ? xT(189, esc(G.ko.cho)) : 'Tính trung bình, lúc nhanh lúc chậm. Khoảng ' + Math.round(G.ko.phut * 60) + ' cái mỗi giờ') + '</span>', right: exStp('exKt', koChu(koGiay(G.ko)), 1), cls: 'noic' }) : '') : '') +
       row({ ico: ico('loc', 'blue'), t: xT(131), s: xT(132, G.cx, G.cy, G.r), a: 'exMap', v: 'z' }), xT(133) + (G.vm != null ? '<br><br>' + xT(185) : '') + (G.ko ? '<br><br>' + xT(188) : ''));
     h += sec(xR(134) + (GR.length ? ' (' + GR.length + ')' : ''), (GR.length ? GR.map(function (g) { return row({ ico: ico('pin', 'orange'), t: exGT(g), s: xT(137, g.have, g.want, g.r, esc(hm(g.at * 1000))), a: 'exG', v: g.id }); }).join('') : '<div class="empty">' + xT(176) + '</div>') +
       row({ ico: ico('map', 'green'), t: xT(138), s: xT(139), a: 'exMap', v: 'p' }) + row({ ico: ico('walk', 'green'), t: xT(140), s: xT(141), a: 'exNear' }) +
@@ -2533,7 +2543,8 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
       case 'exNSet': textSheet(xR(124), xR(150, G.max || 200), 'Lưu', function (m) { var n = parseInt(m, 10); if (!(n >= 0) || n > (G.max || 200)) { hud(xR(150, G.max || 200), true); return; } exSet({ n: n }, xR(151)); }); return true;
       case 'exVm': { var m = +v; if (G.vm === m) return true; G.vm = m; refresh(); exSet({ vm: m }, xR(151)); return true; }
       case 'exKo': { var ko1 = !b.classList.contains('on'); b.classList.toggle('on', ko1); exCmd({ op: 'k1', on: ko1 ? 1 : 0 }, function () { hud(xR(151)); }); return true; }
-      case 'exKp': { var kp0 = (G.ko && G.ko.phut) || 2, kp1 = Math.max(.5, Math.min(6, Math.round((kp0 + v * .5) * 2) / 2)); if (kp1 !== kp0) { G.ko.phut = kp1; refresh(); exCmd({ op: 'k1', phut: kp1 }, function () { hud(xR(151)); }); } return true; }
+      case 'exKd': { var kd0 = koDot(G.ko || {}), kd1 = Math.max(1, Math.min(5, kd0 + +v)); if (G.ko && kd1 !== kd0) koGui(G.ko, kd1, koGiay(G.ko)); return true; }
+      case 'exKt': { var ki0 = G.ko ? KO_T.indexOf(koGiay(G.ko)) : 0, ki1 = Math.max(0, Math.min(KO_T.length - 1, ki0 + +v)); if (G.ko && ki1 !== ki0) koGui(G.ko, koDot(G.ko), KO_T[ki1]); return true; }
       case 'exMv': { var on = !b.classList.contains('on'); b.classList.toggle('on', on); exSet({ mv: on ? 1 : 0 }, xR(151)); return true; }
       case 'exMap': exMapGo(); return true;
       case 'exNear': xrPlPick(xR(175), function (sid) { exNearAsk(sid); }); return true;
