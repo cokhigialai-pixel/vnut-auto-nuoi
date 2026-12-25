@@ -7714,21 +7714,21 @@ async function daPlus(env, sid) { // có gói Skin Nâng Cao / Gói Cao Cấp (h
   if (!v) v = (await memListGet(env)).some((m) => m && m.sid === sid && m.e > now && (m.k === 'skin' || m.k === 'vip'));
   if (daPlusMem.size > 3000) daPlusMem.clear(); daPlusMem.set(sid, { at: Date.now(), v }); return v;
 }
-function daMau(x, plus) { // [r,g,b] tuyến tính. Gói nâng cao được số vượt mức (đen lộ viền màu, màu rực), chặn ở ±6
+function daMau(x, plus, i) { // [r,g,b] tuyến tính, i = vùng thứ mấy. Gói nâng cao được số vượt mức: 6 vùng da tới ±20000 (số càng lớn mảng màu càng liền, mép càng sắc), mắt / răng / miệng / móng ±8 (khớp da.lua bản 5)
   if (!Array.isArray(x) || x.length < 3) return null;
-  const lo = plus ? -6 : 0, hi = plus ? 6 : 1, y = [0, 1, 2].map((i) => Number(x[i])); return y.some((z) => !isFinite(z)) ? null : y.map((z) => Math.max(lo, Math.min(hi, z)));
+  const m = i >= 5 && i <= 8 ? 8 : 20000, lo = plus ? -m : 0, hi = plus ? m : 1, y = [0, 1, 2].map((i) => Number(x[i])); return y.some((z) => !isFinite(z)) ? null : y.map((z) => Math.max(lo, Math.min(hi, z)));
 }
 function daLenh(b, plus, nay) { // → { d: chuỗi cho plugin, out: 10 màu sau khi đổi (soi skin bang) }
   const C = Array.isArray(b.c) ? b.c : []; if (C.length !== 10) return null;
   const a = [], out = {};
-  for (let i = 0; i < 10; i++) { if (C[i] == null) { a.push('-'); if (nay) out[DA_KEY[i]] = nay.c[i]; continue; } const m = daMau(C[i], plus); if (!m) return null; a.push(m.map((z) => z.toFixed(4)).join(',')); out[DA_KEY[i]] = m; }
+  for (let i = 0; i < 10; i++) { if (C[i] == null) { a.push('-'); if (nay) out[DA_KEY[i]] = nay.c[i]; continue; } const m = daMau(C[i], plus, i); if (!m) return null; a.push(m.map((z) => z.toFixed(4)).join(',')); out[DA_KEY[i]] = m; }
   const so = (v, hi) => (plus && v != null && isFinite(Number(v)) ? String(Math.max(0, Math.min(hi, Math.round(Number(v))))) : '-');
   return { d: ['-', so(b.v, 20), so(b.p, 5), so(b.t, 20)].concat(a, ['', '', String((b.con || (nay && nay.con)) || '').replace(/[^A-Za-z0-9_]/g, '').slice(0, 80)]).join(';'), out };
 }
 let daDbOk = null;
 async function daDb(env) { const db = await gdDb(env); if (!db) return null; if (!daDbOk) daDbOk = db.prepare('CREATE TABLE IF NOT EXISTS da_bo (sid TEXT PRIMARY KEY, j TEXT NOT NULL, at INTEGER NOT NULL)').run().catch((e) => { daDbOk = null; throw e; }); await daDbOk; return db; }
 function daBoSach(L) { // các bộ đã lưu: chỉ giữ số, tối đa DA_BO bộ
-  const r = []; for (const x of Array.isArray(L) ? L : []) { if (r.length >= DA_BO) break; if (!x || !Array.isArray(x.c) || x.c.length !== 10) continue; const c = x.c.map((y) => daMau(y, true)); if (c.some((y) => !y)) continue; const n = (v, hi) => Math.max(0, Math.min(hi, Math.round(Number(v) || 0))); r.push({ c: c.map((y) => y.map((z) => Math.round(z * 1e4) / 1e4)), v: n(x.v, 20), p: n(x.p, 5), t: n(x.t, 20) }); }
+  const r = []; for (const x of Array.isArray(L) ? L : []) { if (r.length >= DA_BO) break; if (!x || !Array.isArray(x.c) || x.c.length !== 10) continue; const c = x.c.map((y, i) => daMau(y, true, i)); if (c.some((y) => !y)) continue; const n = (v, hi) => Math.max(0, Math.min(hi, Math.round(Number(v) || 0))); r.push({ c: c.map((y) => y.map((z) => Math.round(z * 1e4) / 1e4)), v: n(x.v, 20), p: n(x.p, 5), t: n(x.t, 20) }); }
   return r;
 }
 async function daGhi(env, sid, own, cls, fem) { // sổ "đang mang skin bang": rời bang thì con đó về skin mặc định
@@ -7769,7 +7769,7 @@ async function daApi(env, pl, b) {
   if (op === 'phai') {
     if (!plus) return [{ ok: false, code: 'goi', message: 'Phai màu có trong Gói Cao Cấp.' }, 200];
     if (b.tat) { const j = await daGoi(env, sid, 'phai', 'tat'); return [j.ok ? { ok: true } : daHong(j), 200]; }
-    const o = DA_VUNG[Number(b.o)], x = daMau(b.a, true), y = daMau(b.b, true), ms = Math.max(400, Math.min(20000, Math.round(Number(b.ms) || 2000))); if (!o || !x || !y) return [{ ok: false, code: 'sai', message: 'Sai dữ liệu màu.' }, 200];
+    const o = DA_VUNG[Number(b.o)], x = daMau(b.a, true, Number(b.o)), y = daMau(b.b, true, Number(b.o)), ms = Math.max(400, Math.min(20000, Math.round(Number(b.ms) || 2000))); if (!o || !x || !y) return [{ ok: false, code: 'sai', message: 'Sai dữ liệu màu.' }, 200];
     const j = await daGoi(env, sid, 'phai', [o, x.map((z) => z.toFixed(4)).join(','), y.map((z) => z.toFixed(4)).join(','), ms].join(';')); return [j.ok ? { ok: true } : daHong(j), 200];
   }
   return [{ ok: false, message: 'Sai lệnh.' }, 400];
@@ -7778,7 +7778,7 @@ async function daApi(env, pl, b) {
 async function daAp(env, sid, p) {
   if (!p.anim) {
     const so = (v, hi) => String(Math.max(0, Math.min(hi, Math.round(Number(v) || 0))));
-    const d = [typeof p.female === 'boolean' ? (p.female ? '1' : '0') : '-', so(p.variation, 20), so(p.pattern, 5), so(p.theme, 20)].concat(DA_KEY.map((k) => { const m = daMau(p[k], true); return m ? m.map((z) => z.toFixed(4)).join(',') : '-'; })).join(';');
+    const d = [typeof p.female === 'boolean' ? (p.female ? '1' : '0') : '-', so(p.variation, 20), so(p.pattern, 5), so(p.theme, 20)].concat(DA_KEY.map((k, i) => { const m = daMau(p[k], true, i); return m ? m.map((z) => z.toFixed(4)).join(',') : '-'; })).join(';');
     const j = await daGoi(env, sid, 'dat', d);
     if (j.ok) return { status: 200, data: { ok: true, nguon: 'vnut' } };
     if (j.code === 'khong_con') return { status: 409, data: { error: 'PLAYER_OFFLINE', message: DA_LOI.khong_con } };
