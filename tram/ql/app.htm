@@ -1154,8 +1154,8 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
   function plHead() {
     var P = (S.pl && S.pl.p) || [], F = S.plF, c = '';
     if (F === 'on') {
-      var x8 = P.filter(function (p) { return p.in; }).length, ap = P.filter(function (p) { return p.app; }).length, o = function (v, t) { return '<option value="' + v + '"' + (S.plX === v ? ' selected' : '') + '>' + t + '</option>'; };
-      c = '<select class="selx" data-sel="plX" aria-label="Lọc">' + o('', P.length + ' đang chơi') + o('x8', x8 + ' trong vùng x' + ((S.zx && S.zx.k) || 8)) + o('app', ap + ' đang mở app') + '</select>';
+      var x8 = P.filter(function (p) { return p.in; }).length, ap = P.filter(function (p) { return p.app; }).length, dt = P.filter(function (p) { return p.dt; }).length, o = function (v, t) { return '<option value="' + v + '"' + (S.plX === v ? ' selected' : '') + '>' + t + '</option>'; };
+      c = '<select class="selx" data-sel="plX" aria-label="Lọc">' + o('', P.length + ' đang chơi') + o('x8', x8 + ' trong vùng x' + ((S.zx && S.zx.k) || 8)) + o('app', ap + ' đang mở app') + (dt || S.plX === 'dt' ? o('dt', dt + ' trong đấu trường') : '') + '</select>';
     } else { var R = F === 'off' ? S.offL : F === 'mem' ? S.memU : S.banL; c = '<span class="gray">' + (R && R.L ? (F === 'off' && R.n > R.L.length ? R.L.length + ' người gần nhất' : R.L.length + (F === 'off' ? ' người vừa thoát' : F === 'mem' ? ' người có gói' : ' người bị cấm')) : '') + '</span>'; }
     return '<div class="a"><b>Người chơi</b>' + c + '</div><div class="seg">' + [['on', 'Đang chơi'], ['off', 'Vừa thoát'], ['mem', 'Có gói'], ['ban', 'Bị cấm']].map(function (x) { return '<button data-a="plF" data-v="' + x[0] + '" class="' + (F === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>';
   }
@@ -1167,11 +1167,11 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
     var F = S.plF;
     if (F === 'on') {
       if (!S.pl) return S.plErr ? '<div class="empty red">' + esc(S.plErr) + '</div>' : wait_();
-      var L = S.pl.p.filter(function (p) { return S.plX === 'x8' ? p.in : S.plX === 'app' ? p.app : true; }).sort(function (a, b) { return String(a.n).localeCompare(String(b.n), 'vi'); });
+      var L = S.pl.p.filter(function (p) { return S.plX === 'x8' ? p.in : S.plX === 'app' ? p.app : S.plX === 'dt' ? p.dt : true; }).sort(function (a, b) { return String(a.n).localeCompare(String(b.n), 'vi'); });
       if (!L.length) return '<div class="empty">' + (S.plX ? 'Chưa có ai.' : 'Server chưa có người chơi.') + '</div>';
       return L.map(function (p) {
         var hp = p.hp != null ? Math.round(p.hp * 100) : null, c = hp != null ? hpC(hp) : '';
-        return plItem(p.s, p.n, p.c, esc(p.c ? sp(p.c) + (p.gr != null ? ' ' + Math.round(p.gr * 100) + '%' : '') : 'Chưa vào con nào'), hp == null ? '' : '<span class="h" style="color:' + c + '">' + (hp > 0 ? 'Máu ' + hp + '%' : 'Đã chết') + '<u><s style="width:' + hp + '%;background:' + c + '"></s></u></span>');
+        return plItem(p.s, p.n, p.c, esc(p.dt ? (p.c ? sp(p.c) + ', trong đấu trường' : 'Trong đấu trường') : p.c ? sp(p.c) + (p.gr != null ? ' ' + Math.round(p.gr * 100) + '%' : '') : 'Chưa vào con nào'), hp == null ? '' : '<span class="h" style="color:' + c + '">' + (hp > 0 ? 'Máu ' + hp + '%' : 'Đã chết') + '<u><s style="width:' + hp + '%;background:' + c + '"></s></u></span>');
       }).join('');
     }
     var R = F === 'off' ? S.offL : F === 'mem' ? S.memU : S.banL;
@@ -2064,7 +2064,8 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
       (G.vm != null ? '<div class="row noic"><div class="bd" style="display:block;padding-top:10px;padding-bottom:12px"><div class="t1">' + xT(180) + ' <span class="gray" style="font-weight:400">· ' + xT(184, L.filter(function (b) { return !b.h && !b.d; }).length, L.length) + '</span></div><div class="seg" style="margin:9px 0 0;max-width:none">' + [[2, 181], [0, 182], [1, 183]].map(function (x) { return '<button data-a="exVm" data-v="' + x[0] + '"' + (G.vm === x[0] ? ' class="on"' : '') + '>' + xT(x[1]) + '</button>'; }).join('') + '</div></div></div>' : '') +
       (G.vm ? '' : row({ t: xT(128), s: '<span style="white-space:normal">' + xT(129) + '</span>', right: exStp('exV', G.v || 0, 1), cls: 'noic' })) +
       row({ t: xT(130), right: xrSw(G.mv, 'exMv'), cls: 'noic' }) +
-      row({ ico: ico('loc', 'blue'), t: xT(131), s: xT(132, G.cx, G.cy, G.r), a: 'exMap', v: 'z' }), xT(133) + (G.vm != null ? '<br><br>' + xT(185) : ''));
+      (G.ko ? row({ t: xT(186), right: xrSw(G.ko.on, 'exKo'), cls: 'noic' }) + (G.ko.on ? row({ t: xT(187), s: G.ko.cho && !G.ko.dem ? xT(189, esc(G.ko.cho)) : '', right: exStp('exKp', String(G.ko.phut).replace('.', ','), 1), cls: 'noic' }) : '') : '') +
+      row({ ico: ico('loc', 'blue'), t: xT(131), s: xT(132, G.cx, G.cy, G.r), a: 'exMap', v: 'z' }), xT(133) + (G.vm != null ? '<br><br>' + xT(185) : '') + (G.ko ? '<br><br>' + xT(188) : ''));
     h += sec(xR(134) + (GR.length ? ' (' + GR.length + ')' : ''), (GR.length ? GR.map(function (g) { return row({ ico: ico('pin', 'orange'), t: exGT(g), s: xT(137, g.have, g.want, g.r, esc(hm(g.at * 1000))), a: 'exG', v: g.id }); }).join('') : '<div class="empty">' + xT(176) + '</div>') +
       row({ ico: ico('map', 'green'), t: xT(138), s: xT(139), a: 'exMap', v: 'p' }) + row({ ico: ico('walk', 'green'), t: xT(140), s: xT(141), a: 'exNear' }) +
       (GR.length > 1 ? '<div class="row tap btnrow" data-a="exClr"><div class="bd"><span class="t1" style="color:var(--red)">' + xT(142) + '</span></div></div>' : ''), xT(143, G.gone || 30, G.gall || 60));
@@ -2531,6 +2532,8 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
         S.exPend = S.exPend || {}; S.exPend[k0] = nv; clearTimeout(S.exT); S.exT = setTimeout(function () { var o = S.exPend; S.exPend = null; exSet(o, xR(151)); }, 700); return true; }
       case 'exNSet': textSheet(xR(124), xR(150, G.max || 200), 'Lưu', function (m) { var n = parseInt(m, 10); if (!(n >= 0) || n > (G.max || 200)) { hud(xR(150, G.max || 200), true); return; } exSet({ n: n }, xR(151)); }); return true;
       case 'exVm': { var m = +v; if (G.vm === m) return true; G.vm = m; refresh(); exSet({ vm: m }, xR(151)); return true; }
+      case 'exKo': { var ko1 = !b.classList.contains('on'); b.classList.toggle('on', ko1); exCmd({ op: 'k1', on: ko1 ? 1 : 0 }, function () { hud(xR(151)); }); return true; }
+      case 'exKp': { var kp0 = (G.ko && G.ko.phut) || 2, kp1 = Math.max(.5, Math.min(6, Math.round((kp0 + v * .5) * 2) / 2)); if (kp1 !== kp0) { G.ko.phut = kp1; refresh(); exCmd({ op: 'k1', phut: kp1 }, function () { hud(xR(151)); }); } return true; }
       case 'exMv': { var on = !b.classList.contains('on'); b.classList.toggle('on', on); exSet({ mv: on ? 1 : 0 }, xR(151)); return true; }
       case 'exMap': exMapGo(); return true;
       case 'exNear': xrPlPick(xR(175), function (sid) { exNearAsk(sid); }); return true;

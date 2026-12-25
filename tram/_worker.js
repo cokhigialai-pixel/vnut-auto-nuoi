@@ -2475,7 +2475,7 @@ async function qlApi(env, cmd, a, who) {
   };
   if (cmd === 'perf') return perfList(env, a); // z211: đo giật lag máy người chơi
   if (cmd === 'st') return R('GET', '/adm/st'); // FPS máy chủ (fps) do trạm chuyển tiếp v46 trả kèm
-  if (cmd === 'pl') { const x = await R('GET', '/adm/pl'); if (who && !who.own && !who.p.map && x[0] && Array.isArray(x[0].p)) x[0].p = x[0].p.map((q) => Object.assign({}, q, { x: null, y: null })); return x; } // 23/12: admin chưa có quyền bản đồ → không thấy vị trí
+  if (cmd === 'pl') { const x = await R('GET', '/adm/pl?dt=1'); /* 25/12: kèm người trong đấu trường */ if (who && !who.own && !who.p.map && x[0] && Array.isArray(x[0].p)) x[0].p = x[0].p.map((q) => Object.assign({}, q, { x: null, y: null })); return x; } // 23/12: admin chưa có quyền bản đồ → không thấy vị trí
   if (cmd === 'lm') return R('GET', '/adm/lm' + (a.id ? '?id=' + encodeURIComponent(one(a.id).slice(0, 40)) : ''));
   if (cmd === 'dg') return R('GET', '/adm/dg' + (a.id ? '?id=' + encodeURIComponent(one(a.id).slice(0, 40)) : '')); // z159: nhật ký nhóm đông (trạm chuyển tiếp v26)
   if (cmd === 'rcon') {
@@ -2646,13 +2646,14 @@ async function steamAvatar(sid, env) {
     const a = g('avatarFull') || g('avatarMedium'); return /^https:\/\/[a-z0-9.-]+\.(steamstatic\.com|akamaihd\.net)\//i.test(a) ? a : '';
   } catch (e) { return null; }
 }
-async function onlineAv(env) {
-  const ck = new Request('https://tram-cache.vnut/online-av'), c = caches.default;
+async function onlineAv(env, kieu) {
+  const ck = new Request('https://tram-cache.vnut/online-av' + (kieu === 2 ? '-2' : '')), c = caches.default;
   try { const hit = await c.match(ck); if (hit) return await hit.json(); } catch (e) {}
-  const L = (await ipPlayers(env)) || [], out = []; let miss = 0;
+  const L = (await ipPlayers(env)) || [], out = [], san = {}; let miss = 0;
+  try { const r = await relayAdm(env, 'GET', '/adm/avx', '', 3000), j = r && r.json; if (j && j.ok && Array.isArray(j.l)) for (const x of j.l.slice(0, 400)) { const u = String(x[kieu === 2 ? 3 : 2] || ''); san[String(x[0])] = 1; if (u) out.push([String(x[1]).slice(0, 64), u]); } } catch (e) {} // 25/12: hình trạm chuyển tiếp chỉ định sẵn
   for (const p of (Array.isArray(L) ? L : []).slice(0, 250)) {
     const sid = String(p && (p.steamId || p.steam_id || p.id) || ''), nm = String(p && (p.name || p.persona_name || p.steam_name || p.display_name || p.player_name || p.playerName) || '').trim();
-    if (!/^7656119\d{10}$/.test(sid) || !nm) continue;
+    if (!/^7656119\d{10}$/.test(sid) || !nm || san[sid]) continue;
     let a = AV_MEM.get(sid);
     if (a === undefined && env.KV) { try { const v = await env.KV.get('stav:' + sid); if (v !== null) { a = v === '-' ? '' : v; AV_MEM.set(sid, a); } } catch (e) {} }
     if (a === undefined && miss < 6) { miss++; const r = await steamAvatar(sid, env); if (r !== null) { a = r; AV_MEM.set(sid, a); try { if (env.KV) await env.KV.put('stav:' + sid, a || '-', { expirationTtl: a ? 7 * 86400 : 6 * 3600 }); } catch (e) {} } }
@@ -2663,11 +2664,11 @@ async function onlineAv(env) {
   return out;
 }
 // 16/12 23:05 (chủ server): số người đang chơi ở launcher / app tính cả người chơi ảo — trạm chuyển tiếp v36b báo số người chơi ảo (/adm/st "bait"), nhớ 30 giây
-let baitMem = { at: 0, n: 0, p: null };
+let baitMem = { at: 0, n: 0, d: 0, p: null }; // d (25/12): người trong đấu trường mà RCON không trả
 async function baitOnline(env) {
   if (!env.RCON_PASS) return 0;
   if (Date.now() - baitMem.at < 30e3) return baitMem.n;
-  if (!baitMem.p) baitMem.p = (async () => { try { const r = await relayAdm(env, 'GET', '/adm/st', '', 3000), j = r && r.json; const n = j && Number(j.bait); baitMem.n = isFinite(n) && n >= 0 && n < 2000 ? n : 0; } catch (e) {} baitMem.at = Date.now(); baitMem.p = null; return baitMem.n; })();
+  if (!baitMem.p) baitMem.p = (async () => { try { const r = await relayAdm(env, 'GET', '/adm/st', '', 3000), j = r && r.json; const n = j && Number(j.bait); baitMem.n = isFinite(n) && n >= 0 && n < 2000 ? n : 0; const d = j && Number(j.dtn); baitMem.d = isFinite(d) && d > 0 && d < 500 ? d : 0; } catch (e) {} baitMem.at = Date.now(); baitMem.p = null; return baitMem.n; })();
   return baitMem.p;
 }
 async function onlineNow(env) {
@@ -3763,7 +3764,7 @@ function qlSay(cmd, a) { // lệnh cũ (q.* / k.*) → câu ghi nhật ký; lệ
     if (a.to === 't') return o2 === 'stop' ? 'dừng dò wall' : 'dò wall người chơi';
     if (a.to === 'm') {
       if (o2 === 'v2') return 'đặt ' + so(k.n) + ' người chơi ảo lên bản đồ'; if (o2 === 'v3') return 'đặt ' + so(k.n) + ' người chơi ảo quanh người chơi';
-      if (o2 === 'h1') return 'đổi cài đặt chống gian lận'; if (o2 === 'h2') return 'soi ngay người chơi'; if (o2 === 'h3') return 'xoá 1 bản ghi bằng chứng'; // 25/12
+      if (o2 === 'k1') return 'đổi cài đặt bảng K.O'; if (o2 === 'h1') return 'đổi cài đặt chống gian lận'; if (o2 === 'h2') return 'soi ngay người chơi'; if (o2 === 'h3') return 'xoá 1 bản ghi bằng chứng'; // 25/12
       if (o2 === 'v4') return 'gỡ 1 nhóm người chơi ảo'; if (o2 === 'v5') return 'gỡ hết nhóm người chơi ảo đặt tay';
       const P = []; if (k.n != null) P.push('số lượng ' + so(k.n)); if (k.vm != null) P.push({ 0: 'hiện theo số', 1: 'hiện hết', 2: 'ẩn hết' }[k.vm] || 'đổi kiểu hiện'); if (k.v != null) P.push('hiện ' + so(k.v) + ' con'); if (k.mv != null) P.push(on(k.mv) + ' đi lại'); if (k.cx != null) P.push('đổi vùng thả'); else if (k.r != null) P.push('vùng thả rộng ' + so(k.r) + ' m');
       return 'người chơi ảo' + (P.length ? ': ' + P.join(', ') : '');
@@ -5125,7 +5126,7 @@ export default {
     }
     if (req.method === 'GET' && url.pathname === '/v1/online') {
       try { if (ctx && ctx.waitUntil && !/pages\.dev$/i.test(url.hostname)) ctx.waitUntil(dcFeedBg(env).catch(() => {})); } catch (e) {} // chỉ Trạm trên VPS chạy bot (bản Cloudflare cũ không chạy → không đăng trùng) // 20/12: bot Discord — tin hạ gục vào #killfeed
-      try { const v0 = await onlineNow(env), bn = await baitOnline(env), v = bn > 0 && v0 && v0.n != null ? Object.assign({}, v0, { n: v0.n + bn, real: v0.n }) : v0; if (url.searchParams.get('av') === '1') { let av = [], gx = null, xs = null; try { av = await onlineAv(env); } catch (e) {} try { gdBg(env, ctx); gx = await gdOnlineTags(env); } catch (e) {} try { xs = await xsOnline(env); } catch (e) {} let rs = null; try { rs = await rsOnline(env); } catch (e) {} return out(Object.assign({}, v, { av, gt: gx ? gx.gt : [], gw: gx ? gx.gw : [], xs, rs }), 200, origin); } return out(v, 200, origin); } catch (e) { return out({ ok: false, message: String(e && e.message || e).slice(0, 80) }, 200, origin); }
+      try { const v0 = await onlineNow(env), bn = await baitOnline(env), dn = baitMem.d || 0, v = bn + dn > 0 && v0 && v0.n != null ? Object.assign({}, v0, { n: v0.n + bn + dn, real: v0.n + dn }) : v0; if (/^[12]$/.test(url.searchParams.get('av') || '')) { let av = [], gx = null, xs = null; try { av = await onlineAv(env, url.searchParams.get('av') === '2' ? 2 : 1); } catch (e) {} try { gdBg(env, ctx); gx = await gdOnlineTags(env); } catch (e) {} try { xs = await xsOnline(env); } catch (e) {} let rs = null; try { rs = await rsOnline(env); } catch (e) {} return out(Object.assign({}, v, { av, gt: gx ? gx.gt : [], gw: gx ? gx.gw : [], xs, rs }), 200, origin); } return out(v, 200, origin); } catch (e) { return out({ ok: false, message: String(e && e.message || e).slice(0, 80) }, 200, origin); }
     }
     if (req.method === 'GET' && url.pathname === '/v1/rconok') {
       if (env.RCON_PASS) { try { const t = await rconQuery(env, 0x40, ''); return out({ ok: true, direct: true, bytes: t.length, n: (t.match(/7656119\d{10}/g) || []).length }, 200, origin); } catch (e) { return out({ ok: false, direct: true, message: String(e && e.message || e).slice(0, 120) }, 200, origin); } }
