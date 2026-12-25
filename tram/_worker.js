@@ -2540,6 +2540,7 @@ async function qlApi(env, cmd, a, who) {
     }
     return R('GET', '/adm/dt?ngan=1');
   }
+  if (cmd === 'dacfg') return R('POST', '/adm/dacfg', 'on=' + ([0, 1, 2].includes(+a.on) ? +a.on : 0)); // 26/12: bảng màu ngoại hình: 0 tắt · 1 chỉ chủ server · 2 mọi người
   if (cmd === 'gapcfg') return R('POST', '/adm/gapcfg', 'on=' + (a.on ? 1 : 0)); // 22/12 21:09 (chủ server): công tắc gắp khủng long (phím G) cho cả server — relay v45 → gapdino.cfg
   if (cmd === 'bvis') { // 21/12: chọn mồi ảo nào được hiện (relay v41 + baitmgr bản 10)
     const L = [], sids = (v) => (Array.isArray(v) ? v : []).map(String).filter((x) => /^7656119\d{10}$/.test(x)).slice(0, 300).join(',');
@@ -3713,7 +3714,7 @@ function qlNeed(cmd, a) { // '' = ai vào được app cũng xem được · 'ow
     if (c === 'lm' || c === 'dg' || c === 'lmcfg') return 'watch';
     if (c === 'perf') return 'sys';
     if (c === 'rcon') return op === 'dm' ? 'pl' : op === 'kick' || op === 'ban' ? 'ban' : 'srv';
-    if (c === 'rs' || c === 'gapcfg' || c === 'dt') return 'srv';
+    if (c === 'rs' || c === 'gapcfg' || c === 'dacfg' || c === 'dt') return 'srv';
     if (c === 'zx' || c === 'pa' || c === 'sa' || c === 'alcfg') return 'map';
     if (c === 'xr' || c === 'xrp' || c === 'bvcfg' || c === 'bvis') return 'xr';
     return 'own';
@@ -3752,6 +3753,7 @@ function qlSay(cmd, a) { // lệnh cũ (q.* / k.*) → câu ghi nhật ký; lệ
   const op = String(a.op || ''), t = (v, n) => qlTxt(v, n || 120), on = (v) => (v ? 'bật' : 'tắt');
   if (cmd === 'q.rcon') return op === 'announce' ? 'thông báo toàn server: ' + t(a.msg) : op === 'dm' ? 'nhắn riêng: ' + t(a.msg) : op === 'kick' ? 'kick' + (a.msg ? ': ' + t(a.msg) : '') : op === 'ban' ? 'cấm ' + (Number(a.min) ? a.min + ' phút' : 'vĩnh viễn') + (a.msg ? ': ' + t(a.msg) : '') : op === 'save' ? 'lưu thế giới' : op === 'wipe' ? 'xoá xác' : 'lệnh máy chủ ' + t(op, 20);
   if (cmd === 'q.rs') return a.set ? 'sửa lịch tự khởi động lại' + (a.set.on != null ? ' (' + on(a.set.on) + ')' : a.set.times != null ? ': ' + (t(a.set.times).replace(/,/g, ', ') || 'bỏ hết mốc giờ') : a.set.warn != null ? ' (báo trước ' + t(a.set.warn, 40) + ' phút)' : '') : '';
+  if (cmd === 'q.dacfg') return Number(a.on) === 2 ? 'mở bảng màu ngoại hình cho mọi người' : Number(a.on) === 1 ? 'mở bảng màu ngoại hình cho riêng chủ server' : 'tắt bảng màu ngoại hình';
   if (cmd === 'q.gapcfg') return on(a.on) + ' gắp khủng long (phím G)';
   if (cmd === 'q.dt') return a.on == null ? '' : Number(a.on) === 1 ? 'mở đấu trường cho mọi người' : Number(a.on) === 2 ? 'mở đấu trường cho riêng chủ server' : 'tắt đấu trường';
   if (cmd === 'q.zx') return a.set ? 'sửa vùng tăng trưởng (' + on(a.set.on) + ', x' + (Number(a.set.k) || '?') + ')' : '';
@@ -5166,18 +5168,18 @@ export default {
       try { const [r, st] = url.pathname === '/v1/kt/pair' ? await ktPairNew(env, kb, req.headers.get('CF-Connecting-IP')) : url.pathname === '/v1/kt/steam' ? await ktSteamStart(env, kb, req.headers.get('CF-Connecting-IP'), url.origin) : await ktApi(env, kb); return new Response(JSON.stringify(r), { status: st, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } }); }
       catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
     }
-    if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage|care|grow|sex|svc|notify|tp|tppt|pos|del|zones|info|me|snap|restore|psnap|pfix|guard|admin|pvp|entomb|danger|near|winheal|rfsnap|refund|autofreeze|gbet|gstart|gscore|gtop|gmis|gwal|gmine|gcrash|tl|shop|gift|giftprime|species|guild|xs|dc|perf|chat|ip[a-z0-9]+)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
+    if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage|care|grow|sex|svc|notify|tp|tppt|pos|del|zones|info|me|snap|restore|psnap|pfix|guard|admin|pvp|entomb|danger|near|winheal|rfsnap|refund|autofreeze|gbet|gstart|gscore|gtop|gmis|gwal|gmine|gcrash|tl|shop|da|gift|giftprime|species|guild|xs|dc|perf|chat|ip[a-z0-9]+)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
     // 1) Chỉ nhận yêu cầu gửi từ trang vietnamultra.com (app chạy trên trang này)
     if (!ALLOW_ORIGINS.includes(origin)) return out({ ok: false, code: 'bad_origin', message: 'Nguồn gửi không được phép.' }, 403, origin);
     // 2) Giới hạn tần suất theo IP
-    if (ipLimited(req.headers.get('CF-Connecting-IP') || 'x')) return out({ ok: false, code: 'rate', message: 'Gửi quá nhanh — thử lại sau 1 phút.' }, 429, origin);
+    if (url.pathname === '/v1/da' ? daLimited(req.headers.get('CF-Connecting-IP') || 'x') : ipLimited(req.headers.get('CF-Connecting-IP') || 'x')) return out({ ok: false, code: 'rate', message: 'Gửi quá nhanh — thử lại sau 1 phút.' }, 429, origin);
     if (Number(req.headers.get('Content-Length') || 0) > 8192) return out({ ok: false, message: 'Dữ liệu quá lớn.' }, 413, origin);
     let b = {};
     try { b = await req.json(); } catch (e) { return out({ ok: false, message: 'Sai dữ liệu.' }, 400, origin); }
     if (!b || typeof b !== 'object' || Array.isArray(b)) return out({ ok: false, message: 'Sai dữ liệu.' }, 400, origin);
     // 3) Lệnh của chủ server (ký bằng khoá chủ)
     if (url.pathname === '/v1/admin') { try { const [r, st] = await admin(env, b); return out(r, st, origin); } catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); } }
-    if (!env.SQM_KEY && url.pathname !== '/v1/me' && url.pathname !== '/v1/dc' && !(env.ISLEPILOT_API_KEY && /^\/v1\/(shop|svc|care|feed|mutlive|notify|info|zones|tp|tppt|grow|sex|guild|xs)$/.test(url.pathname)) && url.pathname !== '/v1/chat' && !/^\/v1\/ip/.test(url.pathname)) return out({ ok: false, code: 'no_key', message: 'Trạm chưa được cài khoá API.' }, 503, origin); // 9/12: /v1/me đọc RCON, không cần Synstack
+    if (!env.SQM_KEY && url.pathname !== '/v1/me' && url.pathname !== '/v1/da' && url.pathname !== '/v1/dc' && !(env.ISLEPILOT_API_KEY && /^\/v1\/(shop|svc|care|feed|mutlive|notify|info|zones|tp|tppt|grow|sex|guild|xs)$/.test(url.pathname)) && url.pathname !== '/v1/chat' && !/^\/v1\/ip/.test(url.pathname)) return out({ ok: false, code: 'no_key', message: 'Trạm chưa được cài khoá API.' }, 503, origin); // 9/12: /v1/me đọc RCON, không cần Synstack
     // 4) Mã kích hoạt: chữ ký khoá chủ + còn hạn + chưa bị thu hồi / cấm
     const pl = await verifyCode(b.code, env);
     if (!pl) return out({ ok: false, code: 'bad_code', message: 'Mã kích hoạt không hợp lệ hoặc đã hết hạn.' }, 403, origin);
@@ -5195,7 +5197,7 @@ export default {
     gskWatchBg(env, ctx); // z185: Trạm tự áp lại skin bang khi người có gói TỰ ĐỘNG chết / đổi con
     try {
       try { if (ctx && ctx.waitUntil) ctx.waitUntil(garFree(env, String(pl.s)).catch(() => {})); } catch (e) {} // 19/12: +2 slot gara miễn phí 15 ngày cho người mới
-      const [res, st] = url.pathname === '/v1/dc' ? await dcApi(env, pl, b) : url.pathname === '/v1/xs' ? await xsApi(env, pl, b, ctx) : url.pathname === '/v1/guild' ? await gdApi(env, pl, b, ctx) : url.pathname === '/v1/shop' ? await shopApi(env, pl, b) : url.pathname === '/v1/tl' ? await tlApi(env, pl, b) : url.pathname === '/v1/gbet' ? await gBet(env, pl, b) : url.pathname === '/v1/gmine' ? await gMine(env, pl, b) : url.pathname === '/v1/gcrash' ? await gCrash(env, pl, b) : url.pathname === '/v1/gstart' ? await gStart(env, pl, b) : url.pathname === '/v1/gscore' ? await gScore(env, pl, b) : url.pathname === '/v1/gtop' ? await gTop(env, pl, b, ctx) : url.pathname === '/v1/gmis' ? await gMis(env, pl, b) : url.pathname === '/v1/gwal' ? await gWal(env, pl, b) : url.pathname === '/v1/near' ? await nearCheck(env, pl, b) : url.pathname === '/v1/danger' ? await dangerNear(env, pl) : url.pathname === '/v1/winheal' ? await winHeal(env, pl, b) : url.pathname === '/v1/rfsnap' ? await rfSnap(env, pl) : url.pathname === '/v1/refund' ? await rfLogged(env, pl, b) : url.pathname === '/v1/autofreeze' ? await autoFreeze(env, pl) : url.pathname === '/v1/pvp' ? await pvpNear(env, pl, b) : url.pathname === '/v1/entomb' ? await entomb(env, pl, b) : url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/svc' ? await svc(env, pl, b) : url.pathname === '/v1/notify' ? await notify(env, pl, b) : url.pathname === '/v1/tp' ? await teleport(env, pl, b) /* 20/12 (chủ server): mở lại dịch chuyển tới các điểm chủ server đặt sẵn */ : url.pathname === '/v1/tppt' ? [{ ok: false, off: true, message: 'Chỉ dịch chuyển được tới các điểm chủ server đã đặt sẵn.' }, 200] : url.pathname === '/v1/pos' ? await position(env, pl) : url.pathname === '/v1/snap' ? await snap(env, pl, b) : url.pathname === '/v1/psnap' ? await psnap(env, pl) : url.pathname === '/v1/guard' ? await guard(env, pl) : url.pathname === '/v1/pfix' ? await pfix(env, pl) : url.pathname === '/v1/restore' ? await restore(env, pl) : url.pathname === '/v1/del' ? await delDino(env, pl, b) : url.pathname === '/v1/ipskin' ? await ipSkin(env, pl, b) : url.pathname === '/v1/ipsvc' ? await ipSvc(env, pl, b) : url.pathname === '/v1/ipprime' ? await ipPrime(env, pl) : url.pathname === '/v1/ipcombat' ? await ipCombat(env, pl, b, ctx) : url.pathname === '/v1/ipgar' ? await ipGar(env, pl) : url.pathname === '/v1/iprcode' ? await rcRedeem(env, pl, b) : url.pathname === '/v1/ipbp' ? await bpApi(env, pl, b) : url.pathname === '/v1/ippark' ? await ipPark(env, pl) : url.pathname === '/v1/ipcbt' ? await ipCbt(env, pl) : url.pathname === '/v1/ipvipmut' ? await ipVipMut(env, pl, b) : url.pathname === '/v1/ipmerge' ? await ipMerge(env, pl, b) : url.pathname === '/v1/iprb' ? await ipRb(env, pl, b) : url.pathname === '/v1/ipg88' ? await ipG88(env, pl, b) : url.pathname === '/v1/iprestore' ? await ipRestore(env, pl, b, ctx) : url.pathname === '/v1/perf' ? await perfPost(env, pl, b) : url.pathname === '/v1/ipstat' ? await ipStat(env, pl): url.pathname === '/v1/ipdiag' ? await ipDiag(env, pl) : url.pathname === '/v1/iphits' ? await ipHitsApi(env, pl, b) : url.pathname === '/v1/iprelay' ? await ipRelay(env, pl) : url.pathname === '/v1/species' ? await spList(env) : url.pathname === '/v1/gift' ? await giftApi(env, pl, b) : url.pathname === '/v1/giftprime' ? await giftPrime(env, pl) : url.pathname === '/v1/me' ? await meInfo(env, pl) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' && env.ISLEPILOT_API_KEY ? await ipZones(env) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
+      const [res, st] = url.pathname === '/v1/dc' ? await dcApi(env, pl, b) : url.pathname === '/v1/xs' ? await xsApi(env, pl, b, ctx) : url.pathname === '/v1/guild' ? await gdApi(env, pl, b, ctx) : url.pathname === '/v1/shop' ? await shopApi(env, pl, b) : url.pathname === '/v1/tl' ? await tlApi(env, pl, b) : url.pathname === '/v1/gbet' ? await gBet(env, pl, b) : url.pathname === '/v1/gmine' ? await gMine(env, pl, b) : url.pathname === '/v1/gcrash' ? await gCrash(env, pl, b) : url.pathname === '/v1/gstart' ? await gStart(env, pl, b) : url.pathname === '/v1/gscore' ? await gScore(env, pl, b) : url.pathname === '/v1/gtop' ? await gTop(env, pl, b, ctx) : url.pathname === '/v1/gmis' ? await gMis(env, pl, b) : url.pathname === '/v1/gwal' ? await gWal(env, pl, b) : url.pathname === '/v1/near' ? await nearCheck(env, pl, b) : url.pathname === '/v1/danger' ? await dangerNear(env, pl) : url.pathname === '/v1/winheal' ? await winHeal(env, pl, b) : url.pathname === '/v1/rfsnap' ? await rfSnap(env, pl) : url.pathname === '/v1/refund' ? await rfLogged(env, pl, b) : url.pathname === '/v1/autofreeze' ? await autoFreeze(env, pl) : url.pathname === '/v1/pvp' ? await pvpNear(env, pl, b) : url.pathname === '/v1/entomb' ? await entomb(env, pl, b) : url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/svc' ? await svc(env, pl, b) : url.pathname === '/v1/notify' ? await notify(env, pl, b) : url.pathname === '/v1/tp' ? await teleport(env, pl, b) /* 20/12 (chủ server): mở lại dịch chuyển tới các điểm chủ server đặt sẵn */ : url.pathname === '/v1/tppt' ? [{ ok: false, off: true, message: 'Chỉ dịch chuyển được tới các điểm chủ server đã đặt sẵn.' }, 200] : url.pathname === '/v1/pos' ? await position(env, pl) : url.pathname === '/v1/snap' ? await snap(env, pl, b) : url.pathname === '/v1/psnap' ? await psnap(env, pl) : url.pathname === '/v1/guard' ? await guard(env, pl) : url.pathname === '/v1/pfix' ? await pfix(env, pl) : url.pathname === '/v1/restore' ? await restore(env, pl) : url.pathname === '/v1/del' ? await delDino(env, pl, b) : url.pathname === '/v1/ipskin' ? await ipSkin(env, pl, b) : url.pathname === '/v1/da' ? await daApi(env, pl, b) : url.pathname === '/v1/ipsvc' ? await ipSvc(env, pl, b) : url.pathname === '/v1/ipprime' ? await ipPrime(env, pl) : url.pathname === '/v1/ipcombat' ? await ipCombat(env, pl, b, ctx) : url.pathname === '/v1/ipgar' ? await ipGar(env, pl) : url.pathname === '/v1/iprcode' ? await rcRedeem(env, pl, b) : url.pathname === '/v1/ipbp' ? await bpApi(env, pl, b) : url.pathname === '/v1/ippark' ? await ipPark(env, pl) : url.pathname === '/v1/ipcbt' ? await ipCbt(env, pl) : url.pathname === '/v1/ipvipmut' ? await ipVipMut(env, pl, b) : url.pathname === '/v1/ipmerge' ? await ipMerge(env, pl, b) : url.pathname === '/v1/iprb' ? await ipRb(env, pl, b) : url.pathname === '/v1/ipg88' ? await ipG88(env, pl, b) : url.pathname === '/v1/iprestore' ? await ipRestore(env, pl, b, ctx) : url.pathname === '/v1/perf' ? await perfPost(env, pl, b) : url.pathname === '/v1/ipstat' ? await ipStat(env, pl): url.pathname === '/v1/ipdiag' ? await ipDiag(env, pl) : url.pathname === '/v1/iphits' ? await ipHitsApi(env, pl, b) : url.pathname === '/v1/iprelay' ? await ipRelay(env, pl) : url.pathname === '/v1/species' ? await spList(env) : url.pathname === '/v1/gift' ? await giftApi(env, pl, b) : url.pathname === '/v1/giftprime' ? await giftPrime(env, pl) : url.pathname === '/v1/me' ? await meInfo(env, pl) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' && env.ISLEPILOT_API_KEY ? await ipZones(env) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
       return out(res, st, origin);
     } catch (e) {
       return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin);
@@ -7682,6 +7684,108 @@ function ipTpVi(m) {
   for (const [re, vi] of L) if (re.test(s)) return vi;
   return s;
 }
+// ===== 26/12 (chủ server 00:13 chốt "mẫu 1"): NGOẠI HÌNH CỦA MÌNH =====
+// Bảng màu trong app → /v1/da → trạm chuyển tiếp v61 (/adm/da) → da.lua trên server: đổi da con đang sống bằng lệnh của chính game, thấy liền trên con vật.
+//   mo   đọc da đang mang (nhớ lại làm "da cũ"), gói, các bộ đã lưu        dat  đổi da, app gửi liên tục lúc kéo màu (chỉ vùng nào đổi, vùng khác null)
+//   giu  như dat, chốt lại                                                goc  trả da cũ        phai  1 vùng đổi qua lại giữa 2 màu        bo  lưu các bộ màu
+// Plugin chưa mở cho người này / chưa chạy → code 'cu': app dùng trang ngoại hình cũ.
+const DA_KEY = ['body', 'markings', 'flank', 'underbelly', 'detail1', 'eyes', 'teeth', 'mouth', 'claws', 'male_display']; // đúng thứ tự plugin
+const DA_VUNG = ['than', 'hoavan', 'hong', 'bung', 'chitiet', 'mat', 'rang', 'mieng', 'mong', 'phodien'];
+const DA_BO = 5;
+const DAS = new Map(); // sid → { goc (chuỗi da cũ), nay (da đang mang), con, cls, at }
+const daHit = new Map();
+function daLimited(ip) { const m = Math.floor(Date.now() / 60e3), k = ip + ':' + m, n = (daHit.get(k) || 0) + 1; daHit.set(k, n); if (daHit.size > 5000) daHit.clear(); return n > 1500; } // kéo màu ~6 lần / giây, riêng với giới hạn chung của app
+function daDoc(s) { // chuỗi plugin: bIsFemale;biến thể;hoạ tiết;chủ đề;10 màu;mã da;loài;tên con
+  const a = String(s || '').split(';'); if (a.length < 17) return null;
+  const c = a.slice(4, 14).map((x) => x.split(',').map(Number)); if (c.some((x) => x.length !== 3 || x.some((y) => !isFinite(y)))) return null;
+  return { f: a[0] === '1' ? 1 : 0, v: Number(a[1]) || 0, p: Number(a[2]) || 0, t: Number(a[3]) || 0, c, ma: a[14], cls: a[15], con: a[16] };
+}
+async function daGoi(env, sid, v, d) {
+  if (!env.RCON_PASS) return { ok: false, code: 'relay' };
+  try { const r = await relayAdm(env, 'POST', '/adm/da', 'sid=' + sid + '\nv=' + v + '\nd=' + (d || ''), 4000), j = r && r.json; return j && typeof j === 'object' ? j : { ok: false, code: 'relay' }; } catch (e) { return { ok: false, code: 'relay' }; }
+}
+const daCu = (c) => /^(chua_mo|no_plugin|not_found|relay|tat|bad_sig)$/.test(String(c || '')); // chưa dùng được đường mới
+const DA_LOI = { khong_con: 'Chưa thấy khủng long đang sống của bạn trên đảo.', khac_con: 'Bạn đã đổi sang con khác. Mở lại bảng màu.', timeout: 'Máy chủ chưa trả lời. Thử lại.', day: 'Đang có quá nhiều người dùng phai màu. Thử lại sau.', dautruong: DT_MSG };
+function daHong(j) { const c = String((j && j.code) || 'loi'); return daCu(c) ? { ok: false, code: 'cu', message: 'Bảng màu đang bảo trì.' } : { ok: false, code: c, message: DA_LOI[c] || 'Chưa đổi được da. Thử lại.' }; }
+const daPlusMem = new Map();
+async function daPlus(env, sid) { // có gói Skin Nâng Cao / Gói Cao Cấp (hoặc chủ server) → biến thể, hoạ tiết, chủ đề, phai màu, kiểu màu, nhập mã
+  const c = daPlusMem.get(sid); if (c && Date.now() - c.at < 60e3) return c.v;
+  const S = await getSec(env), now = Date.now() / 1000; let v = (S.owners || []).includes(sid) || sid === KT_OWNER;
+  if (!v) v = (await memListGet(env)).some((m) => m && m.sid === sid && m.e > now && (m.k === 'skin' || m.k === 'vip'));
+  if (daPlusMem.size > 3000) daPlusMem.clear(); daPlusMem.set(sid, { at: Date.now(), v }); return v;
+}
+function daMau(x, plus) { // [r,g,b] tuyến tính. Gói nâng cao được số vượt mức (đen lộ viền màu, màu rực), chặn ở ±6
+  if (!Array.isArray(x) || x.length < 3) return null;
+  const lo = plus ? -6 : 0, hi = plus ? 6 : 1, y = [0, 1, 2].map((i) => Number(x[i])); return y.some((z) => !isFinite(z)) ? null : y.map((z) => Math.max(lo, Math.min(hi, z)));
+}
+function daLenh(b, plus, nay) { // → { d: chuỗi cho plugin, out: 10 màu sau khi đổi (soi skin bang) }
+  const C = Array.isArray(b.c) ? b.c : []; if (C.length !== 10) return null;
+  const a = [], out = {};
+  for (let i = 0; i < 10; i++) { if (C[i] == null) { a.push('-'); if (nay) out[DA_KEY[i]] = nay.c[i]; continue; } const m = daMau(C[i], plus); if (!m) return null; a.push(m.map((z) => z.toFixed(4)).join(',')); out[DA_KEY[i]] = m; }
+  const so = (v, hi) => (plus && v != null && isFinite(Number(v)) ? String(Math.max(0, Math.min(hi, Math.round(Number(v))))) : '-');
+  return { d: ['-', so(b.v, 20), so(b.p, 5), so(b.t, 20)].concat(a, ['', '', String((b.con || (nay && nay.con)) || '').replace(/[^A-Za-z0-9_]/g, '').slice(0, 80)]).join(';'), out };
+}
+let daDbOk = null;
+async function daDb(env) { const db = await gdDb(env); if (!db) return null; if (!daDbOk) daDbOk = db.prepare('CREATE TABLE IF NOT EXISTS da_bo (sid TEXT PRIMARY KEY, j TEXT NOT NULL, at INTEGER NOT NULL)').run().catch((e) => { daDbOk = null; throw e; }); await daDbOk; return db; }
+function daBoSach(L) { // các bộ đã lưu: chỉ giữ số, tối đa DA_BO bộ
+  const r = []; for (const x of Array.isArray(L) ? L : []) { if (r.length >= DA_BO) break; if (!x || !Array.isArray(x.c) || x.c.length !== 10) continue; const c = x.c.map((y) => daMau(y, true)); if (c.some((y) => !y)) continue; const n = (v, hi) => Math.max(0, Math.min(hi, Math.round(Number(v) || 0))); r.push({ c: c.map((y) => y.map((z) => Math.round(z * 1e4) / 1e4)), v: n(x.v, 20), p: n(x.p, 5), t: n(x.t, 20) }); }
+  return r;
+}
+async function daGhi(env, sid, own, cls, fem) { // sổ "đang mang skin bang": rời bang thì con đó về skin mặc định
+  try { const db = await gdDb(env); if (!db) return; if (own) await db.prepare('INSERT INTO gd_skinx (sid, gid, cls, fem, at, pend) VALUES (?, ?, ?, ?, ?, 0) ON CONFLICT(sid) DO UPDATE SET gid = excluded.gid, cls = excluded.cls, fem = excluded.fem, at = excluded.at, pend = 0').bind(sid, own, cls, fem ? 1 : 0, gdNow()).run(); else await db.prepare('DELETE FROM gd_skinx WHERE sid = ?').bind(sid).run(); } catch (e) {}
+}
+async function daApi(env, pl, b) {
+  const sid = String(pl.s), op = String((b && b.op) || ''), plus = await daPlus(env, sid); let M = DAS.get(sid);
+  if (op === 'mo') {
+    const j = await daGoi(env, sid, 'xem', ''); if (!j.ok) return [daHong(j), 200];
+    const x = daDoc(j.da); if (!x) return [daHong({ code: 'loi' }), 200];
+    if (DAS.size > 2000) DAS.clear(); DAS.set(sid, { goc: j.da, nay: x, con: x.con, cls: x.cls, at: Date.now() });
+    { const w = GSKW.st.get(sid); if (w) { w.pend = 0; w.conf = 0; } } // đang tự tô → Trạm thôi tự áp skin bang cho con này
+    let bo = []; try { const db = await daDb(env), r = db && (await db.prepare('SELECT j FROM da_bo WHERE sid = ?').bind(sid).first()); if (r) bo = daBoSach(JSON.parse(r.j)); } catch (e) {}
+    return [{ ok: true, sk: { f: x.f, v: x.v, p: x.p, t: x.t, c: x.c }, cls: x.cls, con: x.con, plus: !!plus, bo }, 200];
+  }
+  if (op === 'bo') {
+    const L = daBoSach(b.L); try { const db = await daDb(env); if (!db) throw 0; await db.prepare('INSERT INTO da_bo (sid, j, at) VALUES (?, ?, ?) ON CONFLICT(sid) DO UPDATE SET j = excluded.j, at = excluded.at').bind(sid, JSON.stringify(L), Date.now()).run(); } catch (e) { return [{ ok: false, message: 'Chưa lưu được bộ màu. Thử lại.' }, 200]; }
+    return [{ ok: true, n: L.length }, 200];
+  }
+  if (!M) { // Trạm vừa khởi động lại giữa chừng → đọc lại da đang mang
+    const j = await daGoi(env, sid, 'xem', ''); if (!j.ok) return [daHong(j), 200]; const x = daDoc(j.da); if (!x) return [daHong({ code: 'loi' }), 200];
+    M = { goc: null, nay: x, con: x.con, cls: x.cls, at: Date.now() }; DAS.set(sid, M);
+  }
+  if (b.con && M.con && String(b.con) !== M.con) return [daHong({ code: 'khac_con' }), 200];
+  if (op === 'dat' || op === 'giu') {
+    const L = daLenh(b, plus, M.nay); if (!L) return [{ ok: false, code: 'sai', message: 'Sai dữ liệu màu.' }, 200];
+    const gk = await gskCheck(env, sid, L.out); if (gk.m) return [{ ok: false, code: 'gskin', message: gk.m }, 200]; // màu độc quyền của bang khác
+    const j = await daGoi(env, sid, 'dat', L.d); if (!j.ok) return [daHong(j), 200];
+    const x = j.code === 'bo' ? null : daDoc(j.da); if (x) M.nay = x; M.at = Date.now();
+    if (op === 'giu') { M.goc = j.da || M.goc; gskMark(sid, M.cls, !!M.nay.f, false); await daGhi(env, sid, gk.own || 0, M.cls, M.nay.f); }
+    return [{ ok: true, code: j.code || 'ok' }, 200];
+  }
+  if (op === 'goc') {
+    let d = M.goc; if (!d) { const L = daLenh(Object.assign({}, b, { con: M.con }), true, M.nay); if (!L) return [{ ok: false, code: 'sai', message: 'Không còn nhớ da cũ.' }, 200]; const gk = await gskCheck(env, sid, L.out); if (gk.m) return [{ ok: false, code: 'gskin', message: gk.m }, 200]; d = L.d; }
+    const j = await daGoi(env, sid, 'goc', d); if (!j.ok) return [daHong(j), 200];
+    const x = daDoc(j.da); if (x) M.nay = x; return [{ ok: true, sk: x ? { f: x.f, v: x.v, p: x.p, t: x.t, c: x.c } : null }, 200];
+  }
+  if (op === 'phai') {
+    if (!plus) return [{ ok: false, code: 'goi', message: 'Phai màu có trong Gói Cao Cấp.' }, 200];
+    if (b.tat) { const j = await daGoi(env, sid, 'phai', 'tat'); return [j.ok ? { ok: true } : daHong(j), 200]; }
+    const o = DA_VUNG[Number(b.o)], x = daMau(b.a, true), y = daMau(b.b, true), ms = Math.max(400, Math.min(20000, Math.round(Number(b.ms) || 2000))); if (!o || !x || !y) return [{ ok: false, code: 'sai', message: 'Sai dữ liệu màu.' }, 200];
+    const j = await daGoi(env, sid, 'phai', [o, x.map((z) => z.toFixed(4)).join(','), y.map((z) => z.toFixed(4)).join(','), ms].join(';')); return [j.ok ? { ok: true } : daHong(j), 200];
+  }
+  return [{ ok: false, message: 'Sai lệnh.' }, 400];
+}
+// mọi chỗ đổi da khác của Trạm (skin bang, tự áp skin bang, về skin mặc định, trang ngoại hình cũ): plugin của mình trước, chưa dùng được thì nhờ IslePilot như cũ
+async function daAp(env, sid, p) {
+  if (!p.anim) {
+    const so = (v, hi) => String(Math.max(0, Math.min(hi, Math.round(Number(v) || 0))));
+    const d = [typeof p.female === 'boolean' ? (p.female ? '1' : '0') : '-', so(p.variation, 20), so(p.pattern, 5), so(p.theme, 20)].concat(DA_KEY.map((k) => { const m = daMau(p[k], true); return m ? m.map((z) => z.toFixed(4)).join(',') : '-'; })).join(';');
+    const j = await daGoi(env, sid, 'dat', d);
+    if (j.ok) return { status: 200, data: { ok: true, nguon: 'vnut' } };
+    if (j.code === 'khong_con') return { status: 409, data: { error: 'PLAYER_OFFLINE', message: DA_LOI.khong_con } };
+  }
+  return ipApi(env, 'POST', '/players/' + sid + '/skin/apply', { payload: p });
+}
+
 // 10/12 (z32): NGOẠI HÌNH trong app → áp skin qua IslePilot (miễn phí, chủ server quyết). Chỉ áp cho con của chính người chơi.
 const IPSKIN_KEYS = ['body', 'markings', 'flank', 'underbelly', 'detail1', 'eyes', 'male_display', 'teeth', 'mouth', 'claws'];
 async function ipSkin(env, pl, b) {
@@ -7704,7 +7808,7 @@ async function ipSkin(env, pl, b) {
     if (A && B) out.anim = { channel: String(an.channel), a: A, b: B, periodMs: Math.max(200, Math.min(20000, Math.round(Number(an.periodMs) || 2000))) };
   }
   const gk = await gskCheck(env, sid, out); if (gk.m) return [{ ok: false, code: 'gskin', message: gk.m }, 200]; // 13/12: bộ màu skin bang độc quyền
-  const r = await ipApi(env, 'POST', '/players/' + sid + '/skin/apply', { payload: out });
+  const r = await daAp(env, sid, out);
   const ok = r.status >= 200 && r.status < 300 && !(r.data && r.data.error);
   if (ok) IPSVC_CD.set(key, Date.now());
   if (ok) { try { const db = await gdDb(env); if (db) { if (gk.own) await db.prepare('INSERT INTO gd_skinx (sid, gid, cls, fem, at, pend) VALUES (?, ?, ?, ?, ?, 0) ON CONFLICT(sid) DO UPDATE SET gid = excluded.gid, cls = excluded.cls, fem = excluded.fem, at = excluded.at, pend = 0').bind(sid, gk.own, cls, out.female ? 1 : 0, gdNow()).run(); else await db.prepare('DELETE FROM gd_skinx WHERE sid = ?').bind(sid).run(); } } catch (e) {} } // 13/12: tự đổi skin khác → khỏi đổi về mặc định khi rời bang
@@ -8632,7 +8736,7 @@ async function gskResetNow(env, sid, x) { // 'ok' đã về skin mặc định �
   if (!live) return 'off';
   if (live !== gskSp(x.cls)) return 'other';
   if (Date.now() - GSK_SCOPE_AT < 15 * 60e3) return 'off'; // khoá thiếu quyền áp skin → chờ (không gọi IslePilot vô ích)
-  const r = await ipApi(env, 'POST', '/players/' + sid + '/skin/apply', { payload: gskPayload(gskNorm({ c: GSK_DEF }), x.cls, !!x.fem) });
+  const r = await daAp(env, sid, gskPayload(gskNorm({ c: GSK_DEF }), x.cls, !!x.fem));
   if (gskScopeErr(r)) GSK_SCOPE_AT = Date.now();
   return gskOk(r) ? 'ok' : 'off';
 }
@@ -8707,7 +8811,7 @@ async function gskAutoApply(env, db, sid, gid, s, cls, fem, conf) {
   let d = null; try { d = row && row.until > gdNow() ? gskNormAll(JSON.parse(row.sk)) : null; } catch (e) {}
   if (!d) { s.pend = 0; s.conf = 0; return; }
   // 17/12 (chủ server): tự áp chỉ đổi MÀU, giữ giới tính của con đang chơi (trước đây áp cả giới tính bang → con cái lấy ra thành con đực)
-  const r = await ipApi(env, 'POST', '/players/' + sid + '/skin/apply', { payload: gskPayload(Object.assign({}, gskPick(d, cls), { female: undefined }), cls, fem) }); // 15/12: loài có màu riêng → màu riêng
+  const r = await daAp(env, sid, gskPayload(Object.assign({}, gskPick(d, cls), { female: undefined }), cls, fem)); // 15/12: loài có màu riêng → màu riêng
   IPSVC_CD.set(key, Date.now()); GSKW.n++;
   if (gskOk(r)) {
     Object.assign(s, { pend: 0, tries: 0, okAt: Date.now(), conf: conf ? 0 : Date.now() + 30e3 });
@@ -8883,7 +8987,7 @@ async function gdApi(env, pl, b, ctx) {
     else if (b.sp !== '*') { const e = gskPick(d, cls); if (e !== d) { use = e; nm = e.n; } }
     { const w = GSKW.st.get(sid); if (b.auto && w && w.cls === cls && w.okAt && Date.now() - w.okAt < 120e3) return [Object.assign(await gskState(env, db, sid, me, g), { message: 'Máy chủ đã tự áp skin bang [' + g.tag + '] cho khủng long này.' }), 200]; } // z185: Trạm đã tự áp → app khỏi áp trùng
     const key = sid + ':skin', last = IPSVC_CD.get(key) || 0; if (Date.now() - last < 10e3) return fail('Đợi vài giây rồi áp lại.');
-    const fem = b.fem === true || b.fem === 1, r = await ipApi(env, 'POST', '/players/' + sid + '/skin/apply', { payload: gskPayload(use, cls, fem) });
+    const fem = b.fem === true || b.fem === 1, r = await daAp(env, sid, gskPayload(use, cls, fem));
     if (!gskOk(r) && gskScopeErr(r)) { GSK_SCOPE_AT = Date.now(); return fail(GSK_SCOPE_MSG); }
     if (!gskOk(r)) return fail(/offline|not online|no dino|PLAYER_OFFLINE/i.test(JSON.stringify(r.data || '')) ? 'Vào game với khủng long đang sống rồi bấm lại.' : 'Máy chủ chưa áp được skin — ' + ipErr(r));
     IPSVC_CD.set(key, Date.now()); gskMark(sid, cls, fem, !!b.auto); // z185

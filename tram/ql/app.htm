@@ -930,6 +930,7 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
     ['Lưu thế giới', 'save luu', 'save', 'srv', function () { srvAsk('save'); }],
     ['Xoá xác', 'wipe corpse don xac lag', 'trash', 'srv', function () { srvAsk('wipe'); }],
     ['Đấu trường', 'dau truong arena mo tat', 'bolt', 'srv', function () { navTo('srv', 'srv'); }],
+    ['Bảng màu ngoại hình', 'mau da skin ngoai hinh bang mau mo tat', 'leaf', 'srv', function () { navTo('srv', 'srv'); }],
     ['Gắp khủng long (phím G)', 'gap ngam cong tac phim g', 'bite', 'srv', function () { navTo('srv', 'srv'); }],
     ['Giờ tự khởi động lại', 'restart reset moc gio lich', 'clock', 'srv', function () { navTo('srv', 'srv'); push({ p: 'rtimes' }); }],
     ['Báo trước khi khởi động lại', 'restart canh bao dem nguoc', 'bell', 'srv', function () { navTo('srv', 'srv'); push({ p: 'rwarn' }); }],
@@ -1069,7 +1070,7 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
     var times = (rs.times || '').split(',').filter(Boolean), warn = (rs.warn || '').split(',').filter(Boolean).map(function (x) { return +x >= 60 ? Math.round(+x / 60) + ' phút' : x + ' giây'; });
     h += sec('Tự khởi động lại', row({ ico: ico('clock'), t: 'Khởi động lại theo giờ', right: '<div class="sw' + (rs.on ? ' on' : '') + '" data-a="rsOn"></div>' }) + row({ ico: ico('cal'), t: 'Mốc giờ', val: esc(times.join(', ') || 'Chưa có'), a: 'rtimes' }) + row({ ico: ico('bell'), t: 'Báo trước', val: '<span style="white-space:normal">' + esc(warn.join(', ')) + '</span>', a: 'rwarn' }),
       rs.on && rs.next ? 'Máy chủ lưu thế giới rồi tắt, tự bật lại sau khoảng 15 giây.' : '');
-    h += gapSec(t.gap) + dtSec(t.dt);
+    h += gapSec(t.gap) + dtSec(t.dt) + daSec(t.da);
     var dt = function (ok, tx) { return '<span class="dot" style="background:' + (ok ? 'var(--green)' : 'var(--red)') + '"></span>' + tx; };
     return h + sec('Tình trạng kết nối', row({ ico: ico('srv'), t: 'Máy chủ game', val: dt(t.proc, t.proc ? 'Đang chạy' : 'Đang tắt') }) + row({ ico: ico('bolt'), t: 'Đường gửi lệnh (RCON)', val: dt(rc, esc(cap(t.rcon || 'chưa rõ'))) }) + row({ ico: ico('link'), t: 'Trạm chuyển tiếp', val: 'Bản ' + esc(t.v) + ', chạy ' + esc(dur(t.up)) }) + row({ ico: ico('ppl'), t: 'Dữ liệu người chơi', val: t.pd_age >= 0 ? esc(String(Math.round(t.pd_age / 100) / 10).replace('.', ',') + ' giây trước') : 'chưa có' }));
   }
@@ -1088,6 +1089,21 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
     h += ds.length ? ds.slice(0, 40).map(function (s) { return row({ ico: ico('ppl'), t: esc(nmOf(s) || s), s: 'Đang ở trong đấu trường', a: 'pGarD', v: s }); }).join('') : row({ ico: ico('ppl'), t: 'Chưa có ai ở trong' });
     h += (d.canh || []).slice(-5).reverse().map(function (c) { return row({ ico: ico('trash'), t: '<span class="orange">' + esc(nmOf(c[0]) || c[0]) + (c[2] === 'mat' ? ': con đấu trường biến mất' : ': con cũ biến mất') + '</span>', s: esc(c[3] || '') + ', lúc ' + esc(hm(+c[1])) + '. Bấm để xem kho của người này', a: 'pGarD', v: c[0] }); }).join('');
     return sec('Đấu trường', h, k ? (k === 1 ? 'Ai có app cũng vào được. Người ngoài đi vào tòa nhà bị đẩy ra.' : 'Chỉ mình bạn thấy nút đấu trường trong app.') + ' Chọn Tắt thì người đang ở trong được trả về con cũ ngay.' : 'Đang tắt, không ai vào được.');
+  }
+  // 26/12 (chủ server): BẢNG MÀU NGOẠI HÌNH của mình. d.on: 0 tắt · 1 chỉ chủ server · 2 mọi người
+  function daSec(d) {
+    if (!d) return '';
+    var h = '<div class="seg" style="margin:0;border:0;border-bottom:1px solid var(--ln2);max-width:none">' + [[0, 'Tắt'], [1, 'Chỉ mình tôi'], [2, 'Mọi người']].map(function (x) { return '<button data-a="daOn" data-v="' + x[0] + '"' + (x[0] === d.on ? ' class="on"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div>';
+    h += row({ ico: ico('leaf'), t: !d.ready ? '<span class="orange">Plugin bảng màu chưa chạy trên server</span>' : d.n + ' lần đổi màu từ lúc server mở' + (d.loi ? ', <span class="orange">' + d.loi + ' lần lỗi</span>' : '') });
+    return sec('Bảng màu ngoại hình', h, d.on === 2 ? 'Ai có app bản mới đều chỉnh được màu ngay trên con đang chơi.' : d.on === 1 ? 'Chỉ mình bạn thấy bảng màu mới. Người khác vẫn dùng trang cũ.' : 'Đang tắt, mọi người dùng trang cũ.');
+  }
+  function daDat(v) {
+    if (S.daBusy) return; S.daBusy = 1;
+    return call('q.dacfg', { on: v }).then(function (r) {
+      S.daBusy = 0;
+      if (r && r.ok) { if (S.st && r.da) S.st.da = r.da; hud(v === 2 ? 'Đã mở cho mọi người' : v === 1 ? 'Chỉ mình bạn dùng được' : 'Đã tắt bảng màu'); } else hud((r && r.message) || 'Không đổi được', true);
+      refresh(); loadSt();
+    });
   }
   function dtDat(v) {
     if (S.dtBusy) return; S.dtBusy = 1;
@@ -3180,6 +3196,7 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
       case 'rwarn': return push({ p: 'rwarn', title: 'Máy chủ' });
       case 'pGarD': return openP(v, 'gar');
       case 'dtOn': return +v === 1 ? alertBox('Mở đấu trường cho mọi người?', 'Ai có app bản mới cũng thấy nút và vào được. Người ngoài đi vào tòa nhà sẽ bị đẩy ra.', [{ t: 'Huỷ' }, { t: 'Mở', style: 'b', fn: function () { dtDat(1); } }]) : dtDat(+v);
+      case 'daOn': return +v === 2 ? alertBox('Mở bảng màu cho mọi người?', 'Ai có app bản mới đều chỉnh được màu da ngay trên con đang chơi.', [{ t: 'Huỷ' }, { t: 'Mở', style: 'b', fn: function () { daDat(2); } }]) : daDat(+v);
       case 'gapOn': {
         if (S.gapBusy) return; S.gapBusy = 1; var og = !b.classList.contains('on'); b.classList.toggle('on', og);
         return call('q.gapcfg', { on: og ? 1 : 0 }).then(function (r) {
