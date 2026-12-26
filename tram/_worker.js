@@ -7992,10 +7992,10 @@ async function daApi(env, pl, b) {
 }
 // ===== 27/12 (chủ server 00:29: "gửi lệnh cộng đột biến trực tiếp lên máy chủ luôn"): ĐỘT BIẾN · TRÙNG SINH · TỔ TRỨNG =====
 // App → /v1/dbien → trạm chuyển tiếp v64 POST /adm/db → plugin dbto.lua trên server game. Không qua máy chủ khác.
-// xem = trạng thái 16 ô + danh sách game cho chọn · cong = cộng vào ô chính đang trống (miễn phí, luật của game) · doi = Gói Cao Cấp đổi nhiều ô 1 lần (3 lần / ngày) · tsinh = trùng sinh (100%, tới F3) · to = tổ trứng · duyet = cha mẹ nhận / từ chối người xin vào trứng · rieng = trứng riêng / chung
+// xem = trạng thái 16 ô + danh sách game cho chọn · cong = cộng vào ô chính đang trống (miễn phí, luật của game) · doi = Gói Cao Cấp đổi nhiều ô 1 lần (3 lần / ngày) · tsinh = trùng sinh (100%, tới F3) · to = tổ trứng · mang = bắt đầu mang 1 quả trứng trong bụng · duyet = cha mẹ nhận / từ chối người xin vào trứng · rieng = trứng riêng / chung
 const DB_LOI = { khong_con: 'Vào game với khủng long còn sống rồi thử lại.', khac_con: 'Bạn vừa đổi khủng long. Mở lại bảng này.', o_day: 'Ô này đã có đột biến.', chua_mo_o: 'Ô này chưa mở.', o_trong: 'Ô này đang trống. Chỉ đổi được ô đang có đột biến.', khong_duoc: 'Khủng long này không dùng được đột biến đó.', da_co: 'Khủng long đã có đột biến này.',
   chua_lon: 'Cần lớn đủ 100% mới trùng sinh được.', het_doi: 'Khủng long đã ở đời F3, không trùng sinh thêm.', khac_doi: 'Số đời vừa thay đổi. Mở lại bảng này.', nhanh_qua: 'Chờ 1 giây rồi bấm lại.', khong_an: 'Game chưa nhận. Thử lại.', khong_doi: 'Chưa đổi ô nào.', chua_mo: 'Chức năng này chưa mở cho bạn.', tat: 'Chức năng này đang tắt.',
-  khong_to: 'Bạn chưa có tổ.', khong_phai_chu: 'Chỉ cha mẹ của tổ mới duyệt được.', het_xin: 'Người này không còn xin nữa.', khac_nguoi: 'Danh sách vừa đổi. Xem lại tên rồi bấm.', xa_to: 'Đứng gần tổ rồi bấm lại.', sai_trung: 'Quả trứng này không đổi được.',
+  khong_to: 'Bạn chưa có tổ.', khong_phai_chu: 'Chỉ cha mẹ của tổ mới duyệt được.', het_xin: 'Người này không còn xin nữa.', khac_nguoi: 'Danh sách vừa đổi. Xem lại tên rồi bấm.', xa_to: 'Đứng gần tổ rồi bấm lại.', sai_trung: 'Quả trứng này không đổi được.', khong_cai: 'Chỉ con cái mới mang trứng.', dang_mang: 'Quả này đang lớn rồi.', chua_mang: 'Khủng long chưa mang trứng được lúc này.',
   no_plugin: 'Máy chủ game vừa khởi động lại. Thử lại sau 1 phút.', dautruong: DT_MSG, timeout: 'Máy chủ game chưa trả lời. Thử lại.' };
 async function dbGoi(env, sid, v, d) {
   try { const r = await relayAdm(env, 'POST', '/adm/db', 'sid=' + sid + '\nv=' + v + '\nd=' + (d || ''), 5000), j = r && r.json; return j && typeof j === 'object' ? j : { ok: false, code: 'timeout' }; } catch (e) { return { ok: false, code: 'timeout' }; }
@@ -8008,7 +8008,7 @@ function dbDoc(d) { // loai;ten con;lon;prime;doi;cai;the;16 ô;danh sách đư�
 function dbTo(d) { // bung=…;cai=…;minh=x,y,z;to=1;cho=x,y,z;ma;me;bo;chu;nhiet;ap (giây còn lại);tong (giây ấp của loài);tien;gd;mo;bai;huy;n=số ô;t1=có~phần trăm~ung~riêng~ai ở trong~ai xin~khoá~đã nhận
   const K = {}; for (const x of String(d || '').split(';')) { const i = x.indexOf('='); if (i > 0) K[x.slice(0, i)] = x.slice(i + 1); }
   const v3 = (s) => { const a = String(s || '').split(',').map(Number); return a.length === 3 && a.every(isFinite) ? a : null; }, so = (k) => (K[k] === undefined || K[k] === '' || !isFinite(Number(K[k])) ? null : Number(K[k])), ten = (t) => (!t || /^7656119\d{10}$/.test(t) ? '' : t);
-  const R = { bung: (K.bung || '').split(',').filter((x) => x !== '').map(Number), cai: K.cai === '1', minh: v3(K.minh), to: null }; if (K.to !== '1') return R;
+  const R = { bung: (K.bung || '').split(',').filter((x) => x !== '').map(Number), cai: K.cai === '1', minh: v3(K.minh), mt: so('mt'), to: null }; if (K.to !== '1') return R;
   R.to = { cho: v3(K.cho), ma: K.ma || '', me: ten(K.me), bo: ten(K.bo), chu: K.chu === '1', nhiet: so('nhiet'), ap: so('ap'), tong: so('tong'), tien: so('tien'), gd: so('gd'), mo: K.mo === '1', bai: K.bai === '1', huy: so('huy'), trung: [] };
   for (let i = 1; i <= Math.min(12, so('n') || 0); i++) { const a = String(K['t' + i] || '').split('~'), x = a[7] === '0';
     R.to.trung.push({ co: a[0] === '1' ? 1 : 0, p: Number(a[1]) || 0, ung: a[2] === '1' ? 1 : 0, rieng: a[3] === '1' ? 1 : 0, vao: ten(a[4]), xin: x ? ten(a[5]) || '?' : '', k: x ? Number(a[6]) || 0 : 0, nhan: a[7] === '1' ? ten(a[5]) || '?' : '' }); }
@@ -8018,6 +8018,11 @@ async function dbApi(env, pl, b) {
   const sid = String(pl.s), op = String((b && b.op) || 'xem'), chu = sid === KT_OWNER, con = /^[\w]{1,60}$/.test(String(b.con || '')) ? String(b.con) : '', ten = (x) => /^[A-Za-z][A-Za-z '\-]{1,39}$/.test(x);
   const hong = (j) => { const x = dbDoc(j.d), ph = Number(j.retry_in) || 0; return [{ ok: false, code: j.code || 'loi', message: j.code === 'combat' ? 'Bạn vừa đánh nhau. Chờ ' + (ph > 90 ? Math.ceil(ph / 60) + ' phút' : ph + ' giây') + ' nữa.' : DB_LOI[j.code] || 'Máy chủ game đang bận. Thử lại.', d: x || undefined }, 200]; };
   if (op === 'to') { const j = await dbGoi(env, sid, 'to', ''); if (!j.ok) return hong(j); const R = dbTo(j.d); return [Object.assign({ ok: true }, R, chu ? { raw: j.d } : {}), 200]; }
+  if (op === 'mang') { // 27/12 03:29 (chủ server: "sao mày không làm cho mình một cái luôn đi"): bấm vào chỗ trống trong tổ = con cái bắt đầu mang quả i (nút Gestate của game). Đi chung việc "to" của plugin
+    const i = Math.floor(Number(b.i)); if (!(i >= 0 && i <= 11)) return [{ ok: false, message: 'Mở lại bảng này rồi thử lại.' }, 400];
+    const j = await dbGoi(env, sid, 'to', 'mang,' + (i + 1)), R = /^bung=/.test(String(j.d || '')) ? dbTo(j.d) : {};
+    return [Object.assign(j.ok ? { ok: true } : { ok: false, code: j.code || 'loi', message: DB_LOI[j.code] || 'Máy chủ game đang bận. Thử lại.' }, R), 200];
+  }
   if (op === 'duyet' || op === 'rieng') { // cha / mẹ của tổ: nhận hay từ chối người xin vào quả i (k = khoá nhận dạng người đó) · quả i dành riêng cho người có mã hay để chung
     const i = Math.floor(Number(b.i)), kq = b.kq === 1 || b.kq === true ? 1 : b.kq === 0 || b.kq === false ? 0 : -1, k = Math.floor(Number(b.k)); if (!(i >= 0 && i <= 11) || kq < 0 || (op === 'duyet' && !(k >= 0 && k < 1e6))) return [{ ok: false, message: 'Mở lại bảng này rồi thử lại.' }, 400];
     const j = await dbGoi(env, sid, op, (i + 1) + ',' + kq + (op === 'duyet' ? ',' + k : '')), t = dbTo(j.d).to || undefined;
