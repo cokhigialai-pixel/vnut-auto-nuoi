@@ -5576,17 +5576,26 @@ async function rfPut(env, sid, v, kv) {
   if (!env.KV || !kv) return;
   try { if (v) await env.KV.put('rf:' + sid, JSON.stringify(v), { expirationTtl: Math.ceil(RF_TTL / 1000) }); else await env.KV.delete('rf:' + sid); } catch (e) {}
 }
+// 27/12 04:27 (chủ server: "thẻ khôi phục con mới chết có người thì hiện, có người thì không"): con đang chơi đọc THẲNG từ server game (plugin dbto, việc xem), không qua IslePilot.
+// Danh sách của IslePilot chậm tới 15 giây: vừa sinh con mới mà vẫn thấy con cũ 100% → trả "nothing", app bỏ cuộc, không hỏi gì. Đọc thẳng còn đủ 16 ô đột biến + Prime đúng lúc đó.
+async function rfLive(env, sid) {
+  const j = await dbGoi(env, sid, 'xem', '');
+  if (j.ok) { const x = dbDoc(j.d); if (x && isFinite(x.g)) { const o = (a, b) => x.m.slice(a, b).map((t) => t || null); return { species: x.loai, growth: x.g, muts: { own: o(0, 4), parent: o(4, 8), elder: o(8, 16) }, prime: x.pr, frozen: null }; } }
+  else if (j.code === 'khong_con' || j.code === 'dautruong') return null; // chưa có con sống / đang mượn con đấu trường
+  return liveDino(env, sid); // plugin chưa chạy (server vừa khởi động lại) → như cũ
+}
 async function rfSnap(env, pl) {
   const sid = String(pl.s);
   if (!(await dgIsVip(env, sid))) return [{ ok: false, code: 'not_vip' }, 200];
   const w = throttle('rfs:' + sid, RF_SNAP_GAP);
   if (w) return [{ ok: false, code: 'too_soon', retry_in: w }, 429];
-  const L = await liveDino(env, sid);
+  const L = await rfLive(env, sid);
   if (!L || !isFinite(L.growth)) return [{ ok: true, code: 'no_dino' }, 200];
   const old = await rfGet(env, sid), now = Date.now();
   if (!rfOk(L.muts) && !(old && spKeyT(old.species) === spKeyT(L.species) && L.growth < old.growth - 1)) return [{ ok: true, code: 'few_muts', n: rfMutN(L.muts) }, 200]; // dưới 8 đột biến → không lưu (đỡ ghi KV)
   const v = { species: L.species, growth: Math.round(L.growth * 10) / 10, muts: L.muts, at: now, prime: L.prime === true ? true : L.prime === false ? false : (old && spKeyT(old.species) === spKeyT(L.species) ? old.prime : null) };
   if (old && spKeyT(old.species) === spKeyT(v.species) && v.growth < old.growth - 1 && now - old.at < RF_TTL) return [{ ok: true, code: 'keep', saved: old.growth }, 200]; // vừa chết / con mới nhỏ hơn → giữ bản lưu cũ để hoàn
+  if (old && spKeyT(old.species) !== spKeyT(v.species) && v.growth < 40 && old.growth >= v.growth + 5 && now - old.at < 15 * 60e3) return [{ ok: true, code: 'keep', saved: old.growth }, 200]; // 27/12: chết rồi lấy tạm con non loài khác → giữ bản lưu con cũ 15 phút (app vừa nói "Spawn lại … để được khôi phục" mà trước đây 1 phút sau là mất)
   // ghi KV ít thôi (gói miễn phí giới hạn số lần ghi): đổi loài, lớn thêm ≥ 3%, hoặc bản cũ đã quá 30 phút
   const kv = !old || spKeyT(old.species) !== spKeyT(v.species) || v.growth >= old.growth + 3 || now - (old.kvAt || 0) > 30 * 60e3 || (v.prime === true && old.prime !== true);
   if (kv) v.kvAt = now; else v.kvAt = old.kvAt;
@@ -5610,7 +5619,7 @@ async function refund(env, pl, b) {
   const s = await rfGet(env, sid);
   if (!s || Date.now() - s.at > RF_TTL) return [{ ok: true, code: 'none' }, 200];
   if (!rfOk(s.muts)) return [{ ok: true, code: 'few_muts', n: rfMutN(s.muts), message: 'Chỉ khôi phục con có ít nhất 1 đột biến.' }, 200];
-  const L = await liveDino(env, sid);
+  const L = await rfLive(env, sid);
   if (!L || !isFinite(L.growth)) return [{ ok: true, code: 'wait', why: 'no_dino' }, 200];
   if (spKeyT(L.species) !== spKeyT(s.species)) return [{ ok: true, code: 'other_species', want: s.species, species: L.species }, 200];
   if (L.growth >= s.growth - 1) return [{ ok: true, code: 'nothing' }, 200];
@@ -7599,10 +7608,23 @@ async function cbtLock(env, sid) {
     if (rj.pvp >= 0) { const t = now - rj.pvp * 1000; if (t > dead && t > last) last = t; }
     const fr = Number(rj.fr); if ((fr >= 0 && fr < 100) || fr === 999 || Number(rj.bleed) > 0) hurt = true;
   }
-  const ago = (now - last) / 1000;
-  if (last && ago < CBT_S) return { s: Math.ceil(CBT_S - ago), hurt };
-  if (last && hurt && ago < CBT_HURT_S) return { s: Math.ceil(CBT_HURT_S - ago), hurt };
-  return { s: 0, hurt };
+  const ago = (now - last) / 1000, cho = !last ? 0 : ago < CBT_S ? CBT_S - ago : hurt && ago < CBT_HURT_S ? CBT_HURT_S - ago : 0;
+  if (cho > 0 && (await cbtConMoi(env, sid, last))) return { s: 0, hurt: false, moi: true };
+  return { s: Math.ceil(cho), hurt };
+}
+// 27/12 04:45 (chủ server: "nhiều người lấy kho ra thì lại báo 1 phút nữa mới lấy được"; 04:48: "chỉ áp dụng cho con mới … con đang đánh mà cất vào kho rồi lại lấy ra thì vẫn như cũ"):
+// con đánh nhau đã CHẾT (kể cả chết vì chảy máu, sổ cú đánh không ghi là hạ gục), giờ là con mới sinh sau cú đánh cuối → trận của con cũ không tính.
+// Có con nào vừa cất vào kho sau cú đánh cuối thì coi như né trận → vẫn khoá. Không đọc được thì vẫn khoá như cũ.
+async function cbtConMoi(env, sid, last) {
+  try {
+    const j = await dbGoi(env, sid, 'xem', ''); let moi = false;
+    if (j.code === 'khong_con') moi = true; // chết rồi, chưa chọn con mới
+    else if (j.ok) { const x = dbDoc(j.d); moi = !!x && x.tuoi != null && x.tuoi * 1000 < Date.now() - last - 1000 && x.g < 40; }
+    if (!moi) return false;
+    const g = await ipApi(env, 'GET', '/players/' + sid + '/garage'); if (!(g.status >= 200 && g.status < 300) || !g.data) return false;
+    const d = g.data, G = Array.isArray(d) ? d : (d.garage || d.dinos || d.slots || []); if (!Array.isArray(G)) return false;
+    return !G.some((x) => { const t = Date.parse((x && (x.parkedAt || x.parked_at)) || ''); return isFinite(t) && t >= last - 5e3; });
+  } catch (e) { return false; }
 }
 function cbtMsg(L) {
   const m = Math.floor(L.s / 60), x = L.s % 60, t = (m ? m + ' phút ' : '') + (x || !m ? x + ' giây' : '');
@@ -7995,7 +8017,7 @@ async function daApi(env, pl, b) {
 // xem = trạng thái 16 ô + danh sách game cho chọn · cong = cộng vào ô chính đang trống (miễn phí, luật của game) · doi = Gói Cao Cấp đổi nhiều ô 1 lần (3 lần / ngày) · tsinh = trùng sinh (100%, tới F3) · to = tổ trứng · mang = bắt đầu mang 1 quả trứng trong bụng · duyet = cha mẹ nhận / từ chối người xin vào trứng · rieng = trứng riêng / chung
 const DB_LOI = { khong_con: 'Vào game với khủng long còn sống rồi thử lại.', khac_con: 'Bạn vừa đổi khủng long. Mở lại bảng này.', o_day: 'Ô này đã có đột biến.', chua_mo_o: 'Ô này chưa mở.', o_trong: 'Ô này đang trống. Chỉ đổi được ô đang có đột biến.', khong_duoc: 'Khủng long này không dùng được đột biến đó.', da_co: 'Khủng long đã có đột biến này.',
   chua_lon: 'Cần lớn đủ 100% mới trùng sinh được.', het_doi: 'Khủng long đã ở đời F3, không trùng sinh thêm.', khac_doi: 'Số đời vừa thay đổi. Mở lại bảng này.', nhanh_qua: 'Chờ 1 giây rồi bấm lại.', khong_an: 'Game chưa nhận. Thử lại.', khong_doi: 'Chưa đổi ô nào.', chua_mo: 'Chức năng này chưa mở cho bạn.', tat: 'Chức năng này đang tắt.',
-  khong_to: 'Bạn chưa có tổ.', khong_phai_chu: 'Chỉ cha mẹ của tổ mới duyệt được.', het_xin: 'Người này không còn xin nữa.', khac_nguoi: 'Danh sách vừa đổi. Xem lại tên rồi bấm.', xa_to: 'Đứng gần tổ rồi bấm lại.', sai_trung: 'Quả trứng này không đổi được.', khong_cai: 'Chỉ con cái mới mang trứng.', dang_mang: 'Quả này đang lớn rồi.', chua_mang: 'Khủng long chưa mang trứng được lúc này.',
+  khong_to: 'Bạn chưa có tổ.', khong_phai_chu: 'Chỉ cha mẹ của tổ mới duyệt được.', het_xin: 'Người này không còn xin nữa.', khac_nguoi: 'Danh sách vừa đổi. Xem lại tên rồi bấm.', xa_to: 'Đứng gần tổ rồi bấm lại.', sai_trung: 'Quả trứng này không đổi được.', khong_cai: 'Chỉ con cái mới mang trứng.', dang_mang: 'Quả này đang lớn rồi.', chua_mang: 'Khủng long chưa mang trứng được lúc này.', mang_lon: 'Khủng long chưa đủ lớn để mang trứng.', mang_ban: 'Cần có bạn đời, hoặc đột biến Sinh sản đơn tính, mới mang trứng được.',
   no_plugin: 'Máy chủ game vừa khởi động lại. Thử lại sau 1 phút.', dautruong: DT_MSG, timeout: 'Máy chủ game chưa trả lời. Thử lại.' };
 async function dbGoi(env, sid, v, d) {
   try { const r = await relayAdm(env, 'POST', '/adm/db', 'sid=' + sid + '\nv=' + v + '\nd=' + (d || ''), 5000), j = r && r.json; return j && typeof j === 'object' ? j : { ok: false, code: 'timeout' }; } catch (e) { return { ok: false, code: 'timeout' }; }
@@ -8003,12 +8025,12 @@ async function dbGoi(env, sid, v, d) {
 function dbDoc(d) { // loai;ten con;lon;prime;doi;cai;the;16 ô;danh sách được chọn
   const a = String(d || '').split(';'); if (a.length < 9 || !a[0]) return null;
   const m = a[7].split(','); if (m.length !== 16) return null;
-  return { loai: a[0], con: a[1], g: Math.round(Number(a[2]) * 1000) / 10, pr: a[3] === '1', doi: Math.max(0, Math.min(3, parseInt(a[4], 10) || 0)), cai: a[5] === '1', m, ds: a[8] ? a[8].split(',') : [] };
+  return { loai: a[0], con: a[1], g: Math.round(Number(a[2]) * 1000) / 10, pr: a[3] === '1', doi: Math.max(0, Math.min(3, parseInt(a[4], 10) || 0)), cai: a[5] === '1', m, ds: a[8] ? a[8].split(',') : [], tuoi: a[9] != null && a[9] !== '' && isFinite(Number(a[9])) ? Number(a[9]) : null };
 }
 function dbTo(d) { // bung=…;cai=…;minh=x,y,z;to=1;cho=x,y,z;ma;me;bo;chu;nhiet;ap (giây còn lại);tong (giây ấp của loài);tien;gd;mo;bai;huy;n=số ô;t1=có~phần trăm~ung~riêng~ai ở trong~ai xin~khoá~đã nhận
   const K = {}; for (const x of String(d || '').split(';')) { const i = x.indexOf('='); if (i > 0) K[x.slice(0, i)] = x.slice(i + 1); }
   const v3 = (s) => { const a = String(s || '').split(',').map(Number); return a.length === 3 && a.every(isFinite) ? a : null; }, so = (k) => (K[k] === undefined || K[k] === '' || !isFinite(Number(K[k])) ? null : Number(K[k])), ten = (t) => (!t || /^7656119\d{10}$/.test(t) ? '' : t);
-  const R = { bung: (K.bung || '').split(',').filter((x) => x !== '').map(Number), cai: K.cai === '1', minh: v3(K.minh), mt: so('mt'), to: null }; if (K.to !== '1') return R;
+  const R = { bung: (K.bung || '').split(',').filter((x) => x !== '').map(Number), cai: K.cai === '1', minh: v3(K.minh), mt: so('mt'), dk: so('dk'), moc: so('moc'), lon: so('lon'), to: null }; if (K.to !== '1') return R;
   R.to = { cho: v3(K.cho), ma: K.ma || '', me: ten(K.me), bo: ten(K.bo), chu: K.chu === '1', nhiet: so('nhiet'), ap: so('ap'), tong: so('tong'), tien: so('tien'), gd: so('gd'), mo: K.mo === '1', bai: K.bai === '1', huy: so('huy'), trung: [] };
   for (let i = 1; i <= Math.min(12, so('n') || 0); i++) { const a = String(K['t' + i] || '').split('~'), x = a[7] === '0';
     R.to.trung.push({ co: a[0] === '1' ? 1 : 0, p: Number(a[1]) || 0, ung: a[2] === '1' ? 1 : 0, rieng: a[3] === '1' ? 1 : 0, vao: ten(a[4]), xin: x ? ten(a[5]) || '?' : '', k: x ? Number(a[6]) || 0 : 0, nhan: a[7] === '1' ? ten(a[5]) || '?' : '' }); }
