@@ -4884,8 +4884,69 @@ async function webShop(env, req, url, ctx) {
 // Gửi tin: POST /v1/chat {op:'send', t} → hiện ngay cho mọi app + đăng lên Discord bằng webhook của kênh (tên trong game, ảnh Steam).
 // Tin trên Discord: hỏi kênh 2 giây / lần, CHỈ lúc có người mở app. Không ghi gì vào kho dữ liệu, Trạm khởi động lại thì đọc lại 30 tin gần nhất.
 // Chỉ Trạm trên VPS chạy (biến TRAM_LOCAL_HOST); bản Cloudflare cũ trả 'off' → app dùng chat của game như cũ, không tốn lượt Cloudflare.
-const CT = { ep: Date.now().toString(36), boot: Date.now(), n: 0, L: [], ids: new Set(), ch: '', ten: '', chAt: 0, wh: null, whAt: 0, whErr: '', last: '', pollAt: 0, busyAt: 0, live: new Map(), lk: 0, err: '', rong: 0, dc: 0, gui: 0, nick: new Map(), av: new Map() };
+// ===== 26/12 18:26 (chủ server gửi danh sách): TỪ CẤM TRONG CHAT — chữ nào trúng thì hiện ***.
+// So cả chữ (không so một khúc nằm trong chữ khác), không phân biệt hoa thường; bắt cả kiểu chèn dấu (đ.ị.t · l_o_n · d(i)t), tách từng chữ cái (đ ị t),
+// kéo dài (lồnnn), thay số (l0n · c4c · c@c) và tự che (l*n · đ*). Cụm dài đi trước: "địt mẹ" → một lần ***.
+// 7 chữ không dấu trùng với chữ bình thường (cac = các · cu = cũ, cứ · du = đủ · lon = lớn · buoi = buổi · dum = dùm · chim = con chim) chỉ che khi nằm trong câu chửi.
+const CTC = (() => {
+  const nfc = (s) => s.normalize('NFC');
+  const MANH = new Set(nfc('địt đụ đéo đếch đách đệch đệt đẹt dm đm dcm đcm dkm đkm vcl vl clm cmm dit ditme deo dech dch djt dj djtme dmme dume dmm dcmme lồn l0n cặc c4c cặk cẹc cạc buồi bưòi dái giái zái đít đjt chó tuất').split(' '));
+  const CUM = new Set(nfc('dit me|địt mẹ|đụ mẹ|đéo mẹ|địt cụ|đụ cụ|địt cha|đụ cha|con mẹ mày|mẹ mày|bố mày|cha mày|tổ cha mày|địt cả lò|đụ cả lò|địt cả họ|đụ cả họ|địt vào mặt|cút mẹ mày|biến mẹ mày|im mẹ mày|địt con mẹ mày|đụ con mẹ mày|địt mẹ mày|đụ mẹ mày'
+    + '|lồn mẹ|lồn má|cặc mẹ|buồi mẹ|dái cặc|giái cặc|âm hộ|dương vật|súc vật|vãi lồn|vãi cặc|vãi buồi|vãi đái|đầu buồi|thằng cặc|con lồn|đồ lồn|đồ cặc|đồ chó|chó này|chó má|chó đẻ|mặt lồn|mặt cặc|ngu như chó|ngu vãi lồn|tuất này').split('|'));
+  const NGO = new Set('cac cu du lon buoi dum chim'.split(' '));
+  // câu chửi gõ không dấu có 1 trong 7 chữ trên (chữ đứng cạnh so theo dạng bỏ dấu: "như cac", "đầu buoi")
+  const CHUI = new Set('dit cu|du ma|du me|du cha|du cu|du ca lo|du ca ho|dum me|con cac|cai cac|nhu cac|vai cac|bu cac|dai cac|cac gi|cai lon|vai lon|nhu lon|ngu lon|mat lon|lon me|dau buoi|bu buoi|an buoi|buoi me|bu cu|mut cu|bu chim|mut chim|ngu vai lon'.split('|'));
+  const SAU = new Set('ban bac anh em ong ba chi con nguoi loai clan bang sv server mem member thanh b bro be chau co chu dong vi nhom team ae game map may bon cu thang dua cap doi'.split(' ')); // "còn các bạn", "như các anh" → chữ thường
+  const LIEN = new Set([...MANH, 'cac', 'lon', 'buoi', 'đit', 'dịt'].filter((w) => w.length >= 3)); // dạng chèn dấu / tách chữ cái
+  const boDau = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').normalize('NFC');
+  const SO = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', '!': 'i', '@': 'a', $: 's' };
+  const manh = (w) => MANH.has(w) || MANH.has(w.replace(/(.)\1+/gu, '$1')) || MANH.has(w.replace(/(.)\1{2,}/gu, '$1$1')) || (/[01]/.test(w) && /[a-zđ]/.test(w) && w.length <= 6 && LIEN.has(w.replace(/0/g, 'o').replace(/1/g, 'i')));
+  const saoRe = (k) => new RegExp('^' + [...k].map((c) => c === '*' ? '.' : c.replace(/[^\p{L}\p{N}]/u, '\\$&')).join('') .replace(/\.+/g, '.{1,2}') + '$', 'u');
+  return { MANH, CUM, NGO, CHUI, SAU, LIEN, boDau, SO, manh, saoRe };
+})();
+function ctChe(goc, sao) {
+  const s = String(goc || ''), t = s.toLowerCase(), C = CTC, R = []; if (t.length !== s.length) return ctChe(t, sao); // chữ hoa lạ đổi độ dài → làm trên bản chữ thường
+  const W = [], K = []; let m; // W: từng chữ {a, b, w} · K: từng khúc giữa 2 dấu cách
+  const reK = /\S+/gu; while ((m = reK.exec(t))) K.push({ a: m.index, b: m.index + m[0].length, k: m[0] });
+  for (const x of K) {
+    if (/:\/\/|^www\.|discord\.gg|^<(?:[@#:]|a:|t:)|^:\w+:$|^[\w.+-]+@[\w-]+\.\w+/.test(x.k)) { W.push({ a: x.a, b: x.b, w: '\u0000' }); continue; } // đường dẫn, nhắc tên, biểu tượng, email
+    const L = []; const reW = /[\p{L}\p{M}\p{N}]+/gu; let q; while ((q = reW.exec(x.k))) L.push({ a: x.a + q.index, b: x.a + q.index + q[0].length, w: q[0].normalize('NFC') });
+    const rieng = L.some((y) => C.manh(y.w)); // có sẵn chữ cấm đứng riêng ("vcl/chó") → so từng chữ
+    if (!rieng && /[^\p{L}\p{M}\p{N}]/u.test(x.k)) {
+      const loi = x.k.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{M}\p{N}*]+$/gu, '').normalize('NFC'); // bỏ dấu ở 2 đầu
+      const day = [...loi].map((c) => /[\p{L}\p{M}\p{N}]/u.test(c) ? (C.SO[c] || c) : (C.SO[c] || '')).join(''), run = loi.split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean), ngan = run.length > 0 && run.every((r) => [...r].length <= 2) && run.length + (/[!@$]/.test(loi) ? 1 : 0) > 1;
+      let trung = ngan && (day !== 'đit' || run.every((r) => [...r].length === 1)) && (C.LIEN.has(day) || C.LIEN.has(day.replace(/(.)\1+/gu, '$1')) || (day.length === 2 && C.MANH.has(day) && /^\S[.\-_*]\S$/u.test(loi)));
+      if (!trung && loi.includes('*')) { const l2 = loi.replace(/\*+/g, '*'); trung = /^[đd]\*$/.test(l2) || (/^[\p{L}\p{N}]{1,2}\*[\p{L}\p{N}]?$/u.test(l2) && l2.length >= 3 && [...C.LIEN].some((w) => C.saoRe(l2.replace(/[01]/g, (c) => C.SO[c])).test(w) || C.saoRe(l2).test(w))); }
+      if (trung) { const d0 = x.k.search(/[\p{L}\p{N}]/u); R.push([x.a + d0, x.a + d0 + x.k.slice(d0).replace(/[^\p{L}\p{M}\p{N}*]+$/u, '').length]); W.push({ a: x.a, b: x.b, w: '\u0000' }); continue; }
+    }
+    if (L.length) W.push(...L); else W.push({ a: x.a, b: x.b, w: '\u0000' });
+  }
+  const chu1 = (k) => { const x = k.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{M}\p{N}]+$/gu, '').normalize('NFC') || (/^[!@]$/.test(k) ? k : ''); return [...x].length === 1 ? C.SO[x] || x : ''; };
+  for (let i = 0; i < K.length; i++) { // từng chữ cái cách nhau bằng dấu cách: "đ ị t"
+    let j = i; while (j < K.length && chu1(K[j].k)) j++;
+    if (j - i >= 3) { const c = K.slice(i, j).map((x) => chu1(x.k)); for (let p = 0; p + 3 <= c.length; p++) for (let n = Math.min(5, c.length - p); n >= 3; n--) if (C.LIEN.has(c.slice(p, p + n).join(''))) { R.push([K[i + p].a + Math.max(0, K[i + p].k.search(/[\p{L}\p{N}!@]/u)), K[i + p + n - 1].a + (K[i + p + n - 1].k.replace(/[^\p{L}\p{M}\p{N}]+$/u, '').length || 1)]); p += n - 1; break; } }
+    if (j > i) i = j;
+  }
+  const cd = W.filter((x) => x.w !== C.boDau(x.w)).length, coDau = cd > 0 && cd >= 0.3 * W.length; // câu gõ có dấu mà lọt vào chữ không dấu "cac", "lon", "cu"… thì là chửi
+  for (let i = 0; i < W.length; i++) {
+    let n = Math.min(4, W.length - i), an = 0;
+    for (; n >= 2 && !an; n--) {
+      const g = W.slice(i, i + n); if (C.CUM.has(g.map((x) => x.w).join(' '))) { an = n; break; }
+      if (g.some((x) => C.NGO.has(x.w)) && C.CHUI.has(g.map((x) => C.boDau(x.w)).join(' '))) { const sau = W[i + n]; if (!(g[n - 1].w === 'cac' && sau && C.SAU.has(C.boDau(sau.w)))) { an = n; break; } }
+    }
+    if (!an && (C.manh(W[i].w) || (coDau && C.NGO.has(W[i].w) && W[i].w !== 'chim' && !(W[i + 1] && (W[i].w === 'cac' ? C.SAU.has(C.boDau(W[i + 1].w)) : W[i].w === 'du' && /^(lịch|khách|kích|học|mục|xuân|côn|dương|thuyền|ngoạn)$/.test(W[i + 1].w)))))) an = 1;
+    if (an) { R.push([W[i].a, W[i + an - 1].b]); i += an - 1; }
+  }
+  if (!R.length) return s;
+  R.sort((x, y) => x[0] - y[0] || y[1] - x[1]); let ra = '', den = 0;
+  for (const [a, b] of R) { if (a < den) { if (b > den) den = b; continue; } ra += s.slice(den, a) + (sao || '***'); den = b; }
+  return ra + s.slice(den);
+}
+const CT = { ep: Date.now().toString(36), boot: Date.now(), n: 0, L: [], ids: new Set(), ch: '', ten: '', chAt: 0, wh: null, whAt: 0, whErr: '', last: '', pollAt: 0, busyAt: 0, live: new Map(), lk: 0, err: '', rong: 0, dc: 0, gui: 0, nick: new Map(), av: new Map(), ai: new Map(), cuoi: { who: '', at: 0 }, che: 0, xoa: 0, xoaErr: '' };
 const CT_WH = 'Viet Nam Ultra chat', CT_DUOI = ' (trong game)', CT_API = 'https://discord.com/api/v10'; // 24/12 18:55 (chủ server): tên đăng lên Discord bỏ chữ "(trong game)" → CT_DUOI chỉ còn để cắt khỏi tin cũ
+// 26/12 18:14 (chủ server chọn mẫu 1): dòng nhỏ dưới tên, chỉ ở tin ĐẦU mỗi lượt nói (đổi người nói, có tin khác chen vào hoặc im quá 7 phút — Discord cũng tách nhóm sau 7 phút).
+const CT_CHU = '-# 🎮 Chat từ trong game', CT_LUOT = 420e3, CT_DCM = '\u2063'; // CT_DCM: ký tự ẩn cuối tin Trạm đăng lại thay người nhắn trên Discord (tin gốc có từ cấm)
+const ctTra = (c) => String(c || '').replace(/^-# 🎮[^\n]*(\n|$)/, '').replace(/@\u200b/g, '@').replace(/\\([\\*_~`|>#\[\]])/g, '$1'); // nội dung tin của mình trên Discord → chữ gốc
 const ctH = (env) => ({ Authorization: 'Bot ' + env.DISCORD_BOT_TOKEN, 'content-type': 'application/json' });
 const ctNgu = (ms) => new Promise((r) => setTimeout(r, ms));
 const ctLon = (a, b) => { a = String(a || ''); b = String(b || ''); return a.length !== b.length ? a.length - b.length : a < b ? -1 : a > b ? 1 : 0; }; // so mã tin Discord
@@ -4923,10 +4984,37 @@ function ctChu(m) { // nội dung tin Discord → 1 dòng chữ
 async function ctNhan(env, m) {
   if (!m || !m.id || CT.ids.has(m.id)) return;
   const at = Date.parse(m.timestamp) || Date.now(), ours = m.webhook_id && CT.wh && m.webhook_id === CT.wh.id;
-  if (ours) { if (at > CT.boot) return; const ten = String(m.author && m.author.username || ''); const t = ctChu(m); if (t) ctPush({ id: m.id, at, k: 'g', nm: ctSach(ten.endsWith(CT_DUOI) ? ten.slice(0, -CT_DUOI.length) : ten, 48), t }); return; } // tin trong game trước lúc Trạm khởi động lại
+  if (ours) { if (at > CT.boot) return; const ten = String(m.author && m.author.username || ''), goc = String(m.content || ''), dc = goc.endsWith(CT_DCM), t = ctChe(ctSach(ctTra(dc ? goc.slice(0, -1) : goc), 300)); if (t) ctPush({ id: m.id, at, k: dc ? 'd' : 'g', nm: ctSach(ten.endsWith(CT_DUOI) ? ten.slice(0, -CT_DUOI.length) : ten, 48), t }); return; } // tin Trạm đăng trước lúc khởi động lại
+  CT.cuoi = { who: 'x' + m.id, at }; // có tin khác chen vào → tin game kế tiếp có lại dòng chú thích
   if (m.webhook_id || (m.author && m.author.bot) || (m.type !== 0 && m.type !== 19)) return;
-  const t = ctChu(m); if (!t) { if (!(m.embeds || []).length) CT.rong++; return; } // rỗng = bot chưa được bật quyền đọc nội dung tin
+  const t0 = ctChu(m), t = ctChe(t0); if (!t) { if (!(m.embeds || []).length) CT.rong++; return; } // rỗng = bot chưa được bật quyền đọc nội dung tin
   CT.dc++; ctPush({ id: m.id, at, k: 'd', nm: ctSach(await ctTen(env, m), 48), t });
+  if (t !== t0 || ctChe(m.content) !== String(m.content || '')) { CT.che++; if (at > CT.boot && Date.now() - at < 120e3) await ctDangLai(env, m); }
+}
+// 26/12 18:26 (chủ server): người nhắn THẲNG trên Discord mà trúng từ cấm → không sửa được tin của người khác, nên bot xoá tin gốc rồi đăng lại y nguyên dưới tên + ảnh của họ,
+// chỗ từ cấm là ***. Hình kèm theo được đăng lại (tối đa 5 tệp, tổng 10 MB). Bot cần quyền "Quản lý tin nhắn" ở kênh này; thiếu quyền thì tin gốc còn trên Discord, bảng chat trong game vẫn hiện ***.
+async function ctDangLai(env, m) {
+  if (CT.xoaErr && Date.now() < CT.xoaNghi) return;
+  try {
+    const w = await ctWh(env); if (!w) return;
+    const F = [], A = (m.attachments || []).slice(0, 5); let tong = 0;
+    for (const a of A) { try { if (tong + (Number(a.size) || 0) > 10e6) continue; const r = await fetch(a.url, { signal: AbortSignal.timeout(6000) }); if (r.ok) { const b = await r.blob(); tong += b.size; F.push([b, String(a.filename || 'tep').slice(0, 80)]); } } catch (e) {} }
+    const x = await ctDc(env, 'DELETE', '/channels/' + CT.ch + '/messages/' + m.id);
+    if (!x.ok && x.status !== 404) { CT.xoaErr = 'xoa ' + x.status; CT.xoaNghi = Date.now() + (x.status === 429 ? 5e3 : 60e3); return; }
+    if (x.status === 404) return; // người nhắn tự xoá rồi
+    CT.xoaErr = ''; CT.xoa++;
+    const a = m.author || {}, g = String(env.DISCORD_GUILD || MEM_GUILD), mh = m.member && m.member.avatar, av = mh ? 'https://cdn.discordapp.com/guilds/' + g + '/users/' + a.id + '/avatars/' + mh + '.png?size=128' : a.avatar ? 'https://cdn.discordapp.com/avatars/' + a.id + '/' + a.avatar + '.png?size=128' : undefined;
+    const nd = ctChe(m.content, '\\*\\*\\*').slice(0, 1990) + CT_DCM; let ten = (ctSach(await ctTen(env, m), 80) || 'Discord').replace(/discord|clyde/gi, (q) => q[0] + '.' + q.slice(1)).slice(0, 80);
+    for (let i = 0; i < 3; i++) {
+      const j = { username: ten, avatar_url: av, content: nd, allowed_mentions: { parse: [] }, flags: 4 }; let body, headers;
+      if (F.length) { body = new FormData(); body.set('payload_json', JSON.stringify(j)); F.forEach((f, k) => body.set('files[' + k + ']', f[0], f[1])); } else { body = JSON.stringify(j); headers = { 'content-type': 'application/json' }; }
+      const r = await fetch(CT_API + '/webhooks/' + w.id + '/' + w.token + '?wait=true', { method: 'POST', headers, body, signal: AbortSignal.timeout(12000) });
+      if (r.ok) { const k = await r.json().catch(() => null); if (k && k.id) CT.ids.add(k.id); return; }
+      if (r.status === 400 && ten !== 'Người nhắn') { ten = 'Người nhắn'; continue; }
+      if (r.status === 429) { let s2 = 1; try { s2 = Number((await r.json()).retry_after) || 1; } catch (e) {} if (s2 > 5) break; await ctNgu(s2 * 1000 + 100); continue; }
+      CT.whErr = 'dang lai ' + r.status; break;
+    }
+  } catch (e) { CT.xoaErr = 'dang lai: ' + String(e && e.message || e).slice(0, 50); CT.xoaNghi = Date.now() + 15e3; }
 }
 async function ctPoll(env) {
   const now = Date.now(); if (now < CT.pollAt || now - CT.busyAt < 9000) return;
@@ -4959,8 +5047,26 @@ async function ctNguoi(env, pl) { // tên trong game + ảnh Steam
   let av = CT.av.get(sid); if (av === undefined) { av = ''; try { const v = env.KV && await env.KV.get('stav:' + sid); if (v && v !== '-') av = v; else { const s = await steamAvatar(sid, env); if (s) av = s; } } catch (e) {} if (CT.av.size > 500) CT.av.clear(); CT.av.set(sid, av); }
   return { nm, av };
 }
+// 26/12 18:17 (chủ server): người đã TỰ liên kết Discord (bấm Uỷ quyền) thì tin đăng lên Discord mang tên hiển thị + ảnh Discord của họ. Chưa liên kết / hỏi không được → tên trong game + ảnh Steam.
+// Chỉ tin liên kết đã xác nhận; KHÔNG dùng mã Discord ghi tay trong đơn mua gói (ghi nhầm là nói dưới tên người khác).
+async function ctAi(env, sid, p) {
+  const c = CT.ai.get(sid); if (c && Date.now() - c.at < (c.v ? 900e3 : c.loi ? 30e3 : 300e3)) return c.v || p;
+  let v = null, loi = false;
+  try {
+    const uid = String((await dcLinked(env, sid)) || (await ipDiscordOf(env, sid)) || '');
+    if (/^\d{15,21}$/.test(uid)) {
+      const g = String(env.DISCORD_GUILD || MEM_GUILD); let r = await ctDc(env, 'GET', '/guilds/' + g + '/members/' + uid), j = r.ok ? await r.json() : null, u = j && j.user;
+      if (!j && r.status === 404) { r = await ctDc(env, 'GET', '/users/' + uid); u = r.ok ? await r.json() : null; }
+      loi = !u && r.status !== 404;
+      const nm = u ? ctSach(j && j.nick || u.global_name || u.username, 80) : '';
+      if (nm) v = { nm, av: j && j.avatar ? 'https://cdn.discordapp.com/guilds/' + g + '/users/' + uid + '/avatars/' + j.avatar + '.png?size=128' : u.avatar ? 'https://cdn.discordapp.com/avatars/' + uid + '/' + u.avatar + '.png?size=128' : p.av };
+    }
+  } catch (e) { loi = true; }
+  if (CT.ai.size > 1000) CT.ai.clear();
+  CT.ai.set(sid, { at: Date.now(), v, loi }); return v || p;
+}
 async function ctGui(env, pl, b) {
-  const sid = String(pl.s), t = ctSach(b.t, 200); if (!t) return [{ ok: false, code: 'rong', message: 'Chưa gõ gì.' }, 200];
+  const sid = String(pl.s), t0 = ctSach(String(b.t || '').replace(/[\u00ad\u200b-\u200f\u2060-\u2064\ufeff]/g, ''), 200), t = ctChe(t0); if (!t) return [{ ok: false, code: 'rong', message: 'Chưa gõ gì.' }, 200]; if (t !== t0) CT.che++;
   if (throttle('ct1:' + sid, 900)) return [{ ok: false, code: 'nhanh', message: 'Nhắn chậm lại chút.' }, 200];
   const now = Date.now(), G = (CT.nh = CT.nh || new Map()), l = (G.get(sid) || []).filter((x) => now - x < 15e3); if (l.length >= 7) return [{ ok: false, code: 'nhanh', message: 'Nhắn nhanh quá, đợi vài giây nhé.' }, 200];
   l.push(now); if (G.size > 1000) G.clear(); G.set(sid, l);
@@ -4968,11 +5074,11 @@ async function ctGui(env, pl, b) {
   let dc = false;
   try {
     if (!CT.ch) await ctKenh(env);
-    const w = await ctWh(env); let ten = p.nm.replace(/discord|clyde/gi, (s) => s[0] + '.' + s.slice(1)).slice(0, 80);
+    const w = await ctWh(env), ai = await ctAi(env, sid, p), dau = CT.cuoi.who === 'g' + sid && now - CT.cuoi.at < CT_LUOT ? '' : CT_CHU + '\n'; let ten = ai.nm.replace(/discord|clyde/gi, (s) => s[0] + '.' + s.slice(1)).slice(0, 80);
     for (let i = 0; i < 2 && !dc && CT.ch; i++) {
-      const r = w ? await fetch(CT_API + '/webhooks/' + w.id + '/' + w.token + '?wait=true', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: ten, avatar_url: p.av || undefined, content: ctThoat(t), allowed_mentions: { parse: [] }, flags: 4 }), signal: AbortSignal.timeout(6000) })
-        : await ctDc(env, 'POST', '/channels/' + CT.ch + '/messages', { content: '**' + ctThoat(ten) + ':** ' + ctThoat(t), allowed_mentions: { parse: [] }, flags: 4 });
-      if (r.ok) { const j = await r.json().catch(() => null); if (j && j.id) { x.id = j.id; CT.ids.add(j.id); } dc = true; break; }
+      const r = w ? await fetch(CT_API + '/webhooks/' + w.id + '/' + w.token + '?wait=true', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: ten, avatar_url: ai.av || undefined, content: dau + ctThoat(t), allowed_mentions: { parse: [] }, flags: 4 }), signal: AbortSignal.timeout(6000) })
+        : await ctDc(env, 'POST', '/channels/' + CT.ch + '/messages', { content: dau + '**' + ctThoat(ten) + ':** ' + ctThoat(t), allowed_mentions: { parse: [] }, flags: 4 });
+      if (r.ok) { const j = await r.json().catch(() => null); if (j && j.id) { x.id = j.id; CT.ids.add(j.id); } CT.cuoi = { who: 'g' + sid, at: now }; dc = true; break; }
       if (r.status === 404 && w) { CT.wh = null; CT.whAt = 0; break; }
       if (r.status === 400 && w && i === 0) { ten = 'Người chơi ' + sid.slice(-4); continue; } // Discord không nhận tên này (tên bị cấm) → đăng lại bằng tên thay
       if (r.status !== 429) { CT.whErr = 'gui ' + r.status; break; }
@@ -5001,7 +5107,7 @@ function ctLive(env, pl, b, ctx, origin) {
   try { ctx.waitUntil(chay); } catch (e) {}
   return new Response(readable, { headers: { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no', 'Access-Control-Allow-Origin': origin, Vary: 'Origin' } });
 }
-function ctTinhTrang(env) { let live = 0; const now = Date.now(); for (const [k, v] of CT.live) { if (now - v < 4000) live++; else CT.live.delete(k); } return { bat: ctOn(env), kenh: CT.ten || null, webhook: !!CT.wh, app_dang_nghe: live, tin: CT.n, tu_discord: CT.dc, tu_game: CT.gui, tin_rong: CT.rong, loi: CT.err || undefined, loi_gui: CT.whErr || undefined }; }
+function ctTinhTrang(env) { let live = 0; const now = Date.now(); for (const [k, v] of CT.live) { if (now - v < 4000) live++; else CT.live.delete(k); } return { bat: ctOn(env), kenh: CT.ten || null, webhook: !!CT.wh, app_dang_nghe: live, tin: CT.n, tu_discord: CT.dc, tu_game: CT.gui, tin_rong: CT.rong, tu_cam: CT.che, dang_lai: CT.xoa, loi_xoa: CT.xoaErr || undefined, loi: CT.err || undefined, loi_gui: CT.whErr || undefined }; }
 
 export default {
   async fetch(req, env, ctx) {
