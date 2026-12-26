@@ -7734,15 +7734,21 @@ function daBoSach(L) { // các bộ đã lưu: chỉ giữ số, tối đa DA_BO
 async function daGhi(env, sid, own, cls, fem) { // sổ "đang mang skin bang": rời bang thì con đó về skin mặc định
   try { const db = await gdDb(env); if (!db) return; if (own) await db.prepare('INSERT INTO gd_skinx (sid, gid, cls, fem, at, pend) VALUES (?, ?, ?, ?, ?, 0) ON CONFLICT(sid) DO UPDATE SET gid = excluded.gid, cls = excluded.cls, fem = excluded.fem, at = excluded.at, pend = 0').bind(sid, own, cls, fem ? 1 : 0, gdNow()).run(); else await db.prepare('DELETE FROM gd_skinx WHERE sid = ?').bind(sid).run(); } catch (e) {}
 }
+const daBangMem = new Map();
+async function daBang(env, sid) { // 26/12: trưởng / phó bang mở bảng màu để chỉnh skin bang → mã bang (0 = không phải). Nhớ 60 giây, lúc kéo màu không hỏi lại
+  const c = daBangMem.get(sid); if (c && Date.now() - c.at < 60e3) return c.v;
+  let v = 0; try { const db = await gdDb(env), m = db && (await db.prepare('SELECT m.gid AS gid, m.rk AS rk FROM gd_m m JOIN gd_g g ON g.id = m.gid AND g.dead = 0 WHERE m.sid = ?').bind(sid).first()); if (m && m.rk >= 1) v = m.gid; } catch (e) {}
+  if (daBangMem.size > 3000) daBangMem.clear(); daBangMem.set(sid, { at: Date.now(), v }); return v;
+}
 async function daApi(env, pl, b) {
-  const sid = String(pl.s), op = String((b && b.op) || ''), plus = await daPlus(env, sid); let M = DAS.get(sid);
+  const sid = String(pl.s), op = String((b && b.op) || ''), plus0 = await daPlus(env, sid), bang = b && b.bang && (op === 'mo' || op === 'dat') ? await daBang(env, sid) : 0, plus = plus0 || !!bang; let M = DAS.get(sid); // bang: chỉ lúc xem thử trên con đang chơi (mở, đổi màu); giữ da / phai màu vẫn theo gói của chính người đó
   if (op === 'mo') {
     const j = await daGoi(env, sid, 'xem', ''); if (!j.ok) return [daHong(j), 200];
     const x = daDoc(j.da); if (!x) return [daHong({ code: 'loi' }), 200];
     if (DAS.size > 2000) DAS.clear(); DAS.set(sid, { goc: j.da, nay: x, con: x.con, cls: x.cls, at: Date.now() });
     { const w = GSKW.st.get(sid); if (w) { w.pend = 0; w.conf = 0; } } // đang tự tô → Trạm thôi tự áp skin bang cho con này
     let bo = []; try { const db = await daDb(env), r = db && (await db.prepare('SELECT j FROM da_bo WHERE sid = ?').bind(sid).first()); if (r) bo = daBoSach(JSON.parse(r.j)); } catch (e) {}
-    return [{ ok: true, sk: { f: x.f, v: x.v, p: x.p, t: x.t, c: x.c }, cls: x.cls, con: x.con, plus: !!plus, bo }, 200];
+    return [{ ok: true, sk: { f: x.f, v: x.v, p: x.p, t: x.t, c: x.c }, cls: x.cls, con: x.con, plus: !!plus, bang: bang || undefined, bo }, 200];
   }
   if (op === 'bo') {
     const L = daBoSach(b.L); try { const db = await daDb(env); if (!db) throw 0; await db.prepare('INSERT INTO da_bo (sid, j, at) VALUES (?, ?, ?) ON CONFLICT(sid) DO UPDATE SET j = excluded.j, at = excluded.at').bind(sid, JSON.stringify(L), Date.now()).run(); } catch (e) { return [{ ok: false, message: 'Chưa lưu được bộ màu. Thử lại.' }, 200]; }
@@ -7755,7 +7761,7 @@ async function daApi(env, pl, b) {
   if (b.con && M.con && String(b.con) !== M.con) return [daHong({ code: 'khac_con' }), 200];
   if (op === 'dat' || op === 'giu') {
     const L = daLenh(b, plus, M.nay); if (!L) return [{ ok: false, code: 'sai', message: 'Sai dữ liệu màu.' }, 200];
-    const gk = await gskCheck(env, sid, L.out); if (gk.m) return [{ ok: false, code: 'gskin', message: gk.m }, 200]; // màu độc quyền của bang khác
+    const gk = await gskCheck(env, sid, L.out, bang); if (gk.m) return [{ ok: false, code: 'gskin', message: gk.m }, 200]; // màu độc quyền của bang khác
     const j = await daGoi(env, sid, 'dat', L.d); if (!j.ok) return [daHong(j), 200];
     const x = j.code === 'bo' ? null : daDoc(j.da); if (x) M.nay = x; M.at = Date.now();
     if (op === 'giu') { M.goc = j.da || M.goc; gskMark(sid, M.cls, !!M.nay.f, false); await daGhi(env, sid, gk.own || 0, M.cls, M.nay.f); }
@@ -7767,7 +7773,7 @@ async function daApi(env, pl, b) {
     const x = daDoc(j.da); if (x) M.nay = x; return [{ ok: true, sk: x ? { f: x.f, v: x.v, p: x.p, t: x.t, c: x.c } : null }, 200];
   }
   if (op === 'phai') {
-    if (!plus) return [{ ok: false, code: 'goi', message: 'Phai màu có trong Gói Cao Cấp.' }, 200];
+    if (!plus0) return [{ ok: false, code: 'goi', message: 'Phai màu có trong Gói Cao Cấp.' }, 200];
     if (b.tat) { const j = await daGoi(env, sid, 'phai', 'tat'); return [j.ok ? { ok: true } : daHong(j), 200]; }
     const o = DA_VUNG[Number(b.o)], x = daMau(b.a, true, Number(b.o)), y = daMau(b.b, true, Number(b.o)), ms = Math.max(400, Math.min(20000, Math.round(Number(b.ms) || 2000))); if (!o || !x || !y) return [{ ok: false, code: 'sai', message: 'Sai dữ liệu màu.' }, 200];
     const j = await daGoi(env, sid, 'phai', [o, x.map((z) => z.toFixed(4)).join(','), y.map((z) => z.toFixed(4)).join(','), ms].join(';')); return [j.ok ? { ok: true } : daHong(j), 200];
@@ -7778,11 +7784,12 @@ async function daApi(env, pl, b) {
 async function daAp(env, sid, p) {
   if (!p.anim) {
     const so = (v, hi) => String(Math.max(0, Math.min(hi, Math.round(Number(v) || 0))));
-    const d = [typeof p.female === 'boolean' ? (p.female ? '1' : '0') : '-', so(p.variation, 20), so(p.pattern, 5), so(p.theme, 20)].concat(DA_KEY.map((k, i) => { const m = daMau(p[k], true, i); return m ? m.map((z) => z.toFixed(4)).join(',') : '-'; })).join(';');
+    const d = [typeof p.female === 'boolean' ? (p.female ? '1' : '0') : '-', so(p.variation, 20), so(p.pattern, 5), so(p.theme, 20)].concat(DA_KEY.map((k, i) => { const m = daMau((p.x && p.x[k]) || p[k], true, i); return m ? m.map((z) => z.toFixed(4)).join(',') : '-'; })).join(';');
     const j = await daGoi(env, sid, 'dat', d);
     if (j.ok) return { status: 200, data: { ok: true, nguon: 'vnut' } };
     if (j.code === 'khong_con') return { status: 409, data: { error: 'PLAYER_OFFLINE', message: DA_LOI.khong_con } };
   }
+  if (p.x) { p = Object.assign({}, p); delete p.x; }
   return ipApi(env, 'POST', '/players/' + sid + '/skin/apply', { payload: p });
 }
 
@@ -8602,6 +8609,8 @@ function gskNorm(x) {
   const int = (v, hi) => Math.max(0, Math.min(hi, Math.round(Number(v) || 0)));
   const out = { c, variation: int(x.variation, 20), pattern: int(x.pattern, 5), theme: int(x.theme, 20) };
   if (typeof x.female === 'boolean') out.female = x.female; // 15/12: giới tính do trưởng bang chọn cho cả bang (không có → theo từng con)
+  // 26/12 (chủ server 12:14 "skin studio của mình áp dụng cho cả skin bang"): x = số thô từng vùng lấy từ bảng màu của mình (Rực, Đen viền, mẫu sẵn). c vẫn là màu để hiện ô màu, app cũ chỉ đọc c.
+  if (x.x != null) { if (typeof x.x !== 'object') return null; const X = {}; for (const k of GSK_REG) { const m = daMau(x.x[k], true, DA_KEY.indexOf(k)); if (!m) return null; X[k] = m.map((z) => Math.round(z * 1e4) / 1e4); } out.x = X; }
   return out;
 }
 // 15/12 (chủ server): MÀU THEO TỪNG LOÀI — cùng một bộ màu lên loài khác trông khác hẳn, nên ngoài màu chung bang lưu thêm bộ màu riêng cho từng loài.
@@ -8621,8 +8630,9 @@ function gskNormAll(x) { // đọc cả bản lưu: màu chung + màu riêng t�
 }
 const gskPick = (d, cls) => (d && d.sp && d.sp[gskSp(cls)]) || d; // bộ màu dùng cho 1 loài: có màu riêng thì lấy, không thì màu chung
 const gskRgb = (h) => [1, 3, 5].map((i) => parseInt(String(h).slice(i, i + 2), 16) || 0);
+const gskCmp = (d, k) => gskRgb(d.x && d.x[k] ? gskHex(d.x[k]) : d.c[k]); // có số thô thì so theo số thô (cắt về 0 – 1): màu Rực / Đen viền cùng số thì cũng là trùng
 function gskSame(a, b) { // 5 vùng màu chính lệch không quá 14/255 mỗi kênh → coi là cùng một skin
-  for (const k of GSK_MAIN) { const p = gskRgb(a.c[k]), q = gskRgb(b.c[k]); for (let i = 0; i < 3; i++) if (Math.abs(p[i] - q[i]) > 14) return false; }
+  for (const k of GSK_MAIN) { const p = gskCmp(a, k), q = gskCmp(b, k); for (let i = 0; i < 3; i++) if (Math.abs(p[i] - q[i]) > 14) return false; }
   return true;
 }
 const gskLin = (h) => gskRgb(h).map((v) => { const c = v / 255; return Math.round((c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)) * 1e6) / 1e6; }).concat([1]);
@@ -8630,6 +8640,7 @@ const gskHex = (a) => '#' + [0, 1, 2].map((i) => { const l = Math.max(0, Math.mi
 function gskPayload(d, cls, fem) {
   const out = { class: cls, female: typeof d.female === 'boolean' ? d.female : !!fem, variation: Number(d.variation) || 0, pattern: Number(d.pattern) || 0, theme: Number(d.theme) || 0 }; // 15/12 (chủ server): skin bang có đủ Biến thể · Hoạ tiết · Chủ đề, không giới hạn
   for (const k of GSK_REG) out[k] = gskLin(d.c[k]);
+  if (d.x) out.x = d.x; // số thô: chỉ plugin của mình dùng (daAp), không gửi cho IslePilot
   return out;
 }
 const gskSp = (s) => String(s || '').replace(/^BP_/, '').replace(/_C$/, '').toLowerCase().replace(/[^a-z]/g, '');
@@ -8651,7 +8662,7 @@ async function gskActive(env, db) { // skin bang còn độc quyền (nhớ 60 g
 }
 async function gskTaken(env, db, gid, d) { const L = await gskActive(env, db); return L.find((x) => x.gid !== gid && gskSame(d, x.d)) || null; }
 // tab Ngoại hình: bộ màu trùng skin bang đang độc quyền → chỉ người của bang đó còn vé mới áp được. Trả { m: lời chặn, own: gid nếu là skin bang của chính người này }
-async function gskCheck(env, sid, out) {
+async function gskCheck(env, sid, out, bang) { // bang = mã bang khi trưởng / phó bang đang chỉnh skin bang (xem thử màu của chính bang mình thì không cần vé)
   try {
     const L = await gskActive(env); if (!L.length) return { m: '' };
     const c = {}; for (const k of GSK_MAIN) { if (!Array.isArray(out[k])) return { m: '' }; c[k] = gskHex(out[k]); }
@@ -8659,7 +8670,7 @@ async function gskCheck(env, sid, out) {
     const db = await gdDb(env), now = gdNow();
     const [m, u] = await db.batch([db.prepare('SELECT gid FROM gd_m WHERE sid = ?').bind(sid), db.prepare('SELECT gid, until FROM gd_skinu WHERE sid = ?').bind(sid)]);
     const mg = m.results && m.results[0], uu = u.results && u.results[0];
-    if (mg && mg.gid === hit.gid) return uu && uu.gid === hit.gid && uu.until > now ? { m: '', own: hit.gid } : { m: 'Đây là skin độc quyền của bang bạn — mua vé dùng skin bang (' + GSK.use.toLocaleString('vi-VN') + 'đ · ' + gskName() + ') ở tab BANG HỘI → SKIN BANG.' };
+    if (mg && mg.gid === hit.gid) return (uu && uu.gid === hit.gid && uu.until > now) || bang === hit.gid ? { m: '', own: hit.gid } : { m: 'Đây là skin độc quyền của bang bạn — mua vé dùng skin bang (' + GSK.use.toLocaleString('vi-VN') + 'đ · ' + gskName() + ') ở tab BANG HỘI → SKIN BANG.' };
     return { m: 'Bộ màu này là skin độc quyền của bang [' + hit.tag + '] — chọn màu khác nhé.' };
   } catch (e) { return { m: '' }; }
 }
