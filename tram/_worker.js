@@ -322,8 +322,7 @@ async function ipAct(env, sid, action, body) {
   if (action === 'dino.fracture') return 'fail:Server mới chưa có lệnh chữa gãy xương.';
   if (action === 'ip.teleport') return done(await ipApi(env, 'POST', '/players/' + sid + '/teleport', { locationId: String(body.locationId || '') })); // 11/12 (z60)
   if (action === 'dino.mutations') { // chỉ điền ô TRỐNG của 4 ô chính, không bao giờ gỡ / đè đột biến đang có
-    const r0 = await ipApi(env, 'GET', '/players/' + sid), P0 = r0.data && (r0.data.data || r0.data.player || r0.data);
-    const ms = P0 && ((P0.dino && P0.dino.mutationSlots) || P0.mutationSlots), cur = ms && Array.isArray(ms.active) ? ms.active.slice(0, 4).map((x) => String(x || '')) : null;
+    const lv = await rbLive(env, sid), cur = lv ? lv.S.active.slice(0, 4).map((x) => String(x || '')) : null;
     if (!cur) return 'fail:Chưa đọc được 4 ô đột biến của con đang chơi — vào game rồi thử lại.';
     while (cur.length < 4) cur.push('None');
     const empty = (x) => !x || /^none$/i.test(x), has = cur.filter((x) => !empty(x)).map((x) => x.toLowerCase());
@@ -333,7 +332,7 @@ async function ipAct(env, sid, action, body) {
     const pos = Array.isArray(body.pos) ? body.pos.slice(0, 4).map((x) => (x == null ? '' : String(x).trim().toLowerCase())) : null; // z62: ô app đã xếp (đột biến kén ô) — trống thì đặt đúng ô đó
     for (const x of want) { let i = pos ? pos.findIndex((p, k) => p === x.toLowerCase() && empty(out[k])) : -1; if (i < 0) i = out.findIndex(empty); if (i < 0) break; out[i] = x; n++; }
     if (!n) return 'fail:4 ô đột biến chính đã đầy.';
-    return done(await cmd({ action: 'mutations', active: out.map((x) => (empty(x) ? 'None' : x)) }));
+    return done(await mutGhi(env, sid, { active: out, parent: lv.S.parent, elderA: lv.S.elderA, elderB: lv.S.elderB }, { con: lv.con }));
   }
   { const ws = fillWs(action, body); if (ws && ws.length) { const rf = await relayFill(env, sid, ws); if (rf && rf.ok) return 'ok'; if (rf && rf.hard) return 'fail:' + rf.message; } } // 14/12: plugin trước, IslePilot dự phòng
   const P = await ipPlayerNow(env, sid); let S = P && ipStatsOf(P);
@@ -817,7 +816,7 @@ async function rcdOp(env, sid, b) {
   const k = gskSp(b.sp), i = P.findIndex((x) => { const a = gskSp(x.sp); return a && k && (a === k || a.includes(k) || k.includes(a)); });
   if (i < 0) return [{ ok: false, code: 'none', pend: rcdView(P), message: 'Con đang chơi không phải khủng long nhận từ code (hoặc đã cộng rồi).' }, 200];
   const x = P[i];
-  const r = await ipApi(env, 'POST', '/commands', { action: 'mutations', steamId: sid, active: x.m.active, parent: x.m.parent, elderA: x.m.elderA, elderB: x.m.elderB });
+  const r = await mutGhi(env, sid, mgSlots(x.m));
   if (r.status >= 300 || r.status === 0 || (r.data && (r.data.ok === false || r.data.error))) return [{ ok: false, pend: rcdView(P), message: 'Chưa cộng được — ' + ipErr(r) }, 502];
   let pm = '';
   if (x.pr !== 0 && !x.primed) { try { const pr = await ipApi(env, 'POST', '/commands', { action: 'setprime', steamId: sid, eligible: true }); if (pr.status >= 200 && pr.status < 300 && !(pr.data && (pr.data.error || pr.data.ok === false))) pm = ' · đã cấp Prime'; } catch (e) {} } // 15/12: code có Prime
@@ -3838,7 +3837,7 @@ function qlMut16(m) { // 16 ô gửi từ app → { active, parent, elderA, elde
   const S = mgSlots(m); for (const k of MG_GRP) { if (S[k].some((x) => !qlMutOk(x))) return null; const L = S[k].filter(Boolean).map((x) => x.toLowerCase()); if (new Set(L).size !== L.length) return null; }
   return S;
 }
-async function qlMutPut(env, sid, S) { return ipApi(env, 'POST', '/commands', { action: 'mutations', steamId: sid, active: rbNone(S.active), parent: rbNone(S.parent), elderA: rbNone(S.elderA), elderB: rbNone(S.elderB) }); }
+async function qlMutPut(env, sid, S) { return mutGhi(env, sid, S); }
 async function qlEnt(env, sid, n, g) { let r = await relayEnt(env, sid, n, g); if (!r.ok && !/khong thay|chet/i.test(String(r.message || ''))) { await qlSleep(2600); r = await relayEnt(env, sid, n, g); } return r; }
 // Tặng 1 con vào kho: mua con mẫu cùng loài ở Shop khủng long (bù đúng giá, ví người chơi không đổi), Trạm NHỚ đột biến + số đời + % (rbpend) —
 // người chơi lấy ra khỏi kho là app tự cộng lại (cùng cách con F3 của Tự động trùng sinh).
@@ -5659,12 +5658,10 @@ async function ipVipMut(env, pl, b) {
   const sid = String(pl.s), own = sid === KT_OWNER;
   if (!(await dgIsVip(env, sid))) return [{ ok: false, code: 'not_vip', message: 'Đổi đột biến miễn phí chỉ dành cho Gói Cao Cấp.' }, 200];
   const used = await usedToday(env, 'vipmut', sid), left = own ? VM_DAY : Math.max(0, VM_DAY - used);
-  const r0 = await ipApi(env, 'GET', '/players/' + sid), P0 = r0.data && (r0.data.data || r0.data.player || r0.data);
-  const ms = P0 && ((P0.dino && P0.dino.mutationSlots) || P0.mutationSlots);
-  const L = await ipLiveDino(env, sid, true);
-  if (!ms || !L) return [{ ok: false, code: 'no_dino', message: 'Chưa đọc được khủng long đang chơi — vào game với khủng long còn sống rồi thử lại.' }, 200];
+  const L = await rbLive(env, sid), ms = L && L.S;
+  if (!ms) return [{ ok: false, code: 'no_dino', message: 'Chưa đọc được khủng long đang chơi — vào game với khủng long còn sống rồi thử lại.' }, 200];
   const C = mgSlots(ms), cur16 = [].concat(C.active, C.parent, C.elderA, C.elderB), cur = C.active.slice();
-  if (b && b.peek) return [{ ok: true, cur, cur16, left, max: VM_DAY, species: L.species }, 200];
+  if (b && b.peek) return [{ ok: true, cur, cur16, left, max: VM_DAY, species: L.sp }, 200];
   if (!left) return [{ ok: false, code: 'day_limit', message: 'Hôm nay đã dùng hết ' + VM_DAY + ' lượt đổi đột biến miễn phí — mai đổi tiếp nhé.' }, 200];
   const k = (x) => String(x || '').toLowerCase().replace(/[^a-z]/g, ''), okName = (x) => /^[A-Za-z][A-Za-z '\-]{1,39}$/.test(x);
   let out = cur16.slice();
@@ -5681,7 +5678,7 @@ async function ipVipMut(env, pl, b) {
   if (!chg.length) return [{ ok: false, message: 'Chưa đổi ô nào — chọn đột biến mới cho ít nhất 1 ô.' }, 200];
   if (chg.some((i) => !cur16[i])) return [{ ok: false, code: 'o_trong', message: DB_LOI.o_trong }, 200]; // 27/12 03:24 (chủ server): chỉ đổi ô đang có đột biến
   const w = throttle('vipmut:' + sid, 8e3); if (w) return [{ ok: false, code: 'too_soon', retry_in: w, message: 'Thử lại sau ' + w + ' giây.' }, 429];
-  const r = await ipApi(env, 'POST', '/commands', { action: 'mutations', steamId: sid, active: rbNone(out.slice(0, 4)), parent: rbNone(out.slice(4, 8)), elderA: rbNone(out.slice(8, 12)), elderB: rbNone(out.slice(12, 16)) });
+  const r = await mutGhi(env, sid, { active: out.slice(0, 4), parent: out.slice(4, 8), elderA: out.slice(8, 12), elderB: out.slice(12, 16) });
   if (!(r.status >= 200 && r.status < 300 && !(r.data && r.data.error))) { last.delete('vipmut:' + sid); return [{ ok: false, message: 'Máy chủ chưa đổi được: ' + ipErr(r) }, 200]; }
   if (!own) await useAdd(env, 'vipmut', sid);
   await paidAdd(env, sid, { k: 'vipmut', w: 'đổi đột biến miễn phí (Gói Cao Cấp): ' + chg.map((i) => 'ô ' + (i + 1) + ' ' + (cur16[i] || 'trống') + ' → ' + out[i]).join(' · '), f: 0 });
@@ -5709,7 +5706,7 @@ async function rfIp(env, sid, s, L, used) {
   const slot = (a, n) => { const o = (Array.isArray(a) ? a : []).slice(0, n).map((x) => (x && String(x).trim()) || 'None'); while (o.length < n) o.push('None'); return o; };
   const own4 = slot(s.muts && s.muts.own, 4), par4 = slot(s.muts && s.muts.parent, 4), el = (s.muts && Array.isArray(s.muts.elder) ? s.muts.elder : []), elA = slot(el.slice(0, 4), 4), elB = slot(el.slice(4, 8), 4);
   if (own4.concat(par4, elA, elB).some((x) => x !== 'None')) {
-    const rm = await ipApi(env, 'POST', '/commands', { action: 'mutations', steamId: sid, active: own4, parent: par4, elderA: elA, elderB: elB });
+    const rm = await mutGhi(env, sid, { active: own4, parent: par4, elderA: elA, elderB: elB });
     mOk = rm.status >= 200 && rm.status < 300 && !(rm.data && rm.data.error); fixed.muts = mOk ? { own: own4, parent: par4, elder: elA.concat(elB) } : { error: ipErr(rm) };
   }
   if (!gOk && !mOk) { last.delete('rf:' + sid); return [{ ok: false, code: 'fail', message: 'Chưa khôi phục được — thử lại sau ít phút.', fixed }, 502]; }
@@ -7240,11 +7237,9 @@ async function ipG88(env, pl, b) {
   if (!own) { if (await g88Daily(env, sid)) await env.KV.put('g88d:' + sid + ':' + dayKey(), '1', { expirationTtl: 2 * 86400 }); else await env.KV.put('g88:' + sid, String(Math.max(0, (Number(await env.KV.get('g88:' + sid)) || 0) - 1))); }
   let mOk = true, mMsg = '';
   if (raw.some(Boolean)) {
-    let cur = null;
-    try { const r0 = await ipApi(env, 'GET', '/players/' + sid), P0 = r0.data && (r0.data.data || r0.data.player || r0.data), ms = P0 && ((P0.dino && P0.dino.mutationSlots) || P0.mutationSlots); if (ms && Array.isArray(ms.active)) cur = ms.active.slice(0, 4).map((x) => { const t = String(x || '').trim(); return t && !/^none$/i.test(t) ? t : ''; }); } catch (e) {}
-    while (cur && cur.length < 4) cur.push('');
-    const out = (cur || ['', '', '', '']).map((x, i) => raw[i] || x);
-    const rm = await ipApi(env, 'POST', '/commands', { action: 'mutations', steamId: sid, active: out.map((x) => x || 'None') });
+    const lv = await rbLive(env, sid), S0 = lv ? lv.S : { active: ['', '', '', ''], parent: [], elderA: [], elderB: [] }, cur = S0.active.map((x) => x || '');
+    const out = cur.map((x, i) => (raw[i] && !cur.some((y, q) => q !== i && !raw[q] && y && y.toLowerCase() === raw[i].toLowerCase()) ? raw[i] : x));
+    const rm = await mutGhi(env, sid, { active: out, parent: S0.parent, elderA: S0.elderA, elderB: S0.elderB }, { con: lv ? lv.con : '' }); // gửi đủ 16 ô: ô cha mẹ / tổ tiên giữ nguyên
     mOk = rm.status >= 200 && rm.status < 300 && !(rm.data && rm.data.error); if (!mOk) mMsg = ipErr(rm);
   }
   await paidAdd(env, sid, { k: 'g88', w: 'dùng THẺ LỚN 88%: ' + L.species + ' ' + Math.round(L.growth) + '% → ' + P + '%' + (raw.some(Boolean) ? ' + đột biến ' + raw.filter(Boolean).join(', ') : ''), f: 0 });
@@ -7260,8 +7255,7 @@ const mgSlots = (ms) => { const o = {}; const nm = (a) => { const L = (Array.isA
 const mgCount = (S) => MG_GRP.reduce((n, k) => n + S[k].filter(Boolean).length, 0);
 async function ipMerge(env, pl, b) {
   const sid = String(pl.s), vip = true /* miễn phí cả server — app cũ đọc vip để hiện "không giới hạn" */, used = 0, left = -1;
-  const r0 = await ipApi(env, 'GET', '/players/' + sid), P0 = r0.data && (r0.data.data || r0.data.player || r0.data), D0 = P0 && (P0.dino && typeof P0.dino === 'object' ? Object.assign({}, P0, P0.dino) : P0);
-  const sp = D0 ? ipSp(ipPick(D0, ['species', 'class', 'dino'])) : '', g0 = D0 ? ipGr(ipPick(D0, ['growth', 'growthPercent'])) : null;
+  const lv = await rbLive(env, sid), sp = lv ? lv.sp : '', g0 = lv ? lv.g : null;
   if (!sp || g0 == null) return [{ ok: false, code: 'no_dino', message: 'Chưa thấy khủng long đang chơi — vào game với khủng long còn sống rồi thử lại.' }, 200];
   const g = await ipApi(env, 'GET', '/players/' + sid + '/garage'), gd = g.data || {}, GL = Array.isArray(gd) ? gd : (gd.garage || gd.dinos || gd.slots || []);
   if (g.status !== 200) return [{ ok: false, message: 'Chưa đọc được kho — thử lại sau vài giây.' }, 502];
@@ -7290,7 +7284,7 @@ async function ipMerge(env, pl, b) {
   if (!vip && left <= 0) return [{ ok: false, code: 'day_limit', message: 'Hôm nay đã nhập đủ ' + MG_DAY + ' lần — mai nhập tiếp, hoặc dùng Gói Cao Cấp để không giới hạn.' }, 200];
   { const L = await cbtLock(env, sid); if (L.s > 0) return [{ ok: false, code: 'COMBAT', lock: L.s, message: cbtMsg(L) }, 200]; }
   let rbP = null; try { rbP = ((await env.KV.get('rbpend:' + sid, 'json')) || []).find((q) => q && q.id === id) || null; } catch (e) {} // con F3 tự động trùng sinh: đột biến thật do Trạm nhớ
-  const cur = mgSlots((D0 && D0.mutationSlots) || (P0 && P0.mutationSlots)), src = mgSlots(rbP ? rbP.m : (x.mutationSlots || { active: x.mutations })), out = {}, add = [], dup = [], full = [];
+  const cur = mgSlots(lv.S), src = mgSlots(rbP ? rbP.m : (x.mutationSlots || { active: x.mutations })), out = {}, add = [], dup = [], full = [];
   for (const k of MG_GRP) {
     out[k] = cur[k].slice(); const have = out[k].map((y) => y.toLowerCase());
     src[k].forEach((m, i) => { if (!m) return; if (have.includes(m.toLowerCase())) { dup.push(m); return; } let j = !out[k][i] ? i : out[k].findIndex((y) => !y); if (j < 0) { full.push(m); return; } out[k][j] = m; have.push(m.toLowerCase()); add.push(m); });
@@ -7303,8 +7297,7 @@ async function ipMerge(env, pl, b) {
   if (!dr || !dr.ok) { last.delete('mg:' + sid); return [{ ok: false, code: 'del_fail', message: 'Chưa nhập được vì chưa lấy được con này khỏi kho: ' + String((dr && dr.message) || 'thử lại sau') }, 200]; }
   const res = { muts: add, growth: null }; let bad = '';
   if (add.length) {
-    const none = (a) => a.map((y) => y || 'None');
-    const rm = await ipApi(env, 'POST', '/commands', { action: 'mutations', steamId: sid, active: none(out.active), parent: none(out.parent), elderA: none(out.elderA), elderB: none(out.elderB) });
+    const rm = await mutGhi(env, sid, out, { con: lv.con });
     if (!(rm.status >= 200 && rm.status < 300 && !(rm.data && rm.data.error))) bad = 'chưa ghi được đột biến (' + ipErr(rm) + ')';
   }
   if (up) {
@@ -7339,7 +7332,28 @@ async function relayEnt(env, sid, n, g) { // n = -1: chỉ đọc số đời ·
 const rbNames = (a) => { const o = []; for (const x of (Array.isArray(a) ? a : []).slice(0, 4)) { const t = String(x == null ? '' : x).trim(); if (t && /^[A-Za-z][A-Za-z '\-]{1,39}$/.test(t) && !/^none$/i.test(t) && !o.some((y) => y.toLowerCase() === t.toLowerCase())) o.push(t); } return o; };
 const rbNone = (a) => { const o = (a || []).slice(0, 4).map((y) => y || 'None'); while (o.length < 4) o.push('None'); return o; };
 const rbOkR = (r) => r && r.status >= 200 && r.status < 300 && !(r.data && (r.data.error || r.data.ok === false));
-async function rbLive(env, sid) {
+// 27/12 05:35 (chủ server: "Tại sao mày không đưa về server của mình?"): đọc con đang chơi và ghi 16 ô đột biến thẳng vào game bằng plugin trên server mình.
+// { loi } = máy chủ game chưa trả lời được (khác với null = không có con nào đang chơi)
+async function rbLiveM(env, sid) {
+  const j = await dbGoi(env, sid, 'xem', ''); if (!j.ok) return j.code === 'khong_con' ? null : { loi: j.code || 'timeout', cho: Number(j.retry_in) || 0 };
+  const x = dbDoc(j.d); return x ? dbLive(x) : { loi: 'doc_loi' };
+}
+const dbLive = (x) => ({ sp: x.loai, g: x.g, con: x.con, gen: x.doi, pr: x.pr, tuoi: x.tuoi, S: { active: x.m.slice(0, 4), parent: x.m.slice(4, 8), elderA: x.m.slice(8, 12), elderB: x.m.slice(12, 16) } });
+const MUT_CU = new Set(['no_plugin', 'timeout', 'sai', 'tat', 'chua_mo', 'io', 'loi']); // plugin chưa lên / chưa có bản mới → đi đường cũ để người chơi không bị mất đột biến
+// Trả lời theo đúng dạng của ipApi để các chỗ cũ dùng y như trước. o: con (tên con vật phải khớp), st (số đời), g (% lớn) — bỏ trống thì giữ nguyên
+async function mutGhi(env, sid, S, o) {
+  o = o || {}; const M = [S.active, S.parent, S.elderA, S.elderB].flatMap((a) => rbNone(Array.isArray(a) ? a : [])).map((x) => { const t = String(x || '').trim(); return !t || /^none$/i.test(t) ? '-' : t; });
+  if (M.length === 16 && M.every((x) => x === '-' || /^[A-Za-z][A-Za-z '\-]{1,39}$/.test(x))) {
+    let j = null;
+    for (let i = 0; i < 3; i++) { if (i) await new Promise((z) => setTimeout(z, 1100)); j = await dbGoi(env, sid, 'to', 'lai;' + (o.con || '') + ';' + (o.st == null ? '' : o.st) + ';' + (o.g ? Math.round(o.g) : '') + ';' + M.join(',') + ';'); if (j.ok || (j.code !== 'nhanh_qua' && j.code !== 'khong_an')) break; }
+    if (j.ok) return { status: 200, data: { ok: true }, d: dbDoc(j.d) };
+    if (!MUT_CU.has(j.code)) return { status: 409, data: { error: DB_LOI[j.code] || 'Máy chủ game đang bận. Thử lại.' }, code: j.code };
+  }
+  if (o.st != null || o.g) return { status: 503, data: { error: DB_LOI.no_plugin }, code: 'no_plugin' };
+  return ipApi(env, 'POST', '/commands', { action: 'mutations', steamId: sid, active: M.slice(0, 4).map((x) => (x === '-' ? 'None' : x)), parent: M.slice(4, 8).map((x) => (x === '-' ? 'None' : x)), elderA: M.slice(8, 12).map((x) => (x === '-' ? 'None' : x)), elderB: M.slice(12, 16).map((x) => (x === '-' ? 'None' : x)) });
+}
+async function rbLive(env, sid) { const a = await rbLiveM(env, sid); return a && a.loi ? rbLiveIp(env, sid) : a; }
+async function rbLiveIp(env, sid) {
   const r0 = await ipApi(env, 'GET', '/players/' + sid), P0 = r0.data && (r0.data.data || r0.data.player || r0.data), D0 = P0 && (P0.dino && typeof P0.dino === 'object' ? Object.assign({}, P0, P0.dino) : P0);
   const sp = D0 ? ipSp(ipPick(D0, ['species', 'class', 'dino'])) : '', g = D0 ? ipGr(ipPick(D0, ['growth', 'growthPercent'])) : null;
   if (!sp || g == null) return null;
@@ -7386,12 +7400,13 @@ async function rbApply(env, sid) { // vừa lấy 1 con ra khỏi kho → nếu 
   const G = await rbGarIds(env, sid); if (!G) return null;
   const now = Date.now(); let ch = false, done = null;
   for (const q of P) { if (!G.some((o) => o.id === q.id)) { if (!q.gone) { q.gone = now; ch = true; } } else if (q.gone) { delete q.gone; ch = true; } }
-  const live = await rbLive(env, sid);
-  const c = live ? P.filter((q) => q.gone && now - q.gone < 15 * 60e3 && spKeyT(q.sp) === spKeyT(live.sp) && Math.abs(live.g - (q.g || RB_AT)) < 6).sort((a, b) => b.gone - a.gone)[0] : null;
+  const live = await rbLiveM(env, sid);
+  const c = live && !live.loi ? P.filter((q) => q.gone && now - q.gone < 15 * 60e3 && spKeyT(q.sp) === spKeyT(live.sp) && Math.abs(live.g - (q.g || RB_AT)) < 6).sort((a, b) => b.gone - a.gone)[0] : null;
   if (c) {
-    const M = mgSlots(c.m), rm = await ipApi(env, 'POST', '/commands', { action: 'mutations', steamId: sid, active: rbNone(M.active), parent: rbNone(M.parent), elderA: rbNone(M.elderA), elderB: rbNone(M.elderB) });
-    if (rbOkR(rm)) { const wg = Number(c.want) >= RB_AT && Number(c.want) <= 100 && Math.abs(Number(c.want) - live.g) > 0.6 ? Number(c.want) : 0; // 20/12: con mẫu trong kho khác mức người chơi đã chọn → đặt lại đúng mức đó
-      let re = c.shop ? { ok: true } : await relayEnt(env, sid, Math.max(0, Math.min(10, Number(c.st) | 0)), wg); if (!re.ok && wg) re = await relayEnt(env, sid, Math.max(0, Math.min(10, Number(c.st) | 0))); done = { sp: c.sp, muts: mgCount(M), st: c.st, ent: re.ok, growth: wg || live.g }; P = P.filter((q) => q !== c); ch = true; if (c.pr) { try { await ipApi(env, 'POST', '/commands', { action: 'setprime', steamId: sid, eligible: true }); } catch (e) {} } if (Number(c.want) >= RB_AT && !c.shop) { try { await rbGuardAdd(env, sid, c.sp, Number(c.want)); } catch (e) {} };
+    const wg = Number(c.want) >= RB_AT && Number(c.want) <= 100 && Math.abs(Number(c.want) - live.g) > 0.6 ? Number(c.want) : 0; // 20/12: con mẫu trong kho khác mức người chơi đã chọn → đặt lại đúng mức đó
+    const M = mgSlots(c.m), st1 = Math.max(0, Math.min(9, Number(c.st) | 0)); let rm = await mutGhi(env, sid, M, c.shop ? { con: live.con } : { con: live.con, st: st1, g: wg }), re = { ok: rbOkR(rm) };
+    if (!re.ok && !c.shop && rm.code !== 'khac_con' && rm.code !== 'khong_con') { rm = await mutGhi(env, sid, M, { con: live.con }); if (rbOkR(rm)) { re = await relayEnt(env, sid, st1, wg); if (!re.ok && wg) re = await relayEnt(env, sid, st1); } } // đặt gộp không được → đột biến trước, số đời sau
+    if (rbOkR(rm)) { done = { sp: c.sp, muts: mgCount(M), st: c.st, ent: re.ok, growth: wg || live.g }; P = P.filter((q) => q !== c); ch = true; if (c.pr) { try { await ipApi(env, 'POST', '/commands', { action: 'setprime', steamId: sid, eligible: true }); } catch (e) {} } if (Number(c.want) >= RB_AT && !c.shop) { try { await rbGuardAdd(env, sid, c.sp, Number(c.want)); } catch (e) {} };
       await paidAdd(env, sid, { k: 'rbapply', w: (c.shop ? 'lấy khủng long mua ở Cửa hàng ra khỏi kho: ' : c.adm ? 'lấy khủng long admin đưa vào kho: ' + 'F' + c.st + ' · ' : 'lấy con F' + c.st + ' tự động trùng sinh ra khỏi kho: ') + c.sp + ' · cộng lại ' + mgCount(M) + ' đột biến' + (wg ? ' · đặt ' + wg + '%' : '') + (re.ok ? '' : ' · CHƯA đặt được số đời' + (wg ? ' / mức %' : '')), f: 0 }); }
   }
   const P2 = P.filter((q) => !(q.gone && now - q.gone > 15 * 60e3)); if (P2.length !== P.length) ch = true; // đã rời kho quá 15 phút (bán / trao đổi / lấy ra mà không khớp) → thôi nhớ
@@ -7402,65 +7417,45 @@ async function rbApply(env, sid) { // vừa lấy 1 con ra khỏi kho → nếu 
 // (con đang chơi + kho) → ~20 người là vượt trần 120 lượt / phút của cả server (19:30–20:00 bị chặn hơn 600 lượt). Giờ nhớ kết quả ≤ 3 phút, % trưởng thành
 // lấy từ danh sách online dùng chung (không tốn lượt). (22/12 21:00: gần 100% cũng nhớ — % lấy từ danh sách online, lệnh trùng sinh tự đọc lại con thật.) Đổi con, tụt %, vừa cất / lấy kho, vừa trùng sinh → đọc lại ngay.
 // Lệnh trùng sinh / đưa vào kho vẫn tự đọc lại con thật trước khi làm, y như cũ.
+// 27/12: con đang chơi (loài, %, số đời, 16 ô) đọc thẳng từ plugin trên server mình, không tốn lượt hỏi máy chủ kho nữa. Chỉ còn số con trong kho phải hỏi, nhớ 3 phút.
 const RB_ST = new Map(), RB_ST_MS = 180e3;
 const rbPendV = (P) => (P || []).filter((q) => !q.gone).map((q) => ({ id: q.id, sp: q.sp, st: q.st, muts: mgCount(mgSlots(q.m)), m: mgSlots(q.m) }));
-async function rbStCached(env, sid) {
-  const c = RB_ST.get(sid), age = c ? Date.now() - c.at : 0; if (!c || age > RB_ST_MS) return null;
-  let L = null; try { L = await ipPlayers(env); } catch (e) {}
-  let g = c.g;
-  if (Array.isArray(L)) {
-    const P = ipFind(L, sid); if (!P) return null; // không còn trong danh sách → chết / thoát
-    const D = P.dino && typeof P.dino === 'object' ? Object.assign({}, P, P.dino) : P, sp = ipSp(ipPick(D, ['species', 'class', 'dino'])); g = ipGr(ipPick(D, ['growth', 'growthPercent']));
-    if (!sp || g == null || spKeyT(sp) !== spKeyT(c.sp) || g < c.g - 1.5) return null;
+async function rbState(env, sid) {
+  const [live, sh, P] = await Promise.all([rbLiveM(env, sid), ipShopDinos(env), env.KV.get('rbpend:' + sid, 'json').catch(() => null)]);
+  if (live && live.loi) return { ok: false, code: live.loi, message: DB_LOI[live.loi] || 'Máy chủ game đang bận. Thử lại.' };
+  const tpl = {}; for (const x of sh.list || []) if (x.growth >= 76) tpl[spKeyT(x.sp)] = x.sp;
+  const base = { ok: true, tpl: Object.values(tpl), max: RB_MAX, at: RB_AT, grow: RB_GROW, pend: rbPendV(P) }, gm = GAR_MEM.get(sid), nho = gm && gm.res && Array.isArray(gm.res.slots) ? gm.res.slots.length : null;
+  if (!live) return Object.assign(base, { live: null, gar: { n: nho, cap: null } }); // không có con đang chơi → khỏi hỏi kho
+  let k = RB_ST.get(sid);
+  if (!k || Date.now() - k.at > RB_ST_MS || (nho != null && gm.at > k.at)) {
+    const n = nho != null && Date.now() - gm.at < 60e3 ? nho : ((await rbGarIds(env, sid)) || { length: null }).length; let cap = 0; try { cap = await garCap(env, sid); } catch (e) {}
+    k = { at: Date.now(), n, cap: cap > 0 ? cap : null }; if (n != null) { if (RB_ST.size > 2000) RB_ST.clear(); RB_ST.set(sid, k); }
   }
-  c.g = g; let P2 = []; try { P2 = (await env.KV.get('rbpend:' + sid, 'json')) || []; } catch (e) {}
-  return Object.assign({}, c.res, { live: Object.assign({}, c.res.live, { growth: Math.round(g * 10) / 10 }), pend: rbPendV(P2) });
+  return Object.assign(base, { live: { species: live.sp, growth: live.g, gen: live.gen, genSure: true, tpl: !!rbTpl(sh.list, live.sp), m: live.S }, gar: { n: k.n, cap: k.cap } });
 }
 async function ipRb(env, pl, b) {
   const sid = String(pl.s), op = String((b && b.op) || 'state');
-  if (op === 'state') { const c = await rbStCached(env, sid); if (c) return [c, 200]; } else RB_ST.delete(sid);
+  if (op === 'state') return [await rbState(env, sid), 200]; RB_ST.delete(sid);
   if (op === 'apply') { const d = await rbApply(env, sid); return [{ ok: true, done: d }, 200]; }
-  if (op === 'state') { // không có trong danh sách online (thoát / chưa vào) → chắc chắn không có con đang chơi, khỏi hỏi riêng
-    let L = null; try { L = await ipPlayers(env); } catch (e) {}
-    if (Array.isArray(L) && !ipFind(L, sid)) {
-      const sh = await ipShopDinos(env), tpl = {}; for (const x of sh.list || []) if (x.growth >= 76) tpl[spKeyT(x.sp)] = x.sp;
-      let P = []; try { P = (await env.KV.get('rbpend:' + sid, 'json')) || []; } catch (e) {}
-      const o = GAR_MEM.get(sid), n = o && o.res && Array.isArray(o.res.slots) ? o.res.slots.length : null;
-      return [{ ok: true, live: null, tpl: Object.values(tpl), max: RB_MAX, at: RB_AT, grow: RB_GROW, gar: { n, cap: null }, pend: rbPendV(P) }, 200];
-    }
-  }
-  const live = await rbLive(env, sid);
-  if (op === 'state') {
-    const sh = await ipShopDinos(env), ent = live ? await relayEnt(env, sid, -1) : { ok: false };
-    let P = []; try { P = (await env.KV.get('rbpend:' + sid, 'json')) || []; } catch (e) {}
-    const tpl = {}; for (const x of sh.list || []) if (x.growth >= 76) tpl[spKeyT(x.sp)] = x.sp;
-    const gm = GAR_MEM.get(sid), G = gm && Date.now() - gm.at < 60e3 && gm.res && Array.isArray(gm.res.slots) ? gm.res.slots : await rbGarIds(env, sid); let cap = 0; try { cap = await garCap(env, sid); } catch (e) {}
-    const res = { ok: true, live: live ? { species: live.sp, growth: Math.round(live.g * 10) / 10, gen: ent.ok ? ent.after : rbGenSlots(live.S), genSure: !!ent.ok, tpl: !!rbTpl(sh.list, live.sp), m: live.S } : null, tpl: Object.values(tpl), max: RB_MAX, at: RB_AT, grow: RB_GROW, gar: { n: G ? G.length : null, cap: cap > 0 ? cap : null },
-      pend: rbPendV(P) };
-    if (live && G && ent.ok) { if (RB_ST.size > 2000) RB_ST.clear(); RB_ST.set(sid, { at: Date.now(), sp: live.sp, g: live.g, res }); }
-    return [res, 200];
-  }
+  const live = await rbLiveM(env, sid);
+  if (live && live.loi) return [{ ok: false, code: live.loi, retry_in: live.cho || undefined, message: DB_LOI[live.loi] || 'Máy chủ game đang bận. Thử lại.' }, 200];
   if (!live) return [{ ok: false, code: 'no_dino', message: 'Chưa thấy khủng long đang chơi — vào game với khủng long còn sống rồi thử lại.' }, 200];
   const plan = rbNames(b && b.plan);
   { const L = await cbtLock(env, sid); if (L.s > 0) return [{ ok: false, code: 'COMBAT', lock: L.s, message: cbtMsg(L) }, 200]; }
-  const ent = await relayEnt(env, sid, -1); if (!ent.ok) return [{ ok: false, code: 'no_ent', message: 'Chưa đọc được số đời của khủng long — thử lại sau ít giây.' + (sid === KT_OWNER ? ' (' + ent.message + ')' : '') }, 200];
-  const gen = Math.max(0, ent.after | 0);
+  const gen = live.gen;
   if (op === 'rebirth') {
     if (gen >= RB_MAX) return [{ ok: false, code: 'max', gen, message: 'Khủng long đã ở đời F' + RB_MAX + ' — không trùng sinh thêm.' }, 200];
     if (live.g < 99.5) return [{ ok: false, code: 'not_grown', gen, growth: live.g, message: 'Cần lớn đủ 100% mới trùng sinh — đang ' + Math.floor(live.g) + '%.' }, 200];
     const w = throttle('rb:' + sid, 30e3); if (w) return [{ ok: false, code: 'too_soon', retry_in: w, message: 'Thử lại sau ' + w + ' giây.' }, 429];
     const S = live.S, low = S.active.concat(S.parent, S.elderA).filter(Boolean).map((y) => y.toLowerCase()), act = plan.filter((y) => !low.includes(y.toLowerCase())); // game không cho 1 đột biến nằm ở 2 ô
-    const rm = await ipApi(env, 'POST', '/commands', { action: 'mutations', steamId: sid, active: rbNone(act), parent: rbNone(S.active), elderA: rbNone(S.parent), elderB: rbNone(S.elderA) });
-    if (!rbOkR(rm)) { last.delete('rb:' + sid); return [{ ok: false, code: 'mut_fail', message: 'Chưa trùng sinh được: máy chủ chưa dồn được đột biến (' + ipErr(rm) + ').' }, 200]; }
-    const re = await relayEnt(env, sid, gen + 1, RB_GROW);
-    if (!re.ok) { // chưa đặt được đời / % → trả đột biến về như cũ, coi như chưa trùng sinh
-      await ipApi(env, 'POST', '/commands', { action: 'mutations', steamId: sid, active: rbNone(S.active), parent: rbNone(S.parent), elderA: rbNone(S.elderA), elderB: rbNone(S.elderB) }); last.delete('rb:' + sid);
-      return [{ ok: false, code: 'ent_fail', message: 'Chưa trùng sinh được: chưa đặt được số đời — đột biến đã trả về như cũ.' + (sid === KT_OWNER ? ' (' + re.message + ')' : '') }, 200]; }
+    // plugin dồn 16 ô, cộng 4 đột biến đời mới, đặt số đời và 25% trong 1 lần; hỏng ở bước nào thì tự trả con vật về y như cũ
+    const j = await dbGoi(env, sid, 'to', 'nuoi;' + gen + ';' + live.con + ';' + [0, 1, 2, 3].map((i) => act[i] || '-').join(','));
+    if (!j.ok) { last.delete('rb:' + sid); return [{ ok: false, code: j.code || 'loi', retry_in: Number(j.retry_in) || undefined, message: 'Chưa trùng sinh được. ' + (DB_LOI[j.code] || 'Máy chủ game đang bận. Thử lại.') }, 200]; }
+    const moi = dbDoc(j.d), co = moi ? moi.m.slice(0, 4).filter(Boolean).map((y) => y.toLowerCase()) : null;
     try { await new Promise((z) => setTimeout(z, 600)); await relayFill(env, sid, ['diet', 'hunger', 'thirst']); } catch (e) {}
     await paidAdd(env, sid, { k: 'rebirth', w: 'tự động trùng sinh: ' + live.sp + ' F' + gen + ' → F' + (gen + 1) + ' · về ' + RB_GROW + '%' + (act.length ? ' · đột biến mới: ' + act.join(', ') : ''), f: 0 });
-    // 20/12 (chủ server): cộng xong ĐỌC LẠI con khủng long — cái nào game không nhận thì báo rõ tên, không báo chung chung
-    const skipped = plan.filter((y) => !act.includes(y)); let miss = [];
-    if (act.length) { try { for (let i = 0; i < 3; i++) { await new Promise((z) => setTimeout(z, i ? 2000 : 1500)); const L2 = await rbLive(env, sid); if (!L2 || spKeyT(L2.sp) !== spKeyT(live.sp)) { miss = []; break; } const have = L2.S.active.filter(Boolean).map((y) => y.toLowerCase()); miss = act.filter((y) => !have.includes(y.toLowerCase())); if (miss.length < act.length) break; } if (miss.length === act.length) miss = []; /* đọc lại không thấy cái nào → số liệu chưa kịp cập nhật, không báo nhầm */ } catch (e) { miss = []; } }
+    // 20/12 (chủ server): cái nào game không nhận thì báo rõ tên (plugin trả về đúng các ô sau khi ghi)
+    const skipped = plan.filter((y) => !act.includes(y)), miss = co ? act.filter((y) => !co.includes(y.toLowerCase())) : [];
     const got = act.filter((y) => !miss.includes(y));
     if (skipped.length || miss.length) { try { await paidAdd(env, sid, { k: 'rbmiss', w: 'tự động trùng sinh · THIẾU ở đời F' + (gen + 1) + (skipped.length ? ' · bỏ vì con đang mang sẵn: ' + skipped.join(', ') : '') + (miss.length ? ' · game không nhận: ' + miss.join(', ') : ''), f: 0 }); } catch (e) {} }
     return [{ ok: true, code: 'done', species: live.sp, from: gen, to: gen + 1, growth: RB_GROW, muts: got, skipped, miss,
@@ -7492,11 +7487,12 @@ async function ipRb(env, pl, b) {
       try { await ipDel(env, sid, nid); } catch (e) {} await back(); try { await env.KV.put(pk, JSON.stringify(P.filter((q) => q.id !== nid)), { expirationTtl: 120 * 86400 }); } catch (e) {} last.delete('rb:' + sid);
       return [{ ok: false, code: 'swap_fail', message: 'Chưa đổi được sang ' + X + ' (' + ipErr(sw) + ') — khủng long đang chơi còn nguyên.' }, 200]; }
     await new Promise((z) => setTimeout(z, 2500));
-    const re = await relayEnt(env, sid, 0);
-    if (plan.length) { try { await ipApi(env, 'POST', '/commands', { action: 'mutations', steamId: sid, active: rbNone(plan), parent: rbNone([]), elderA: rbNone([]), elderB: rbNone([]) }); } catch (e) {} }
+    let re = { ok: false }, moi = null; // chờ đúng con mới rồi đặt đời 0 + 4 đột biến trong 1 lệnh
+    for (let i = 0; i < 4 && !re.ok; i++) { if (i) await new Promise((z) => setTimeout(z, 1500)); const L2 = await rbLiveM(env, sid); if (!L2 || L2.loi || spKeyT(L2.sp) !== spKeyT(X)) continue; const rm = await mutGhi(env, sid, { active: plan, parent: [], elderA: [], elderB: [] }, { con: L2.con, st: 0 }); if (rbOkR(rm)) { re = { ok: true }; moi = rm.d; } }
+    if (!re.ok) re = await relayEnt(env, sid, 0);
     try { await relayFill(env, sid, ['diet', 'hunger', 'thirst']); } catch (e) {}
     await paidAdd(env, sid, { k: 'rbcycle', w: 'tự động trùng sinh · xoay vòng: ' + live.sp + ' F' + gen + ' ' + Math.round(live.g) + '% (' + mgCount(live.S) + ' đột biến) vào kho → chơi ' + X + ' ' + RB_GROW + '%' + (re.ok ? '' : ' · CHƯA đặt lại đời 0'), f: 0 });
-    return [{ ok: true, code: 'done', kept: { species: live.sp, gen, growth: at, muts: mgCount(live.S), id: nid }, now: { species: X, growth: RB_GROW, gen: 0, muts: plan },
+    return [{ ok: true, code: 'done', kept: { species: live.sp, gen, growth: at, muts: mgCount(live.S), id: nid }, now: { species: X, growth: RB_GROW, gen: 0, muts: moi ? moi.m.slice(0, 4).filter(Boolean) : plan },
       message: 'Đã đưa ' + live.sp + ' F' + gen + ' vào kho và bắt đầu ' + X + ' ' + RB_GROW + '% đời F0.' }, 200];
   }
   return [{ ok: false, message: 'Lệnh không đúng.' }, 400];
@@ -8257,11 +8253,11 @@ async function giftApi(env, pl, b) {
     const w = throttle('giftm:' + sid, 15000); if (w) return [{ ok: false, code: 'too_soon', retry_in: w, message: 'Chờ ' + w + ' giây.' }, 429];
     // 19/12 22:25 (chủ server): quà cho TỰ CHỌN đột biến lại. Con quà trong Shop có sẵn bộ đột biến mặc định (f) → chỉ đổi khi con đang chơi
     // còn đúng bộ mặc định đó (hoặc 4 ô chính trống) — không đụng vào con cùng loài khác của người chơi. Gửi đủ 16 ô (giữ nguyên cha mẹ / tổ tiên).
-    const r0 = await ipApi(env, 'GET', '/players/' + sid), P0 = r0.data && (r0.data.data || r0.data.player || r0.data), ms0 = P0 && ((P0.dino && P0.dino.mutationSlots) || P0.mutationSlots);
+    const lv = await rbLive(env, sid), ms0 = lv && lv.S;
     if (!ms0) return [{ ok: false, code: 'wait', message: 'Chưa đọc được đột biến con đang chơi.' }, 200];
     const C0 = mgSlots(ms0), setK = (a) => a.filter(Boolean).map(giftK).sort().join(','), f0 = Array.isArray(P[i].f) ? P[i].f : [];
     if (setK(C0.active) !== '' && setK(C0.active) !== setK(f0)) return [{ ok: false, code: 'not_gift', message: 'Con đang chơi không phải con quà (đột biến đã khác bộ mặc định).' }, 200];
-    const rm = await ipApi(env, 'POST', '/commands', { action: 'mutations', steamId: sid, active: rbNone(P[i].m.slice(0, 4)), parent: rbNone(C0.parent), elderA: rbNone(C0.elderA), elderB: rbNone(C0.elderB) });
+    const rm = await mutGhi(env, sid, { active: P[i].m.slice(0, 4), parent: C0.parent, elderA: C0.elderA, elderB: C0.elderB });
     if (!(rm.status >= 200 && rm.status < 300 && !(rm.data && rm.data.error))) return [{ ok: false, message: 'Chưa ghi được đột biến (' + ipErr(rm) + ').' }, 502];
     const done = P.splice(i, 1)[0]; await env.KV.put(pk, JSON.stringify(P), { expirationTtl: 60 * 86400 });
     return [{ ok: true, sp: done.sp, m: done.m, message: 'Đã cộng 4 đột biến quà cho ' + done.sp + '.' }, 200];
