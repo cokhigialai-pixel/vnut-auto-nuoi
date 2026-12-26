@@ -5670,6 +5670,7 @@ async function ipVipMut(env, pl, b) {
   for (let g = 0; g < 4; g++) { const grp = out.slice(g * 4, g * 4 + 4); if (grp.some((x, i) => x && grp.some((y, j) => j !== i && y && k(y) === k(x)))) return [{ ok: false, message: 'Có 2 ô trùng cùng một đột biến trong cùng một hàng.' }, 200]; }
   const chg = out.map((x, i) => i).filter((i) => k(out[i]) !== k(cur16[i]));
   if (!chg.length) return [{ ok: false, message: 'Chưa đổi ô nào — chọn đột biến mới cho ít nhất 1 ô.' }, 200];
+  if (chg.some((i) => !cur16[i])) return [{ ok: false, code: 'o_trong', message: DB_LOI.o_trong }, 200]; // 27/12 03:24 (chủ server): chỉ đổi ô đang có đột biến
   const w = throttle('vipmut:' + sid, 8e3); if (w) return [{ ok: false, code: 'too_soon', retry_in: w, message: 'Thử lại sau ' + w + ' giây.' }, 429];
   const r = await ipApi(env, 'POST', '/commands', { action: 'mutations', steamId: sid, active: rbNone(out.slice(0, 4)), parent: rbNone(out.slice(4, 8)), elderA: rbNone(out.slice(8, 12)), elderB: rbNone(out.slice(12, 16)) });
   if (!(r.status >= 200 && r.status < 300 && !(r.data && r.data.error))) { last.delete('vipmut:' + sid); return [{ ok: false, message: 'Máy chủ chưa đổi được: ' + ipErr(r) }, 200]; }
@@ -7992,7 +7993,7 @@ async function daApi(env, pl, b) {
 // ===== 27/12 (chủ server 00:29: "gửi lệnh cộng đột biến trực tiếp lên máy chủ luôn"): ĐỘT BIẾN · TRÙNG SINH · TỔ TRỨNG =====
 // App → /v1/dbien → trạm chuyển tiếp v64 POST /adm/db → plugin dbto.lua trên server game. Không qua máy chủ khác.
 // xem = trạng thái 16 ô + danh sách game cho chọn · cong = cộng vào ô chính đang trống (miễn phí, luật của game) · doi = Gói Cao Cấp đổi nhiều ô 1 lần (3 lần / ngày) · tsinh = trùng sinh (100%, tới F3) · to = tổ trứng · duyet = cha mẹ nhận / từ chối người xin vào trứng · rieng = trứng riêng / chung
-const DB_LOI = { khong_con: 'Vào game với khủng long còn sống rồi thử lại.', khac_con: 'Bạn vừa đổi khủng long. Mở lại bảng này.', o_day: 'Ô này đã có đột biến.', chua_mo_o: 'Ô này chưa mở.', khong_duoc: 'Khủng long này không dùng được đột biến đó.', da_co: 'Khủng long đã có đột biến này.',
+const DB_LOI = { khong_con: 'Vào game với khủng long còn sống rồi thử lại.', khac_con: 'Bạn vừa đổi khủng long. Mở lại bảng này.', o_day: 'Ô này đã có đột biến.', chua_mo_o: 'Ô này chưa mở.', o_trong: 'Ô này đang trống. Chỉ đổi được ô đang có đột biến.', khong_duoc: 'Khủng long này không dùng được đột biến đó.', da_co: 'Khủng long đã có đột biến này.',
   chua_lon: 'Cần lớn đủ 100% mới trùng sinh được.', het_doi: 'Khủng long đã ở đời F3, không trùng sinh thêm.', khac_doi: 'Số đời vừa thay đổi. Mở lại bảng này.', nhanh_qua: 'Chờ 1 giây rồi bấm lại.', khong_an: 'Game chưa nhận. Thử lại.', khong_doi: 'Chưa đổi ô nào.', chua_mo: 'Chức năng này chưa mở cho bạn.', tat: 'Chức năng này đang tắt.',
   khong_to: 'Bạn chưa có tổ.', khong_phai_chu: 'Chỉ cha mẹ của tổ mới duyệt được.', het_xin: 'Người này không còn xin nữa.', khac_nguoi: 'Danh sách vừa đổi. Xem lại tên rồi bấm.', xa_to: 'Đứng gần tổ rồi bấm lại.', sai_trung: 'Quả trứng này không đổi được.',
   no_plugin: 'Máy chủ game vừa khởi động lại. Thử lại sau 1 phút.', dautruong: DT_MSG, timeout: 'Máy chủ game chưa trả lời. Thử lại.' };
@@ -8022,7 +8023,7 @@ async function dbApi(env, pl, b) {
     const j = await dbGoi(env, sid, op, (i + 1) + ',' + kq + (op === 'duyet' ? ',' + k : '')), t = dbTo(j.d).to || undefined;
     return j.ok ? [{ ok: true, to: t }, 200] : [{ ok: false, code: j.code || 'loi', message: DB_LOI[j.code] || 'Máy chủ game đang bận. Thử lại.', to: t }, 200];
   }
-  const goi = async () => { const vip = await dgIsVip(env, sid).catch(() => false); return vip ? { vip: true, left: chu ? VM_DAY : Math.max(0, VM_DAY - (await usedToday(env, 'vipmut', sid))), max: VM_DAY } : { vip: false }; };
+  const goi = async () => { const vip = await dgIsVip(env, sid).catch(() => false); return vip ? { vip: true, left: chu ? VM_DAY : Math.max(0, VM_DAY - (await usedToday(env, 'vipmut', sid))), max: VM_DAY, chu: chu || undefined } : { vip: false }; };
   if (op === 'xem') { const [j, q] = await Promise.all([dbGoi(env, sid, 'xem', ''), goi()]); if (!j.ok) return hong(j); const x = dbDoc(j.d); return x ? [Object.assign({ ok: true, d: x }, q), 200] : hong({ code: 'timeout' }); }
   if (op === 'cong') {
     const o = Math.floor(Number(b.o)), m = String(b.m || '').trim(); if (!(o >= 0 && o <= 3) || !ten(m)) return [{ ok: false, message: 'Chưa chọn ô hoặc đột biến.' }, 400];
@@ -8033,10 +8034,12 @@ async function dbApi(env, pl, b) {
     const L = []; for (const k of Object.keys(b.L && typeof b.L === 'object' ? b.L : {})) { const i = Number(k), m = String(b.L[k] || '').trim(); if (!(i >= 0 && i <= 15 && Math.floor(i) === i) || !ten(m)) return [{ ok: false, message: 'Tên đột biến không hợp lệ.' }, 400]; L.push((i + 1) + ',' + m); }
     if (!L.length || !con) return hong({ code: 'khong_doi' });
     const w = throttle('dbdoi:' + sid, 3e3); if (w) return [{ ok: false, code: 'too_soon', message: 'Chờ ' + w + ' giây rồi bấm lại.' }, 429];
+    const s0 = await dbGoi(env, sid, 'xem', ''), x0 = s0.ok ? dbDoc(s0.d) : null; if (!x0) return hong(s0.ok ? { code: 'timeout' } : s0); if (x0.con !== con) return hong({ code: 'khac_con', d: s0.d });
+    if (L.some((y) => !x0.m[parseInt(y, 10) - 1])) return hong({ code: 'o_trong', d: s0.d }); // 27/12 03:24 (chủ server): chỉ đổi đột biến con vật ĐANG MANG, không điền thêm vào ô trống (con 8 đột biến không thành 16)
     const j = await dbGoi(env, sid, 'doi', con + ';' + L.join(';')); if (!j.ok) return hong(j);
     if (!chu) await useAdd(env, 'vipmut', sid); const x = dbDoc(j.d);
-    await paidAdd(env, sid, { k: 'vipmut', w: 'đổi đột biến miễn phí (Gói Cao Cấp): ' + (x ? x.loai + ' · ' : '') + L.map((y) => 'ô ' + y.replace(',', ' → ')).join(' · '), f: 0 });
-    return [{ ok: true, d: x, vip: true, left: chu ? VM_DAY : Math.max(0, q.left - 1), max: VM_DAY }, 200];
+    await paidAdd(env, sid, { k: 'vipmut', w: 'đổi đột biến miễn phí (Gói Cao Cấp): ' + (x ? x.loai + ' · ' : '') + L.map((y) => { const i = parseInt(y, 10); return 'ô ' + i + ' ' + x0.m[i - 1] + ' → ' + y.slice(y.indexOf(',') + 1); }).join(' · '), f: 0 });
+    return [{ ok: true, d: x, vip: true, left: chu ? VM_DAY : Math.max(0, q.left - 1), max: VM_DAY, chu: chu || undefined }, 200];
   }
   if (op === 'tsinh') {
     const f = Math.floor(Number(b.f)); if (!(f >= 0 && f <= 3) || !con) return [{ ok: false, message: 'Mở lại bảng này rồi thử lại.' }, 400];
