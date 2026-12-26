@@ -86,7 +86,8 @@ html.light .n3,html.light .n2,html.light .tb .bdg{background:#f2a51f;color:#2b1a
 .ico{width:28px;height:28px;display:grid;place-items:center;flex:none;color:var(--acc)}
 .ico svg{width:24px;height:24px}
 .dot{width:11px;height:11px;display:inline-block;margin-right:8px;vertical-align:0}
-.red{color:var(--red)!important}.blue{color:var(--acc)!important}.green{color:var(--green)!important}.orange{color:var(--orange)!important}.gray{color:var(--lab2)!important}
+.red{color:var(--red)!important}.blue{color:var(--acc)!important}.green{color:var(--green)!important}.orange{color:var(--orange)!important}
+.capi{flex:none;width:36px;height:42px;margin:6px 1px}.capi svg{display:block;width:36px;height:42px;overflow:visible}.capd{color:var(--teal)}.gray{color:var(--lab2)!important}
 .btnrow .bd{justify-content:flex-start}
 .btnrow .t1{color:var(--acc);font-weight:600}
 .btnrow.dz .t1{color:var(--red)}
@@ -931,6 +932,7 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
     ['Xoá xác', 'wipe corpse don xac lag', 'trash', 'srv', function () { srvAsk('wipe'); }],
     ['Đấu trường', 'dau truong arena mo tat', 'bolt', 'srv', function () { navTo('srv', 'srv'); }],
     ['Bảng màu ngoại hình', 'mau da skin ngoai hinh bang mau mo tat', 'leaf', 'srv', function () { navTo('srv', 'srv'); }],
+    ['Mẫu sẵn cấp riêng', 'mau san cap rieng bang steam id khoa skin', 'leaf', 'srv', function () { navTo('srv', 'srv'); }],
     ['Gắp khủng long (phím G)', 'gap ngam cong tac phim g', 'bite', 'srv', function () { navTo('srv', 'srv'); }],
     ['Giờ tự khởi động lại', 'restart reset moc gio lich', 'clock', 'srv', function () { navTo('srv', 'srv'); push({ p: 'rtimes' }); }],
     ['Báo trước khi khởi động lại', 'restart canh bao dem nguoc', 'bell', 'srv', function () { navTo('srv', 'srv'); push({ p: 'rwarn' }); }],
@@ -1070,7 +1072,7 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
     var times = (rs.times || '').split(',').filter(Boolean), warn = (rs.warn || '').split(',').filter(Boolean).map(function (x) { return +x >= 60 ? Math.round(+x / 60) + ' phút' : x + ' giây'; });
     h += sec('Tự khởi động lại', row({ ico: ico('clock'), t: 'Khởi động lại theo giờ', right: '<div class="sw' + (rs.on ? ' on' : '') + '" data-a="rsOn"></div>' }) + row({ ico: ico('cal'), t: 'Mốc giờ', val: esc(times.join(', ') || 'Chưa có'), a: 'rtimes' }) + row({ ico: ico('bell'), t: 'Báo trước', val: '<span style="white-space:normal">' + esc(warn.join(', ')) + '</span>', a: 'rwarn' }),
       rs.on && rs.next ? 'Máy chủ lưu thế giới rồi tắt, tự bật lại sau khoảng 15 giây.' : '');
-    h += gapSec(t.gap) + dtSec(t.dt) + daSec(t.da);
+    h += gapSec(t.gap) + dtSec(t.dt) + daSec(t.da) + (t.da ? capSec() : '');
     var dt = function (ok, tx) { return '<span class="dot" style="background:' + (ok ? 'var(--green)' : 'var(--red)') + '"></span>' + tx; };
     return h + sec('Tình trạng kết nối', row({ ico: ico('srv'), t: 'Máy chủ game', val: dt(t.proc, t.proc ? 'Đang chạy' : 'Đang tắt') }) + row({ ico: ico('bolt'), t: 'Đường gửi lệnh (RCON)', val: dt(rc, esc(cap(t.rcon || 'chưa rõ'))) }) + row({ ico: ico('link'), t: 'Trạm chuyển tiếp', val: 'Bản ' + esc(t.v) + ', chạy ' + esc(dur(t.up)) }) + row({ ico: ico('ppl'), t: 'Dữ liệu người chơi', val: t.pd_age >= 0 ? esc(String(Math.round(t.pd_age / 100) / 10).replace('.', ',') + ' giây trước') : 'chưa có' }));
   }
@@ -1103,6 +1105,64 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
       S.daBusy = 0;
       if (r && r.ok) { if (S.st && r.da) S.st.da = r.da; hud(v === 2 ? 'Đã mở cho mọi người' : v === 1 ? 'Chỉ mình bạn dùng được' : 'Đã tắt bảng màu'); } else hud((r && r.message) || 'Không đổi được', true);
       refresh(); loadSt();
+    });
+  }
+  // 26/12 (chủ server 14:15, duyệt hình mẫu 16:47): MẪU SẴN CẤP RIÊNG. Cấp 1 mẫu sẵn của bảng màu cho 1 bang hoặc 1 Steam ID; người khác thấy ổ khoá, không mặc được.
+  // S.cap = trả lời q.dacap: { n, L: [{ i, loai: 'bang' | 'sid', id, ten, name }], bang: [{ id, tag, name, n }] }. Trạm chưa có lệnh này / chưa có quyền Máy chủ thì mục không hiện.
+  var CAPM = [[[1,1,1],[1,0,0],[0,0,1],[0,1,1]],[[1,1,1],[1,0,0],[0,0,0.22],[0,0.4,0.6]],[[1,1,1],[0,0,1],[1,0,0],[1,1,0]],[[1,1,1],[0,1,0],[1,0,1],[1,0,1]],[[1,1,0],[1,0,0],[0,0,1],[0,1,1]],[[0,0,0],[0,0,0],[0,1,0],[1,1,0]],[[0.78,0.42,0.05],[0,0,0],[0.22,0,0.01],[0.22,0,0.01]]]; // 4 lớp màu của từng mẫu (nền, viền, giữa, lõi): lấy từ bảng mẫu của app nên hình giống nút mẫu trong bảng màu
+  var CAPP = '50,2 98,29.7 98,85.7 50,113.4 2,85.7 2,29.7';
+  function capHinh(a) {
+    var L = function (c) { return '#' + c.map(function (x) { x = Math.max(0, Math.min(1, x)); x = x <= .0031308 ? x * 12.92 : 1.055 * Math.pow(x, 1 / 2.4) - .055; return ('0' + Math.round(x * 255).toString(16)).slice(-2); }).join(''); };
+    var g = function (k) { return CAPP.split(' ').map(function (d) { var q = d.split(','); return (50 + (q[0] - 50) * k).toFixed(1) + ',' + (57.7 + (q[1] - 57.7) * k).toFixed(1); }).join(' '); };
+    return '<svg viewBox="0 0 100 115.4" aria-hidden="true"><polygon points="' + CAPP + '" fill="' + L(a[0]) + '"/><polygon points="' + g(.78) + '" fill="#060708"' + (a[1][0] || a[1][1] || a[1][2] ? ' stroke="' + L(a[1]) + '" stroke-width="5"' : '') + '/><polygon points="' + g(.5) + '" fill="' + L(a[2]) + '"/><polygon points="' + g(.2) + '" fill="' + L(a[3]) + '"/></svg>';
+  }
+  function capCua(i) { var L = (S.cap && S.cap.L) || []; for (var k = 0; k < L.length; k++) if (+L[k].i === i) return L[k]; return null; }
+  function capAi(x) { if (x.loai === 'bang') return 'bang [' + x.ten + ']'; var n = x.ten || nmOf(x.id); return n && n !== x.id ? n + ' · ' + x.id : x.id; } // "bang [RLPN]" hoặc "Zeroth · 7656119…"
+  function capSec() {
+    var c = S.cap; if (!c || !c.ok) return '';
+    var h = '', n = Math.min(c.n || 0, CAPM.length);
+    for (var i = 0; i < n; i++) { var x = capCua(i); h += row({ ico: '<div class="capi">' + capHinh(CAPM[i]) + '</div>', t: 'Mẫu ' + (i + 1), s: x ? '<span class="capd">Chỉ ' + esc(capAi(x)) + '</span>' : 'Ai có gói cũng dùng được', a: 'capMo', v: i }); }
+    return sec('Mẫu sẵn cấp riêng', h, 'Bấm vào một mẫu để cấp cho một bang hoặc một Steam ID. Mẫu đã cấp thì người khác thấy có ổ khoá và không mặc được, kể cả nhập mã skin.');
+  }
+  function loadCap() {
+    if (!can('srv')) return Promise.resolve();
+    return call('q.dacap', {}).then(function (r) { if (!r || !r.ok) return; var k = JSON.stringify([r.L, r.bang]); if (k === S.capK && S.cap) return; S.capK = k; S.cap = r; if (S.tab === 'srv' && !document.querySelector('.sheet.on') && !document.querySelector('.al')) refresh(); });
+  }
+  function capMo(i) {
+    var x = capCua(i);
+    openSheet({ title: 'Mẫu ' + (i + 1), left: 'Đóng', body: '<div class="sec"><div class="grp">' +
+      row({ t: 'Cấp cho một bang', s: 'Chọn bang trong danh sách. Cả bang dùng được, không cần gói.', a: 'capBang', v: i }) +
+      row({ t: 'Cấp cho một Steam ID', s: 'Dán Steam ID hoặc chọn người đang chơi.', a: 'capSid', v: i }) +
+      (x ? row({ t: 'Thu lại', tc: 'var(--red)', s: 'Mẫu này trở về như cũ: ai có gói cũng dùng được.', a: 'capBo', v: i, nochev: 1 }) : '') +
+      '</div><div class="sf">' + (x ? 'Đang cấp riêng cho ' + esc(capAi(x)) + '.' : 'Mẫu này chưa cấp riêng cho ai.') + '</div></div>' });
+  }
+  function capBang(i) {
+    var B = (S.cap && S.cap.bang) || [], x = capCua(i);
+    var h = B.length ? B.map(function (g) { return row({ t: '[' + esc(g.tag) + '] ' + esc(g.name), s: (g.n || 0) + ' thành viên' + (x && x.loai === 'bang' && x.id === String(g.id) ? ' · đang được cấp mẫu này' : ''), a: 'capBangGo', v: i + ':' + g.id }); }).join('') : row({ t: 'Chưa có bang nào' });
+    openSheet({ title: 'Cấp Mẫu ' + (i + 1) + ' cho bang', left: 'Huỷ', body: '<div class="sec"><div class="grp">' + h + '</div></div>' });
+  }
+  function capNguoi(i) { var P = ((S.pl && S.pl.p) || []).slice(0, 80); return P.length ? P.map(function (p) { return row({ ico: ico('ppl'), t: esc(p.n || p.s), s: esc(p.s), a: 'capSidGo', v: i + ':' + p.s }); }).join('') : row({ t: S.pl ? 'Không có ai đang chơi' : 'Đang đọc danh sách…' }); }
+  function capSid(i) {
+    openSheet({ title: 'Cấp Mẫu ' + (i + 1) + ' cho Steam ID', left: 'Huỷ', right: 'Cấp',
+      body: '<div class="srch" style="max-width:none">' + I.srch + '<input data-f="capsid" inputmode="numeric" maxlength="90" placeholder="Steam ID, 17 chữ số" autocomplete="off" spellcheck="false" aria-label="Steam ID"></div><div class="sf">Dán Steam ID rồi bấm Cấp, hoặc chọn một người đang chơi.</div><div class="sec"><div class="sh"><span>Đang chơi</span></div><div class="grp" data-capl="1">' + capNguoi(i) + '</div></div>',
+      onRight: function (s) { var v = s.querySelector('[data-f=capsid]').value.replace(/\D/g, ''); if (!/^7656119\d{10}$/.test(v)) return hud('Steam ID phải có 17 chữ số, bắt đầu bằng 7656119', true); capHoi(i, 'sid', v); } });
+    if (!S.pl || now() - (S.plAt || 0) > 30e3) loadPl().then(function () { var o = document.querySelector('.sheet.on [data-capl]'); if (o) o.innerHTML = capNguoi(i); });
+  }
+  function capHoi(i, loai, id) { // hỏi lại 1 lần rồi mới gửi
+    var x = capCua(i), cu = x ? ' ' + cap(capAi(x)) + ' sẽ không còn được cấp mẫu này.' : '', ten = 'Mẫu ' + (i + 1);
+    if (loai === 'bo') { if (!x) return closeSheet(); return alertBox('Thu lại ' + ten + '?', 'Mẫu này trở về như cũ: ai có gói cũng dùng được.', [{ t: 'Huỷ' }, { t: 'Thu lại', style: 'dz', fn: function () { capDat({ op: 'bo', i: i }); } }]); }
+    if (loai === 'bang') { var g = ((S.cap && S.cap.bang) || []).filter(function (b) { return b.id === id; })[0]; if (!g) return hud('Không còn bang này', true); if (x && x.loai === 'bang' && x.id === String(id)) return hud('Bang này đang được cấp mẫu này rồi'); return alertBox('Cấp ' + ten + ' cho bang [' + g.tag + ']?', 'Cả bang mặc được mẫu này, không cần gói. Người khác thấy ổ khoá và không mặc được.' + cu, [{ t: 'Huỷ' }, { t: 'Cấp', style: 'b', fn: function () { capDat({ op: 'set', i: i, loai: 'bang', id: id }); } }]); }
+    if (x && x.loai === 'sid' && x.id === id) return hud('Người này đang được cấp mẫu này rồi');
+    var n = nmOf(id); n = n && n !== id ? n : '';
+    alertBox('Cấp ' + ten + ' cho ' + (n || id) + '?', (n ? 'Steam ID ' + id + '. ' : '') + 'Chỉ người này mặc được mẫu, không cần gói. Người khác thấy ổ khoá và không mặc được.' + cu, [{ t: 'Huỷ' }, { t: 'Cấp', style: 'b', fn: function () { capDat({ op: 'set', i: i, loai: 'sid', id: id, ten: n }); } }]);
+  }
+  function capDat(a) {
+    if (S.capBusy) return; S.capBusy = 1; closeSheet();
+    return call('q.dacap', a).then(function (r) {
+      S.capBusy = 0;
+      if (r && r.ok) { S.cap = r; S.capK = JSON.stringify([r.L, r.bang]); hud(a.op === 'bo' ? 'Đã thu lại Mẫu ' + (a.i + 1) : 'Đã cấp Mẫu ' + (a.i + 1)); }
+      else { var m = (r && r.message) || 'Không đổi được'; if (m.length > 60) alertBox('Chưa cấp được', m, [{ t: 'Đóng' }]); else hud(m, true); }
+      refresh();
     });
   }
   function dtDat(v) {
@@ -2970,6 +3030,7 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
     var t = S.tab, p = top().p, ps = [], sid = curSid(), plv = t === 'pl' || t === 'map' || p === 'pdet';
     if (t === 'srv' || now_ || pollN % 4 === 0 || (t === 'map' && !S.zx)) ps.push(loadSt()); // thanh trên cần số người + tình trạng máy chủ
     if (plv) ps.push(loadPl());
+    if (t === 'srv' && (now_ || !S.cap || pollN % 6 === 0)) ps.push(loadCap()); // 26/12: mẫu sẵn cấp riêng
     if (can('pl') && now() - (S.tagAt || 0) > 5 * 60e3) ps.push(loadTags());
     if (sid && S.pp[sid]) { // hồ sơ đang mở
       var o = S.pp[sid]; if (isOnl(sid) && (S.ptab === 'dino' || S.ptab === 'mut') && now() - (o.lat || 0) > 6e3) ps.push(ppLive(sid)); if (now() - (o.at || 0) > 45e3) ps.push(ppLoad(sid));
@@ -3197,6 +3258,12 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
       case 'pGarD': return openP(v, 'gar');
       case 'dtOn': return +v === 1 ? alertBox('Mở đấu trường cho mọi người?', 'Ai có app bản mới cũng thấy nút và vào được. Người ngoài đi vào tòa nhà sẽ bị đẩy ra.', [{ t: 'Huỷ' }, { t: 'Mở', style: 'b', fn: function () { dtDat(1); } }]) : dtDat(+v);
       case 'daOn': return +v === 2 ? alertBox('Mở bảng màu cho mọi người?', 'Ai có app bản mới đều chỉnh được màu da ngay trên con đang chơi.', [{ t: 'Huỷ' }, { t: 'Mở', style: 'b', fn: function () { daDat(2); } }]) : daDat(+v);
+      case 'capMo': return capMo(+v);
+      case 'capBang': return capBang(+v);
+      case 'capSid': return capSid(+v);
+      case 'capBangGo': { var cq = String(v).split(':'); return capHoi(+cq[0], 'bang', +cq[1]); }
+      case 'capSidGo': { var cs = String(v).split(':'); return capHoi(+cs[0], 'sid', cs[1]); }
+      case 'capBo': return capHoi(+v, 'bo');
       case 'gapOn': {
         if (S.gapBusy) return; S.gapBusy = 1; var og = !b.classList.contains('on'); b.classList.toggle('on', og);
         return call('q.gapcfg', { on: og ? 1 : 0 }).then(function (r) {

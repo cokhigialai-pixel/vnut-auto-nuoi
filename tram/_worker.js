@@ -2474,6 +2474,7 @@ async function qlApi(env, cmd, a, who) {
     } catch (e) { return [{ ok: false, code: 'relay', message: 'Không nối được trạm chuyển tiếp trên VPS: ' + String(e && e.message || e).slice(0, 80) }, 200]; }
   };
   if (cmd === 'perf') return perfList(env, a); // z211: đo giật lag máy người chơi
+  if (cmd === 'dacap') return daCapAdm(env, a, who); // 26/12: mẫu sẵn cấp riêng (Trạm tự giữ, không qua trạm chuyển tiếp)
   if (cmd === 'st') return R('GET', '/adm/st'); // FPS máy chủ (fps) do trạm chuyển tiếp v46 trả kèm
   if (cmd === 'pl') { const x = await R('GET', '/adm/pl?dt=1'); /* 25/12: kèm người trong đấu trường */ if (who && !who.own && !who.p.map && x[0] && Array.isArray(x[0].p)) x[0].p = x[0].p.map((q) => Object.assign({}, q, { x: null, y: null })); return x; } // 23/12: admin chưa có quyền bản đồ → không thấy vị trí
   if (cmd === 'lm') return R('GET', '/adm/lm' + (a.id ? '?id=' + encodeURIComponent(one(a.id).slice(0, 40)) : ''));
@@ -3714,7 +3715,7 @@ function qlNeed(cmd, a) { // '' = ai vào được app cũng xem được · 'ow
     if (c === 'lm' || c === 'dg' || c === 'lmcfg') return 'watch';
     if (c === 'perf') return 'sys';
     if (c === 'rcon') return op === 'dm' ? 'pl' : op === 'kick' || op === 'ban' ? 'ban' : 'srv';
-    if (c === 'rs' || c === 'gapcfg' || c === 'dacfg' || c === 'dt') return 'srv';
+    if (c === 'rs' || c === 'gapcfg' || c === 'dacfg' || c === 'dacap' || c === 'dt') return 'srv';
     if (c === 'zx' || c === 'pa' || c === 'sa' || c === 'alcfg') return 'map';
     if (c === 'xr' || c === 'xrp' || c === 'bvcfg' || c === 'bvis') return 'xr';
     return 'own';
@@ -7718,12 +7719,18 @@ function daMau(x, plus, i) { // [r,g,b] tuyến tính, i = vùng thứ mấy. G�
   if (!Array.isArray(x) || x.length < 3) return null;
   const m = i >= 5 && i <= 8 ? 8 : 20000, lo = plus ? -m : 0, hi = plus ? m : 1, y = [0, 1, 2].map((i) => Number(x[i])); return y.some((z) => !isFinite(z)) ? null : y.map((z) => Math.max(lo, Math.min(hi, z)));
 }
-function daLenh(b, plus, nay) { // → { d: chuỗi cho plugin, out: 10 màu sau khi đổi (soi skin bang) }
+function daLenh(b, plus, nay, cua) { // → { d: chuỗi cho plugin, out: 10 màu sau khi đổi (soi skin bang, mẫu cấp riêng) }. cua = các mẫu sẵn cấp riêng cho người này
   const C = Array.isArray(b.c) ? b.c : []; if (C.length !== 10) return null;
   const a = [], out = {};
-  for (let i = 0; i < 10; i++) { if (C[i] == null) { a.push('-'); if (nay) out[DA_KEY[i]] = nay.c[i]; continue; } const m = daMau(C[i], plus, i); if (!m) return null; a.push(m.map((z) => z.toFixed(4)).join(',')); out[DA_KEY[i]] = m; }
+  for (let i = 0; i < 10; i++) {
+    if (C[i] == null) { a.push('-'); if (nay) out[DA_KEY[i]] = nay.c[i]; continue; }
+    let m = daMau(C[i], plus, i); if (!m) return null;
+    if (!plus && cua) { const r = daMau(C[i], true, i); if (r && cua.some((P) => daGan(r, P.c[i], 1))) m = r; } // chưa có gói: vùng nào đúng số của mẫu được cấp thì giữ số đó, vùng khác vẫn cắt về 0 – 1
+    a.push(m.map((z) => z.toFixed(4)).join(',')); out[DA_KEY[i]] = m;
+  }
   const so = (v, hi) => (plus && v != null && isFinite(Number(v)) ? String(Math.max(0, Math.min(hi, Math.round(Number(v))))) : '-');
-  return { d: ['-', so(b.v, 20), so(b.p, 5), so(b.t, 20)].concat(a, ['', '', String((b.con || (nay && nay.con)) || '').replace(/[^A-Za-z0-9_]/g, '').slice(0, 80)]).join(';'), out };
+  let hoa = so(b.p, 5); if (!plus && cua && b.p != null && isFinite(Number(b.p)) && cua.some((P) => P.p === Math.round(Number(b.p)) && daLaMauP(out, P))) hoa = String(Math.round(Number(b.p))); // hoạ tiết của mẫu được cấp: chỉ khi bộ màu đúng là mẫu đó
+  return { d: ['-', so(b.v, 20), hoa, so(b.t, 20)].concat(a, ['', '', String((b.con || (nay && nay.con)) || '').replace(/[^A-Za-z0-9_]/g, '').slice(0, 80)]).join(';'), out };
 }
 let daDbOk = null;
 async function daDb(env) { const db = await gdDb(env); if (!db) return null; if (!daDbOk) daDbOk = db.prepare('CREATE TABLE IF NOT EXISTS da_bo (sid TEXT PRIMARY KEY, j TEXT NOT NULL, at INTEGER NOT NULL)').run().catch((e) => { daDbOk = null; throw e; }); await daDbOk; return db; }
@@ -7733,6 +7740,99 @@ function daBoSach(L) { // các bộ đã lưu: chỉ giữ số, tối đa DA_BO
 }
 async function daGhi(env, sid, own, cls, fem) { // sổ "đang mang skin bang": rời bang thì con đó về skin mặc định
   try { const db = await gdDb(env); if (!db) return; if (own) await db.prepare('INSERT INTO gd_skinx (sid, gid, cls, fem, at, pend) VALUES (?, ?, ?, ?, ?, 0) ON CONFLICT(sid) DO UPDATE SET gid = excluded.gid, cls = excluded.cls, fem = excluded.fem, at = excluded.at, pend = 0').bind(sid, own, cls, fem ? 1 : 0, gdNow()).run(); else await db.prepare('DELETE FROM gd_skinx WHERE sid = ?').bind(sid).run(); } catch (e) {}
+}
+// ===== 26/12 (chủ server 14:15, duyệt hình mẫu 16:47): MẪU SẴN CẤP RIÊNG =====
+// App quản lý → Máy chủ → "Mẫu sẵn cấp riêng": chủ server cấp 1 mẫu sẵn của bảng màu cho 1 bang hoặc 1 Steam ID.
+//   Người được cấp (cả bang, hoặc đúng Steam ID đó, và chủ server): mặc được mẫu đó dù không có gói.
+//   Người khác: bảng màu hiện ổ khoá; Trạm không cho mặc bộ màu trùng mẫu đó ở mọi đường (bảng màu, nhập mã skin, trang cũ, lưu làm skin bang).
+// Số của từng mẫu phải khớp bảng MAU + mauSan() trong app (phang/src/38-da.js); bài thử thu_cap.py so từng số. c = 10 vùng theo thứ tự DA_KEY, null = mẫu không đụng vùng đó.
+const DA_MAU = [
+  {"p": 4, "c": [[10, -900, -450], [0, 16, 16], [-105, 43, 152], [20000, 20000, 10000], [0, 16, 16], null, null, null, null, [0, 16, 16]]},
+  {"p": 4, "c": [[10, -50, -3.4], [0, 0.9, 1.2], [-105, 2.3, 1.5], [20000, 1100, 140], [0, 0.9, 1.2], null, null, null, null, [0, 0.9, 1.2]]},
+  {"p": 4, "c": [[-900, -900, 10], [304, 304, -304], [304, 43, -105], [20000, 20000, 20000], [304, 304, -304], null, null, null, null, [304, 304, -304]]},
+  {"p": 4, "c": [[-900, 10, -900], [304, -304, 304], [304, -105, 304], [20000, 20000, 20000], [304, -304, 304], null, null, null, null, [304, -304, 304]]},
+  {"p": 4, "c": [[10, -900, -900], [-304, 304, 304], [-105, 43, 304], [20000, 20000, -900], [-304, 304, 304], null, null, null, null, [-304, 304, 304]]},
+  {"p": 4, "c": [[-900, -900, -900], [304, 304, -304], [43, 304, -105], [-900, -900, -900], [304, 304, -304], null, null, null, null, [304, 304, -304]]},
+  {"p": 2, "c": [[0.78, 0.42, 0.05], [0.004, 0.004, 0.006], [0.22, -0.16, -0.05], [0.5, 0.38, 0.25], [0.004, 0.004, 0.006], [1.4, 0.45, 0.02], [0.9, 0.82, 0.62], [0.75, 0.2, 0.2], [0.03, 0.03, 0.03], [0.22, -0.16, -0.05]]}
+];
+// thang so màu: trong 0 – 1 giống skin bang (0 – 255 sau khi đổi sang màu nhìn thấy); ngoài khoảng (Rực, Đen viền) nén theo log, lệch 14 ≈ lệch 17%
+const daNen = (v) => { v = Number(v) || 0; return v > 1 ? 255 + 60 * Math.log2(v) : v < 0 ? -60 * Math.log2(1 - v) : (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055) * 255; };
+const daGan = (a, b, d) => Array.isArray(a) && Array.isArray(b) && [0, 1, 2].every((i) => Math.abs(daNen(a[i]) - daNen(b[i])) <= d);
+const daLaMauP = (out, P) => !!P && !!out && [0, 1, 2, 3, 4].every((i) => daGan(out[DA_KEY[i]], P.c[i], 14)); // 5 vùng màu chính trùng (cùng cách so với skin bang) → coi là mẫu đó
+const daLaMau = (out, n) => daLaMauP(out, DA_MAU[n]);
+let daCapOk = null, daCapMem = { at: 0, L: null };
+async function daCapDb(env) {
+  const db = await gdDb(env); if (!db) return null;
+  if (!daCapOk) daCapOk = db.prepare("CREATE TABLE IF NOT EXISTS da_cap (i INTEGER PRIMARY KEY, loai TEXT NOT NULL, id TEXT NOT NULL, ten TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL, byn TEXT NOT NULL DEFAULT '')").run().catch((e) => { daCapOk = null; throw e; });
+  await daCapOk; return db;
+}
+async function daCapList(env, moi) { // các mẫu đang cấp riêng (nhớ 30 giây): [{ i, loai: 'bang' | 'sid', id, ten }]. Bang đã giải tán → mẫu tự trở về như cũ.
+  if (!moi && daCapMem.L && Date.now() - daCapMem.at < 30e3) return daCapMem.L;
+  const L = [];
+  try {
+    const db = await daCapDb(env); if (!db) return [];
+    const r = await db.prepare("SELECT c.i AS i, c.loai AS loai, c.id AS id, c.ten AS ten, g.tag AS tag, g.name AS gname, g.dead AS dead FROM da_cap c LEFT JOIN gd_g g ON c.loai = 'bang' AND g.id = CAST(c.id AS INTEGER) ORDER BY c.i").all();
+    for (const x of r.results || []) {
+      if (!(x.i >= 0 && x.i < DA_MAU.length)) continue;
+      if (x.loai === 'bang') { if (x.tag == null || x.dead) { await db.prepare("DELETE FROM da_cap WHERE i = ? AND loai = 'bang' AND id = ?").bind(x.i, x.id).run().catch(() => {}); continue; } L.push({ i: x.i, loai: 'bang', id: String(x.id), ten: String(x.tag), name: String(x.gname || '') }); }
+      else if (x.loai === 'sid') L.push({ i: x.i, loai: 'sid', id: String(x.id), ten: String(x.ten || '') });
+    }
+  } catch (e) { return daCapMem.L || []; }
+  daCapMem = { at: Date.now(), L }; return L;
+}
+const daGidMem = new Map(), daChuMem = new Map();
+async function daGid(env, sid) { // bang người này đang ở (0 = không), nhớ 60 giây
+  const c = daGidMem.get(sid); if (c && Date.now() - c.at < 60e3) return c.v;
+  let v = 0; try { const db = await gdDb(env), m = db && (await db.prepare('SELECT m.gid AS gid FROM gd_m m JOIN gd_g g ON g.id = m.gid AND g.dead = 0 WHERE m.sid = ?').bind(sid).first()); if (m) v = m.gid; } catch (e) {}
+  if (daGidMem.size > 3000) daGidMem.clear(); daGidMem.set(sid, { at: Date.now(), v }); return v;
+}
+async function daChu(env, sid) { // chủ server: mẫu nào cũng mặc được
+  const c = daChuMem.get(sid); if (c && Date.now() - c.at < 60e3) return c.v;
+  let v = sid === KT_OWNER; if (!v) { try { v = ((await getSec(env)).owners || []).includes(sid); } catch (e) {} }
+  if (daChuMem.size > 3000) daChuMem.clear(); daChuMem.set(sid, { at: Date.now(), v }); return v;
+}
+async function daCapXem(env, sid) { // → { L: các mẫu đang cấp riêng, toi: Set số thứ tự những mẫu người này được mặc }
+  const L = await daCapList(env), toi = new Set(); if (!L.length) return { L, toi };
+  if (await daChu(env, sid)) { for (const x of L) toi.add(x.i); return { L, toi }; }
+  let gid = null;
+  for (const x of L) {
+    if (x.loai === 'sid') { if (x.id === sid) toi.add(x.i); continue; }
+    if (gid == null) gid = await daGid(env, sid);
+    if (gid && String(gid) === x.id) toi.add(x.i);
+  }
+  return { L, toi };
+}
+const daCapLoi = (x) => ({ ok: false, code: 'cap', loai: x.loai, ten: x.loai === 'bang' ? x.ten : '', message: x.loai === 'bang' ? 'Mẫu này đã cấp riêng cho bang [' + x.ten + '].' : 'Mẫu này đã cấp riêng cho một người chơi khác.' });
+const daCapKhoa = (K, out) => K.L.find((x) => !K.toi.has(x.i) && daLaMau(out, x.i)) || null; // bộ màu này trùng 1 mẫu đã cấp cho người khác
+async function daCapAdm(env, a, who) { // app quản lý: q.dacap { op: 'list' | 'set' (i, loai, id, ten) | 'bo' (i) }
+  const op = String((a && a.op) || 'list'), i = Math.round(Number(a && a.i));
+  let db = null; try { db = await daCapDb(env); } catch (e) {} if (!db) return [{ ok: false, message: 'Trạm chưa đọc được cơ sở dữ liệu. Thử lại.' }, 200];
+  let noi;
+  if (op === 'set' || op === 'bo') {
+    if (!(i >= 0 && i < DA_MAU.length)) return [{ ok: false, message: 'Không có mẫu này.' }, 200];
+    if (op === 'bo') { const r = await db.prepare('DELETE FROM da_cap WHERE i = ?').bind(i).run(); if (r && r.meta && r.meta.changes) noi = 'thu lại mẫu sẵn ' + (i + 1) + ' của bảng màu'; } // mẫu chưa cấp thì không có gì để ghi nhật ký
+    else {
+      const loai = String(a.loai || ''); let id = '', ten = '', gid = 0;
+      if (loai === 'bang') {
+        const g = await db.prepare('SELECT id, tag FROM gd_g WHERE id = ? AND dead = 0').bind(Math.round(Number(a.id)) || 0).first(); if (!g) return [{ ok: false, message: 'Không còn bang này.' }, 200];
+        id = String(g.id); ten = String(g.tag || ''); gid = g.id;
+      } else if (loai === 'sid') {
+        id = String(a.id || '').trim(); if (!/^7656119\d{10}$/.test(id)) return [{ ok: false, message: 'Steam ID phải có 17 chữ số, bắt đầu bằng 7656119.' }, 200];
+        ten = String(a.ten || '').replace(/[\x00-\x1f<>]/g, '').trim().slice(0, 32);
+      } else return [{ ok: false, message: 'Sai lệnh.' }, 200];
+      // mẫu đang trùng skin bang của một bang khác thì người được cấp cũng bị Trạm chặn → báo ngay lúc cấp
+      const c = {}, xs = {}; for (let k = 0; k < 5; k++) { c[DA_KEY[k]] = gskHex(DA_MAU[i].c[k]); xs[DA_KEY[k]] = DA_MAU[i].c[k]; }
+      const sk = (await gskActive(env, db)).find((x) => x.gid !== gid && gskSame({ c, x: xs }, x.d));
+      if (sk) return [{ ok: false, message: 'Mẫu này đang trùng skin bang của bang [' + sk.tag + ']. Cấp cho bang đó, hoặc để họ đổi skin bang trước.' }, 200];
+      await db.prepare('INSERT INTO da_cap (i, loai, id, ten, at, byn) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(i) DO UPDATE SET loai = excluded.loai, id = excluded.id, ten = excluded.ten, at = excluded.at, byn = excluded.byn')
+        .bind(i, loai, id, ten, Date.now(), String((who && (who.name || who.sid)) || '').slice(0, 40)).run();
+      noi = 'cấp mẫu sẵn ' + (i + 1) + ' của bảng màu cho ' + (loai === 'bang' ? 'bang [' + ten + ']' : (ten ? ten + ' · ' : '') + id);
+    }
+    daCapMem.at = 0;
+  } else if (op !== 'list') return [{ ok: false, message: 'Sai lệnh.' }, 200];
+  const L = await daCapList(env, true);
+  let bang = []; try { bang = ((await db.prepare('SELECT id, tag, name, n FROM gd_g WHERE dead = 0 ORDER BY n DESC, tag LIMIT 300').all()).results || []).map((g) => ({ id: g.id, tag: g.tag, name: g.name, n: g.n })); } catch (e) {}
+  return [{ ok: true, n: DA_MAU.length, L: L.map((x) => ({ i: x.i, loai: x.loai, id: x.id, ten: x.ten, name: x.name || '' })), bang }, 200, noi];
 }
 const daBangMem = new Map();
 async function daBang(env, sid) { // 26/12: trưởng / phó bang mở bảng màu để chỉnh skin bang → mã bang (0 = không phải). Nhớ 60 giây, lúc kéo màu không hỏi lại
@@ -7748,7 +7848,8 @@ async function daApi(env, pl, b) {
     if (DAS.size > 2000) DAS.clear(); DAS.set(sid, { goc: j.da, nay: x, con: x.con, cls: x.cls, at: Date.now() });
     { const w = GSKW.st.get(sid); if (w) { w.pend = 0; w.conf = 0; } } // đang tự tô → Trạm thôi tự áp skin bang cho con này
     let bo = []; try { const db = await daDb(env), r = db && (await db.prepare('SELECT j FROM da_bo WHERE sid = ?').bind(sid).first()); if (r) bo = daBoSach(JSON.parse(r.j)); } catch (e) {}
-    return [{ ok: true, sk: { f: x.f, v: x.v, p: x.p, t: x.t, c: x.c }, cls: x.cls, con: x.con, plus: !!plus, bang: bang || undefined, bo }, 200];
+    const K = await daCapXem(env, sid); // mẫu sẵn cấp riêng: toi = 1 mẫu mình được mặc (kể cả chưa có gói), toi = 0 mẫu của người khác (app vẽ ổ khoá)
+    return [{ ok: true, sk: { f: x.f, v: x.v, p: x.p, t: x.t, c: x.c }, cls: x.cls, con: x.con, plus: !!plus, bang: bang || undefined, bo, cap: K.L.length ? K.L.map((q) => ({ i: q.i, loai: q.loai, ten: q.loai === 'bang' ? q.ten : '', toi: K.toi.has(q.i) ? 1 : 0 })) : undefined }, 200];
   }
   if (op === 'bo') {
     const L = daBoSach(b.L); try { const db = await daDb(env); if (!db) throw 0; await db.prepare('INSERT INTO da_bo (sid, j, at) VALUES (?, ?, ?) ON CONFLICT(sid) DO UPDATE SET j = excluded.j, at = excluded.at').bind(sid, JSON.stringify(L), Date.now()).run(); } catch (e) { return [{ ok: false, message: 'Chưa lưu được bộ màu. Thử lại.' }, 200]; }
@@ -7760,7 +7861,9 @@ async function daApi(env, pl, b) {
   }
   if (b.con && M.con && String(b.con) !== M.con) return [daHong({ code: 'khac_con' }), 200];
   if (op === 'dat' || op === 'giu') {
-    const L = daLenh(b, plus, M.nay); if (!L) return [{ ok: false, code: 'sai', message: 'Sai dữ liệu màu.' }, 200];
+    const K = await daCapXem(env, sid), cua = K.toi.size ? Array.from(K.toi, (n) => DA_MAU[n]) : null;
+    const L = daLenh(b, plus, M.nay, cua); if (!L) return [{ ok: false, code: 'sai', message: 'Sai dữ liệu màu.' }, 200];
+    { const kh = daCapKhoa(K, L.out); if (kh) return [daCapLoi(kh), 200]; } // mẫu sẵn đã cấp riêng cho bang / người khác
     const gk = await gskCheck(env, sid, L.out, bang); if (gk.m) return [{ ok: false, code: 'gskin', message: gk.m }, 200]; // màu độc quyền của bang khác
     const j = await daGoi(env, sid, 'dat', L.d); if (!j.ok) return [daHong(j), 200];
     const x = j.code === 'bo' ? null : daDoc(j.da); if (x) M.nay = x; M.at = Date.now();
@@ -7768,7 +7871,7 @@ async function daApi(env, pl, b) {
     return [{ ok: true, code: j.code || 'ok' }, 200];
   }
   if (op === 'goc') {
-    let d = M.goc; if (!d) { const L = daLenh(Object.assign({}, b, { con: M.con }), true, M.nay); if (!L) return [{ ok: false, code: 'sai', message: 'Không còn nhớ da cũ.' }, 200]; const gk = await gskCheck(env, sid, L.out); if (gk.m) return [{ ok: false, code: 'gskin', message: gk.m }, 200]; d = L.d; }
+    let d = M.goc; if (!d) { const L = daLenh(Object.assign({}, b, { con: M.con }), true, M.nay); if (!L) return [{ ok: false, code: 'sai', message: 'Không còn nhớ da cũ.' }, 200]; { const kh = daCapKhoa(await daCapXem(env, sid), L.out); if (kh) return [daCapLoi(kh), 200]; } const gk = await gskCheck(env, sid, L.out); if (gk.m) return [{ ok: false, code: 'gskin', message: gk.m }, 200]; d = L.d; }
     const j = await daGoi(env, sid, 'goc', d); if (!j.ok) return [daHong(j), 200];
     const x = daDoc(j.da); if (x) M.nay = x; return [{ ok: true, sk: x ? { f: x.f, v: x.v, p: x.p, t: x.t, c: x.c } : null }, 200];
   }
@@ -7815,6 +7918,7 @@ async function ipSkin(env, pl, b) {
     if (A && B) out.anim = { channel: String(an.channel), a: A, b: B, periodMs: Math.max(200, Math.min(20000, Math.round(Number(an.periodMs) || 2000))) };
   }
   const gk = await gskCheck(env, sid, out); if (gk.m) return [{ ok: false, code: 'gskin', message: gk.m }, 200]; // 13/12: bộ màu skin bang độc quyền
+  { const kh = daCapKhoa(await daCapXem(env, sid), out); if (kh) return [daCapLoi(kh), 200]; } // 26/12: mẫu sẵn cấp riêng
   const r = await daAp(env, sid, out);
   const ok = r.status >= 200 && r.status < 300 && !(r.data && r.data.error);
   if (ok) IPSVC_CD.set(key, Date.now());
@@ -8630,7 +8734,7 @@ function gskNormAll(x) { // đọc cả bản lưu: màu chung + màu riêng t�
 }
 const gskPick = (d, cls) => (d && d.sp && d.sp[gskSp(cls)]) || d; // bộ màu dùng cho 1 loài: có màu riêng thì lấy, không thì màu chung
 const gskRgb = (h) => [1, 3, 5].map((i) => parseInt(String(h).slice(i, i + 2), 16) || 0);
-const gskCmp = (d, k) => gskRgb(d.x && d.x[k] ? gskHex(d.x[k]) : d.c[k]); // có số thô thì so theo số thô (cắt về 0 – 1): màu Rực / Đen viền cùng số thì cũng là trùng
+const gskCmp = (d, k) => (d.x && d.x[k] ? [0, 1, 2].map((i) => daNen(d.x[k][i])) : gskRgb(d.c[k])); // có số thô thì so theo số thô trên thang nén của bảng màu (daNen): trong 0 – 1 vẫn là 0 – 255 như màu thường, số Rực / Đen viền không bị cắt về 0 – 1 nên hai bộ số khác nhau không bị coi là trùng
 function gskSame(a, b) { // 5 vùng màu chính lệch không quá 14/255 mỗi kênh → coi là cùng một skin
   for (const k of GSK_MAIN) { const p = gskCmp(a, k), q = gskCmp(b, k); for (let i = 0; i < 3; i++) if (Math.abs(p[i] - q[i]) > 14) return false; }
   return true;
@@ -8666,7 +8770,7 @@ async function gskCheck(env, sid, out, bang) { // bang = mã bang khi trưởng 
   try {
     const L = await gskActive(env); if (!L.length) return { m: '' };
     const c = {}; for (const k of GSK_MAIN) { if (!Array.isArray(out[k])) return { m: '' }; c[k] = gskHex(out[k]); }
-    const hit = L.find((x) => gskSame({ c }, x.d)); if (!hit) return { m: '' };
+    const hit = L.find((x) => gskSame({ c, x: out }, x.d)); if (!hit) return { m: '' };
     const db = await gdDb(env), now = gdNow();
     const [m, u] = await db.batch([db.prepare('SELECT gid FROM gd_m WHERE sid = ?').bind(sid), db.prepare('SELECT gid, until FROM gd_skinu WHERE sid = ?').bind(sid)]);
     const mg = m.results && m.results[0], uu = u.results && u.results[0];
@@ -8933,6 +9037,11 @@ async function gdApi(env, pl, b, ctx) {
     const d = b.d != null ? gskNorm(b.d) : null;
     if (b.d != null && !d) return fail('Bộ màu skin chưa hợp lệ — chọn lại màu.');
     if (d) { const t = await gskTaken(env, db, g.id, d); if (t) return fail('Bộ màu này trùng skin độc quyền của bang [' + t.tag + '] — đổi màu khác.'); }
+    if (d) { // 26/12: mẫu sẵn đã cấp riêng cho bang / người khác thì không lưu làm skin bang được (bang được cấp thì lưu được)
+      const o = {}; for (const k of GSK_MAIN) o[k] = d.x && d.x[k] ? d.x[k] : gskLin(d.c[k]);
+      const kh = (await daCapList(env)).find((x) => !(x.loai === 'bang' && x.id === String(g.id)) && daLaMau(o, x.i));
+      if (kh) return fail(kh.loai === 'bang' ? 'Bộ màu này trùng mẫu sẵn đã cấp riêng cho bang [' + kh.ten + ']. Đổi màu khác.' : kh.id === String(sid) ? 'Mẫu này cấp riêng cho bạn, không dùng làm skin bang được. Đổi màu khác.' : 'Bộ màu này trùng mẫu sẵn đã cấp riêng cho một người chơi khác. Đổi màu khác.');
+    }
     if (op === 'sksave') {
       if (!on) return fail('Skin bang chưa mở hoặc đã hết hạn — thanh toán ' + GSK.fee.toLocaleString('vi-VN') + 'đ trước.');
       if (!d) return fail('Chưa có bộ màu.');
