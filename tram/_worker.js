@@ -5383,7 +5383,7 @@ export default {
     if (url.pathname === '/v1/ping') return out({ ok: true, v: V, ready: !!env.SQM_KEY }, 200, origin);
     if (Date.now() - fixNmAt > 10 * 60e3) { try { ctx.waitUntil(fixBadNames(env).catch(() => {})); } catch (e) {} } // 7/12: sửa tên [object Object]
     if (!annDone) { try { ctx.waitUntil(annTick(env).catch(() => {})); } catch (e) {} } // 7/12: thông báo hẹn giờ
-    if (req.method === 'GET' && url.pathname === '/v1/ann') { let r = {}; try { r = await annTick(env); } catch (e) { r = { err: String(e && e.message || e).slice(0, 80) }; } return out(Object.assign({ ok: true, id: ANN.id, at: new Date(ANN.at).toISOString() }, r), 200, origin); }
+    if (req.method === 'GET' && url.pathname === '/v1/ann') { let r = {}; try { r = await annTick(env); } catch (e) { r = { err: String(e && e.message || e).slice(0, 80) }; } return out(Object.assign({ ok: true, id: ANN.id, at: new Date(ANN.at).toISOString() }, r, { hen: await annHen(env) }), 200, origin); }
     // Thanh toán tự động: SePay gọi thẳng (không có Origin, xác thực bằng khoá API trong header)
     if (req.method === 'POST' && url.pathname === '/v1/pay/sepay') { try { return await paySepay(env, req); } catch (e) { return new Response(JSON.stringify({ success: false, message: String(e && e.message || e) }), { status: 500, headers: { 'Content-Type': 'application/json' } }); } }
     // khoá công khai bán hàng của Trạm (app nhúng để kiểm mã mua) — lần đầu gọi thì Trạm tự tạo khoá
@@ -6020,6 +6020,10 @@ async function annSoi(env, A) {
   } catch (e) { return { loi: String(e && e.message || e).slice(0, 80) }; }
 }
 async function annCo(env, A) { try { const M = await (await fetch('https://discord.com/api/v10/channels/' + A.ch + '/messages?limit=20', { headers: { Authorization: 'Bot ' + env.DISCORD_BOT_TOKEN }, signal: AbortSignal.timeout(8000) })).json(); return Array.isArray(M) && M.some((m) => String(m.content || '').slice(0, 60) === A.msgs[0].slice(0, 60)); } catch (e) { return false; } }
+async function annHen(env) { // tình trạng các bài hẹn giờ mới (28/12): kênh, quyền của bot, đã đăng chưa, Discord trả lời số mấy (200 = lên bài)
+  return Promise.all(ANNS.filter((A) => A.soi).map(async (A) => { let kq = null; try { kq = env.KV ? await env.KV.get('ann:' + A.id) : null; } catch (e) {} let st = null; try { st = kq ? JSON.parse(kq).st || null : null; } catch (e) {}
+    return Object.assign({ id: A.id, luc: new Date(A.at + 7 * 3600e3).toISOString().slice(0, 16), xong: !!kq, st }, env.DISCORD_BOT_TOKEN ? await annSoi(env, A) : { loi: 'chưa có bot' }); }));
+}
 function annKenh(L, A) { return (Array.isArray(L) ? L : []).filter((x) => A.ch ? x.id === A.ch : (x.type === 0 || x.type === 5) && String(x.name || '').includes(A.chName) && !/phụ/.test(x.name)).sort((a, b) => a.name.length - b.name.length)[0]; }
 let annChk = 0, annDone = false;
 async function annOne(env, A) {
