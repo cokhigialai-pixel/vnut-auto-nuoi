@@ -7,13 +7,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Quản lý VNU">
+<meta name="apple-mobile-web-app-title" content="Venator">
 <link rel="manifest" href="/ql/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/ql/i180.png">
 <link rel="icon" href="/ql/i192.png">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-<title>Quản lý Viet Nam Ultra</title>
+<title>Quản lý Venator</title>
 <style>
 /* 13/12: APP QUẢN LÝ Viet Nam Ultra — giao diện theo đúng kiểu iOS (màu hệ thống, danh sách nhóm bo góc, tiêu đề lớn, thanh tab dưới).
    Sáng / tối theo máy (đổi được trong Cài đặt). Font: San Francisco trên iPhone, Inter (gần giống nhất) trên Android / máy tính. */
@@ -588,7 +588,7 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
   function sideHTML() {
     var cur = sideKey(), t = S.st, on = t && t.proc;
     var bd = function (v) { if (v === 'xr' && S.xrBadge) return S.xrBadge; if (v === 'lm' && S.lmBadge) return S.lmBadge; if (v === 'ktnh2') return ((S.ktAlt && S.ktAlt.pend) || []).length; if (v === 'ktcf' && cfRed()) return '!'; return 0; };
-    return '<div class="brand"><img src="/ql/i180.png" alt=""><div><b>Quản lý Viet Nam Ultra</b><span>Bảng điều khiển máy chủ</span></div></div>' +
+    return '<div class="brand"><img src="/ql/i180.png" alt=""><div><b>Quản lý Venator</b><span>Bảng điều khiển máy chủ</span></div></div>' +
       '<div class="stat"><span class="dot" style="margin:0;background:' + (t ? (on ? IC.green : IC.red) : IC.gray) + '"></span>' + (t ? (on ? 'Đang chạy' : 'Máy chủ tắt') + (t.np != null ? ' · ' + t.np + ' người online' : '') : 'Đang đọc máy chủ…') + '</div>' +
       SIDE.map(function (g) { return '<div class="gh">' + esc(g[0]) + '</div>' + g[1].map(function (x) { var b = bd(x[1]), lab = x[1] === 'xr' ? xR(1) : x[2]; if (!lab) return ''; return '<button class="it' + (cur === x[1] ? ' on' : '') + '" data-a="nav" data-v="' + x[0] + ':' + x[1] + '">' + (I[x[3]] || '') + '<span>' + esc(lab) + '</span>' + (b ? '<span class="n2">' + b + '</span>' : '') + '</button>'; }).join(''); }).join('') +
       '<div class="ft">Màn hình nhỏ (điện thoại) tự chuyển về giao diện thanh tab dưới.</div>';
@@ -666,7 +666,7 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
 
   // ---------- đăng nhập ----------
   function loginView() {
-    return '<div class="login"><img class="appi" src="/ql/i180.png" alt=""><h1>Quản lý Viet Nam Ultra</h1><p>Máy chủ, người chơi, vùng x8, liên minh và toàn bộ kế toán — trên máy tính và điện thoại.</p>' +
+    return '<div class="login"><img class="appi" src="/ql/i180.png" alt=""><h1>Quản lý Venator</h1><p>Máy chủ, người chơi, vùng x8, liên minh và toàn bộ kế toán — trên máy tính và điện thoại.</p>' +
       (S.loginErr ? '<div class="errb">' + esc(S.loginErr) + '</div>' : '') +
       '<button class="bigbtn" data-a="steam"' + (S.loginBusy ? ' disabled' : '') + '>' + (S.loginBusy ? spinSvg() + 'Đang mở Steam…' : I.steam + 'Đăng nhập bằng Steam') + '</button>' +
       '<button class="bigbtn sec2" data-a="pair">Ghép bằng mã (không cần Steam)</button>' +
@@ -736,7 +736,7 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
       sec('Giao diện', opt('auto', 'Theo máy') + opt('light', 'Sáng') + opt('dark', 'Tối')) +
       sec('Máy này', row({ t: 'Mã máy', val: '<span class="mono">' + esc(S.dev ? S.dev.id : '') + '</span>' }) + row({ t: 'Đăng nhập', val: 'Steam chủ server' })) +
       sec('', row({ t: 'Đăng xuất khỏi máy này', a: 'logout', nochev: 1, cls: 'btnrow dz center' }), 'Xoá khoá đăng nhập trên máy này (dùng chung với trang Kế toán). Muốn vào lại thì đăng nhập Steam lại.') +
-      '<div class="sf" style="text-align:center;padding-bottom:20px">Quản lý Viet Nam Ultra · bản 1.0 (13/12/2026)</div>';
+      '<div class="sf" style="text-align:center;padding-bottom:20px">Quản lý Venator · bản 1.0 (13/12/2026)</div>';
   }
 
   // ===================== TAB NGƯỜI CHƠI =====================

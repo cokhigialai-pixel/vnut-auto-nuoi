@@ -822,7 +822,7 @@
       '<div class="mm-tr"><span><i>⚡</i>Nhận quyền lợi tự động</span><span><i>✓</i>Quét QR là xong</span><span><i>＋</i>Mua thêm cộng dồn hạn</span></div></div></div>';
     var dcOk = me ? !!me.discord_id : (function () { try { return localStorage.getItem('vnut_me_dc') === '1'; } catch (e) { return false; } })(); // 7/12: nhớ đã liên kết Discord → không nháy khung "Chưa liên kết"
     try { if (me) localStorage.setItem('vnut_me_dc', me.discord_id ? '1' : '0'); } catch (e) {}
-    var need = !dcOk ? 'Bạn cần liên kết Discord (và vào server Discord Viet Nam Ultra) thì mới mua được gói thành viên.' : '';
+    var need = !dcOk ? 'Bạn cần liên kết Discord (và vào server Discord Venator) thì mới mua được gói thành viên.' : '';
     if (need && !MEM.msg) h += '<div class="mm-link"><div><b>Chưa liên kết Discord</b><span>Gói thành viên trao quyền lợi qua vai trò Discord — liên kết 1 lần là mua được, mất khoảng 10 giây.</span></div><button type="button" data-mm="link">' + MEM_DCI + 'LIÊN KẾT DISCORD</button></div>';
     else if (MEM.msg) h += '<div class="mm-msg' + (MEM.msgOk ? ' ok' : '') + '">' + esc(MEM.msg) + (MEM.join ? '<button type="button" class="mm-join" data-mm="join">' + MEM_DCI + 'VÀO SERVER DISCORD</button>' : '') + '</div>';
     if (!I) h += '<div class="mm-wait">Đang tải gói thành viên...</div>';
@@ -936,7 +936,7 @@
       memPayPaint('');
     });
   }
-  var MEM_INV = 'https://discord.gg/auMvsVyMjf';
+  var MEM_INV = 'https://discord.gg/venator';
   var MEM_DCI = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" style="vertical-align:-4px;margin-right:8px"><path d="M20.3 4.4A19.6 19.6 0 0 0 15.4 3l-.6 1.3a18 18 0 0 0-5.6 0L8.6 3a19.5 19.5 0 0 0-4.9 1.5C.6 9.1-.3 13.6.2 18.1a19.8 19.8 0 0 0 6 3l1.3-2.1a12.7 12.7 0 0 1-2-1l.5-.4a14 14 0 0 0 12 0l.5.4c-.6.4-1.3.7-2 1l1.3 2.1a19.7 19.7 0 0 0 6-3c.5-5.2-.9-9.7-3.5-13.7zM8 15.4c-1.2 0-2.2-1.1-2.2-2.4S6.8 10.6 8 10.6s2.2 1.1 2.2 2.4-1 2.4-2.2 2.4zm8 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4z"/></svg>';
   /* 5/12: liên kết Discord ngay trong app — mở trang đăng nhập Discord của web, xong quay về /live và mở lại tab GÓI THÀNH VIÊN */
   function memLink() {

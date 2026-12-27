@@ -1,7 +1,7 @@
 {
-  "name": "Quản lý Viet Nam Ultra",
-  "short_name": "Quản lý VNU",
-  "description": "Quản lý server Viet Nam Ultra cho chủ server và admin",
+  "name": "Quản lý Venator",
+  "short_name": "Venator",
+  "description": "Quản lý server Venator cho chủ server và admin",
   "lang": "vi",
   "start_url": "/ql/",
   "scope": "/ql/",

@@ -1,7 +1,7 @@
 {
-  "name": "Kế toán Viet Nam Ultra",
-  "short_name": "Kế toán VNU",
-  "description": "Theo dõi doanh thu và người mua gói của server Viet Nam Ultra",
+  "name": "Kế toán Venator",
+  "short_name": "Kế toán",
+  "description": "Theo dõi doanh thu và người mua gói của server Venator",
   "lang": "vi",
   "start_url": "/kt/",
   "scope": "/kt/",
