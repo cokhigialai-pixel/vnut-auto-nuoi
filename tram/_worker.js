@@ -661,7 +661,7 @@ async function shopApi(env, pl, b) {
 }
 
 /* ================= LỚP BẢO MẬT ================= */
-const ALLOW_ORIGINS = ['https://vietnamultra.com', 'https://www.vietnamultra.com', 'https://venator.asia', 'https://www.venator.asia'];
+const ALLOW_ORIGINS = ['https://vietnamultra.com', 'https://www.vietnamultra.com', 'https://venator.asia', 'https://www.venator.asia', 'https://vnut-tram.pages.dev'];
 const PAID_DAY_MAX = 40;
 const waitTxt = (s) => s >= 60 ? Math.ceil(s / 60) + ' phút' : s + ' giây';
 const PRIME_DAY = 100;        // 8/12: set Prime (gói Tự động nuôi) — 100 lần / ngày, hạn riêng (không tính vào 40 lần chung)
@@ -5291,7 +5291,9 @@ export default {
     // 8/12: trang tải đẹp: app.vietnamultra.com (hoặc /tai) → trang 2 nút TẢI LAUNCHER + TẢI OVERLAY; /tai/overlay → bản app mới nhất trên GitHub
     if (req.method === 'GET') {
       const isApp = /^app\./i.test(url.hostname), pth = url.pathname.replace(/\/+$/, '').toLowerCase();
-      if (LA_MOI.test(url.hostname)) { if (/^www\./i.test(url.hostname) && pth === '') return Response.redirect(WEB_MOI + '/' + url.search, 302); await webMoi(env, 1); if (pth === '') return await langPage(env, req, url, HOME_PAGE, HOME_PAGE_EN); } // 27/12: trang chủ ở venator.asia
+      if (LA_MOI.test(url.hostname)) { if (/^www\./i.test(url.hostname) && pth === '') return Response.redirect(WEB_MOI + '/' + url.search, 302); await webMoi(env, 1); if (pth === '') return (await webTrang(env, url)) || (await langPage(env, req, url, HOME_PAGE, HOME_PAGE_EN)); } // 27/12: trang chủ ở venator.asia = giao diện của app
+      if (url.pathname.startsWith('/w/')) return await webW(env, url);
+      if (WEB_THU.test(url.hostname) && pth === '/web') { if (url.pathname !== '/web/') return Response.redirect(url.origin + '/web/' + url.search, 302); const w = await webTrang(env, url); if (w) return w; }
       if (/^(www\.)?vietnamultra\.(cloud|com)$/i.test(url.hostname) && pth === '' && (await webMoi(env))) return Response.redirect(WEB_MOI + '/' + url.search, 302);
       if (/^(www\.)?vietnamultra\.(cloud|com)$/i.test(url.hostname) && pth === '') return await langPage(env, req, url, HOME_PAGE, HOME_PAGE_EN); // 20/12: tiếng Việt / tiếng Anh theo quốc gia (hoặc nút VI · EN) // 8/12: trang chủ (.cloud tạm) · 12/12: vietnamultra.com
       if (isCom && /^\/(live|auth|games|garage|profile|map|leaderboard|downloads)(\/|$)/.test(pth)) return await langPage(env, req, url, HOME_PAGE, HOME_PAGE_EN); // 12/12: đường dẫn web cũ → trang chủ, không chuyển hướng
@@ -5463,6 +5465,7 @@ export default {
       try { if (ctx && ctx.waitUntil) ctx.waitUntil(garFree(env, String(pl.s)).catch(() => {})); } catch (e) {} // 19/12: +2 slot gara miễn phí 15 ngày cho người mới
       const luc0 = Date.now();
       const [res, st] = url.pathname === '/v1/vui' ? await vuiApi(env, pl, b) : url.pathname === '/v1/ipkho' ? await khoApi(env, pl, b) : url.pathname === '/v1/dc' ? await dcApi(env, pl, b) : url.pathname === '/v1/the' ? await theApi(env, pl, b) : url.pathname === '/v1/dbien' ? await dbApi(env, pl, b) : url.pathname === '/v1/xs' ? await xsApi(env, pl, b, ctx) : url.pathname === '/v1/guild' ? await gdApi(env, pl, b, ctx) : url.pathname === '/v1/shop' ? await shopApi(env, pl, b) : url.pathname === '/v1/tl' ? await tlApi(env, pl, b) : url.pathname === '/v1/gbet' ? await gBet(env, pl, b) : url.pathname === '/v1/gmine' ? await gMine(env, pl, b) : url.pathname === '/v1/gcrash' ? await gCrash(env, pl, b) : url.pathname === '/v1/gstart' ? await gStart(env, pl, b) : url.pathname === '/v1/gscore' ? await gScore(env, pl, b) : url.pathname === '/v1/gtop' ? await gTop(env, pl, b, ctx) : url.pathname === '/v1/gmis' ? await gMis(env, pl, b) : url.pathname === '/v1/gwal' ? await gWal(env, pl, b) : url.pathname === '/v1/near' ? await nearCheck(env, pl, b) : url.pathname === '/v1/danger' ? await dangerNear(env, pl) : url.pathname === '/v1/winheal' ? await winHeal(env, pl, b) : url.pathname === '/v1/rfsnap' ? await rfSnap(env, pl) : url.pathname === '/v1/refund' ? await rfLogged(env, pl, b) : url.pathname === '/v1/autofreeze' ? await autoFreeze(env, pl) : url.pathname === '/v1/pvp' ? await pvpNear(env, pl, b) : url.pathname === '/v1/entomb' ? await entomb(env, pl, b) : url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/svc' ? await svc(env, pl, b) : url.pathname === '/v1/notify' ? await notify(env, pl, b) : url.pathname === '/v1/tp' ? await teleport(env, pl, b) /* 20/12 (chủ server): mở lại dịch chuyển tới các điểm chủ server đặt sẵn */ : url.pathname === '/v1/tppt' ? [{ ok: false, off: true, message: 'Chỉ dịch chuyển được tới các điểm chủ server đã đặt sẵn.' }, 200] : url.pathname === '/v1/pos' ? await position(env, pl) : url.pathname === '/v1/snap' ? await snap(env, pl, b) : url.pathname === '/v1/psnap' ? await psnap(env, pl) : url.pathname === '/v1/guard' ? await guard(env, pl) : url.pathname === '/v1/pfix' ? await pfix(env, pl) : url.pathname === '/v1/restore' ? await restore(env, pl) : url.pathname === '/v1/del' ? await delDino(env, pl, b) : url.pathname === '/v1/ipskin' ? await ipSkin(env, pl, b) : url.pathname === '/v1/da' ? await daApi(env, pl, b) : url.pathname === '/v1/ipsvc' ? await ipSvc(env, pl, b) : url.pathname === '/v1/ipprime' ? await ipPrime(env, pl) : url.pathname === '/v1/ipcombat' ? await ipCombat(env, pl, b, ctx) : url.pathname === '/v1/ipgar' ? await ipGar(env, pl) : url.pathname === '/v1/iprcode' ? await rcRedeem(env, pl, b) : url.pathname === '/v1/ipbp' ? await bpApi(env, pl, b) : url.pathname === '/v1/ippark' ? await ipPark(env, pl, ctx, b.moi === 1, b.doi) : url.pathname === '/v1/ipcbt' ? await ipCbt(env, pl) : url.pathname === '/v1/ipvipmut' ? await ipVipMut(env, pl, b) : url.pathname === '/v1/ipmerge' ? await ipMerge(env, pl, b) : url.pathname === '/v1/iprb' ? await ipRb(env, pl, b) : url.pathname === '/v1/ipg88' ? await ipG88(env, pl, b) : url.pathname === '/v1/iprestore' ? await ipRestore(env, pl, b, ctx) : url.pathname === '/v1/perf' ? await perfPost(env, pl, b) : url.pathname === '/v1/ipstat' ? await ipStat(env, pl): url.pathname === '/v1/ipdiag' ? await ipDiag(env, pl) : url.pathname === '/v1/iphits' ? await ipHitsApi(env, pl, b) : url.pathname === '/v1/iprelay' ? await ipRelay(env, pl) : url.pathname === '/v1/species' ? await spList(env) : url.pathname === '/v1/gift' ? await giftApi(env, pl, b) : url.pathname === '/v1/giftprime' ? await giftPrime(env, pl) : url.pathname === '/v1/me' ? await meInfo(env, pl) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' && env.ISLEPILOT_API_KEY ? await ipZones(env) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
+      if (url.pathname === '/v1/me' && res && res.ok && webGoc(url)) return out(Object.assign({}, res, { app: await appMo(env, String(pl.s)) }), st, origin); // 27/12: trang web cần biết app có đang mở không
       if (res && typeof res === 'object' && !Array.isArray(res) && res.bal === undefined && (VI_DAU.get(String(pl.s)) || 0) >= luc0) { const so = await gBal(env, String(pl.s)); if (so != null) return out(Object.assign({}, res, { bal: so }), st, origin); }
       return out(res, st, origin);
     } catch (e) {
@@ -6505,10 +6508,73 @@ async function steamRenew(env, req, origin) {
   const code = await shopIssue(env, String(pl.s), String(pl.n || ''), now + 30 * 86400, 'free', { ae: await autoEnd(env, pl) });
   return out({ ok: true, code }, 200, origin);
 }
+// ===== 27/12 22:31 (chủ server: "giao diện của web thì mình làm giống y hệt cái giao diện này của cái overlay… đồng bộ với nhau") =====
+// Trang venator.asia dùng đúng mã của app (tool.js). Tệp do web/build.py tạo: web/t.htm (vỏ) + w/* (mã, hình, tiếng; tên có mã băm nên lưu đệm mãi).
+// Địa chỉ thử khi tên miền chưa chạy: https://vnut-tram.pages.dev/web/
+const WEB_THU = /^vnut-tram\.pages\.dev$/i, webGoc = (u) => (LA_MOI.test(u.hostname) ? WEB_MOI : WEB_THU.test(u.hostname) ? TRAM_URL : ''), webVe = (u) => (LA_MOI.test(u.hostname) ? '/' : '/web/');
+const WEB_CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob:; connect-src 'self' https://islepilot.eu; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'self' https://steamcommunity.com; frame-ancestors 'none'";
+const WEB_DUOI = { js: 'text/javascript; charset=utf-8', webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', gif: 'image/gif', mp3: 'audio/mpeg', woff2: 'font/woff2' };
+async function webTep(env, url, p) {
+  let r = await env.ASSETS.fetch(new Request(new URL(p, url.origin)));
+  if (r.status >= 300 && r.status < 400 && r.headers.get('location')) r = await env.ASSETS.fetch(new Request(new URL(r.headers.get('location'), url.origin)));
+  return r;
+}
+async function webTrang(env, url) {
+  const r = env.ASSETS ? await webTep(env, url, '/web/t.htm') : null, t = r && r.status === 200 ? await r.text() : '';
+  if (!t.includes('id="live-server"')) return null; // chưa có trang mới → để trang cũ
+  return new Response(t, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'content-security-policy': WEB_CSP, 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'strict-origin-when-cross-origin' } });
+}
+async function webW(env, url) { // bình thường _routes.json cho đi thẳng, không qua đây
+  const m = url.pathname.match(/^\/w\/[A-Za-z0-9._-]+\.([a-z0-9]+)$/), k = m && WEB_DUOI[m[1]]; if (!k || !env.ASSETS) return new Response('Not found', { status: 404 });
+  const r = await webTep(env, url, url.pathname); if (r.status !== 200 || /text\/html/i.test(r.headers.get('content-type') || '')) return new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
+  return new Response(r.body, { headers: { 'content-type': k, 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' } });
+}
+// Đăng nhập Steam cho trang web. Mã r nằm trên thanh địa chỉ, ai biết r cũng hỏi được, nên web bắt buộc có thêm một mã bí mật trong cookie HttpOnly do Trạm đặt:
+// chỉ đúng trình duyệt vừa đăng nhập mới lấy được mã dùng 30 ngày.
+const hexNN = (n) => { const a = new Uint8Array(n); crypto.getRandomValues(a); return [...a].map((x) => x.toString(16).padStart(2, '0')).join(''); };
+const webBam = async (t) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('vnw|' + t)))].map((x) => x.toString(16).padStart(2, '0')).join('');
+const webCk = (v, s) => '__Host-vsl=' + v + '; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=' + s;
+async function webSteam(env, req, url, r, origin) {
+  const goc = webGoc(url), viec = url.pathname.split('/').pop();
+  if (!goc) return out({ ok: false, message: 'Sai địa chỉ.' }, 400, origin);
+  if (/^www\./i.test(url.hostname) && viec === 'login') return Response.redirect(goc + url.pathname + url.search, 302);
+  const kem = (String(req.headers.get('cookie') || '').match(/(?:^|;\s*)__Host-vsl=([0-9a-f]{48})(?:;|$)/) || [])[1] || '', tra = goc + '/v1/steam/cb?w=1&r=' + r;
+  if (viec === 'login') {
+    const q = new URLSearchParams({ 'openid.ns': 'http://specs.openid.net/auth/2.0', 'openid.mode': 'checkid_setup', 'openid.return_to': tra, 'openid.realm': goc,
+      'openid.identity': 'http://specs.openid.net/auth/2.0/identifier_select', 'openid.claimed_id': 'http://specs.openid.net/auth/2.0/identifier_select' });
+    return new Response(null, { status: 302, headers: { location: 'https://steamcommunity.com/openid/login?' + q.toString(), 'set-cookie': webCk(hexNN(24), 900), 'cache-control': 'no-store' } });
+  }
+  if (viec === 'cb') {
+    const P = url.searchParams, m = String(P.get('openid.claimed_id') || '').match(/^https:\/\/steamcommunity\.com\/openid\/id\/(7656119\d{10})$/);
+    if (P.get('openid.mode') === 'cancel') return Response.redirect(goc + webVe(url), 302);
+    if (P.get('openid.mode') !== 'id_res' || !m || String(P.get('openid.return_to') || '') !== tra || String(P.get('openid.op_endpoint') || '') !== 'https://steamcommunity.com/openid/login') return steamHtml('Đăng nhập không thành công', 'Steam không trả về đúng thông tin. Quay lại trang và bấm đăng nhập lần nữa.', false);
+    if (!kem) return steamHtml('Đăng nhập không thành công', 'Trình duyệt không giữ cookie của trang, hoặc đã quá 15 phút. Quay lại trang và bấm đăng nhập lần nữa.', false);
+    const body = new URLSearchParams(); for (const [k, v] of P) if (k.startsWith('openid.')) body.set(k, v); body.set('openid.mode', 'check_authentication');
+    let vr; try { vr = await steamFetch(env, 'https://steamcommunity.com/openid/login', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: body.toString() }); }
+    catch (e) { return steamHtml('Đăng nhập không thành công', 'Không kết nối được Steam để xác minh. Bấm đăng nhập lần nữa.', false); }
+    if (!/is_valid\s*:\s*true/.test(await vr.text())) return steamHtml('Đăng nhập không thành công', 'Steam không xác nhận lần đăng nhập này. Bấm đăng nhập lần nữa.', false);
+    const me = await steamProfile(env, m[1]);
+    await env.KV.put('slw:' + (await webBam(kem)), JSON.stringify({ r, me }), { expirationTtl: 600 });
+    return new Response(null, { status: 302, headers: { location: goc + webVe(url) + '#vnsl=' + r, 'cache-control': 'no-store' } });
+  }
+  const k = kem ? 'slw:' + (await webBam(kem)) : '', v = k ? await env.KV.get(k, 'json') : null; // who: trả đúng 1 lần
+  if (!v || v.r !== r || !v.me) return out({ ok: false, message: 'Chưa đăng nhập xong hoặc đã quá 10 phút. Bấm đăng nhập lần nữa.' }, 404, origin);
+  try { await env.KV.delete(k); } catch (e) {}
+  let code = ''; try { if (/^7656119\d{10}$/.test(String(v.me.steam_id || ''))) { const fs = await firstSeen(env, String(v.me.steam_id)); code = await shopIssue(env, String(v.me.steam_id), String(v.me.persona || ''), Math.floor(Date.now() / 1000) + 30 * 86400, 'free', { ae: fs + AUTO_FREE_DAYS * 86400 }); } } catch (e) {}
+  const o = out({ ok: true, me: v.me, code }, 200, origin); o.headers.append('set-cookie', webCk('x', 0)); o.headers.set('cache-control', 'no-store'); return o;
+}
+// Người này có đang mở app trên máy không (hỏi trạm chuyển tiếp, 8 giây một lần cho mọi người). Web chỉ tự động nuôi khi chắc chắn app không mở. null = chưa biết.
+let APM = { at: 0, p: null, s: null };
+async function appMo(env, sid) {
+  if (Date.now() - APM.at > 8000 && !APM.p) APM.p = relayAdm(env, 'GET', '/adm/pl', '', 3000).then((r) => { const a = r && r.json && r.json.ok && Array.isArray(r.json.p) ? r.json.p : null; if (a) { APM.s = new Map(a.map((q) => [String(q.s), q.app ? 1 : 0])); APM.at = Date.now(); } }).catch(() => {}).finally(() => { APM.p = null; });
+  if (APM.p) await APM.p;
+  return APM.s && Date.now() - APM.at < 30000 && APM.s.has(sid) ? APM.s.get(sid) : null;
+}
 async function steamRoute(env, req, url, origin) {
   const r = String(url.searchParams.get('r') || '');
   if (!/^[A-Za-z0-9]{16,48}$/.test(r)) return url.pathname.endsWith('/who') ? out({ ok: false, message: 'Mã đăng nhập sai.' }, 400, origin) : steamHtml('Mã đăng nhập sai', 'Mở lại app và bấm đăng nhập Steam lần nữa.', false);
   if (!env.KV) return steamHtml('Trạm chưa sẵn sàng', 'Thiếu KV.', false);
+  if (url.searchParams.get('w') === '1') return await webSteam(env, req, url, r, origin); // 27/12: trang web
   if (url.pathname.endsWith('/login')) {
     if (url.searchParams.get('b') === '1') { try { await env.KV.put('slb:' + r, '1', { expirationTtl: 900 }); } catch (e) {} } // z40: mở bằng trình duyệt của máy → xong thì báo "quay lại app"
     const ret = TRAM_URL + '/v1/steam/cb?r=' + r;
