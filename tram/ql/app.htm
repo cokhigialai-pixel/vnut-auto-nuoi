@@ -1560,7 +1560,7 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
   }
 
   // ---- 16 ô đột biến: dùng chung cho Đột biến / Đã chết / Tặng vào kho ----
-  var MG = [['active', 'Đang có'], ['parent', 'Cha mẹ'], ['elderA', 'Tổ tiên 1'], ['elderB', 'Tổ tiên 2']], MI = {}; MUTS.forEach(function (x) { MI[nfd(x[0])] = x; });
+  var MG = [['active', 'Đang có'], ['parent', 'Cha mẹ'], ['elderA', 'Tổ tiên 1'], ['elderB', 'Tổ tiên 2']], MI = {}, MBO = { 'Gastronomic Regeneration': 1, 'Tactile Endurance': 1, 'Traumatic Thrombosis': 1 }; MUTS.forEach(function (x) { MI[nfd(x[0])] = x; }); // MBO (28/12): game đã gỡ, con cũ có thì vẫn hiện tên, chọn mới thì không có
   function mClone(m) { var o = {}; MG.forEach(function (g) { var L = ((m && m[g[0]]) || []).slice(0, 4).map(function (x) { return x || ''; }); while (L.length < 4) L.push(''); o[g[0]] = L; }); return o; }
   function mKey(m) { return JSON.stringify(mClone(m)); }
   function dietK(c) { c = spk(c); return /^(tyranno|allo|carno|cerato|deino|dilo|herrera|omni|ptera|troodon|spino|giga|baryonyx|austro|alberto|acro|sucho|utah)/i.test(c) ? 'c' : /^(beipiao|galli|ovi)/i.test(c) ? 'o' : 'h'; }
@@ -1574,7 +1574,7 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
   var MPR = { c: ['Cellular Regeneration', 'Accelerated Prey Drive', 'Epidermal Fibrosis', 'Hypermetabolic Inanition', 'Hemomania', 'Multichambered Lungs', 'Congenital Hypoalgesia', 'Gastronomic Regeneration', 'Osteosclerosis', 'Enhanced Digestion', 'Efficient Digestion', 'Hematophagy', 'Sustained Hydration', 'Augmented Tapetum', 'Enlarged Meniscus', 'Reinforced Tendons', 'Nocturnal', 'Featherweight', 'Traumatic Thrombosis', 'Hydroregenerative'],
     h: ['Cellular Regeneration', 'Tactile Endurance', 'Epidermal Fibrosis', 'Congenital Hypoalgesia', 'Osteosclerosis', 'Multichambered Lungs', 'Truculency', 'Gastronomic Regeneration', 'Photosynthetic Tissue', 'Enhanced Digestion', 'Efficient Digestion', 'Photosynthetic Regeneration', 'Sustained Hydration', 'Xerocole Adaptation', 'Enlarged Meniscus', 'Reinforced Tendons', 'Nocturnal', 'Hypervigilance', 'Traumatic Thrombosis', 'Featherweight'] };
   function mFull(b) { // cộng cho đủ 16: điền ô trống bằng đột biến hợp loài, ưu tiên cái chưa có
-    var k = dietK(b.sp), L = (MPR[k === 'h' ? 'h' : 'c']).concat(MUTS.map(function (x) { return x[0]; })).filter(function (n, i, a) { return a.indexOf(n) === i && MI[nfd(n)] && mFit(MI[nfd(n)], b.sp, b.sex) && MI[nfd(n)][3] !== 'f' && n !== 'Sequential Hermaphroditism'; });
+    var k = dietK(b.sp), L = (MPR[k === 'h' ? 'h' : 'c']).concat(MUTS.map(function (x) { return x[0]; })).filter(function (n, i, a) { return !MBO[n] && a.indexOf(n) === i && MI[nfd(n)] && mFit(MI[nfd(n)], b.sp, b.sex) && MI[nfd(n)][3] !== 'f' && n !== 'Sequential Hermaphroditism'; });
     var has = {}; MG.forEach(function (g) { b.m[g[0]].forEach(function (x) { if (x) has[nfd(x)] = (has[nfd(x)] || 0) + 1; }); });
     MG.forEach(function (g) { var G = b.m[g[0]]; for (var i = 0; i < 4; i++) { if (G[i]) continue; var c = L.filter(function (n) { return !G.some(function (y) { return nfd(y) === nfd(n); }); }); c.sort(function (x, y) { return (has[nfd(x)] || 0) - (has[nfd(y)] || 0) || L.indexOf(x) - L.indexOf(y); }); if (!c.length) break; G[i] = c[0]; has[nfd(c[0])] = (has[nfd(c[0])] || 0) + 1; } });
     mFix(b.m);
@@ -1591,7 +1591,7 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
   function mSelT(b) { if (!b.sel) return 'Bấm một ô để chọn đột biến'; var g = MG.filter(function (x) { return x[0] === b.sel[0]; })[0]; return g[1] + ', ô ' + (b.sel[1] + 1); }
   function pkList(key) {
     var b = S.bd[key], q = nfd(S.mq).trim(), G = b.sel ? b.m[b.sel[0]] : [], cur = b.sel ? G[b.sel[1]] : '', cnt = {}; MG.forEach(function (g) { b.m[g[0]].forEach(function (x) { if (x) cnt[nfd(x)] = (cnt[nfd(x)] || 0) + 1; }); });
-    var L = MUTS.map(function (x, i) { return [x, i]; }).filter(function (y) { return mFit(y[0], b.sp, b.sex) && (!q || nfd(y[0][0] + ' ' + y[0][1] + ' ' + y[0][2]).indexOf(q) >= 0); });
+    var L = MUTS.map(function (x, i) { return [x, i]; }).filter(function (y) { return !MBO[y[0][0]] && mFit(y[0], b.sp, b.sex) && (!q || nfd(y[0][0] + ' ' + y[0][1] + ' ' + y[0][2]).indexOf(q) >= 0); });
     if (!L.length) return '<div class="empty">Không có đột biến nào khớp.</div>';
     return L.map(function (y) { var x = y[0], k = nfd(x[0]), here = nfd(cur) === k, dup = !here && G.some(function (z) { return nfd(z) === k; }); return '<button data-a="mPick" data-v="' + key + '|' + y[1] + '"' + (dup || !b.sel ? ' disabled' : '') + '><span>' + esc(x[0]) + '<i>' + esc(x[1]) + ': ' + esc(x[2].charAt(0).toLowerCase() + x[2].slice(1)) + '</i></span>' + (here ? I.ok : cnt[k] ? '<em class="gray" style="font-style:normal;font-size:16px;white-space:nowrap">đã có ' + cnt[k] + '</em>' : '') + '</button>'; }).join('');
   }
