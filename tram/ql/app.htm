@@ -837,7 +837,7 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
   function can(k) { return !k || ME.own || (k !== 'own' && !!(ME.p && ME.p[k])); }
   var GR = [
     { k: 'pl', t: 'Người chơi', i: 'ppl', P: [['pl', 'Người chơi', 'pl']] },
-    { k: 'srv', t: 'Máy chủ', i: 'srv', P: [['srv', 'Máy chủ', 'srv']] },
+    { k: 'srv', t: 'Máy chủ', i: 'srv', P: [['srv', 'Máy chủ', 'srv'], ['sk', 'Sự kiện', 'srv']] },
     { k: 'map', t: 'Bản đồ', i: 'map', P: [['map:pl', 'Người chơi', 'map'], ['map:zx', 'Vùng x8', 'map'], ['map:pa', 'Trồng cây', 'map'], ['map:sa0', 'Tượng', 'map'], ['map:sa1', 'Đèn đi theo', 'own']] },
     { k: 'cg', t: 'Chống gian lận', i: 'shield', P: [['cgb', 'Bằng chứng', 'xr'], ['cgm', '…', 'xr'], ['cgl', '…', 'xr'], ['xr', 'Dò wall', 'xr'], ['cgv', 'Người chơi ảo', 'xr'], ['map:sa3', 'Chọn con hiện', 'xr'], ['map:sa2', 'Tiếng kêu', 'xr']] }, // 25/12: gom mọi thứ bắt hack vào một chỗ
     { k: 'lm', t: 'Giám sát', i: 'eye', P: [['lm', 'Liên minh', 'watch'], ['dg', 'Nhóm đông', 'watch']] },
@@ -931,6 +931,9 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
     ['Lưu thế giới', 'save luu', 'save', 'srv', function () { srvAsk('save'); }],
     ['Xoá xác', 'wipe corpse don xac lag', 'trash', 'srv', function () { srvAsk('wipe'); }],
     ['Đấu trường', 'dau truong arena mo tat', 'bolt', 'srv', function () { navTo('srv', 'srv'); }],
+    ['Sự kiện', 'su kien trung vang thien thach trum lay nhiem tron tim moi ban thuong tuong', 'gift', 'srv', function () { navTo('srv', 'sk'); }],
+    ['Voice chat của server', 'voice noi chuyen mic mo tat', 'mega', 'srv', function () { navTo('srv', 'srv'); }],
+    ['Kho khủng long của server', 'kho garage cat lay mo tat', 'gift', 'srv', function () { navTo('srv', 'srv'); }],
     ['Bảng màu ngoại hình', 'mau da skin ngoai hinh bang mau mo tat', 'leaf', 'srv', function () { navTo('srv', 'srv'); }],
     ['Mẫu sẵn cấp riêng', 'mau san cap rieng bang steam id khoa skin', 'leaf', 'srv', function () { navTo('srv', 'srv'); }],
     ['Gắp khủng long (phím G)', 'gap ngam cong tac phim g', 'bite', 'srv', function () { navTo('srv', 'srv'); }],
@@ -1036,7 +1039,7 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
       case 'map': return vMap();
       case 'lm': return vLm(); case 'dg': return vDg(); case 'lmrep': return vLmRep(p); case 'dgrep': return vDgRep(p); case 'xr': return vXr(); case 'xrrep': return vXrRep(p);
       case 'cgb': return vCgb(); case 'cgm': return vCgm(); case 'cgl': return vCgl(); case 'cgv': return vCgv(); case 'cgrep': return vCgRep(p);
-      case 'gcode': return vCode(); case 'gday': return vDay(); case 'gshop': return vShop(); case 'gchest': return vChest(); case 'adm': return vAdm(); case 'qlog': return vLog();
+      case 'sk': return vSk(); case 'gcode': return vCode(); case 'gday': return vDay(); case 'gshop': return vShop(); case 'gchest': return vChest(); case 'adm': return vAdm(); case 'qlog': return vLog();
       case 'kt': return vKt(); case 'ktord': return vOrd(); case 'kttx': return vTx(); case 'ktwho': return vWho(); case 'ktexp': return vExp(); case 'ktnh2': return vNh2(); case 'ktds': return vDs(); case 'ktdev': return vDev(); case 'ktcf': return vCf(); case 'ktult': return vUlt(); case 'ktmem': return vMem();
     }
     return '';
@@ -1072,7 +1075,7 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
     var times = (rs.times || '').split(',').filter(Boolean), warn = (rs.warn || '').split(',').filter(Boolean).map(function (x) { return +x >= 60 ? Math.round(+x / 60) + ' phút' : x + ' giây'; });
     h += sec('Tự khởi động lại', row({ ico: ico('clock'), t: 'Khởi động lại theo giờ', right: '<div class="sw' + (rs.on ? ' on' : '') + '" data-a="rsOn"></div>' }) + row({ ico: ico('cal'), t: 'Mốc giờ', val: esc(times.join(', ') || 'Chưa có'), a: 'rtimes' }) + row({ ico: ico('bell'), t: 'Báo trước', val: '<span style="white-space:normal">' + esc(warn.join(', ')) + '</span>', a: 'rwarn' }),
       rs.on && rs.next ? 'Máy chủ lưu thế giới rồi tắt, tự bật lại sau khoảng 15 giây.' : '');
-    h += gapSec(t.gap) + dtSec(t.dt) + daSec(t.da) + (t.da ? capSec() : '');
+    h += khoSec(t.kho) + voSec(t.voice) + gapSec(t.gap) + dtSec(t.dt) + daSec(t.da) + (t.da ? capSec() : '');
     var dt = function (ok, tx) { return '<span class="dot" style="background:' + (ok ? 'var(--green)' : 'var(--red)') + '"></span>' + tx; };
     return h + sec('Tình trạng kết nối', row({ ico: ico('srv'), t: 'Máy chủ game', val: dt(t.proc, t.proc ? 'Đang chạy' : 'Đang tắt') }) + row({ ico: ico('bolt'), t: 'Đường gửi lệnh (RCON)', val: dt(rc, esc(cap(t.rcon || 'chưa rõ'))) }) + row({ ico: ico('link'), t: 'Trạm chuyển tiếp', val: 'Bản ' + esc(t.v) + ', chạy ' + esc(dur(t.up)) }) + row({ ico: ico('ppl'), t: 'Dữ liệu người chơi', val: t.pd_age >= 0 ? esc(String(Math.round(t.pd_age / 100) / 10).replace('.', ',') + ' giây trước') : 'chưa có' }));
   }
@@ -1091,6 +1094,52 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
     h += ds.length ? ds.slice(0, 40).map(function (s) { return row({ ico: ico('ppl'), t: esc(nmOf(s) || s), s: 'Đang ở trong đấu trường', a: 'pGarD', v: s }); }).join('') : row({ ico: ico('ppl'), t: 'Chưa có ai ở trong' });
     h += (d.canh || []).slice(-5).reverse().map(function (c) { return row({ ico: ico('trash'), t: '<span class="orange">' + esc(nmOf(c[0]) || c[0]) + (c[2] === 'mat' ? ': con đấu trường biến mất' : ': con cũ biến mất') + '</span>', s: esc(c[3] || '') + ', lúc ' + esc(hm(+c[1])) + '. Bấm để xem kho của người này', a: 'pGarD', v: c[0] }); }).join('');
     return sec('Đấu trường', h, k ? (k === 1 ? 'Ai có app cũng vào được. Người ngoài đi vào tòa nhà bị đẩy ra.' : 'Chỉ mình bạn thấy nút đấu trường trong app.') + ' Chọn Tắt thì người đang ở trong được trả về con cũ ngay.' : 'Đang tắt, không ai vào được.');
+  }
+  // 27/12 (chủ server): SỰ KIỆN. S.st.vui = { ready, bat{}, dang{}, gio{}, t{}, ngay, sv, mb }
+  var SKT = [['tv', 'Trứng vàng', 'star'], ['tt', 'Thiên thạch', 'star'], ['tm', 'Trùm', 'star'], ['ln', 'Đêm lây nhiễm', 'star'], ['tr', 'Trốn tìm', 'star']], SKN = [['cw', 'Cưỡi lưng'], ['xl', 'Xem lại 30 giây cuối'], ['mo', 'Mộ phần'], ['thu', 'Kẻ thù truyền kiếp'], ['gp', 'Con cháu, gia phả'], ['sa', 'Thách đấu có khán giả'], ['tg', 'Tượng vô địch']];
+  var SKD = { b: 'đang báo trước', r: 'đang diễn ra', g: 'có người đang giữ', c: 'đang nhận đăng ký', v: 'đang đưa người vào', s: 'đang chơi', h: 'đang tìm người làm trùm' };
+  function vSk() {
+    var d = S.st && S.st.vui, h = navBar('Sự kiện') + '<div class="pg">';
+    if (!d) return h + sec('', row({ t: S.st ? 'Trạm chưa có phần sự kiện' : 'Đang tải' })) + '</div>';
+    if (!d.ready) h += sec('', row({ ico: ico('bolt'), t: '<span class="orange">Plugin sự kiện chưa chạy trên server game</span>' }), 'Server vừa khởi động lại thì chờ khoảng 1 phút. Thưởng và mời bạn bên dưới vẫn chỉnh được.');
+    SKT.forEach(function (x) {
+      var k = x[0], on = d.bat[k] === '1', dg = d.dang[k] && d.dang[k] !== '-', g = (d.gio[k] || '').split(',').filter(Boolean).join(', ');
+      h += sec(x[1], row({ t: 'Cho chơi', s: dg ? '<span class="green">' + (SKD[d.dang[k]] || 'đang chạy') + '</span>' : on ? 'Chưa có lượt nào' : 'Đang tắt', right: '<div class="sw' + (on ? ' on' : '') + '" data-a="skBat" data-v="' + k + '"></div>' }) +
+        (d.ready && on ? (dg ? row({ t: '<span class="red">Dừng lượt này</span>', a: 'skDung', v: k }) : row({ t: '<span class="blue">Cho chạy ngay</span>', a: 'skChay', v: k })) : '') +
+        row({ t: 'Giờ tự mở mỗi ngày', right: g || 'Không đặt', a: 'skGio', v: k }) + row({ t: 'Thưởng', right: (d.t[k] || 0) + ' ULTRA', a: 'skTh', v: k }));
+    });
+    h += sec('Tính năng khác', SKN.map(function (x) { return row({ t: x[1], right: '<div class="sw' + (d.bat[x[0]] === '1' ? ' on' : '') + '" data-a="skBat" data-v="' + x[0] + '"></div>' }); }).join('') + row({ t: 'Thưởng trả thù', right: (d.t.thu || 0) + ' ULTRA', a: 'skTh', v: 'thu' }) + row({ t: '<span class="blue">Đặt tượng vô địch ở chỗ tôi đứng</span>', a: 'skTuong' }), 'Muốn đặt tượng thì vào game, đứng đúng chỗ rồi bấm.');
+    h += sec('Mời bạn', row({ t: 'Cho nhập mã mời', right: '<div class="sw' + (d.mb ? ' on' : '') + '" data-a="skMb"></div>' }) + row({ t: 'Người mời nhận', right: (d.t.mbm || 0) + ' ULTRA', a: 'skTh', v: 'mbm' }) + row({ t: 'Người mới nhận', right: (d.t.mbn || 0) + ' ULTRA', a: 'skTh', v: 'mbn' }), 'Người mới phải chơi đủ 3 giờ thật trong server thì hai bên mới có quà.');
+    h += sec('Trần thưởng sự kiện mỗi ngày', row({ t: 'Mỗi người', right: d.ngay + ' ULTRA', a: 'skTh', v: 'ngay' }) + row({ t: 'Cả server', right: d.sv + ' ULTRA', a: 'skTh', v: 'sv' }), 'Đủ trần thì vẫn chơi được, chỉ không cộng thêm.');
+    return h + '</div>';
+  }
+  function skGui(a, ok) { if (S.skBusy) return; S.skBusy = 1; return call('q.vui', a).then(function (r) { S.skBusy = 0; if (r && r.ok) { if (S.st && r.vui) S.st.vui = r.vui; hud(ok); } else hud((r && r.message) || 'Không đổi được', true); refresh(); }); }
+  function skTen(k) { var t = ''; SKT.concat(SKN).forEach(function (x) { if (x[0] === k) t = x[1]; }); return t || { ngay: 'Trần mỗi người một ngày', sv: 'Trần cả server một ngày', mbm: 'Người mời nhận', mbn: 'Người mới nhận' }[k] || k; }
+  function skNhap(tieu, nhan, v, foot, ok) { openSheet({ title: tieu, right: 'Lưu', body: '<div class="grp"><div class="row"><div class="bd"><div class="tx"><div class="t1">' + esc(nhan) + '</div></div></div><input class="nin" id="skIn" style="width:190px" value="' + esc(v) + '" autocomplete="off"></div></div>' + (foot ? '<div class="sf">' + esc(foot) + '</div>' : ''), onRight: function (s) { ok(s.querySelector('#skIn').value.trim()); }, onOpen: function (s) { var i = s.querySelector('#skIn'); i.focus(); i.select(); } }); }
+  // 27/12 (chủ server): VOICE CHAT của server mình. d.muc: 0 dùng voice cũ · 1 chỉ chủ server · 2 mọi người
+  function voSec(d) {
+    if (!d) return '';
+    var h = '<div class="seg" style="margin:0;border:0;max-width:none">' + [[0, 'Voice cũ'], [1, 'Chỉ mình tôi'], [2, 'Mọi người']].map(function (x) { return '<button data-a="voOn" data-v="' + x[0] + '"' + (x[0] === d.muc ? ' class="on"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div>';
+    return sec('Voice chat của server', h, d.muc === 2 ? 'Ai có app bản mới đều nói chuyện qua máy chủ voice của mình.' : d.muc === 1 ? 'Chỉ mình bạn dùng voice mới. Người dùng voice cũ không nghe được bạn.' : 'Mọi người đang dùng voice cũ.');
+  }
+  function voDat(v) {
+    if (S.voBusy) return; S.voBusy = 1;
+    return call('q.voicecfg', { muc: v }).then(function (r) { S.voBusy = 0; if (r && r.ok) { if (S.st) S.st.voice = r.voice; hud(v === 2 ? 'Đã mở voice mới cho mọi người' : v === 1 ? 'Chỉ mình bạn dùng voice mới' : 'Đã về voice cũ'); } else hud((r && r.message) || 'Không đổi được', true); refresh(); loadSt(); });
+  }
+  // 27/12 (chủ server): KHO KHỦNG LONG của server mình. d.muc: 0 tắt · 1 chỉ chủ server · 2 mọi người · d.ready: plugin đang chạy
+  function khoSec(d) {
+    if (!d) return '';
+    var h = '<div class="seg" style="margin:0;border:0;border-bottom:1px solid var(--ln2);max-width:none">' + [[0, 'Tắt'], [1, 'Chỉ mình tôi'], [2, 'Mọi người']].map(function (x) { return '<button data-a="khoOn" data-v="' + x[0] + '"' + (x[0] === d.muc ? ' class="on"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div>';
+    h += row({ ico: ico('gift'), t: d.ready ? 'Kho đang chạy trên server game' : '<span class="orange">Kho chưa chạy trên server game</span>' });
+    return sec('Kho khủng long của server', h, d.muc === 2 ? 'Con mới cất của mọi người vào kho này. Con cũ vẫn lấy ra được.' : d.muc === 1 ? 'Chỉ con mới cất của bạn vào kho này. Người khác vẫn dùng kho cũ.' : 'Đang tắt, mọi người cất vào kho cũ. Con đã nằm trong kho này vẫn lấy ra được.');
+  }
+  function khoDat(v) {
+    if (S.khoBusy) return; S.khoBusy = 1;
+    return call('q.khocfg', { muc: v }).then(function (r) {
+      S.khoBusy = 0;
+      if (r && r.ok) { if (S.st && r.kho) S.st.kho = r.kho; hud(v === 2 ? 'Đã mở kho cho mọi người' : v === 1 ? 'Chỉ mình bạn dùng kho này' : 'Đã tắt kho này'); } else hud((r && r.message) || 'Không đổi được', true);
+      refresh(); loadSt();
+    });
   }
   // 26/12 (chủ server): BẢNG MÀU NGOẠI HÌNH của mình. d.on: 0 tắt · 1 chỉ chủ server · 2 mọi người
   function daSec(d) {
@@ -3257,6 +3306,15 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
       case 'rwarn': return push({ p: 'rwarn', title: 'Máy chủ' });
       case 'pGarD': return openP(v, 'gar');
       case 'dtOn': return +v === 1 ? alertBox('Mở đấu trường cho mọi người?', 'Ai có app bản mới cũng thấy nút và vào được. Người ngoài đi vào tòa nhà sẽ bị đẩy ra.', [{ t: 'Huỷ' }, { t: 'Mở', style: 'b', fn: function () { dtDat(1); } }]) : dtDat(+v);
+      case 'skBat': { var sk1 = !b.classList.contains('on'); return skGui({ op: 'bat', k: v, v: sk1 ? 1 : 0 }, (sk1 ? 'Đã bật ' : 'Đã tắt ') + skTen(v)); }
+      case 'skMb': { var sk2 = !b.classList.contains('on'); return skGui({ op: 'mb', v: sk2 ? 1 : 0 }, sk2 ? 'Đã bật mời bạn' : 'Đã tắt mời bạn'); }
+      case 'skChay': return actionSheet(skTen(v), v === 'ln' || v === 'tr' ? 'Mở đăng ký ngay bây giờ. Ai đang mở app cũng được hỏi.' : 'Bắt đầu ngay bây giờ.', [{ t: v === 'tm' ? 'Cho chạy' : 'Chỗ ngẫu nhiên trên đảo', fn: function () { skGui({ op: 'chay', k: v }, 'Đã cho chạy ' + skTen(v)); } }].concat(v === 'tm' ? [] : [{ t: 'Ngay chỗ tôi đang đứng', fn: function () { skGui({ op: 'chay', k: v, v: 'day' }, 'Đã cho chạy ' + skTen(v)); } }]));
+      case 'skDung': return alertBox('Dừng ' + skTen(v) + '?', 'Lượt đang chạy kết thúc ngay, không ai có thưởng. Người đang ở trong trò được trả lại con thật.', [{ t: 'Huỷ' }, { t: 'Dừng', style: 'b', fn: function () { skGui({ op: 'dung', k: v }, 'Đã dừng ' + skTen(v)); } }]);
+      case 'skGio': return skNhap(skTen(v), 'Giờ mở', ((S.st && S.st.vui && S.st.vui.gio[v]) || '').split(',').join(', '), 'Viết giờ Việt Nam, nhiều giờ thì cách nhau bằng dấu phẩy. Ví dụ 20:30, 22:00. Để trống là không tự mở. Tránh 0, 6, 12, 18 giờ vì server khởi động lại.', function (x) { x = x.replace(/[hH.]/g, ':').replace(/\s/g, '').replace(/:(?=,|$)/g, ':00'); if (x && !/^([01]?\d|2[0-3]):[0-5]\d(,([01]?\d|2[0-3]):[0-5]\d)*$/.test(x)) return hud('Viết giờ kiểu 20:30, 22:00', true); closeSheet(); skGui({ op: 'gio', k: v, v: x }, 'Đã đổi giờ ' + skTen(v)); });
+      case 'skTh': { var d0 = (S.st && S.st.vui) || { t: {} }, gd = v === 'ngay' || v === 'sv'; return skNhap(skTen(v), 'ULTRA', String(gd ? d0[v] : d0.t[v] || 0), gd ? '' : 'Mỗi người mỗi lượt. Tối đa 500.', function (x) { if (!/^\d{1,5}$/.test(x) || +x > (gd ? 20000 : 500)) return hud('Số chưa đúng', true); closeSheet(); skGui({ op: 'thuong', k: v, v: +x }, 'Đã đổi thành ' + x + ' ULTRA'); }); }
+      case 'skTuong': return skGui({ op: 'tuong' }, 'Đã nhớ chỗ đặt tượng');
+      case 'voOn': return +v === 2 ? alertBox('Mở voice mới cho mọi người?', 'App sẽ tự chuyển sang máy chủ voice của server mình.', [{ t: 'Huỷ' }, { t: 'Mở', style: 'b', fn: function () { voDat(2); } }]) : voDat(+v);
+      case 'khoOn': return +v === 2 ? alertBox('Mở kho cho mọi người?', 'Con mới cất của mọi người sẽ nằm trong kho của server mình.', [{ t: 'Huỷ' }, { t: 'Mở', style: 'b', fn: function () { khoDat(2); } }]) : khoDat(+v);
       case 'daOn': return +v === 2 ? alertBox('Mở bảng màu cho mọi người?', 'Ai có app bản mới đều chỉnh được màu da ngay trên con đang chơi.', [{ t: 'Huỷ' }, { t: 'Mở', style: 'b', fn: function () { daDat(2); } }]) : daDat(+v);
       case 'capMo': return capMo(+v);
       case 'capBang': return capBang(+v);
