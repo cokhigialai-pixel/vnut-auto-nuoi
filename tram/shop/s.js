@@ -561,7 +561,7 @@
     setInterval(function () {
       try {
         var on = !!(typeof TAB !== 'undefined' && TAB.on && TAB.pane === 'auto' && LIC && LIC.checked && !LIC.ok && !LIC.owner && (LIC.sid || mySid()) && document.querySelector('#vnut.locked'));
-        if (false && on && !was && SHOP.info && (SHOP.info.ready || SHOP.info.trial === true)) { // 6/12: tắt — tab TỰ ĐỘNG NUÔI chỉ báo chưa có quyền, bảng mua chỉ mở ở GÓI THÀNH VIÊN ULTRA
+        if (false && on && !was && SHOP.info && (SHOP.info.ready || SHOP.info.trial === true)) { // 6/12: tắt — tab TỰ ĐỘNG NUÔI chỉ báo chưa có quyền, bảng mua chỉ mở ở GÓI THÀNH VIÊN
           document.documentElement.classList.remove('vnut-prev');
           var o = document.getElementById('vnut-pay'); if (!(o && o.classList.contains('on'))) shopOpen();
         }
@@ -674,14 +674,14 @@
         if (box && !card.querySelector('.lk-trust')) { var tr = document.createElement('div'); tr.className = 'lk-trust'; tr.innerHTML = '<span><i>✓</i>Quét QR là xong</span><span><i>✓</i>Tiền về tự kích hoạt</span><span><i>✓</i>Mua thêm cộng dồn hạn</span>'; box.parentNode.insertBefore(tr, box.nextSibling); }
         var seq = [h, card.querySelector('.lk-sub'), box, card.querySelector('.lk-trust'), card.querySelector('.lk-sep'), card.querySelector('.lk-sid')].filter(Boolean);
         for (var k = 1; k < seq.length; k++) if (seq[k].previousElementSibling !== seq[k - 1]) seq[k - 1].parentNode.insertBefore(seq[k], seq[k - 1].nextSibling);
-        // 6/12: tab TỰ ĐỘNG NUÔI không bán ở đây nữa — chỉ báo chưa có quyền và chỉ sang tab GÓI THÀNH VIÊN ULTRA (bảng thanh toán chỉ mở bên đó)
+        // 6/12: tab TỰ ĐỘNG NUÔI không bán ở đây nữa — chỉ báo chưa có quyền và chỉ sang tab GÓI THÀNH VIÊN (bảng thanh toán chỉ mở bên đó)
         if (exp && card.dataset.exp == null) card.dataset.exp = '1';
         if (!card.querySelector('.lk-go')) {
           var g = document.createElement('div'); g.className = 'lk-go';
           var ex = card.dataset.exp === '1';
           g.innerHTML = '<div class="gi">🔒</div><h4>' + (ex ? (LIC.payload && LIC.payload._free ? 'Đã hết 5 ngày dùng thử Tự Động Nuôi' : 'Quyền dùng Tự Động Nuôi đã hết hạn') : 'Bạn chưa có quyền sử dụng chức năng này') + '</h4>' +
-            '<p>Vui lòng chuyển qua <b>Gói Thành Viên ULTRA</b> để xem các gói' + (ex ? ' và gia hạn' : '') + '.</p>' +
-            '<button type="button" class="gb">XEM GÓI THÀNH VIÊN ULTRA ➜</button><a class="gc">Có mã kích hoạt từ admin? Nhập mã</a>';
+            '<p>Vui lòng chuyển qua <b>Gói Thành Viên</b> để xem các gói' + (ex ? ' và gia hạn' : '') + '.</p>' +
+            '<button type="button" class="gb">XEM GÓI THÀNH VIÊN ➜</button><a class="gc">Có mã kích hoạt từ admin? Nhập mã</a>';
           g.querySelector('.gb').onclick = function () { try { tabPane('mem'); } catch (e) {} };
           g.querySelector('.gc').onclick = function () { card.classList.toggle('lk-code'); };
           card.insertBefore(g, card.firstChild); card.classList.add('lk-nolic');
@@ -818,7 +818,7 @@
   function memPaint() {
     if (!MEM.on) return;
     var o = memBox(), B = o.querySelector('.mm-body'), I = MEM.info, h = '';
-    h += '<div class="mm-hd"><div class="mm-crown">' + MEM_IC.vip + '</div><div><h2>GÓI THÀNH VIÊN ULTRA</h2><p>Mở rộng <b>gara</b>, mở <b>skin nâng cao</b>, <b>Battle Pass Premium</b>, <b>tự động nuôi</b> — quét QR là nhận, không cần chờ admin.</p>' +
+    h += '<div class="mm-hd"><div class="mm-crown">' + MEM_IC.vip + '</div><div><h2>GÓI THÀNH VIÊN</h2><p>Mở rộng <b>gara</b>, mở <b>skin nâng cao</b>, <b>Battle Pass Premium</b>, <b>tự động nuôi</b> — quét QR là nhận, không cần chờ admin.</p>' +
       '<div class="mm-tr"><span><i>⚡</i>Nhận quyền lợi tự động</span><span><i>✓</i>Quét QR là xong</span><span><i>＋</i>Mua thêm cộng dồn hạn</span></div></div></div>';
     var dcOk = me ? !!me.discord_id : (function () { try { return localStorage.getItem('vnut_me_dc') === '1'; } catch (e) { return false; } })(); // 7/12: nhớ đã liên kết Discord → không nháy khung "Chưa liên kết"
     try { if (me) localStorage.setItem('vnut_me_dc', me.discord_id ? '1' : '0'); } catch (e) {}
@@ -846,11 +846,11 @@
       var UL = I.ultra && I.ultra.length ? I.ultra : MEM_UL_DEF, uoff = !(I.ultra && I.ultra.length); MEM.ulOwn = I.ultraMode === 'owner'; // 6/12: Trạm tạm đóng nạp → vẫn hiện, khoá nút, ghi SẮP MỞ BÁN
       if (UL.length) {
         var bu = UL.reduce(function (a, p) { return p.bonus > a.bonus ? p : a; }, UL[0]);
-        h += '<div class="mm-ul' + (uoff ? ' off' : '') + '"><div class="mm-ulh"><div class="mm-ulc">' + MEM_IC.ultra + '</div><div><h3>NẠP ULTRA' + (uoff ? '<em class="soon">SẮP MỞ BÁN</em>' : '') + '</h3><p><b>1.000đ = 1 ULTRA</b> · nạp càng nhiều thưởng càng lớn, tới <b>+' + bu.bonus + '%</b> · không cần Discord, ' + (MEM.ulOwn ? 'tiền về là ULTRA vào ví sau vài phút' : 'tiền về là điểm vào ví ngay') + '</p></div></div>' +
+        h += '<div class="mm-ul' + (uoff ? ' off' : '') + '"><div class="mm-ulh"><div class="mm-ulc">' + MEM_IC.ultra + '</div><div><h3>NẠP COIN' + (uoff ? '<em class="soon">SẮP MỞ BÁN</em>' : '') + '</h3><p><b>1.000đ = 1 COIN</b> · nạp càng nhiều thưởng càng lớn, tới <b>+' + bu.bonus + '%</b> · không cần Discord, ' + (MEM.ulOwn ? 'tiền về là COIN vào ví sau vài phút' : 'tiền về là điểm vào ví ngay') + '</p></div></div>' +
           '<div class="mm-ulg">' + UL.map(function (p, ix) {
             var top = p.k === bu.k;
             return '<button type="button" class="mm-u' + (top ? ' top' : '') + '"' + (uoff ? ' disabled' : ' data-mm="buy" data-k="' + esc(p.k) + '"') + '>' + (p.bonus ? '<i class="bn">+' + p.bonus + '% THƯỞNG</i>' : '') + (top ? '<i class="tp">LỜI NHẤT</i>' : '') +
-              '<span class="cs">' + memCoins(ix + 1) + '</span><span class="nm">' + esc(p.name) + '</span><b class="pt">' + memNum(p.pts) + '</b><span class="un">ULTRA</span>' +
+              '<span class="cs">' + memCoins(ix + 1) + '</span><span class="nm">' + esc(p.name) + '</span><b class="pt">' + memNum(p.pts) + '</b><span class="un">COIN</span>' +
               (p.bonus ? '<span class="bd">+' + memNum(p.pts - Math.round(p.vnd / 1000)) + ' tặng thêm</span>' : '<span class="bd no">&nbsp;</span>') +
               (uoff ? '<span class="pz">' + shopVnd(p.vnd) + '</span><span class="lk">SẮP MỞ BÁN</span>' : '<span class="pz">' + shopVnd(p.vnd) + '<em>➜</em></span>') + '</button>';
           }).join('') + '</div></div>';
@@ -884,19 +884,19 @@
   function memPayPaint(st) {
     var o = memBox(), P = o.querySelector('.mm-pay'), S = st === 'paid' ? MEM.last : MEM.pend, r = S && S.view; if (!r) return;
     if (st === 'wait') {
-      P.innerHTML = '<div class="mm-pp"><div class="mm-ok"><div class="ic">✓</div><h3>ĐÃ NHẬN TIỀN</h3><p><b>+' + memNum(r.pts || 0) + ' ULTRA</b> sẽ được cộng vào ví của bạn <b>trong vài phút</b>.</p><p style="color:#9fb3ba;font-size:13px">Bạn có thể đóng bảng hoặc tắt app — app sẽ báo khi ULTRA đã vào ví.</p><button type="button" data-mm="close">ĐÃ HIỂU</button></div></div>';
+      P.innerHTML = '<div class="mm-pp"><div class="mm-ok"><div class="ic">✓</div><h3>ĐÃ NHẬN TIỀN</h3><p><b>+' + memNum(r.pts || 0) + ' COIN</b> sẽ được cộng vào ví của bạn <b>trong vài phút</b>.</p><p style="color:#9fb3ba;font-size:13px">Bạn có thể đóng bảng hoặc tắt app — app sẽ báo khi COIN đã vào ví.</p><button type="button" data-mm="close">ĐÃ HIỂU</button></div></div>';
       return;
     }
     if (st === 'paid') {
-      P.innerHTML = '<div class="mm-pp"><div class="mm-ok"><div class="ic">✓</div><h3>CHUYỂN KHOẢN THÀNH CÔNG</h3>' + (r.pts ? '<p>Đã cộng <b>+' + memNum(r.pts) + ' ULTRA</b> vào ví của bạn.</p><p style="color:#9fb3ba;font-size:13px">Số điểm trong ví cập nhật sau vài giây — tải lại web nếu chưa thấy.</p>' : '<p>Bạn đã nhận <b>' + esc(r.pname) + '</b>.</p>' +
+      P.innerHTML = '<div class="mm-pp"><div class="mm-ok"><div class="ic">✓</div><h3>CHUYỂN KHOẢN THÀNH CÔNG</h3>' + (r.pts ? '<p>Đã cộng <b>+' + memNum(r.pts) + ' COIN</b> vào ví của bạn.</p><p style="color:#9fb3ba;font-size:13px">Số điểm trong ví cập nhật sau vài giây — tải lại web nếu chưa thấy.</p>' : '<p>Bạn đã nhận <b>' + esc(r.pname) + '</b>.</p>' +
         (S.e ? '<p>Hạn dùng đến <b>' + esc(fmtDate(S.e * 1000)) + '</b></p>' : '') + '<p style="color:#9fb3ba;font-size:13px">Quyền lợi áp dụng qua vai trò Discord — vào lại game / tải lại web nếu chưa thấy.</p>') +
         '<button type="button" data-mm="close">TUYỆT VỜI</button></div></div>';
     } else {
-      var pk = S.k || r.pkg, per = r.pts ? [['+' + memNum(r.pts) + ' ULTRA vào ví'], ['Cộng thẳng theo Steam ID']] : memPerk(pk) || [], stx = st === 'bad' ? esc(MEM.pend.msg || '') : st === 'short' ? 'Đã nhận ' + shopVnd(MEM.pend.paid || 0) + ' — còn thiếu <b>' + shopVnd(r.vnd - (MEM.pend.paid || 0)) + '</b>. Chuyển thêm phần thiếu với đúng nội dung ' + esc(r.des) + '.' : r.sel === 3 ? 'Visa / PayPal: bấm <b>MỞ TRANG THANH TOÁN</b> — trả xong gói tự kích hoạt' : r.sel === 2 ? 'Ngân hàng 2: <b>admin duyệt ngay khi nhận được tiền</b> vào tài khoản — gói kích hoạt liền sau đó' : 'Đang chờ tiền về — <b>app tự xác nhận ngay khi tiền vào</b>, không cần báo admin';
+      var pk = S.k || r.pkg, per = r.pts ? [['+' + memNum(r.pts) + ' COIN vào ví'], ['Cộng thẳng theo Steam ID']] : memPerk(pk) || [], stx = st === 'bad' ? esc(MEM.pend.msg || '') : st === 'short' ? 'Đã nhận ' + shopVnd(MEM.pend.paid || 0) + ' — còn thiếu <b>' + shopVnd(r.vnd - (MEM.pend.paid || 0)) + '</b>. Chuyển thêm phần thiếu với đúng nội dung ' + esc(r.des) + '.' : r.sel === 3 ? 'Visa / PayPal: bấm <b>MỞ TRANG THANH TOÁN</b> — trả xong gói tự kích hoạt' : r.sel === 2 ? 'Ngân hàng 2: <b>admin duyệt ngay khi nhận được tiền</b> vào tài khoản — gói kích hoạt liền sau đó' : 'Đang chờ tiền về — <b>app tự xác nhận ngay khi tiền vào</b>, không cần báo admin';
       var first0 = !P.classList.contains('on') || !P.querySelector('.mm-pp.np');
       var bd0 = P.querySelector('.np-bd'); if (bd0 && !bd0.classList.contains('pp3') && bd0.offsetHeight) r.bdH = bd0.offsetHeight; // 6/12: bảng PayPal cao bằng bảng ngân hàng
       P.innerHTML = '<div class="mm-pp np"><button type="button" class="x" data-mm="close">✕</button>' +
-        '<div class="np-hd"><div class="np-ic">' + (r.pts ? MEM_IC.ultra : MEM_IC[pk] || MEM_IC.vip) + '</div><div class="np-nm"><small>BẠN ĐANG MUA</small><h3>' + esc(r.pts ? 'Nạp ' + memNum(r.pts) + ' ULTRA' : r.pname || '') + '</h3><span>' + (r.pts ? esc(r.pname || '') + (MEM.ulOwn ? ' · ULTRA vào ví sau vài phút' : ' · tiền về là điểm vào ví ngay') : (r.days || '') + ' ngày · đang có thì cộng dồn hạn') + (r.cp ? ' · <b style="color:#9ff2bf">mã ' + esc(r.cp) + ' −' + esc(r.pct || '') + '%</b>' : '') + '</span></div>' +
+        '<div class="np-hd"><div class="np-ic">' + (r.pts ? MEM_IC.ultra : MEM_IC[pk] || MEM_IC.vip) + '</div><div class="np-nm"><small>BẠN ĐANG MUA</small><h3>' + esc(r.pts ? 'Nạp ' + memNum(r.pts) + ' COIN' : r.pname || '') + '</h3><span>' + (r.pts ? esc(r.pname || '') + (MEM.ulOwn ? ' · COIN vào ví sau vài phút' : ' · tiền về là điểm vào ví ngay') : (r.days || '') + ' ngày · đang có thì cộng dồn hạn') + (r.cp ? ' · <b style="color:#9ff2bf">mã ' + esc(r.cp) + ' −' + esc(r.pct || '') + '%</b>' : '') + '</span></div>' +
         '<div class="np-amt"><small>' + (r.sel === 3 ? 'THANH TOÁN BẰNG THẺ' : 'CHỈ CẦN CHUYỂN') + '</small>' + (r.cp && r.base && r.sel !== 3 ? '<s style="display:block;font:700 15px Inter,Arial,sans-serif;color:#c9a04a;text-decoration:line-through">' + shopVnd(r.base) + '</s>' : '') + '<b>' + (r.sel === 3 ? '$' + esc(r.pp.usd) : shopVnd(r.vnd)) + '</b></div></div>' +
         payBankSel(r) + '<div class="np-bd' + (r.sel === 3 ? ' pp3' : '') + '">' + (r.sel === 3 ? ppBlock(r) : '<div class="np-qr"><div class="fr"><img alt="QR" src="' + esc(r.qr) + '"><i class="scan"></i><em class="c1"></em><em class="c2"></em><em class="c3"></em><em class="c4"></em></div>' +
         '<p>Mở app ngân hàng → <b>QUÉT MÃ</b></p><small>Số tiền và nội dung đã điền sẵn — chỉ cần bấm xác nhận</small></div>') +
@@ -907,7 +907,7 @@
         '<div><span>NỘI DUNG CK</span><b class="des">' + esc(r.des) + '</b><button type="button" data-mm="copy" data-v="' + esc(r.des) + '">SAO CHÉP</button></div></div>' +
         '<div class="np-warn">Chuyển tay thì ghi <b>đúng nội dung ' + esc(r.des) + '</b> để hệ thống tự nhận ra bạn.</div>' + (r.note ? '<div class="np-warn" style="border-color:rgba(120,190,255,.5);background:rgba(60,120,200,.12);color:#cfe6ff">ℹ️ ' + esc(r.note) + '</div>' : '') + '</div></div>' +
         '<div class="mm-st np-st' + (st === 'bad' ? ' bad' : '') + '">' + (st === 'bad' ? '' : '<span class="dot"></span>') + '<span>' + stx + '</span></div>' +
-        '<div class="np-tr"><span>' + (r.sel === 3 ? '🔒 Thanh toán an toàn qua PayPal' : '🔒 Chuyển khoản ngân hàng') + '</span><span>' + (r.sel === 3 ? '⚡ Tự kích hoạt khi trả xong' : r.sel === 2 ? '🛡️ Admin duyệt ngay khi tiền về' : '⚡ ' + (r.pts && MEM.ulOwn ? 'ULTRA vào ví sau vài phút' : 'Tự kích hoạt sau vài giây')) + '</span><span>↺ Đóng bảng / tắt app vẫn nhận</span></div></div>';
+        '<div class="np-tr"><span>' + (r.sel === 3 ? '🔒 Thanh toán an toàn qua PayPal' : '🔒 Chuyển khoản ngân hàng') + '</span><span>' + (r.sel === 3 ? '⚡ Tự kích hoạt khi trả xong' : r.sel === 2 ? '🛡️ Admin duyệt ngay khi tiền về' : '⚡ ' + (r.pts && MEM.ulOwn ? 'COIN vào ví sau vài phút' : 'Tự kích hoạt sau vài giây')) + '</span><span>↺ Đóng bảng / tắt app vẫn nhận</span></div></div>';
       var bd1 = P.querySelector('.np-bd.pp3'); if (bd1 && r.bdH) bd1.style.minHeight = r.bdH + 'px';
       popFit(P.querySelector('.mm-pp'));
       if (first0) { var mp0 = P.querySelector('.mm-pp.np'); if (mp0) { payVoice(true); mp0.classList.add('vn-in'); setTimeout(function () { mp0.classList.remove('vn-in'); }, 1600); } } // hiệu ứng mở bảng chỉ chạy lần đầu
@@ -920,7 +920,7 @@
     var isU = /^u\d+$/.test(k); // nạp ULTRA: không cần Discord
     // 6/12: hỏi lại web tài khoản ngay trước khi mua (vừa huỷ / vừa liên kết Discord trên web thì app biết luôn)
     if (!isU && !window.__VNUT_OFFLINE__ && Date.now() - (MEM.meChk || 0) > 4000) { MEM.meChk = Date.now(); MEM.busy = true; return Promise.resolve(loadMe()).then(function () { MEM.busy = false; if (MEM.on) memPaint(); memBuy(k); }, function () { MEM.busy = false; memBuy(k); }); }
-    if (!/^(g(2|7|17)|bp|vip)$/.test(String(k)) && !isU) return memSay('Gói này đang bảo trì — hiện chỉ mở Gói Mở Rộng Gara, Battle Pass Premium, Gói Cao Cấp và Nạp ULTRA.'); // 13/12 (z131): mở Gói Cao Cấp // 11/12: mở lại Nạp ULTRA
+    if (!/^(g(2|7|17)|bp|vip)$/.test(String(k)) && !isU) return memSay('Gói này đang bảo trì — hiện chỉ mở Gói Mở Rộng Gara, Battle Pass Premium, Gói Cao Cấp và Nạp COIN.'); // 13/12 (z131): mở Gói Cao Cấp // 11/12: mở lại Nạp ULTRA
     if (!isU && !window.__VNUT_OFFLINE__ && !(me && me.discord_id)) return memSay('Bạn cần bấm LIÊN KẾT DISCORD trước.');
     var cpu = MEM.cpOk && MEM.cpOk.pkg === k && MEM.cpOk.sid === sid ? MEM.cpOk.code : ''; // z147: mã giảm giá đã áp
     var pe = memPend(); if (pe && pe.view && pe.k === k && pe.sid === sid && String(pe.view.cp || '') === cpu && Date.now() - pe.at < 6 * 3600e3) { MEM.pend = pe; return memPayPaint(''); }
@@ -960,7 +960,7 @@
   /* quyền lợi từng gói ghi rõ (dòng đậm + giải thích) để người chơi khỏi phải hỏi admin */
   // 12/12: lời giới thiệu ngắn hiện dưới giá (chủ server yêu cầu) — chỉ ghi điều đúng với cài đặt hiện tại
   var MEM_INTRO = {
-    bp: 'Battle Pass là chặng thưởng theo mùa: mỗi lần lên cấp là có quà ULTRA. Mua Premium để mở thêm hàng thưởng thứ hai, nhận song song với hàng thường và lớn hơn hàng thường. Bấm NHẬN ngay trong tab NHIỆM VỤ → BATTLE PASS.'
+    bp: 'Battle Pass là chặng thưởng theo mùa: mỗi lần lên cấp là có quà COIN. Mua Premium để mở thêm hàng thưởng thứ hai, nhận song song với hàng thường và lớn hơn hàng thường. Bấm NHẬN ngay trong tab NHIỆM VỤ → BATTLE PASS.'
   };
   var MEM_PERK = {
     g2: [['Gara chứa tổng 5 khủng long', 'Mặc định 3 slot → thêm 2 slot cất khủng long trên web'], ['Dùng 15 ngày', 'Hết hạn tự về 3 slot; mua thêm thì cộng dồn hạn']],
@@ -968,7 +968,7 @@
     g17: [['Gara chứa tổng 20 khủng long', 'Mặc định 3 slot → thêm 17 slot, nuôi cả đàn thoải mái'], ['Dùng 30 ngày', 'Hết hạn tự về 3 slot; mua thêm thì cộng dồn hạn']],
     skin: [['Mở khoá 3 tab trong Skin Studio', 'Nâng cao · Cầu vồng · Glitch', '🎨'], ['Skin cầu vồng', 'Màu tự đổi liên tục, tự chọn tới 6 màu cho từng vùng', '🌈'], ['Skin Glitch', '10 mẫu: Cobalt Void · Red Void · Void Prism…', '👾'], ['Hình xăm trên thân', 'Dragon · Yakuza · Cyber · Death', '🐉'], ['Viết tên lên khủng long', 'Chọn kiểu chữ, đặt bên trái, phải hoặc cả hai bên', '✍️'], ['Mặt nạ đầu lâu', 'Death Mask · Bonewalker', '💀'], ['Dùng 30 ngày', 'Mua thêm thì cộng dồn hạn', '📅']],
     bp: [['Mở hàng thưởng Premium', 'Mỗi cấp Battle Pass nhận thêm 1 phần thưởng Premium, song song với hàng thường', '🏆'], ['Dùng 30 ngày', 'Mua thêm thì cộng dồn hạn', '📅']],
-    vip: [['Battle Pass Premium', 'Mở hàng thưởng Premium ở mỗi cấp Battle Pass', '🏆'], ['Gara chứa tổng 12 khủng long', 'Mặc định 3 slot → thêm 9 slot cất khủng long', '🏠'], ['+20% ULTRA thưởng', 'Nhiệm vụ, rương nhiệm vụ, thưởng bang hội, top trò chơi tuần đều được cộng thêm 20%', '⭐'], ['Đổi đột biến miễn phí', '1 lượt mỗi ngày · đổi 1 trong 4 ô đột biến chính của khủng long đang chơi (tab Thông tin)', '🧬'], ['Cảnh báo nguy hiểm', 'Trợ lý AI nhắc ngay khi có khủng long lạ tới gần trong vòng 500 m · đồng đội đi cùng không bị báo mãi', '⚠️'], ['Khôi phục đột biến khi chết', 'Chỉ áp dụng đời F0 đủ 4 ô đột biến chính · chết vì giao tranh hay môi trường → spawn lại con non cùng loài là được trả lại 4 ô đột biến, 5 lần/ngày', '♻️'], ['Tự khoá tăng trưởng ở 88%', 'Khủng long lớn tới 88% là tự khoá tăng trưởng · tối đa 5 lần/ngày', '🔒'], ['Mỗi ngày 2 khủng long miễn phí 88%', 'Quà khủng long miễn phí mỗi ngày nhận bản 88%', '🦖'], ['Mỗi ngày 1 THẺ LỚN 88%', 'Chọn đột biến rồi đưa khủng long đang chơi lên 88% · không cộng dồn qua ngày', '🎟'], ['Dùng 30 ngày', 'Mua thêm thì cộng dồn hạn', '📅']]
+    vip: [['Battle Pass Premium', 'Mở hàng thưởng Premium ở mỗi cấp Battle Pass', '🏆'], ['Gara chứa tổng 12 khủng long', 'Mặc định 3 slot → thêm 9 slot cất khủng long', '🏠'], ['+20% COIN thưởng', 'Nhiệm vụ, rương nhiệm vụ, thưởng bang hội, top trò chơi tuần đều được cộng thêm 20%', '⭐'], ['Đổi đột biến miễn phí', '1 lượt mỗi ngày · đổi 1 trong 4 ô đột biến chính của khủng long đang chơi (tab Thông tin)', '🧬'], ['Cảnh báo nguy hiểm', 'Trợ lý AI nhắc ngay khi có khủng long lạ tới gần trong vòng 500 m · đồng đội đi cùng không bị báo mãi', '⚠️'], ['Khôi phục đột biến khi chết', 'Chỉ áp dụng đời F0 đủ 4 ô đột biến chính · chết vì giao tranh hay môi trường → spawn lại con non cùng loài là được trả lại 4 ô đột biến, 5 lần/ngày', '♻️'], ['Tự khoá tăng trưởng ở 88%', 'Khủng long lớn tới 88% là tự khoá tăng trưởng · tối đa 5 lần/ngày', '🔒'], ['Mỗi ngày 2 khủng long miễn phí 88%', 'Quà khủng long miễn phí mỗi ngày nhận bản 88%', '🦖'], ['Mỗi ngày 1 THẺ LỚN 88%', 'Chọn đột biến rồi đưa khủng long đang chơi lên 88% · không cộng dồn qua ngày', '🎟'], ['Dùng 30 ngày', 'Mua thêm thì cộng dồn hạn', '📅']]
   };
   /* 6/12: tóm tắt phần thưởng Premium của mùa Battle Pass hiện tại (lấy từ web, 1 lần / 10 phút) chèn vào thẻ Battle Pass */
   var MEM_BP = { at: 0, rows: null };
@@ -989,7 +989,7 @@
       var rows = [], n = j.level_count || j.levels.length, ss = j.season && j.season.number ? 'Mùa ' + j.season.number : 'Mùa này';
       if (dn.length) rows.push([dn.length + ' khủng long ' + memBpTr(dx), dn.join(' · '), '🦖']);
       var ex = Object.keys(it).map(function (k) { return (it[k] > 1 ? it[k] + '× ' : '') + k; }).concat(ac);
-      if (ul) rows.push(['Tổng ' + memNum(ul + uf) + ' ULTRA qua ' + n + ' cấp', (uf ? memNum(ul) + ' từ hàng Premium + ' + memNum(uf) + ' hàng thường' : '') + (ex.length ? (uf ? ' · ' : '') + ex.join(' · ') : ''), '💰']);
+      if (ul) rows.push(['Tổng ' + memNum(ul + uf) + ' COIN qua ' + n + ' cấp', (uf ? memNum(ul) + ' từ hàng Premium + ' + memNum(uf) + ' hàng thường' : '') + (ex.length ? (uf ? ' · ' : '') + ex.join(' · ') : ''), '💰']);
       else if (ex.length) rows.push(['Thêm vật phẩm', ex.join(' · '), '🎁']);
       if (rows.length) rows[0][1] = ss + ' · ' + rows[0][1];
       MEM_BP.rows = rows;
@@ -1089,7 +1089,7 @@
       (sel.on === false ? '<button type="button" class="buy" disabled>SẮP MỞ BÁN</button>' : need ? '<button type="button" class="buy dc" data-mm="link">' + MEM_DCI + 'LIÊN KẾT DISCORD</button>' :
         '<button type="button" class="buy" data-mm="buy" data-k="' + esc(sel.k) + '">' + (m ? 'GIA HẠN' : 'MUA NGAY') + ' · ' + shopVnd(sel.vnd) + '<i>➜</i></button>') + '</div>';
   }
-  /* 6/12: chồng xu ULTRA — gói càng lớn càng nhiều xu */
+  /* 6/12: chồng xu COIN — gói càng lớn càng nhiều xu */
   function memCoins(n) {
     var cols = n === 1 ? [1] : n === 2 ? [2, 1] : n === 3 ? [2, 3, 1] : n === 4 ? [3, 4, 2, 1] : [3, 5, 4, 2, 1], w = 150, h = 200, s = '', id = 'cg' + n; // 7/12: nhiều chồng xu, cao hơn → lấp khoảng trống
     s += '<defs><linearGradient id="' + id + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff4c2"/><stop offset=".45" stop-color="#f5b82e"/><stop offset="1" stop-color="#b8640c"/></linearGradient></defs>';
@@ -1106,7 +1106,7 @@
   function memNum(n) { return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
   // z133 (13/12): GÓI CAO CẤP — cột trái: tên, giá, số ngày, nút mua · cột phải: quyền lợi chia 2 nhóm
   var MEM_VIPX = [ // z145 (13/12): 3 nhóm = 3 cột trong ô Gói Cao Cấp
-    ['TÀI KHOẢN', [['🏆', 'Battle Pass Premium', 'Hàng thưởng Premium · 4 THẺ LỚN 88%'], ['🏠', 'Gara 12 khủng long', 'Mặc định 3 → thêm 9 slot'], ['⭐', '+20% ULTRA thưởng', 'Nhiệm vụ, bang hội, top tuần']]],
+    ['TÀI KHOẢN', [['🏆', 'Battle Pass Premium', 'Hàng thưởng Premium · 4 THẺ LỚN 88%'], ['🏠', 'Gara 12 khủng long', 'Mặc định 3 → thêm 9 slot'], ['⭐', '+20% COIN thưởng', 'Nhiệm vụ, bang hội, top tuần']]],
     ['NHẬN MỖI NGÀY', [['🦖', '2 khủng long miễn phí 88%', 'Vào thẳng Kho khủng long'], ['🎟', '1 THẺ LỚN 88%', 'Chọn đột biến rồi lên 88%'], ['🧬', 'Đổi đột biến miễn phí', '1 lượt · 1 trong 4 ô chính']]],
     ['BẢO VỆ KHỦNG LONG', [['♻️', 'Khôi phục đột biến khi chết', 'Chỉ đời F0 · trả 4 ô chính · 5 lần/ngày'], ['🔒', 'Tự khoá ở 88%', 'Tự dừng lớn ở 88% · 5 lần/ngày'], ['⚠️', 'Cảnh báo nguy hiểm', 'Báo khi khủng long lạ tới gần 500 m']]]
   ];
@@ -1267,7 +1267,7 @@
     var dk = JSON.stringify([r && r.code, r && r.e, r && r.pts, r && r.pname]); if (dk === memDoneK && Date.now() - memDoneAt < 120e3) return; memDoneK = dk; memDoneAt = Date.now(); // 7/12: chỉ báo 1 lần
     MEM.last = Object.assign({}, MEM.pend || {}, { e: r.e }); MEM.pend = null; memPend(null);
     if (MEM.on) memPayPaint('paid');
-    if (r.pts) note('✓ Đã cộng +' + memNum(r.pts) + ' ULTRA vào ví.', 'ok'); else note('✓ Đã nhận ' + (r.pname || 'gói thành viên') + (r.e ? ' · hạn đến ' + fmtDate(r.e * 1000) : '') + '.', 'ok');
+    if (r.pts) note('✓ Đã cộng +' + memNum(r.pts) + ' COIN vào ví.', 'ok'); else note('✓ Đã nhận ' + (r.pname || 'gói thành viên') + (r.e ? ' · hạn đến ' + fmtDate(r.e * 1000) : '') + '.', 'ok');
     try { host({ cmd: 'popup', title: 'CHUYỂN KHOẢN THÀNH CÔNG', kind: 'ok', line: 'Đã nhận ' + (r.pname || 'gói thành viên'), sec: 9 }); } catch (e) {}
     try { ting(); } catch (e) {}
     try { payVoice(false); var vo = new Audio(PAID_VOICE); vo.volume = 1; setTimeout(function () { vo.play().catch(function () {}); }, 350); } catch (e) {}
@@ -1283,7 +1283,7 @@
       MEM.poll = 0;
       if (!r || !r.ok) { if (r && r.code === 'gone') { memPend(null); MEM.pend = null; } return; }
       if (r.st === 'paid' && r.kind === 'ultra' && r.given === false) { // 6/12: tiền đã về, chờ app của chủ cộng ULTRA
-        if (!MEM.pend.got) { MEM.pend.got = 1; memPend(MEM.pend); note('✓ Đã nhận tiền — ULTRA sẽ vào ví trong vài phút.', 'ok'); try { ting(); } catch (e) {} }
+        if (!MEM.pend.got) { MEM.pend.got = 1; memPend(MEM.pend); note('✓ Đã nhận tiền — COIN sẽ vào ví trong vài phút.', 'ok'); try { ting(); } catch (e) {} }
         if (MEM.on && MEM.el && MEM.el.querySelector('.mm-pay.on')) memPayPaint('wait');
         return;
       }
@@ -1328,7 +1328,7 @@
       B + '.act{background:linear-gradient(135deg,#ffe27a 0%,#f5b82e 50%,#f08a24 100%)!important;border-color:#ffe27a!important;box-shadow:0 0 26px rgba(245,166,35,.65)!important}' + B + ':hover{filter:brightness(1.12)}';
     (document.head || document.documentElement).appendChild(css);
   })();
-  /* 7/12: khung NẠP ULTRA kiểu "Cẩm thạch trắng & vàng" (mẫu 12) */
+  /* 7/12: khung NẠP COIN kiểu "Cẩm thạch trắng & vàng" (mẫu 12) */
   (function () {
     var T = 'html body #vnut-mem#vnut-mem#vnut-mem#vnut-mem #vnut-mem-x,html body #vnut-mem#vnut-mem#vnut-mem#vnut-mem', SF = '"Palatino Linotype","Book Antiqua",Lora,Georgia,serif', SS = 'Montserrat,Inter,"Segoe UI",sans-serif';
     var U = T.split(',')[1] + ' .mm-ul', G = U + ' .mm-ulg .mm-u';

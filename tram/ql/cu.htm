@@ -306,7 +306,7 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
 .tbl .acts button{border:0;background:var(--fill);color:var(--blue);font:500 13px var(--f);height:28px;padding:0 10px;border-radius:7px}
 .tbl .acts button:hover{background:var(--fill2)}
 .tbl .acts button.dz{color:var(--red)}
-/* cộng / trừ Ultra */
+/* cộng / trừ Coin */
 .ubtn{display:flex;gap:10px;padding:12px 16px}
 .ubtn button{flex:1;height:44px;border:0;border-radius:10px;font:600 16px var(--f);color:#fff}
 .ubtn .g{background:var(--green)}.ubtn .r{background:var(--red)}
@@ -566,7 +566,7 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
   function go(tab) { if (S.tab === tab) { if (S.stk[tab].length > 1) { S.stk[tab] = [S.stk[tab][0]]; render(); } else { var pg = A.querySelector('.pg'); if (pg) pg.scrollTo({ top: 0, behavior: 'smooth' }); } return; } S.tab = tab; render(); poll(true); }
   var TABS = [['srv', 'Máy chủ', 'srv', 'srvF'], ['pl', 'Người chơi', 'ppl', 'pplF'], ['map', 'Bản đồ', 'map', 'mapF'], ['lm', 'Liên minh', 'lm', 'lmF'], ['kt', 'Kế toán', 'kt', 'ktF']];
   function tabBar() { return '<nav class="tb">' + TABS.map(function (t) { var on = S.tab === t[0]; return '<button data-a="tab" data-v="' + t[0] + '" class="' + (on ? 'on' : '') + '">' + I[on ? t[3] : t[2]] + t[1] + (t[0] === 'lm' && (S.lmBadge || S.xrBadge) ? '<span class="bdg">' + ((S.lmBadge || 0) + (S.xrBadge || 0)) + '</span>' : '') + (t[0] === 'kt' && ktBadge() ? '<span class="bdg">' + ktBadge() + '</span>' : '') + '</button>'; }).join('') + '</nav>'; }
-  var PTT = { xr: '', xrrep: 'Bản ghi', srv: 'Máy chủ', pl: 'Người chơi', map: 'Bản đồ', lm: 'Liên minh', kt: 'Kế toán', ktord: 'Đơn mua', kttx: 'Doanh thu', ktwho: 'Người mua', ktexp: 'Khoản chi', ktnh2: 'Ngân hàng 2', ktds: 'Discord', ktdev: 'Thiết bị', ktcf: 'Cloudflare', ktult: 'Cộng Ultra', ktmem: 'Cộng gói', pdet: 'Người chơi', lmrep: 'Báo cáo', dgrep: 'Nhóm đông', set: 'Cài đặt', perf: 'Hiệu năng', rtimes: 'Mốc giờ', rwarn: 'Báo trước' };
+  var PTT = { xr: '', xrrep: 'Bản ghi', srv: 'Máy chủ', pl: 'Người chơi', map: 'Bản đồ', lm: 'Liên minh', kt: 'Kế toán', ktord: 'Đơn mua', kttx: 'Doanh thu', ktwho: 'Người mua', ktexp: 'Khoản chi', ktnh2: 'Ngân hàng 2', ktds: 'Discord', ktdev: 'Thiết bị', ktcf: 'Cloudflare', ktult: 'Cộng Coin', ktmem: 'Cộng gói', pdet: 'Người chơi', lmrep: 'Báo cáo', dgrep: 'Nhóm đông', set: 'Cài đặt', perf: 'Hiệu năng', rtimes: 'Mốc giờ', rwarn: 'Báo trước' };
   function navBar(title, o) { o = o || {}; var k = S.stk[S.tab], pv = k.length > 1 ? k[k.length - 2] : null, prev = pv ? (pv.t || PTT[pv.p] || 'Quay lại') : ''; return '<div class="nb' + (o.inl ? ' inl on' : '') + '">' + (k.length > 1 ? '<div class="l"><button class="nbtn back" data-a="back">' + I.back + esc(prev.length > 12 ? 'Quay lại' : prev) + '</button></div>' : '') + '<div class="t">' + esc(title) + '</div><div class="r">' + (o.right || '') + '</div></div>'; }
   function sec(head, rows, foot, hb) { return '<div class="sec">' + (head ? '<div class="sh"><span>' + esc(head) + '</span>' + (hb || '') + '</div>' : '') + '<div class="grp">' + rows + '</div>' + (foot ? '<div class="sf">' + foot + '</div>' : '') + '</div>'; }
   function row(o) { return '<div class="row' + (o.a ? ' tap' : '') + (o.cls ? ' ' + o.cls : '') + '"' + (o.a ? ' data-a="' + o.a + '"' + (o.v != null ? ' data-v="' + esc(o.v) + '"' : '') : '') + '>' + (o.ico || '') + '<div class="bd"><div class="tx"><div class="t1"' + (o.tc ? ' style="color:' + o.tc + '"' : '') + '>' + o.t + '</div>' + (o.s ? '<div class="t2">' + o.s + '</div>' : '') + '</div>' + (o.val != null ? '<span class="v">' + o.val + '</span>' : '') + (o.right || '') + (o.a && !o.nochev ? I.chev : '') + '</div></div>'; }
@@ -574,7 +574,7 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
   // ---------- 14/12: thanh mục bên trái (máy tính) ----------
   var SIDE = [
     ['Điều hành', [['srv', 'srv', 'Máy chủ', 'srv'], ['pl', 'pl', 'Người chơi', 'ppl'], ['map', 'map', 'Bản đồ', 'map'], ['lm', 'lm', 'Liên minh', 'lm'], ['lm', 'xr', '', 'pin']]], // mục 'xr': tên do trạm chuyển tiếp gửi (chưa có thì ẩn)
-    ['Kế toán', [['kt', 'kt', 'Tổng quan', 'kt'], ['kt', 'ktord', 'Đơn mua', 'cal'], ['kt', 'kttx', 'Doanh thu', 'bolt'], ['kt', 'ktwho', 'Người mua', 'ppl'], ['kt', 'ktexp', 'Khoản chi', 'trash'], ['kt', 'ktnh2', 'Ngân hàng 2', 'check'], ['kt', 'ktult', 'Cộng / trừ Ultra', 'coin'], ['kt', 'ktmem', 'Cộng gói thành viên', 'plus']]],
+    ['Kế toán', [['kt', 'kt', 'Tổng quan', 'kt'], ['kt', 'ktord', 'Đơn mua', 'cal'], ['kt', 'kttx', 'Doanh thu', 'bolt'], ['kt', 'ktwho', 'Người mua', 'ppl'], ['kt', 'ktexp', 'Khoản chi', 'trash'], ['kt', 'ktnh2', 'Ngân hàng 2', 'check'], ['kt', 'ktult', 'Cộng / trừ Coin', 'coin'], ['kt', 'ktmem', 'Cộng gói thành viên', 'plus']]],
     ['Hệ thống', [['kt', 'ktds', 'Cửa hàng Discord', 'msg'], ['kt', 'ktdev', 'Thiết bị', 'phone'], ['kt', 'ktcf', 'Cloudflare', 'srv'], ['srv', 'perf', 'Hiệu năng máy người chơi', 'bolt'], ['srv', 'set', 'Cài đặt', 'gear']]]
   ];
   var ONE = { pl: 1, ktord: 1, kttx: 1, ktwho: 1, ktnh2: 1, rtimes: 1, rwarn: 1, lmrep: 1, dgrep: 1, xrrep: 1 };
@@ -759,7 +759,7 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
         var g = grpName(p.g);
         return '<tr class="tap" data-a="pdet" data-v="' + esc(p.s) + '"><td><div class="nmc">' + avatar(p.n, p.s, 's') + '<div><b style="font-weight:600">' + esc(p.n || p.s) + '</b>' + (p.app ? '<span class="tag tg-app">APP</span>' : '') + (p.ks >= 2 ? '<span class="tag tg-ks">×' + p.ks + '</span>' : '') + (p.in ? '<span class="tag tg-x8">x8</span>' : '') + '</div></div></td>' +
           '<td>' + esc(sp(p.c)) + '</td><td class="r">' + (p.gr != null ? Math.round(p.gr * 100) + '%' : '—') + '</td><td class="r">' + (p.hp != null ? Math.round(p.hp * 100) + '%' : '—') + '</td><td>' + esc(g || '—') + '</td><td class="mono" style="font-size:13px">' + esc(p.s) + '</td>' +
-          '<td><div class="acts"><button data-a="pUlt" data-v="' + esc(p.s) + '">Ultra</button><button data-a="dm" data-v="' + esc(p.s) + '">Nhắn</button><button class="dz" data-a="kick" data-v="' + esc(p.s) + '">Kick</button></div></td></tr>';
+          '<td><div class="acts"><button data-a="pUlt" data-v="' + esc(p.s) + '">Coin</button><button data-a="dm" data-v="' + esc(p.s) + '">Nhắn</button><button class="dz" data-a="kick" data-v="' + esc(p.s) + '">Kick</button></div></td></tr>';
       }).join('') + '</tbody></table></div>' : '<div class="empty">' + (S.q ? 'Không ai khớp.' : 'Chưa có ai.') + '</div>');
     }
     h += sec(L.length + ' người' + (S.plErr ? ' · ' + S.plErr : ''), L.length ? L.map(function (p) {
@@ -787,8 +787,8 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
       if (gm.length) h += sec('Cùng nhóm', gm.map(function (y) { return row({ ico: avatar(y.n, y.s, 's'), t: esc(y.n), s: esc(sp(y.c)) + (y.gr != null ? ' · ' + Math.round(y.gr * 100) + '%' : ''), a: 'pdet', v: y.s }); }).join(''));
     }
     var ub = S.ultB[x.s];
-    h += sec('Ví Ultra', row({ ico: ico('coin', 'yellow'), t: 'Số dư', val: ub ? (ub.ok ? '<span class="vb">' + Number(ub.bal || 0).toLocaleString('vi-VN') + ' Ultra</span>' : '<span class="red">' + esc(ub.message || 'Chưa đọc được') + '</span>') : spinSvg(), a: 'ultRe', v: x.s, nochev: 1 }) +
-      row({ ico: ico('plus', 'green'), t: 'Cộng / trừ Ultra', a: 'pUlt', v: x.s }), 'Ví chính của server (dùng ở cửa hàng, trò chơi). Mọi lần cộng / trừ đều ghi vào lịch sử ở Kế toán → Cộng / trừ Ultra.');
+    h += sec('Ví Coin', row({ ico: ico('coin', 'yellow'), t: 'Số dư', val: ub ? (ub.ok ? '<span class="vb">' + Number(ub.bal || 0).toLocaleString('vi-VN') + ' Coin</span>' : '<span class="red">' + esc(ub.message || 'Chưa đọc được') + '</span>') : spinSvg(), a: 'ultRe', v: x.s, nochev: 1 }) +
+      row({ ico: ico('plus', 'green'), t: 'Cộng / trừ Coin', a: 'pUlt', v: x.s }), 'Ví chính của server (dùng ở cửa hàng, trò chơi). Mọi lần cộng / trừ đều ghi vào lịch sử ở Kế toán → Cộng / trừ Coin.');
     var mgL = (S.memL || {})[x.s];
     h += sec('Gói thành viên', (mgL ? (mgL.length ? mgL.map(function (m) { return row({ ico: ico('check', 'indigo'), t: esc(m.name), s: 'Hết hạn ' + esc(memDay(m.e)) + (m.man ? ' · cộng tay' : '') }); }).join('') : row({ t: '<span class="gray">Chưa có gói nào còn hạn</span>' })) : '') +
       row({ ico: ico('plus', 'green'), t: 'Cộng gói thành viên', s: 'Gói 999, gara, skin, Battle Pass', a: 'pMem', v: x.s }));
@@ -1625,7 +1625,7 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
   }
 
   // ===================== TAB KẾ TOÁN (14/12: toàn bộ KẾ TOÁN của Overlay chuyển sang đây — máy tính + điện thoại) =====================
-  var KD = { mem: 'Thành viên', auto: 'Tự động nuôi', ultra: 'ULTRA', manual: 'Sổ tay', bad: 'Cần xem', err: 'Lỗi cộng', trial: 'Dùng thử', sys: 'Hệ thống' };
+  var KD = { mem: 'Thành viên', auto: 'Tự động nuôi', ultra: 'COIN', manual: 'Sổ tay', bad: 'Cần xem', err: 'Lỗi cộng', trial: 'Dùng thử', sys: 'Hệ thống' };
   var OST = { paid: ['Đã trả', 'ok'], wait: ['Chưa trả', 'wait'], alt: ['Chờ duyệt NH2', 'blue'], short: ['Chuyển thiếu', 'bad'] };
   var OVIA = { nh1: 'Ngân hàng 1', nh2: 'Ngân hàng 2', pp: 'Visa / PayPal' };
   var CF_NM = { req: 'Lượt gọi Trạm', cpu: 'Thời gian xử lý (ms)', read: 'Đọc dữ liệu (KV)', write: 'Ghi dữ liệu (KV)', list: 'Liệt kê (KV)', delete: 'Xoá (KV)' };
@@ -1689,7 +1689,7 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
       row({ ico: ico('bolt', 'green'), t: 'Doanh thu', s: 'Mọi khoản tiền về', a: 'ktp', v: 'kttx' }),
       row({ ico: ico('ppl', 'blue'), t: 'Người mua', s: 'Ai mua nhiều nhất', a: 'ktp', v: 'ktwho' }),
       row({ ico: ico('trash', 'red'), t: 'Khoản chi', s: 'Ghi tiền đã chi', val: ex ? ex + ' khoản' : '', a: 'ktp', v: 'ktexp' }),
-      row({ ico: ico('coin', 'yellow'), t: 'Cộng / trừ Ultra', s: 'Ví Ultra của người chơi', a: 'ktp', v: 'ktult' }),
+      row({ ico: ico('coin', 'yellow'), t: 'Cộng / trừ Coin', s: 'Ví Coin của người chơi', a: 'ktp', v: 'ktult' }),
       row({ ico: ico('plus', 'green'), t: 'Cộng gói thành viên', s: 'Gói 999, gara, skin, Battle Pass, Tự Động Nuôi', a: 'ktp', v: 'ktmem' }),
       row({ ico: ico('check', 'indigo'), t: 'Ngân hàng 2', s: 'Duyệt đơn chuyển khoản tay', val: pend.length ? '<span class="cnt">' + pend.length + '</span>' : '', a: 'ktp', v: 'ktnh2' }),
       row({ ico: ico('msg', 'purple'), t: 'Cửa hàng Discord', s: 'Đăng bài bán gói lên kênh', a: 'ktp', v: 'ktds' }),
@@ -1761,7 +1761,7 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
     var L = txFilt(), lim = S.ktLim || 150, G = [], gi = {}, P = since(), tot = 0;
     L.forEach(function (r) { if (isRev(r)) tot += r.amt; });
     L.slice(0, lim).forEach(function (r) { var d = r.at ? day(r.at) : 'sotay'; if (!(d in gi)) { gi[d] = G.length; G.push({ d: d, L: [] }); } G[gi[d]].L.push(r); });
-    h += perChips() + '<div class="chips">' + [['all', 'Tất cả'], ['mem', 'Thành viên'], ['auto', 'Tự động nuôi'], ['ultra', 'ULTRA'], ['bad', 'Cần xem'], ['err', 'Lỗi'], ['manual', 'Sổ tay']].map(function (x) { return '<button class="chip' + ((S.txK || 'all') === x[0] ? ' on' : '') + '" data-a="txK" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+    h += perChips() + '<div class="chips">' + [['all', 'Tất cả'], ['mem', 'Thành viên'], ['auto', 'Tự động nuôi'], ['ultra', 'COIN'], ['bad', 'Cần xem'], ['err', 'Lỗi'], ['manual', 'Sổ tay']].map(function (x) { return '<button class="chip' + ((S.txK || 'all') === x[0] ? ' on' : '') + '" data-a="txK" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
       '<div class="srch">' + I.srch + '<input data-k2="kq" data-a="kq" placeholder="Tìm tên, Steam ID, mã đơn, mã GD" value="' + esc(S.kq) + '"></div>' +
       '<div class="cards"><div class="card w"><small>Tiền về · ' + esc(P.lbl) + '</small><b class="green">' + vnd(tot) + '</b><span class="n">' + L.length + ' dòng</span></div></div>';
     if (desk() && G.length) { // 14/12: máy tính → bảng
@@ -1790,7 +1790,7 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
     (D.rows || []).forEach(function (r) { if (!r.sid || !isRev(r)) return; var b = B[r.sid] || (B[r.sid] = { sid: r.sid, name: N[r.sid] || r.name || '', tot: 0, pt: 0, pn: 0, last: 0 }); b.tot += r.amt; if (r.at > b.last) b.last = r.at; if (inPer(r.at, P)) { b.pt += r.amt; b.pn++; } });
     var L = Object.keys(B).map(function (k) { return B[k]; }).filter(function (b) { return (P.all || b.pn) && (!q || (b.name + ' ' + b.sid).toLowerCase().indexOf(q) >= 0); }).sort(function (a, b) { return (P.all ? b.tot - a.tot : b.pt - a.pt) || b.last - a.last; });
     if (desk()) return h + perChips() + '<div class="srch">' + I.srch + '<input data-k2="kq" data-a="kq" placeholder="Tìm tên hoặc Steam ID" value="' + esc(S.kq) + '"></div><div class="sh"><span>' + L.length + ' người · ' + esc(P.lbl) + '</span></div>' + (L.length ? '<div class="tblw"><table class="tbl"><thead><tr><th>#</th><th>Người mua</th><th>Steam ID</th><th class="r">' + esc(P.all ? 'Tổng' : P.lbl) + '</th><th class="r">Tổng từ trước</th><th>Mua gần nhất</th><th class="r">Thao tác</th></tr></thead><tbody>' + L.slice(0, 300).map(function (b, i) {
-      return '<tr><td class="gray">' + (i + 1) + '</td><td><div class="nmc">' + avatar(b.name, b.sid, 's') + '<b style="font-weight:600">' + esc(b.name || 'Không rõ tên') + '</b></div></td><td class="mono" style="font-size:13px">' + esc(b.sid) + '</td><td class="r"><b>' + vndS(P.all ? b.tot : b.pt) + '</b></td><td class="r">' + vndS(b.tot) + '</td><td>' + esc(b.last ? tm(b.last) : '—') + '</td><td><div class="acts"><button data-a="pUlt" data-v="' + esc(b.sid) + '">Ultra</button><button data-a="copy" data-v="' + esc(b.sid) + '">Chép ID</button></div></td></tr>';
+      return '<tr><td class="gray">' + (i + 1) + '</td><td><div class="nmc">' + avatar(b.name, b.sid, 's') + '<b style="font-weight:600">' + esc(b.name || 'Không rõ tên') + '</b></div></td><td class="mono" style="font-size:13px">' + esc(b.sid) + '</td><td class="r"><b>' + vndS(P.all ? b.tot : b.pt) + '</b></td><td class="r">' + vndS(b.tot) + '</td><td>' + esc(b.last ? tm(b.last) : '—') + '</td><td><div class="acts"><button data-a="pUlt" data-v="' + esc(b.sid) + '">Coin</button><button data-a="copy" data-v="' + esc(b.sid) + '">Chép ID</button></div></td></tr>';
     }).join('') + '</tbody></table></div>' : '<div class="empty">Không có ai.</div>'); // 14/12: máy tính → bảng
     return h + perChips() + '<div class="srch">' + I.srch + '<input data-k2="kq" data-a="kq" placeholder="Tìm tên hoặc Steam ID" value="' + esc(S.kq) + '"></div>' + sec(L.length + ' người · ' + P.lbl, L.length ? L.slice(0, 200).map(function (b) { return row({ ico: avatar(b.name, b.sid, 's'), t: esc(b.name || 'Không rõ tên'), s: b.last ? 'Mua gần nhất ' + esc(tm(b.last)) : esc(b.sid), val: '<span class="vb">' + vndS(P.all ? b.tot : b.pt) + '</span>', a: 'copy', v: b.sid, nochev: 1 }); }).join('') : '<div class="empty">Không có ai.</div>', 'Bấm vào một người để chép Steam ID.');
   }
@@ -1890,7 +1890,7 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
       var M = ((S.pl && S.pl.p) || []).filter(function (p) { return (String(p.n) + ' ' + p.s).toLowerCase().indexOf(q) >= 0; }).slice(0, 8);
       sug = M.length ? M.map(function (p) { return row({ ico: avatar(p.n, p.s, 's'), t: esc(p.n), s: esc(sp(p.c) + ' · ' + p.s), a: 'ultPick', v: p.s }); }).join('') : row({ t: '<span class="gray">Không thấy ai đang online khớp — nhập đủ Steam ID 17 số.</span>' });
     }
-    var who = lk ? row({ ico: avatar(lk.name || u.sid, u.sid, 's'), t: esc(lk.name || 'Không rõ tên') + (lk.online ? '<span class="tag tg-x8">online</span>' : ''), s: '<span class="mono">' + esc(u.sid) + '</span>', val: '<span class="vb">' + (lk.bal != null ? Number(lk.bal).toLocaleString('vi-VN') : '?') + ' Ultra</span>' })
+    var who = lk ? row({ ico: avatar(lk.name || u.sid, u.sid, 's'), t: esc(lk.name || 'Không rõ tên') + (lk.online ? '<span class="tag tg-x8">online</span>' : ''), s: '<span class="mono">' + esc(u.sid) + '</span>', val: '<span class="vb">' + (lk.bal != null ? Number(lk.bal).toLocaleString('vi-VN') : '?') + ' Coin</span>' })
       : u.err ? row({ t: '<span class="red">' + esc(u.err) + '</span>' }) : /^7656119\d{10}$/.test(u.sid) ? row({ t: '<span class="gray">Đang tra…</span>', right: spinSvg() }) : '';
     h += sec('Người chơi', '<div class="row"><div class="bd" style="padding:0 16px 0 0"><input class="fld" data-f="usid" data-k2="usid" data-a="uin" placeholder="Steam ID (17 số) hoặc tên người đang online" value="' + esc(u.sid) + '" autocomplete="off" spellcheck="false"></div></div>' + sug + who,
       'Gõ tên để chọn nhanh người đang online, hoặc dán Steam ID của người đang offline.');
@@ -1941,21 +1941,21 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
     });
   }
   function vUlt() {
-    var u = U(), h = ktHead('Cộng / trừ Ultra', 'Ví Ultra của người chơi — tiền chính của server (cửa hàng, trò chơi, nạp ULTRA)');
+    var u = U(), h = ktHead('Cộng / trừ Coin', 'Ví Coin của người chơi — tiền chính của server (cửa hàng, trò chơi, nạp COIN)');
     var lk = u.look && u.look.sid === u.sid ? u.look : null, q = u.sid.trim().toLowerCase(), sug = '';
     if (q && !/^7656119\d{10}$/.test(u.sid)) {
       var M = ((S.pl && S.pl.p) || []).filter(function (p) { return (String(p.n) + ' ' + p.s).toLowerCase().indexOf(q) >= 0; }).slice(0, 8);
       sug = M.length ? M.map(function (p) { return row({ ico: avatar(p.n, p.s, 's'), t: esc(p.n), s: esc(sp(p.c) + ' · ' + p.s), a: 'ultPick', v: p.s }); }).join('') : row({ t: '<span class="gray">Không thấy ai đang online khớp — nhập đủ Steam ID 17 số.</span>' });
     }
-    var who = lk ? row({ ico: avatar(lk.name || u.sid, u.sid, 's'), t: esc(lk.name || 'Không rõ tên') + (lk.online ? '<span class="tag tg-x8">online</span>' : ''), s: '<span class="mono">' + esc(u.sid) + '</span>', val: '<span class="vb">' + (lk.bal != null ? Number(lk.bal).toLocaleString('vi-VN') : '?') + ' Ultra</span>' })
+    var who = lk ? row({ ico: avatar(lk.name || u.sid, u.sid, 's'), t: esc(lk.name || 'Không rõ tên') + (lk.online ? '<span class="tag tg-x8">online</span>' : ''), s: '<span class="mono">' + esc(u.sid) + '</span>', val: '<span class="vb">' + (lk.bal != null ? Number(lk.bal).toLocaleString('vi-VN') : '?') + ' Coin</span>' })
       : u.err ? row({ t: '<span class="red">' + esc(u.err) + '</span>' }) : /^7656119\d{10}$/.test(u.sid) ? row({ t: '<span class="gray">Đang tra…</span>', right: spinSvg() }) : '';
     h += sec('Người chơi', '<div class="row"><div class="bd" style="padding:0 16px 0 0"><input class="fld" data-f="usid" data-k2="usid" data-a="uin" placeholder="Steam ID (17 số) hoặc tên người đang online" value="' + esc(u.sid) + '" autocomplete="off" spellcheck="false"></div></div>' + sug + who,
       'Gõ tên để chọn nhanh người đang online, hoặc dán Steam ID của người đang offline.');
     var amt = Number(u.amt) || 0, QA = [100, 500, 1000, 5000, 10000, 50000];
-    h += sec('Số Ultra', '<div class="qamt">' + QA.map(function (n) { return '<button data-a="ultQ" data-v="' + n + '" class="' + (amt === n ? 'on' : '') + '">' + n.toLocaleString('vi-VN') + '</button>'; }).join('') + '</div>' +
-      '<div class="row"><div class="bd" style="padding:0 16px 0 0"><span style="flex:none;color:var(--lab2)">Số Ultra</span><input class="fld rt" data-f="uamt" data-k2="uamt" data-a="ua" inputmode="numeric" placeholder="0" value="' + (amt ? amt.toLocaleString('vi-VN') : '') + '"></div></div>' +
+    h += sec('Số Coin', '<div class="qamt">' + QA.map(function (n) { return '<button data-a="ultQ" data-v="' + n + '" class="' + (amt === n ? 'on' : '') + '">' + n.toLocaleString('vi-VN') + '</button>'; }).join('') + '</div>' +
+      '<div class="row"><div class="bd" style="padding:0 16px 0 0"><span style="flex:none;color:var(--lab2)">Số Coin</span><input class="fld rt" data-f="uamt" data-k2="uamt" data-a="ua" inputmode="numeric" placeholder="0" value="' + (amt ? amt.toLocaleString('vi-VN') : '') + '"></div></div>' +
       '<div class="row"><div class="bd" style="padding:0 16px 0 0"><input class="fld" data-f="unote" data-k2="unote" data-a="un" maxlength="80" placeholder="Lý do (người chơi thấy trong lịch sử ví)" value="' + esc(u.note) + '"></div></div>' +
-      '<div class="ubtn"><button class="g" data-a="ultDo" data-v="1"' + (lk ? '' : ' disabled') + '>Cộng Ultra</button><button class="r" data-a="ultDo" data-v="-1"' + (lk ? '' : ' disabled') + '>Trừ Ultra</button></div>',
+      '<div class="ubtn"><button class="g" data-a="ultDo" data-v="1"' + (lk ? '' : ' disabled') + '>Cộng Coin</button><button class="r" data-a="ultDo" data-v="-1"' + (lk ? '' : ' disabled') + '>Trừ Coin</button></div>',
       'Cộng / trừ thẳng vào ví trên máy chủ — có hiệu lực ngay, hỏi lại trước khi làm. Không trừ quá số dư.');
     var L = S.ultLog;
     h += '<div class="sec w"><div class="sh"><span>Lịch sử cộng / trừ</span><button data-a="ultLogR">Tải lại</button></div><div class="grp">' + (!L ? ktWait() : !L.length ? '<div class="empty">Chưa cộng / trừ cho ai.</div>' : L.slice(0, 100).map(function (x) {
@@ -1965,19 +1965,19 @@ html.desk .row.tap,html.desk .nbtn,html.desk .chip,html.desk .sh button,html.des
   }
   function ultSheet(sid) { // cộng / trừ nhanh từ trang người chơi hoặc bảng
     var nm = ultName(sid) || sid, b = S.ultB[sid];
-    openSheet({ title: 'Ultra · ' + nm, left: 'Đóng', body: '<div class="sec"><div class="grp">' + row({ ico: avatar(nm, sid, 's'), t: esc(nm), s: '<span class="mono">' + esc(sid) + '</span>', val: '<span class="vb" data-ubal>' + (b && b.ok ? Number(b.bal || 0).toLocaleString('vi-VN') + ' Ultra' : '…') + '</span>' }) + '</div></div>' +
+    openSheet({ title: 'Coin · ' + nm, left: 'Đóng', body: '<div class="sec"><div class="grp">' + row({ ico: avatar(nm, sid, 's'), t: esc(nm), s: '<span class="mono">' + esc(sid) + '</span>', val: '<span class="vb" data-ubal>' + (b && b.ok ? Number(b.bal || 0).toLocaleString('vi-VN') + ' Coin' : '…') + '</span>' }) + '</div></div>' +
       '<div class="sec"><div class="grp"><div class="qamt">' + [100, 500, 1000, 5000, 10000, 50000].map(function (n) { return '<button data-a="ultSQ" data-v="' + n + '">' + n.toLocaleString('vi-VN') + '</button>'; }).join('') + '</div>' +
-      '<div class="row"><div class="bd" style="padding:0 16px 0 0"><span style="flex:none;color:var(--lab2)">Số Ultra</span><input class="fld rt" data-f="samt" data-a="ua2" inputmode="numeric" placeholder="0"></div></div>' +
+      '<div class="row"><div class="bd" style="padding:0 16px 0 0"><span style="flex:none;color:var(--lab2)">Số Coin</span><input class="fld rt" data-f="samt" data-a="ua2" inputmode="numeric" placeholder="0"></div></div>' +
       '<div class="row"><div class="bd" style="padding:0 16px 0 0"><input class="fld" data-f="snote" maxlength="80" placeholder="Lý do (người chơi thấy trong lịch sử ví)"></div></div>' +
-      '<div class="ubtn"><button class="g" data-a="ultSDo" data-v="1">Cộng Ultra</button><button class="r" data-a="ultSDo" data-v="-1">Trừ Ultra</button></div></div></div>',
+      '<div class="ubtn"><button class="g" data-a="ultSDo" data-v="1">Cộng Coin</button><button class="r" data-a="ultSDo" data-v="-1">Trừ Coin</button></div></div></div>',
       onOpen: function (s) { s.setAttribute('data-sid', sid); setTimeout(function () { var a = s.querySelector('[data-f=samt]'); if (a) a.focus(); }, 300); } });
-    if (!(b && b.ok && now() - b.at < 60e3)) ultLook(sid, true).then(function (r) { var el = document.querySelector('.sheet [data-ubal]'); if (el && r && r.ok) el.textContent = Number(r.bal || 0).toLocaleString('vi-VN') + ' Ultra'; });
+    if (!(b && b.ok && now() - b.at < 60e3)) ultLook(sid, true).then(function (r) { var el = document.querySelector('.sheet [data-ubal]'); if (el && r && r.ok) el.textContent = Number(r.bal || 0).toLocaleString('vi-VN') + ' Coin'; });
   }
   function ultDo(sid, sign, amt, note, done) {
-    amt = Math.floor(Number(amt) || 0); if (!/^7656119\d{10}$/.test(sid)) return hud('Chưa chọn người chơi', true); if (!(amt > 0)) return hud('Nhập số Ultra', true);
+    amt = Math.floor(Number(amt) || 0); if (!/^7656119\d{10}$/.test(sid)) return hud('Chưa chọn người chơi', true); if (!(amt > 0)) return hud('Nhập số Coin', true);
     var nm = ultName(sid) || sid, b = S.ultB[sid];
-    if (sign < 0 && b && b.ok && b.bal != null && amt > b.bal) return hud('Ví chỉ còn ' + Number(b.bal).toLocaleString('vi-VN') + ' Ultra', true);
-    alertBox((sign > 0 ? 'Cộng ' : 'Trừ ') + amt.toLocaleString('vi-VN') + ' Ultra?', (sign > 0 ? 'Cho ' : 'Của ') + nm + (note ? ' · ' + note : ''), [{ t: 'Huỷ' }, { t: sign > 0 ? 'Cộng' : 'Trừ', style: sign > 0 ? 'b' : 'dz b', fn: function () {
+    if (sign < 0 && b && b.ok && b.bal != null && amt > b.bal) return hud('Ví chỉ còn ' + Number(b.bal).toLocaleString('vi-VN') + ' Coin', true);
+    alertBox((sign > 0 ? 'Cộng ' : 'Trừ ') + amt.toLocaleString('vi-VN') + ' Coin?', (sign > 0 ? 'Cho ' : 'Của ') + nm + (note ? ' · ' + note : ''), [{ t: 'Huỷ' }, { t: sign > 0 ? 'Cộng' : 'Trừ', style: sign > 0 ? 'b' : 'dz b', fn: function () {
       hud('Đang ' + (sign > 0 ? 'cộng' : 'trừ') + '…');
       call('k.ult', { op: 'give', sid: sid, amt: sign * amt, note: note || '', name: nm === sid ? '' : nm, oid: nonce().replace(/[^A-Za-z0-9]/g, '').slice(0, 24) }).then(function (r) {
         if (r && r.ok) { S.ultB[sid] = Object.assign({}, S.ultB[sid] || {}, { ok: true, bal: r.bal, at: now() }); var u = U(); if (u.look && u.look.sid === sid) u.look.bal = r.bal; hud(r.message || 'Xong'); if (done) done(r); ultLogLoad(); refresh(); }
