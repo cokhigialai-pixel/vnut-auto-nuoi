@@ -838,7 +838,7 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
   function can(k) { return !k || ME.own || (k !== 'own' && !!(ME.p && ME.p[k])); }
   var GR = [
     { k: 'pl', t: 'Người chơi', i: 'ppl', P: [['pl', 'Người chơi', 'pl']] },
-    { k: 'srv', t: 'Máy chủ', i: 'srv', P: [['srv', 'Máy chủ', 'srv'], ['sk', 'Sự kiện', 'srv']] },
+    { k: 'srv', t: 'Máy chủ', i: 'srv', P: [['srv', 'Máy chủ', 'srv'], ['sk', 'Sự kiện', 'srv'], ['ga', 'Giải đấu', 'srv']] },
     { k: 'map', t: 'Bản đồ', i: 'map', P: [['map:pl', 'Người chơi', 'map'], ['map:zx', 'Vùng x8', 'map'], ['map:pa', 'Trồng cây', 'map'], ['map:sa0', 'Tượng', 'map'], ['map:sa1', 'Đèn đi theo', 'own']] },
     { k: 'cg', t: 'Chống gian lận', i: 'shield', P: [['cgb', 'Bằng chứng', 'xr'], ['cgm', '…', 'xr'], ['cgl', '…', 'xr'], ['xr', 'Dò wall', 'xr'], ['cgv', 'Người chơi ảo', 'xr'], ['map:sa3', 'Chọn con hiện', 'xr'], ['map:sa2', 'Tiếng kêu', 'xr']] }, // 25/12: gom mọi thứ bắt hack vào một chỗ
     { k: 'lm', t: 'Giám sát', i: 'eye', P: [['lm', 'Liên minh', 'watch'], ['dg', 'Nhóm đông', 'watch']] },
@@ -932,6 +932,7 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
     ['Lưu thế giới', 'save luu', 'save', 'srv', function () { srvAsk('save'); }],
     ['Xoá xác', 'wipe corpse don xac lag', 'trash', 'srv', function () { srvAsk('wipe'); }],
     ['Đấu trường', 'dau truong arena mo tat', 'bolt', 'srv', function () { navTo('srv', 'srv'); }],
+    ['Giải đấu', 'giai dau solo 1v1 dang ky bang nhanh dau vo dich', 'gift', 'srv', function () { navTo('srv', 'ga'); }],
     ['Sự kiện', 'su kien trung vang thien thach trum lay nhiem tron tim moi ban thuong tuong', 'gift', 'srv', function () { navTo('srv', 'sk'); }],
     ['Voice chat của server', 'voice noi chuyen mic mo tat', 'mega', 'srv', function () { navTo('srv', 'srv'); }],
     ['Ví Coin của server', 'vi ultra tien so du chuyen mo tat', 'coin', 'srv', function () { navTo('srv', 'srv'); }],
@@ -1041,7 +1042,7 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
       case 'map': return vMap();
       case 'lm': return vLm(); case 'dg': return vDg(); case 'lmrep': return vLmRep(p); case 'dgrep': return vDgRep(p); case 'xr': return vXr(); case 'xrrep': return vXrRep(p);
       case 'cgb': return vCgb(); case 'cgm': return vCgm(); case 'cgl': return vCgl(); case 'cgv': return vCgv(); case 'cgrep': return vCgRep(p);
-      case 'sk': return vSk(); case 'gcode': return vCode(); case 'gday': return vDay(); case 'gshop': return vShop(); case 'gchest': return vChest(); case 'adm': return vAdm(); case 'qlog': return vLog();
+      case 'sk': return vSk(); case 'ga': return vGa(); case 'gcode': return vCode(); case 'gday': return vDay(); case 'gshop': return vShop(); case 'gchest': return vChest(); case 'adm': return vAdm(); case 'qlog': return vLog();
       case 'kt': return vKt(); case 'ktord': return vOrd(); case 'kttx': return vTx(); case 'ktwho': return vWho(); case 'ktexp': return vExp(); case 'ktnh2': return vNh2(); case 'ktds': return vDs(); case 'ktdev': return vDev(); case 'ktcf': return vCf(); case 'ktult': return vUlt(); case 'ktmem': return vMem();
     }
     return '';
@@ -1096,6 +1097,25 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
     h += ds.length ? ds.slice(0, 40).map(function (s) { return row({ ico: ico('ppl'), t: esc(nmOf(s) || s), s: 'Đang ở trong đấu trường', a: 'pGarD', v: s }); }).join('') : row({ ico: ico('ppl'), t: 'Chưa có ai ở trong' });
     h += (d.canh || []).slice(-5).reverse().map(function (c) { return row({ ico: ico('trash'), t: '<span class="orange">' + esc(nmOf(c[0]) || c[0]) + (c[2] === 'mat' ? ': con đấu trường biến mất' : ': con cũ biến mất') + '</span>', s: esc(c[3] || '') + ', lúc ' + esc(hm(+c[1])) + '. Bấm để xem kho của người này', a: 'pGarD', v: c[0] }); }).join('');
     return sec('Đấu trường', h, k ? (k === 1 ? 'Ai có app cũng vào được. Người ngoài đi vào tòa nhà bị đẩy ra.' : 'Chỉ mình bạn thấy nút đấu trường trong app.') + ' Chọn Tắt thì người đang ở trong được trả về con cũ ngay.' : 'Đang tắt, không ai vào được.');
+  }
+  // 28/12 (chủ server): GIẢI SOLO 1V1. S.ga = { muc, phut, g: { st, gd, dong, so, trong, n, p, tong, L: [{ i, a, b }] } }
+  function gaLuc(ts) { var d = new Date(ts + 7 * 3600e3), z = function (n) { return (n < 10 ? '0' : '') + n; }; return z(d.getUTCHours()) + ':' + z(d.getUTCMinutes()) + ' ' + d.getUTCDate() + '/' + (d.getUTCMonth() + 1) + '/' + d.getUTCFullYear(); }
+  function gaThu(ts) { return ['Chủ nhật', 'thứ Hai', 'thứ Ba', 'thứ Tư', 'thứ Năm', 'thứ Sáu', 'thứ Bảy'][new Date(ts + 7 * 3600e3).getUTCDay()]; }
+  function gaDocLuc(t) { var m = String(t).trim().match(/^(\d{1,2})\s*[:hH.]\s*(\d{0,2})\s+(\d{1,2})\s*[\/.-]\s*(\d{1,2})(?:\s*[\/.-]\s*(\d{4}))?$/); if (!m || +m[1] > 23 || +(m[2] || 0) > 59 || +m[3] > 31 || !+m[3] || +m[4] > 12 || !+m[4]) return 0; var y = +m[5] || new Date(Date.now() + 7 * 3600e3).getUTCFullYear(), x = Date.UTC(y, m[4] - 1, +m[3], m[1] - 7, +(m[2] || 0)); if (!m[5] && x < Date.now() - 864e5) x = Date.UTC(y + 1, m[4] - 1, +m[3], m[1] - 7, +(m[2] || 0)); return x; }
+  function gaGio(p) { return p < 0 ? 'chưa đọc được giờ chơi' : p >= 60 ? 'chơi ' + Math.floor(p / 60) + ' giờ' : 'chơi ' + p + ' phút'; }
+  function gaTai() { if (S.gaTai) return; S.gaTai = 1; call('q.giai', { op: 'tt' }).then(function (r) { S.gaTai = 0; S.gaAt = Date.now(); if (r && r.ok) { S.gaLoi = ''; if (JSON.stringify(S.ga) !== JSON.stringify(r.giai)) { S.ga = r.giai; refresh(); } } else { S.gaLoi = (r && r.message) || 'Chưa đọc được.'; if (!S.ga) refresh(); } }, function () { S.gaTai = 0; S.gaAt = Date.now(); }); }
+  function gaGui(a, ok) { if (S.gaBan) return; S.gaBan = 1; return call('q.giai', a).then(function (r) { S.gaBan = 0; if (r && r.ok) { S.ga = r.giai; S.gaAt = Date.now(); hud(ok); } else hud((r && r.message) || 'Không đổi được', true); refresh(); }); }
+  function vGa() {
+    var d = S.ga, h = navBar('Giải đấu') + '<div class="pg">'; if (!S.gaAt || Date.now() - S.gaAt > 8000) setTimeout(gaTai, 0);
+    if (!d) return h + sec('', row({ t: esc(S.gaLoi || 'Đang tải') })) + '</div>';
+    h += sec('Ai thấy mục Giải đấu trong app và web', '<div class="seg" style="margin:0;border:0;max-width:none">' + [[0, 'Tắt'], [1, 'Chỉ mình tôi'], [2, 'Mọi người']].map(function (x) { return '<button data-a="gaMuc" data-v="' + x[0] + '"' + (x[0] === d.muc ? ' class="on"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div>', d.muc === 2 ? 'Mọi người đang xem và đăng ký được.' : d.muc === 1 ? 'Chỉ mình bạn thấy, để xem trước.' : 'Không ai thấy.');
+    var g = d.g; if (!g) return h + sec('Giải solo 1v1', row({ t: '<span class="blue">Tạo giải mới</span>', a: 'gaTao' }), 'Lịch mặc định: đóng đăng ký 22:00 thứ Sáu 1/1, sơ loại 20:00 thứ Bảy 2/1, vòng trong 20:00 Chủ nhật 3/1. Tạo xong đổi được.') + '</div>';
+    var mo = g.gd === 'mo', GD = { mo: '<span class="green">Đang nhận đăng ký</span>', khoa: 'Đã chốt cặp, chờ tới giờ sơ loại', so: '<span class="orange">Sơ loại</span>', trong: '<span class="orange">Vòng trong</span>', xong: 'Đã xong' };
+    h += sec('Giải solo 1v1', row({ t: 'Tình trạng', right: GD[g.gd] || '' }) + row({ t: 'Người đăng ký', right: String(g.n) }) + row({ t: 'Số cặp', right: g.p + (2 * g.p > g.n ? ' (' + (2 * g.p - g.n) + ' người chờ đối thủ)' : '') }) + row({ t: 'Tổng giải thưởng', right: String(g.tong).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + 'đ' }));
+    h += sec('Lịch (giờ Việt Nam)', [['dong', 'Đóng đăng ký'], ['so', 'Sơ loại'], ['trong', 'Vòng trong']].map(function (x) { return row({ t: x[1], s: gaThu(g[x[0]]), right: gaLuc(g[x[0]]), a: x[0] === 'dong' && !mo ? '' : 'gaGio', v: x[0] }); }).join('') + row({ t: 'Phải chơi đủ mới đăng ký được', right: d.phut ? (d.phut / 60).toLocaleString('vi') + ' giờ' : 'Không cần', a: 'gaPhut' }));
+    h += mo ? sec('', row({ t: '<span class="blue">Chốt cặp và bốc thăm ngay</span>', a: 'gaChot' }), 'Tới giờ đóng đăng ký thì tự chốt, không cần bấm.') : sec('', row({ t: '<span class="blue">Mở lại đăng ký</span>', a: 'gaMoLai' }));
+    h += sec('Danh sách', g.L.length ? g.L.map(function (c) { return row({ t: c.i + '. ' + esc(c.a ? c.a.ten : '?') + (c.b ? ' gặp ' + esc(c.b.ten) : ''), s: (c.a ? gaGio(c.a.phut) : '') + (c.b ? ' · ' + gaGio(c.b.phut) : mo ? ' · đang chờ đối thủ' : ' · vào thẳng'), a: mo ? 'gaNg' : '', v: c.i }); }).join('') : row({ t: 'Chưa có ai đăng ký' }));
+    return h + sec('', row({ t: '<span class="red">Huỷ giải này</span>', a: 'gaHuy' })) + '</div>';
   }
   // 27/12 (chủ server): SỰ KIỆN. S.st.vui = { ready, bat{}, dang{}, gio{}, t{}, ngay, sv, mb }
   var SKT = [['tv', 'Trứng vàng', 'star'], ['tt', 'Thiên thạch', 'star'], ['tm', 'Trùm', 'star'], ['ln', 'Đêm lây nhiễm', 'star'], ['tr', 'Trốn tìm', 'star']], SKN = [['cw', 'Cưỡi lưng'], ['xl', 'Xem lại 30 giây cuối'], ['mo', 'Mộ phần'], ['thu', 'Kẻ thù truyền kiếp'], ['gp', 'Con cháu, gia phả'], ['sa', 'Thách đấu có khán giả'], ['tg', 'Tượng vô địch']];
@@ -3378,6 +3398,14 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
       case 'rwarn': return push({ p: 'rwarn', title: 'Máy chủ' });
       case 'pGarD': return openP(v, 'gar');
       case 'dtOn': return +v === 1 ? alertBox('Mở đấu trường cho mọi người?', 'Ai có app bản mới cũng thấy nút và vào được. Người ngoài đi vào tòa nhà sẽ bị đẩy ra.', [{ t: 'Huỷ' }, { t: 'Mở', style: 'b', fn: function () { dtDat(1); } }]) : dtDat(+v);
+      case 'gaMuc': return gaGui({ op: 'muc', v: +v }, ['Đã tắt giải đấu', 'Chỉ mình bạn thấy', 'Đã mở cho mọi người'][+v]);
+      case 'gaTao': return gaGui({ op: 'tao' }, 'Đã tạo giải');
+      case 'gaGio': return skNhap({ dong: 'Đóng đăng ký', so: 'Sơ loại', trong: 'Vòng trong' }[v], 'Giờ và ngày', gaLuc(S.ga.g[v]), 'Viết giờ Việt Nam, ví dụ 20:00 2/1/2027. Tránh 0, 6, 12, 18 giờ vì server khởi động lại.', function (x) { var t = gaDocLuc(x); if (!t) return hud('Giờ chưa đúng, ví dụ 20:00 2/1/2027', true); closeSheet(); gaGui({ op: 'luc', k: v, v: t }, 'Đã đổi giờ'); });
+      case 'gaPhut': return skNhap('Điều kiện đăng ký', 'Số giờ phải chơi', String(S.ga.phut / 60).replace('.', ','), 'Chặn nick phụ mới tạo. Để 0 là ai cũng đăng ký được.', function (x) { x = parseFloat(x.replace(',', '.')); if (!(x >= 0 && x <= 100)) return hud('Số chưa đúng', true); closeSheet(); gaGui({ op: 'phut', v: Math.round(x * 60) }, 'Đã đổi'); });
+      case 'gaChot': return alertBox('Chốt cặp ngay?', 'Không ai đăng ký thêm được nữa. Người chưa có đối thủ được máy ghép ngẫu nhiên, rồi bốc thăm chỗ trong nhánh.', [{ t: 'Huỷ' }, { t: 'Chốt', style: 'b', fn: function () { gaGui({ op: 'chot' }, 'Đã chốt cặp'); } }]);
+      case 'gaMoLai': return alertBox('Mở lại đăng ký?', 'Các cặp đã ghép giữ nguyên. Lúc đóng lại máy bốc thăm chỗ một lần nữa.', [{ t: 'Huỷ' }, { t: 'Mở lại', style: 'b', fn: function () { gaGui({ op: 'molai' }, 'Đã mở lại đăng ký'); } }]);
+      case 'gaHuy': return alertBox('Huỷ giải này?', 'Danh sách đăng ký sẽ mất, không lấy lại được.', [{ t: 'Không' }, { t: 'Huỷ giải', style: 'dz', fn: function () { gaGui({ op: 'huy' }, 'Đã huỷ giải'); } }]);
+      case 'gaNg': { var gc = S.ga.g.L.filter(function (c) { return c.i === +v; })[0]; if (!gc) return; return actionSheet('Cặp ' + gc.i, 'Gỡ ai ra khỏi giải thì người còn lại vẫn giữ chỗ và chờ đối thủ mới.', [gc.a, gc.b].filter(Boolean).map(function (x) { return { t: 'Gỡ ' + x.ten, dz: 1, fn: function () { gaGui({ op: 'duoi', sid: x.sid }, 'Đã gỡ ' + x.ten); } }; })); }
       case 'skBat': { var sk1 = !b.classList.contains('on'); return skGui({ op: 'bat', k: v, v: sk1 ? 1 : 0 }, (sk1 ? 'Đã bật ' : 'Đã tắt ') + skTen(v)); }
       case 'skMb': { var sk2 = !b.classList.contains('on'); return skGui({ op: 'mb', v: sk2 ? 1 : 0 }, sk2 ? 'Đã bật mời bạn' : 'Đã tắt mời bạn'); }
       case 'skChay': return actionSheet(skTen(v), v === 'ln' || v === 'tr' ? 'Mở đăng ký ngay bây giờ. Ai đang mở app cũng được hỏi.' : 'Bắt đầu ngay bây giờ.', [{ t: v === 'tm' ? 'Cho chạy' : 'Chỗ ngẫu nhiên trên đảo', fn: function () { skGui({ op: 'chay', k: v }, 'Đã cho chạy ' + skTen(v)); } }].concat(v === 'tm' ? [] : [{ t: 'Ngay chỗ tôi đang đứng', fn: function () { skGui({ op: 'chay', k: v, v: 'day' }, 'Đã cho chạy ' + skTen(v)); } }]));
