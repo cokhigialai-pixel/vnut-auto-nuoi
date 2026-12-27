@@ -707,9 +707,10 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
   function hud(text, bad) {
     var h = document.querySelector('.hud'); if (!h) { h = document.createElement('div'); h.className = 'hud'; document.body.appendChild(h); }
     var w8 = !bad && /…$/.test(text); h.classList.toggle('bad', !!bad); h.innerHTML = (bad ? I.xmark : w8 ? spinSvg() : I.check) + '<div>' + esc(text) + '</div>'; clearTimeout(hudT);
-    requestAnimationFrame(function () { h.classList.add('on'); }); hudT = setTimeout(function () { h.classList.remove('on'); }, w8 ? 20000 : bad ? 3400 : 1900);
+    var hk = hudK = (hudK || 0) + 1; requestAnimationFrame(function () { if (hk === hudK) h.classList.add('on'); }); hudT = setTimeout(function () { h.classList.remove('on'); }, w8 ? 20000 : bad ? 3400 : 1900);
   }
-  function closeHud() { clearTimeout(hudT); var h = document.querySelector('.hud'); if (h) h.classList.remove('on'); }
+  var hudK = 0;
+  function closeHud() { hudK++; clearTimeout(hudT); var h = document.querySelector('.hud'); if (h) h.classList.remove('on'); }
   var banT = 0;
   function banner(title, text, col, icon) {
     var b = document.querySelector('.ban'); if (!b) { b = document.createElement('div'); b.className = 'ban'; document.body.appendChild(b); b.onclick = function () { b.classList.remove('on'); }; }
@@ -1161,7 +1162,23 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
     if (!d) return '';
     var h = '<div class="seg" style="margin:0;border:0;border-bottom:1px solid var(--ln2);max-width:none">' + [[0, 'Tắt'], [1, 'Chỉ mình tôi'], [2, 'Mọi người']].map(function (x) { return '<button data-a="khoOn" data-v="' + x[0] + '"' + (x[0] === d.muc ? ' class="on"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div>';
     h += row({ ico: ico('gift'), t: d.ready ? 'Kho đang chạy trên server game' : '<span class="orange">Kho chưa chạy trên server game</span>' });
+    var k = d.kc || {}; // 27/12 16:27: chép kho cũ sang. k.chep 0 chưa · 1 mới thử với kho chủ server · 2 cả server
+    if (k.ng != null) h += row({ ico: ico('gift'), t: 'Đã chép ' + n0(k.con || 0) + ' con của ' + n0(k.ng) + ' người', s: [k.dang ? n0(k.dang) + ' người đang chép dở' : '', k.cho ? n0(k.cho) + ' con chờ server nạp loài, tự vào sau' : '', k.bo ? n0(k.bo) + ' con tên loài lạ' : ''].filter(Boolean).join(', ') || undefined });
+    if (d.muc) h += row({ t: 'Chép thử kho cũ của bạn', a: 'kcToi', nochev: 1, cls: 'btnrow' });
+    if (d.muc === 2) h += row({ t: S.kcHet ? 'Đang chép… còn ' + n0(S.kcHet) + ' người' : k.chep === 2 ? 'Chép tiếp kho cũ của mọi người' : 'Chép hết kho cũ của mọi người', a: 'kcHet', nochev: 1, cls: 'btnrow' });
     return sec('Kho khủng long của server', h, d.muc === 2 ? 'Con mới cất của mọi người vào kho này. Con cũ vẫn lấy ra được.' : d.muc === 1 ? 'Chỉ con mới cất của bạn vào kho này. Người khác vẫn dùng kho cũ.' : 'Đang tắt, mọi người cất vào kho cũ. Con đã nằm trong kho này vẫn lấy ra được.');
+  }
+  function kcToi() {
+    if (S.khoBusy) return; S.khoBusy = 1; hud('Đang chép…');
+    return call('q.khocfg', { chep: 'toi' }).then(function (r) { S.khoBusy = 0; if (r && r.kho && S.st) S.st.kho = r.kho; hud((r && r.message) || 'Chưa chép được', !(r && r.ok)); refresh(); });
+  }
+  function kcHet(n) {
+    n = n || 0; if (S.kcHet && !n) return; S.kcHet = S.kcHet || 1; refresh();
+    return call('q.khocfg', { chep: 'het' }).then(function (r) {
+      if (r && r.kho && S.st) S.st.kho = r.kho; if (!r || !r.ok) { S.kcLoi = (S.kcLoi || 0) + 1; if (n && S.kcLoi < 20) return setTimeout(function () { kcHet(n + 1); }, 8000); S.kcHet = 0; S.kcLoi = 0; hud((r && r.message) || 'Chưa chép được', true); return refresh(); }
+      S.kcLoi = r.xong ? 0 : (S.kcLoi || 0) + 1; if (r.con > 0 && S.kcLoi < 20) { S.kcHet = r.con; refresh(); return setTimeout(function () { kcHet(n + 1); }, r.xong ? 800 : 8000); }
+      S.kcHet = 0; S.kcLoi = 0; if (r.con) alertBox('Còn ' + n0(r.con) + ' người chưa chép được', esc(r.loi || 'Bấm chép tiếp sau ít phút.'), [{ t: 'Đóng', style: 'b' }]); else hud('Đã chép hết'); refresh();
+    });
   }
   function khoDat(v) {
     if (S.khoBusy) return; S.khoBusy = 1;
@@ -3346,6 +3363,8 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
       case 'voOn': return +v === 2 ? alertBox('Mở voice mới cho mọi người?', 'App sẽ tự chuyển sang máy chủ voice của server mình.', [{ t: 'Huỷ' }, { t: 'Mở', style: 'b', fn: function () { voDat(2); } }]) : voDat(+v);
       case 'viOn': return +v === 2 ? alertBox('Chuyển ví của mọi người về server mình?', 'Số Ultra giữ nguyên. Ví của từng người tự chuyển khi họ mở app.', [{ t: 'Huỷ' }, { t: 'Chuyển', style: 'b', fn: function () { viDat(2); } }]) : +v === 1 ? alertBox('Chuyển ví của bạn về server mình?', 'Số Ultra giữ nguyên. Đã chuyển rồi thì không quay về ví cũ nữa.', [{ t: 'Huỷ' }, { t: 'Chuyển', style: 'b', fn: function () { viDat(1); } }]) : viDat(0);
       case 'viSoat': return viSoat(); case 'viHet': return viHet(); case 'viSo': return viSoXem(v);
+      case 'kcToi': return kcToi();
+      case 'kcHet': return S.kcHet ? 0 : alertBox('Chép hết kho cũ của mọi người?', 'Khủng long chép sang sẽ về màu da gốc. Để trang này mở tới khi chép xong.', [{ t: 'Huỷ' }, { t: 'Chép', style: 'b', fn: function () { kcHet(); } }]);
       case 'khoOn': return +v === 2 ? alertBox('Mở kho cho mọi người?', 'Con mới cất của mọi người sẽ nằm trong kho của server mình.', [{ t: 'Huỷ' }, { t: 'Mở', style: 'b', fn: function () { khoDat(2); } }]) : khoDat(+v);
       case 'daOn': return +v === 2 ? alertBox('Mở bảng màu cho mọi người?', 'Ai có app bản mới đều chỉnh được màu da ngay trên con đang chơi.', [{ t: 'Huỷ' }, { t: 'Mở', style: 'b', fn: function () { daDat(2); } }]) : daDat(+v);
       case 'capMo': return capMo(+v);

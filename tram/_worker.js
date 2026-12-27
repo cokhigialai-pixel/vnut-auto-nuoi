@@ -300,7 +300,7 @@ async function dtIn(env, sid, moi) { const v = await dtNow(env, moi); return !!(
 function dtLuc(v, a, b, t) { return !!v && v.ls.some((x) => (x[0] === a || x[0] === b) && t >= x[1] - 15e3 && (!x[2] || t <= x[2] + 15e3)); }
 const DT_MSG = 'Đang ở trong đấu trường. Thoát ra rồi dùng.';
 const DT_NEN = /^\/v1\/(rfsnap|guard|psnap|pfix|restore|danger|giftprime|notify)$/; // app tự gọi nền → trả lời êm, không hiện gì
-const DT_KHOA = /^\/v1\/(feed|mutlive|care|grow|sex|svc|snap|entomb|winheal|refund|autofreeze|tp|ipskin|ipsvc|ipprime|ippark|ipvipmut|ipmerge|iprb|ipg88|iprestore)$/;
+const DT_KHOA = /^\/v1\/(feed|mutlive|care|grow|sex|svc|snap|entomb|winheal|refund|autofreeze|tp|ipskin|ipsvc|ipprime|ippark|ipvipmut|ipmerge|iprb|ipg88|the|iprestore)$/;
 async function dtGate(env, sid, path, b) { // null = cho qua
   const nen = DT_NEN.test(path), doi = path === '/v1/gift' || path === '/v1/iprcode';
   if (!nen && !DT_KHOA.test(path) && !(doi && b && b.op === 'mut')) return null;
@@ -2558,6 +2558,7 @@ async function qlApi(env, cmd, a, who) {
     return [{ ok: true, vi: await viSt(env, !!a.soat) }, 200];
   }
   if (cmd === 'khocfg') { // kho của server mình: ghi xuống plugin trước rồi mới mở ở Trạm
+    if (a.chep) { const k = a.chep === 'het' ? await kcHet(env) : await kcToi(env); return [Object.assign(k, { kho: await khoSt(env) }), 200]; } // 27/12: chép kho cũ sang
     const v = [0, 1, 2].includes(+a.muc) ? +a.muc : -1;
     if (v >= 0) { const r = await khoGoi(env, KT_OWNER, 'mo', v); if (!r.ok && v > 0) return [{ ok: false, code: r.code, message: khoBao(r.code) }, 200]; await khoCfgSet(env, { muc: v }); KHO_ST.at = 0; }
     return [{ ok: true, kho: await khoSt(env) }, 200];
@@ -3778,7 +3779,7 @@ function qlSay(cmd, a) { // lệnh cũ (q.* / k.*) → câu ghi nhật ký; lệ
   if (cmd === 'q.vui') return { bat: a.v ? 'bật' : 'tắt', chay: 'cho chạy', dung: 'dừng', gio: 'đổi giờ', thuong: 'đổi thưởng', mb: a.v ? 'bật mời bạn' : 'tắt mời bạn', tuong: 'đặt chỗ tượng vô địch' }[a.op] ? ({ bat: a.v ? 'bật' : 'tắt', chay: 'cho chạy', dung: 'dừng', gio: 'đổi giờ', thuong: 'đổi thưởng', mb: a.v ? 'bật mời bạn' : 'tắt mời bạn', tuong: 'đặt chỗ tượng vô địch' }[a.op] + (a.k ? ' ' + String(a.k) : '')) : '';
   if (cmd === 'q.voicecfg') return Number(a.muc) === 2 ? 'mở voice chat của server cho mọi người' : Number(a.muc) === 1 ? 'mở voice chat của server cho riêng chủ server' : 'dùng lại voice chat cũ';
   if (cmd === 'q.vicfg') return a.muc == null ? (a.het ? 'chuyển nốt ví Ultra cũ' : '') : Number(a.muc) === 2 ? 'chuyển ví Ultra của mọi người về server mình' : Number(a.muc) === 1 ? 'chuyển ví Ultra của chủ server về server mình' : 'tắt chuyển ví Ultra';
-  if (cmd === 'q.khocfg') return Number(a.muc) === 2 ? 'mở kho của server cho mọi người' : Number(a.muc) === 1 ? 'mở kho của server cho riêng chủ server' : 'tắt kho của server (con mới cất vào kho cũ)';
+  if (cmd === 'q.khocfg') return a.muc == null ? (a.chep === 'toi' ? 'chép thử kho cũ của chủ server sang kho mình' : '') : Number(a.muc) === 2 ? 'mở kho của server cho mọi người' : Number(a.muc) === 1 ? 'mở kho của server cho riêng chủ server' : 'tắt kho của server (con mới cất vào kho cũ)';
   if (cmd === 'q.dacfg') return Number(a.on) === 2 ? 'mở bảng màu ngoại hình cho mọi người' : Number(a.on) === 1 ? 'mở bảng màu ngoại hình cho riêng chủ server' : 'tắt bảng màu ngoại hình';
   if (cmd === 'q.gapcfg') return on(a.on) + ' gắp khủng long (phím G)';
   if (cmd === 'q.dt') return a.on == null ? '' : Number(a.on) === 1 ? 'mở đấu trường cho mọi người' : Number(a.on) === 2 ? 'mở đấu trường cho riêng chủ server' : 'tắt đấu trường';
@@ -5302,7 +5303,7 @@ export default {
       try { const [r, st] = url.pathname === '/v1/kt/pair' ? await ktPairNew(env, kb, req.headers.get('CF-Connecting-IP')) : url.pathname === '/v1/kt/steam' ? await ktSteamStart(env, kb, req.headers.get('CF-Connecting-IP'), url.origin) : await ktApi(env, kb); return new Response(JSON.stringify(r), { status: st, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } }); }
       catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
     }
-    if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage|care|grow|sex|svc|notify|tp|tppt|pos|del|zones|info|me|snap|restore|psnap|pfix|guard|admin|pvp|entomb|danger|near|winheal|rfsnap|refund|autofreeze|gbet|gstart|gscore|gtop|gmis|gwal|gmine|gcrash|tl|shop|da|dbien|gift|giftprime|species|guild|xs|dc|vui|perf|chat|ip[a-z0-9]+)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
+    if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage|care|grow|sex|svc|notify|tp|tppt|pos|del|zones|info|me|snap|restore|psnap|pfix|guard|admin|pvp|entomb|danger|near|winheal|rfsnap|refund|autofreeze|gbet|gstart|gscore|gtop|gmis|gwal|gmine|gcrash|tl|shop|da|dbien|the|gift|giftprime|species|guild|xs|dc|vui|perf|chat|ip[a-z0-9]+)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
     // 1) Chỉ nhận yêu cầu gửi từ trang vietnamultra.com (app chạy trên trang này)
     if (!ALLOW_ORIGINS.includes(origin)) return out({ ok: false, code: 'bad_origin', message: 'Nguồn gửi không được phép.' }, 403, origin);
     // 2) Giới hạn tần suất theo IP
@@ -5331,7 +5332,9 @@ export default {
     gskWatchBg(env, ctx); // z185: Trạm tự áp lại skin bang khi người có gói TỰ ĐỘNG chết / đổi con
     try {
       try { if (ctx && ctx.waitUntil) ctx.waitUntil(garFree(env, String(pl.s)).catch(() => {})); } catch (e) {} // 19/12: +2 slot gara miễn phí 15 ngày cho người mới
-      const [res, st] = url.pathname === '/v1/vui' ? await vuiApi(env, pl, b) : url.pathname === '/v1/ipkho' ? await khoApi(env, pl, b) : url.pathname === '/v1/dc' ? await dcApi(env, pl, b) : url.pathname === '/v1/dbien' ? await dbApi(env, pl, b) : url.pathname === '/v1/xs' ? await xsApi(env, pl, b, ctx) : url.pathname === '/v1/guild' ? await gdApi(env, pl, b, ctx) : url.pathname === '/v1/shop' ? await shopApi(env, pl, b) : url.pathname === '/v1/tl' ? await tlApi(env, pl, b) : url.pathname === '/v1/gbet' ? await gBet(env, pl, b) : url.pathname === '/v1/gmine' ? await gMine(env, pl, b) : url.pathname === '/v1/gcrash' ? await gCrash(env, pl, b) : url.pathname === '/v1/gstart' ? await gStart(env, pl, b) : url.pathname === '/v1/gscore' ? await gScore(env, pl, b) : url.pathname === '/v1/gtop' ? await gTop(env, pl, b, ctx) : url.pathname === '/v1/gmis' ? await gMis(env, pl, b) : url.pathname === '/v1/gwal' ? await gWal(env, pl, b) : url.pathname === '/v1/near' ? await nearCheck(env, pl, b) : url.pathname === '/v1/danger' ? await dangerNear(env, pl) : url.pathname === '/v1/winheal' ? await winHeal(env, pl, b) : url.pathname === '/v1/rfsnap' ? await rfSnap(env, pl) : url.pathname === '/v1/refund' ? await rfLogged(env, pl, b) : url.pathname === '/v1/autofreeze' ? await autoFreeze(env, pl) : url.pathname === '/v1/pvp' ? await pvpNear(env, pl, b) : url.pathname === '/v1/entomb' ? await entomb(env, pl, b) : url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/svc' ? await svc(env, pl, b) : url.pathname === '/v1/notify' ? await notify(env, pl, b) : url.pathname === '/v1/tp' ? await teleport(env, pl, b) /* 20/12 (chủ server): mở lại dịch chuyển tới các điểm chủ server đặt sẵn */ : url.pathname === '/v1/tppt' ? [{ ok: false, off: true, message: 'Chỉ dịch chuyển được tới các điểm chủ server đã đặt sẵn.' }, 200] : url.pathname === '/v1/pos' ? await position(env, pl) : url.pathname === '/v1/snap' ? await snap(env, pl, b) : url.pathname === '/v1/psnap' ? await psnap(env, pl) : url.pathname === '/v1/guard' ? await guard(env, pl) : url.pathname === '/v1/pfix' ? await pfix(env, pl) : url.pathname === '/v1/restore' ? await restore(env, pl) : url.pathname === '/v1/del' ? await delDino(env, pl, b) : url.pathname === '/v1/ipskin' ? await ipSkin(env, pl, b) : url.pathname === '/v1/da' ? await daApi(env, pl, b) : url.pathname === '/v1/ipsvc' ? await ipSvc(env, pl, b) : url.pathname === '/v1/ipprime' ? await ipPrime(env, pl) : url.pathname === '/v1/ipcombat' ? await ipCombat(env, pl, b, ctx) : url.pathname === '/v1/ipgar' ? await ipGar(env, pl) : url.pathname === '/v1/iprcode' ? await rcRedeem(env, pl, b) : url.pathname === '/v1/ipbp' ? await bpApi(env, pl, b) : url.pathname === '/v1/ippark' ? await ipPark(env, pl, ctx, b.moi === 1, b.doi) : url.pathname === '/v1/ipcbt' ? await ipCbt(env, pl) : url.pathname === '/v1/ipvipmut' ? await ipVipMut(env, pl, b) : url.pathname === '/v1/ipmerge' ? await ipMerge(env, pl, b) : url.pathname === '/v1/iprb' ? await ipRb(env, pl, b) : url.pathname === '/v1/ipg88' ? await ipG88(env, pl, b) : url.pathname === '/v1/iprestore' ? await ipRestore(env, pl, b, ctx) : url.pathname === '/v1/perf' ? await perfPost(env, pl, b) : url.pathname === '/v1/ipstat' ? await ipStat(env, pl): url.pathname === '/v1/ipdiag' ? await ipDiag(env, pl) : url.pathname === '/v1/iphits' ? await ipHitsApi(env, pl, b) : url.pathname === '/v1/iprelay' ? await ipRelay(env, pl) : url.pathname === '/v1/species' ? await spList(env) : url.pathname === '/v1/gift' ? await giftApi(env, pl, b) : url.pathname === '/v1/giftprime' ? await giftPrime(env, pl) : url.pathname === '/v1/me' ? await meInfo(env, pl) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' && env.ISLEPILOT_API_KEY ? await ipZones(env) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
+      const luc0 = Date.now();
+      const [res, st] = url.pathname === '/v1/vui' ? await vuiApi(env, pl, b) : url.pathname === '/v1/ipkho' ? await khoApi(env, pl, b) : url.pathname === '/v1/dc' ? await dcApi(env, pl, b) : url.pathname === '/v1/the' ? await theApi(env, pl, b) : url.pathname === '/v1/dbien' ? await dbApi(env, pl, b) : url.pathname === '/v1/xs' ? await xsApi(env, pl, b, ctx) : url.pathname === '/v1/guild' ? await gdApi(env, pl, b, ctx) : url.pathname === '/v1/shop' ? await shopApi(env, pl, b) : url.pathname === '/v1/tl' ? await tlApi(env, pl, b) : url.pathname === '/v1/gbet' ? await gBet(env, pl, b) : url.pathname === '/v1/gmine' ? await gMine(env, pl, b) : url.pathname === '/v1/gcrash' ? await gCrash(env, pl, b) : url.pathname === '/v1/gstart' ? await gStart(env, pl, b) : url.pathname === '/v1/gscore' ? await gScore(env, pl, b) : url.pathname === '/v1/gtop' ? await gTop(env, pl, b, ctx) : url.pathname === '/v1/gmis' ? await gMis(env, pl, b) : url.pathname === '/v1/gwal' ? await gWal(env, pl, b) : url.pathname === '/v1/near' ? await nearCheck(env, pl, b) : url.pathname === '/v1/danger' ? await dangerNear(env, pl) : url.pathname === '/v1/winheal' ? await winHeal(env, pl, b) : url.pathname === '/v1/rfsnap' ? await rfSnap(env, pl) : url.pathname === '/v1/refund' ? await rfLogged(env, pl, b) : url.pathname === '/v1/autofreeze' ? await autoFreeze(env, pl) : url.pathname === '/v1/pvp' ? await pvpNear(env, pl, b) : url.pathname === '/v1/entomb' ? await entomb(env, pl, b) : url.pathname === '/v1/feed' ? await feed(env, pl, b) : url.pathname === '/v1/garage' ? await garage(env, pl) : url.pathname === '/v1/mutlive' ? await mutLive(env, pl, b) : url.pathname === '/v1/care' ? await care(env, pl, b) : url.pathname === '/v1/grow' ? await grow(env, pl, b) : url.pathname === '/v1/sex' ? await sex(env, pl, b) : url.pathname === '/v1/svc' ? await svc(env, pl, b) : url.pathname === '/v1/notify' ? await notify(env, pl, b) : url.pathname === '/v1/tp' ? await teleport(env, pl, b) /* 20/12 (chủ server): mở lại dịch chuyển tới các điểm chủ server đặt sẵn */ : url.pathname === '/v1/tppt' ? [{ ok: false, off: true, message: 'Chỉ dịch chuyển được tới các điểm chủ server đã đặt sẵn.' }, 200] : url.pathname === '/v1/pos' ? await position(env, pl) : url.pathname === '/v1/snap' ? await snap(env, pl, b) : url.pathname === '/v1/psnap' ? await psnap(env, pl) : url.pathname === '/v1/guard' ? await guard(env, pl) : url.pathname === '/v1/pfix' ? await pfix(env, pl) : url.pathname === '/v1/restore' ? await restore(env, pl) : url.pathname === '/v1/del' ? await delDino(env, pl, b) : url.pathname === '/v1/ipskin' ? await ipSkin(env, pl, b) : url.pathname === '/v1/da' ? await daApi(env, pl, b) : url.pathname === '/v1/ipsvc' ? await ipSvc(env, pl, b) : url.pathname === '/v1/ipprime' ? await ipPrime(env, pl) : url.pathname === '/v1/ipcombat' ? await ipCombat(env, pl, b, ctx) : url.pathname === '/v1/ipgar' ? await ipGar(env, pl) : url.pathname === '/v1/iprcode' ? await rcRedeem(env, pl, b) : url.pathname === '/v1/ipbp' ? await bpApi(env, pl, b) : url.pathname === '/v1/ippark' ? await ipPark(env, pl, ctx, b.moi === 1, b.doi) : url.pathname === '/v1/ipcbt' ? await ipCbt(env, pl) : url.pathname === '/v1/ipvipmut' ? await ipVipMut(env, pl, b) : url.pathname === '/v1/ipmerge' ? await ipMerge(env, pl, b) : url.pathname === '/v1/iprb' ? await ipRb(env, pl, b) : url.pathname === '/v1/ipg88' ? await ipG88(env, pl, b) : url.pathname === '/v1/iprestore' ? await ipRestore(env, pl, b, ctx) : url.pathname === '/v1/perf' ? await perfPost(env, pl, b) : url.pathname === '/v1/ipstat' ? await ipStat(env, pl): url.pathname === '/v1/ipdiag' ? await ipDiag(env, pl) : url.pathname === '/v1/iphits' ? await ipHitsApi(env, pl, b) : url.pathname === '/v1/iprelay' ? await ipRelay(env, pl) : url.pathname === '/v1/species' ? await spList(env) : url.pathname === '/v1/gift' ? await giftApi(env, pl, b) : url.pathname === '/v1/giftprime' ? await giftPrime(env, pl) : url.pathname === '/v1/me' ? await meInfo(env, pl) : url.pathname === '/v1/info' ? await info(env, pl) : url.pathname === '/v1/zones' && env.ISLEPILOT_API_KEY ? await ipZones(env) : url.pathname === '/v1/zones' ? [{ ok: true, fee: (await getSec(env)).free ? 0 : TP_FEE, gap_s: TP_GAP / 1000, zones: zones(env).map((x) => ({ name: x.name, ready: !!x.pos, x: x.pos ? x.pos[0] : null, y: x.pos ? x.pos[1] : null })) }, 200] : await mut(env, pl, b);
+      if (res && typeof res === 'object' && !Array.isArray(res) && res.bal === undefined && (VI_DAU.get(String(pl.s)) || 0) >= luc0) { const so = await gBal(env, String(pl.s)); if (so != null) return out(Object.assign({}, res, { bal: so }), st, origin); }
       return out(res, st, origin);
     } catch (e) {
       return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin);
@@ -6815,24 +6818,24 @@ const IP_BASE = 'https://islepilot.eu/api/v1';
 const KHO_ID = /^k-[a-z0-9]{5,34}$/, KHO_NHO = new Map(), KHO_CU = new Map(), KHO_CAPM = new Map(), KHO_CAT = 30, KHO_LAY = 5; let KHOC = { at: 0, v: { muc: 0, chi: [], da: 0 } };
 const KHO_LOI = { tat: 'Kho đang tắt để bảo trì.', khong_kho: 'Kho đang tắt để bảo trì.', chua_mo: 'Kho mới chưa mở cho bạn.', sai: 'Mở lại mục Kho rồi thử lại.', dang_kiem: 'Server vừa khởi động lại, kho đang kiểm tra khủng long của bạn. Thử lại sau 1 phút.',
   dang_dem: 'Đang cất hoặc lấy một con rồi. Chờ đếm xong.', trung_ma: 'Thử lại.', day: 'Kho đã đầy. Lấy bớt một con ra rồi cất.', khong_con: 'Bạn chưa có khủng long trong game.', dang_bay: 'Tắt chế độ bay admin rồi thử lại.', da_chet: 'Khủng long đã chết.',
-  nho: 'Khủng long phải lớn từ 30% mới cất được.', mau: 'Máu phải từ 70% mới cất được.', chay_mau: 'Đang chảy máu, chưa cất được.', bi_giu: 'Đang bị ghim hoặc bị gắp, chưa cất được.', khong_co: 'Không còn con này trong kho.', dang_xu_ly: 'Con này đang được xử lý. Thử lại sau vài giây.',
+  nho: 'Khủng long phải lớn từ 30% mới cất được.', mau: 'Máu phải từ 70% mới cất được.', chay_mau: 'Đang chảy máu, chưa cất được.', bi_giu: 'Đang bị ghim hoặc bị gắp, chưa cất được.', dang_chuyen: 'Kho đang được chuyển. Chờ vài giây rồi mở lại.', khong_co: 'Không còn con này trong kho.', dang_xu_ly: 'Con này đang được xử lý. Thử lại sau vài giây.',
   ban_ghi_hong: 'Kho chưa đọc được con này. Báo admin.', khong_thay: 'Vào game rồi mới lấy ra được.', con_song: 'Bạn đang có khủng long sống. Cất con đó vào kho trước.', con_nho: 'Con đang chơi còn nhỏ, chưa cất được. Lấy con trong kho ra thì con đang chơi sẽ mất.', trung_sinh: 'Bạn đang có khủng long chờ trùng sinh. Chọn xong rồi lấy kho ra.', lop: 'Server chưa có loài này.',
   khong_ghi_duoc: 'Kho chưa ghi được. Thử lại.', khong_go_duoc: 'Chưa cất được. Khủng long vẫn còn trong game.', khong_ra: 'Game chưa sinh được khủng long. Con đó vẫn ở trong kho.', dat_khong_an: 'Game chưa sinh được khủng long. Con đó vẫn ở trong kho.', khong_nhap: 'Game chưa cho vào khủng long. Con đó vẫn ở trong kho.', khong_cho: 'Chưa tìm được chỗ thả. Con đó vẫn ở trong kho.', chat_cho: 'Chỗ này chật quá. Ra chỗ trống rồi lấy lại.', chua_dat: 'Đáp xuống đất rồi lấy lại.',
   su_kien: 'Đang chơi sự kiện. Xong rồi mới dùng kho được.', vua_vao: 'Vừa vào game. Chờ vài giây rồi thử lại.', di_chuyen: 'Bạn vừa di chuyển nên chưa cất.', bi_danh: 'Khủng long vừa bị thương nên chưa cất.', huy: 'Đã huỷ.', qua_muon: 'Muộn rồi, không huỷ được nữa.', khong_dem: 'Không có gì để huỷ.', sap_nghi: 'Server sắp khởi động lại. Chờ lên lại rồi cất, lấy.', timeout: 'Server chưa trả lời. Thử lại sau vài giây.', no_plugin: 'Server vừa khởi động lại. Thử lại sau 1 phút.', dautruong: 'Bạn đang trong đấu trường. Thoát ra rồi dùng kho.', dau_truong: 'Bạn đang trong đấu trường. Thoát ra rồi dùng kho.' };
 const khoBao = (c) => KHO_LOI[c] || 'Server chưa đọc được khủng long của bạn. Thử lại sau vài giây.';
 async function khoCfg(env) {
   if (Date.now() - KHOC.at < 15e3) return KHOC.v;
-  try { const v = await env.KV.get('khocfg', 'json'); KHOC = { at: Date.now(), v: { muc: v && [0, 1, 2].includes(v.muc) ? v.muc : 0, chi: v && Array.isArray(v.chi) ? v.chi.map(String) : [], da: v && v.da ? 1 : 0 } }; } catch (e) { KHOC.at = Date.now() - 10e3; }
+  try { const v = await env.KV.get('khocfg', 'json'); KHOC = { at: Date.now(), v: { muc: v && [0, 1, 2].includes(v.muc) ? v.muc : 0, chi: v && Array.isArray(v.chi) ? v.chi.map(String) : [], da: v && v.da ? 1 : 0, chep: v && [1, 2].includes(v.chep) ? v.chep : 0 } }; } catch (e) { KHOC.at = Date.now() - 10e3; }
   return KHOC.v;
 }
 async function khoCfgSet(env, a) { // app quản lý: { muc, chi }
-  const c = Object.assign({}, await khoCfg(env)); if ([0, 1, 2].includes(Number(a.muc))) c.muc = Number(a.muc); if (Array.isArray(a.chi)) c.chi = [...new Set(a.chi.map(String).filter((x) => /^7656119\d{10}$/.test(x)))].slice(0, 50); if (c.muc) c.da = 1;
+  const c = Object.assign({}, await khoCfg(env)); if ([0, 1, 2].includes(Number(a.muc))) c.muc = Number(a.muc); if ([1, 2].includes(Number(a.chep))) c.chep = Math.max(c.chep || 0, Number(a.chep)); if (Array.isArray(a.chi)) c.chi = [...new Set(a.chi.map(String).filter((x) => /^7656119\d{10}$/.test(x)))].slice(0, 50); if (c.muc) c.da = 1;
   await env.KV.put('khocfg', JSON.stringify(c)); KHOC = { at: Date.now(), v: c }; return c;
 }
 const KHO_ST = { at: 0, v: null };
 async function khoSt(env) { // cho app quản lý: { muc, ready }
   const c = await khoCfg(env); if (Date.now() - KHO_ST.at > 20e3) { const r = await khoGoi(env, KT_OWNER, 'tt'); KHO_ST.at = Date.now(); KHO_ST.v = r.ok ? 1 : 0; }
-  return { muc: c.muc, ready: KHO_ST.v ? 1 : 0 };
+  return { muc: c.muc, ready: KHO_ST.v ? 1 : 0, kc: await kcXem(env).catch(() => null) };
 }
 async function khoMinh(env, sid) { const c = await khoCfg(env); return c.muc === 2 || (c.muc === 1 && (sid === KT_OWNER || c.chi.includes(sid))); } // con mới của người này có vào kho mình không
 const khoMa = (x) => { if (!x) return 'k-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); let h1 = 5381, h2 = 52711; for (const c of String(x)) { h1 = (h1 * 33 ^ c.charCodeAt(0)) >>> 0; h2 = (h2 * 31 + c.charCodeAt(0)) >>> 0; } return 'k-' + h1.toString(36) + h2.toString(36) + String(x).length.toString(36); }; // có khoá chống gửi trùng → mã luôn giống nhau → plugin không nhận 2 lần
@@ -6856,6 +6859,7 @@ async function khoDs(env, sid) {
   return n ? null : { at: 0, kiem: false, L: [], cu: 1 };
 }
 async function khoCu(env, sid) { // kho cũ: nhớ 45 giây, vừa cất / lấy xong thì 5 giây
+  if ((await kcSt(env, sid)) === 2) return { at: Date.now(), L: await kcCho(env, sid) }; // đã chép hết sang kho mình, chỉ còn con đang chờ server nạp loài (nếu có)
   const c = KHO_CU.get(sid); if (c && Date.now() - c.at < (Date.now() < (GAR_FAST.get(sid) || 0) ? 5e3 : 45e3)) return c;
   const r = await ipApi0(env, 'GET', '/players/' + sid + '/garage');
   if (r.status === 200 && r.data) { const d = r.data, L = Array.isArray(d) ? d : (d.garage || d.dinos || d.slots || []), v = { at: Date.now(), L: Array.isArray(L) ? L : [] }; if (KHO_CU.size > 3000) KHO_CU.clear(); KHO_CU.set(sid, v); return v; }
@@ -6881,6 +6885,91 @@ async function khoThem(env, sid, q, ma) {
   if (r.ok) { try { await env.KV.put('khon:' + sid, '1'); } catch (e) {} return { ok: true, id }; }
   return { ok: false, code: r.code, message: khoBao(r.code) };
 }
+// ===== 27/12 16:27 (chủ server chọn cách 2: "chép hết một lần"): CHÉP KHO CŨ SANG KHO CỦA SERVER MÌNH =====
+// Bên kia không cho đọc màu da → con chép sang về da gốc; máu, bụng, nước, thể lực đầy. Mã mới tính từ mã cũ → chép lại bao nhiêu lần cũng chỉ ra một con.
+// kc_ng: st 1 đang chép (kho của người đó khoá lại) · 2 xong, từ đó Trạm không đọc và không cho lấy ở kho cũ nữa.
+// kc_con: du = bản gốc bên kia trả (bản dự phòng) · st 0 chưa vào · 1 đã vào kho mình · 2 lúc chép server game chưa nạp loài này (có lúc Kentrosaurus bị vậy): app thấy con đó nhưng chưa bấm được, tự thử lại tới khi vào · 3 lúc chép thì bên kia đã không còn · 4 tên loài lạ.
+// khocfg.chep: 0 chưa chép ai · 1 chỉ chép khi chủ server bấm (thử với kho của mình) · 2 chép cả server; ai mở kho trước thì chép người đó trước.
+let KC_BANG = null, KC_DSN = { at: 0, L: [] }; const KC_XONG = new Map(), KC_DANG = new Map(), KC_LUC = new Map(), KC_KHOA = new Map(), KC_HONG = new Map(), KC_CHO = new Map(), KC_SOT = new Map();
+const KC_BAO = 'Kho đang được chuyển. Chờ vài giây rồi mở lại.', KC_CU = 'App của bạn là bản cũ. Tắt app, mở lại để cập nhật rồi cất kho.', KC_MOI = 'Kho vừa chuyển xong. Mở lại Kho rồi chọn lại.';
+function kcBang(env) {
+  if (!KC_BANG) KC_BANG = env.DB.batch(['CREATE TABLE IF NOT EXISTS kc_ng (sid TEXT PRIMARY KEY, st INTEGER NOT NULL, n INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL)',
+    'CREATE TABLE IF NOT EXISTS kc_con (sid TEXT NOT NULL, ipid TEXT NOT NULL, ma TEXT NOT NULL, st INTEGER NOT NULL DEFAULT 0, du TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (sid, ipid))'].map((q) => env.DB.prepare(q))).catch((e) => { KC_BANG = null; throw e; });
+  return KC_BANG;
+}
+async function kcSt(env, sid) { // 0 chưa · 1 đang chép dở · 2 xong
+  if (KC_XONG.has(sid)) return 2; const c = await khoCfg(env); if (!c.chep) return 0;
+  await kcBang(env); const r = await env.DB.prepare('SELECT st FROM kc_ng WHERE sid = ?').bind(sid).first(); if (!r) return 0;
+  if (r.st === 2) { KC_XONG.set(sid, 1); if (KC_XONG.size > 8000) KC_XONG.delete(KC_XONG.keys().next().value); } return r.st;
+}
+// một người: chép kho và lệnh lên kho cũ không bao giờ chạy chồng nhau
+function kcGiu(sid, fn) { const p = (KC_KHOA.get(sid) || Promise.resolve()).then(fn, fn), q = p.catch(() => {}); KC_KHOA.set(sid, q); q.then(() => { if (KC_KHOA.get(sid) === q) KC_KHOA.delete(sid); }); return p; }
+function kcMot(env, sid) { let p = KC_DANG.get(sid); if (!p) { p = kcGiu(sid, () => kcLam(env, sid)).finally(() => KC_DANG.delete(sid)); KC_DANG.set(sid, p); } return p; }
+// đưa một con (bản gốc x, kèm x._q nếu là con Tự động trùng sinh / mua ở cửa hàng) vào kho mình. Trả { st } hoặc { ok: false, code, message }
+async function kcDat(env, sid, x, ma) {
+  const q = x._q, sp = khoLoai(ipSp(x.species || x.class || '')), gr = ipGr(x.growth); if (!sp) return { st: 4 };
+  const r = await khoThem(env, sid, { sp, g: q && q.want ? q.want : gr == null ? 88 : gr, m: q && q.m ? q.m : x.mutationSlots || { active: x.mutations }, st: q ? q.st : 0, pr: qlYes(x.isPrimeElder) || !!(q && q.pr), sex: qlSex(x.gender) }, ma);
+  if (!r.ok) return r.code === 'lop' ? { st: 2 } : { ok: false, code: r.code, message: r.message };
+  const t = String(x.name || '').replace(/[\x00-\x1f~;=^|<>]/g, '').trim().slice(0, 24); if (t) await khoGoi(env, sid, 'ten', ma, [...new TextEncoder().encode(t)].map((y) => y.toString(16).padStart(2, '0')).join(''));
+  return { st: 1 };
+}
+async function kcCho(env, sid) { // những con đang chờ server game nạp loài: vẫn hiện trong kho, nút khoá
+  const c = KC_CHO.get(sid); if (c && Date.now() - c.at < 30e3) return c.L; const r = await env.DB.prepare('SELECT ipid, ma, du FROM kc_con WHERE sid = ? AND st = 2').bind(sid).all(), L = (r.results || []).map((x) => { try { return Object.assign(JSON.parse(x.du), { cho: 1, _ma: x.ma, _i: x.ipid }); } catch (e) { return null; } }).filter(Boolean);
+  if (KC_CHO.size > 3000) KC_CHO.clear(); KC_CHO.set(sid, { at: Date.now(), L }); return L;
+}
+async function kcSot(env, sid, ngay) { // thử lại những con đang chờ (2 phút một lần cho mỗi người, chủ server bấm thì thử ngay)
+  if (!ngay && Date.now() - (KC_SOT.get(sid) || 0) < 120e3) return 0; const L = await kcCho(env, sid); if (!L.length) return 0; if (KC_SOT.size > 3000) KC_SOT.clear(); KC_SOT.set(sid, Date.now()); let n = 0;
+  for (const x of L) { const r = await kcDat(env, sid, x, x._ma); if (r.st === 1) { await env.DB.prepare('UPDATE kc_con SET st = 1, at = ? WHERE sid = ? AND ipid = ?').bind(Math.floor(Date.now() / 1000), sid, x._i).run(); n++; } else if (r.ok === false) break; }
+  if (n) { KC_CHO.delete(sid); KHO_NHO.delete(sid); await env.DB.prepare('UPDATE kc_ng SET n = n + ? WHERE sid = ?').bind(n, sid).run(); try { await garDrop(sid); } catch (e) {} } return n;
+}
+// chép hết kho cũ của một người. { ok, n: số con đã vào kho mình, bo: số con không nhận ra loài }
+async function kcLam(env, sid) {
+  if ((await kcSt(env, sid)) === 2) return { ok: true, n: 0, bo: 0, cho: 0, co: 1 };
+  if (!(await khoMinh(env, sid))) return { ok: false, code: 'chua_mo', message: KHO_LOI.chua_mo };
+  if (Date.now() - (KC_LUC.get(sid) || 0) < 45e3) return { ok: false, code: 'cho', message: 'Vừa cất hoặc lấy ở kho cũ. Chờ một phút.' }; // bên kia có thể chưa kịp ghi
+  await kcBang(env); const db = env.DB, g = await ipApi0(env, 'GET', '/players/' + sid + '/garage'), d = g.data; let L = g.status === 404 ? [] : g.status === 200 && d ? (Array.isArray(d) ? d : d.garage || d.dinos || d.slots) : null;
+  if (!Array.isArray(L)) return { ok: false, code: 'doc', message: 'Chưa đọc được kho cũ của người này.' };
+  const id = (x) => String((x && (x.id || x.garageDinoId)) || ''), ma = (i) => khoMa('kc:' + sid + ':' + i), luc = Math.floor(Date.now() / 1000); L = L.filter((x) => id(x) && !KHO_ID.test(id(x)));
+  const co = new Map(((await db.prepare('SELECT ipid, ma, st FROM kc_con WHERE sid = ?').bind(sid).all()).results || []).map((x) => [x.ipid, x]));
+  const P = L.length ? (await env.KV.get('rbpend:' + sid, 'json')) || [] : []; // con Tự động trùng sinh / mua ở cửa hàng: đột biến và số đời thật nằm ở đây
+  for (const x of L) { const q = P.find((y) => y && y.id === id(x)); if (q) x._q = { m: q.m, st: q.st, pr: q.pr, want: q.want }; }
+  // khoá kho của người này và cất bản dự phòng TRƯỚC, rồi mới chép
+  await db.batch([db.prepare('INSERT INTO kc_ng (sid, st, n, at) VALUES (?, 1, 0, ?) ON CONFLICT (sid) DO UPDATE SET st = 1, at = excluded.at').bind(sid, luc)].concat(L.filter((x) => !co.has(id(x))).map((x) => db.prepare('INSERT OR IGNORE INTO kc_con (sid, ipid, ma, st, du, at) VALUES (?, ?, ?, 0, ?, ?)').bind(sid, id(x), ma(id(x)), JSON.stringify(x), luc))));
+  const dat = (i, st) => db.prepare('UPDATE kc_con SET st = ?, at = ? WHERE sid = ? AND ipid = ?').bind(st, Math.floor(Date.now() / 1000), sid, i).run(); let n = 0, bo = 0, cho = 0;
+  for (const x of L) {
+    const i = id(x), c = co.get(i); if (c && c.st === 1) { n++; continue; } // lần trước đã vào
+    const r = await kcDat(env, sid, x, ma(i)); if (!r.st) return { ok: false, code: r.code, message: r.message, n }; // kho vẫn khoá, lần sau làm tiếp
+    await dat(i, r.st); if (r.st === 1) n++; else if (r.st === 2) cho++; else bo++;
+  }
+  if (L.length) { const con = new Set(L.map(id)); for (const [i, c] of co) if (!con.has(i) && c.st < 3) { // lần trước chép dở, trong lúc đó người chơi lấy con này ra ở trang bên kia → bỏ bản đã chép, không để thành hai con
+    if (c.st === 1) { const r = await khoGoi(env, sid, 'xoa', c.ma); if (!r.ok) return { ok: false, code: r.code, message: khoBao(r.code), n }; } await dat(i, 3); } }
+  await db.prepare('UPDATE kc_ng SET st = 2, n = ?, at = ? WHERE sid = ?').bind(n, Math.floor(Date.now() / 1000), sid).run();
+  KC_XONG.set(sid, 1); KC_CHO.delete(sid); KHO_CU.delete(sid); KHO_NHO.delete(sid); ipGetDrop('/players/' + sid + '/garage'); try { await garDrop(sid); } catch (e) {}
+  try { const con = new Set(L.map(id)); if (P.some((y) => y && con.has(y.id))) await env.KV.put('rbpend:' + sid, JSON.stringify(P.filter((y) => y && !con.has(y.id))), { expirationTtl: 120 * 86400 }); } catch (e) {}
+  return { ok: true, n, bo, cho };
+}
+async function kcXem(env) { // cho app quản lý
+  const c = await khoCfg(env); if (!c.chep) return { chep: 0 }; await kcBang(env);
+  const [a, b] = await env.DB.batch([env.DB.prepare('SELECT st, COUNT(*) AS n FROM kc_ng GROUP BY st'), env.DB.prepare('SELECT st, COUNT(*) AS n FROM kc_con GROUP BY st')]), so = (r, st) => ((r.results || []).find((x) => x.st === st) || { n: 0 }).n;
+  return { chep: c.chep, ng: so(a, 2), dang: so(a, 1), con: so(b, 1), cho: so(b, 2), bo: so(b, 4) };
+}
+async function kcToi(env) { // chép thử kho của chủ server
+  const c = await khoCfg(env); if (!c.muc) return { ok: false, message: 'Mở kho của server trước.' }; if (!c.chep) await khoCfgSet(env, { chep: 1 });
+  const r = await kcMot(env, KT_OWNER); if (r.co) { const m = await kcSot(env, KT_OWNER, 1); if (m) return { ok: true, message: 'Thêm được ' + m + ' con đang chờ.' }; } return r.ok ? { ok: true, message: r.co ? 'Kho của bạn đã chép từ trước.' : r.n ? 'Đã chép ' + r.n + ' con sang.' + (r.cho ? ' ' + r.cho + ' con chờ server nạp loài.' : '') + (r.bo ? ' ' + r.bo + ' con tên loài lạ.' : '') : 'Kho cũ của bạn không có con nào.' } : { ok: false, message: r.message };
+}
+async function kcHet(env) { // chép cả server. App quản lý gọi lại tới khi hết, mỗi lần chừng 15 giây
+  const c = await khoCfg(env); if (c.muc !== 2) return { ok: false, message: 'Mở kho cho mọi người trước.' }; if (c.chep !== 2) await khoCfgSet(env, { chep: 2 }); await kcBang(env);
+  if (Date.now() - KC_DSN.at > 900e3) { const r = await ipApi0(env, 'GET', '/players?online=false'), L = r.status === 200 && r.data ? (Array.isArray(r.data) ? r.data : r.data.players) : null; if (!Array.isArray(L)) return { ok: false, message: 'Chưa đọc được danh sách người chơi.' }; KC_DSN = { at: Date.now(), L: [...new Set(L.map((x) => String((x && (x.steamId || x.steam_id)) || '')))].filter((s) => /^7656119\d{10}$/.test(s)) }; }
+  for (const x of (await env.DB.prepare('SELECT DISTINCT sid FROM kc_con WHERE st = 2 LIMIT 15').all()).results || []) await kcSot(env, x.sid).catch(() => 0); // con còn chờ server nạp loài
+  const [a, b] = await env.DB.batch([env.DB.prepare('SELECT sid FROM kc_ng WHERE st = 2'), env.DB.prepare('SELECT sid FROM kc_ng WHERE st = 1')]), co = new Set((a.results || []).map((x) => x.sid)), nua = (b.results || []).map((x) => x.sid);
+  const con = [...new Set(nua.concat(KC_DSN.L))].filter((s) => !co.has(s)).sort((x, y) => (KC_HONG.get(x) || 0) - (KC_HONG.get(y) || 0)); let xong = 0, hong = 0, them = 0, loi = ''; const het = Date.now() + 15e3;
+  for (const s of con) {
+    if (Date.now() > het || (await ipIsHot())) break; const t0 = Date.now(), r = await kcMot(env, s).catch((e) => ({ ok: false, message: String((e && e.message) || e).slice(0, 120) }));
+    if (r.ok) { xong++; them += r.n; KC_HONG.delete(s); } else { hong++; loi = r.message || ''; KC_HONG.set(s, Date.now()); if (['tat', 'khong_kho', 'dang_kiem', 'no_plugin', 'timeout'].includes(r.code)) break; } // kho trên server game không trả lời: nghỉ, lần sau tiếp
+    await new Promise((z) => setTimeout(z, Math.max(50, 1100 - (Date.now() - t0)))); // bên kia chỉ cho 120 lượt / phút, chừa phần cho người đang chơi
+  }
+  return { ok: true, tong: KC_DSN.L.length, xong, hong, them, con: con.length - xong, loi };
+}
 // Đứng trước mọi lệnh đi máy chủ kho cũ: việc của kho mình thì làm ở đây, còn lại trả null
 async function khoChan(env, method, path, body, idem) {
   const g = /^\/players\/(\d{17})\/garage(?:\/(park)|\/([^/]+)\/(sell|restore))?$/.exec(path), m = g ? null : /^\/shop\/dinos\/([^/]+)\/buy$/.exec(path); if (!g && !m) return null;
@@ -6888,6 +6977,9 @@ async function khoChan(env, method, path, body, idem) {
   if (g) {
     const sid = g[1], id = g[3] ? decodeURIComponent(g[3]) : '';
     if (method === 'GET' && !g[2] && !id) {
+      if (c.chep === 2 && !KC_XONG.has(sid) && (await khoMinh(env, sid)) && (await kcSt(env, sid)) < 2) await Promise.race([kcMot(env, sid).catch(() => null), new Promise((z) => setTimeout(z, 12e3))]); // mở kho lần đầu sau khi bật chép: chép người này luôn
+      if ((await kcSt(env, sid)) === 1) return { status: 503, data: { error: KC_BAO } };
+      if (KC_XONG.has(sid)) await Promise.race([kcSot(env, sid).catch(() => 0), new Promise((z) => setTimeout(z, 3e3))]);
       const [a, b] = await Promise.all([khoDs(env, sid), khoCu(env, sid)]); if (!a) return { status: 503, data: { error: KHO_LOI.timeout } };
       if (b.loi && !a.L.length) return b.loi;
       return { status: 200, data: { garage: a.L.map(khoIp).concat(b.L), kiem: a.kiem, km: (await khoMinh(env, sid)) ? 1 : 0 } };
@@ -6897,7 +6989,8 @@ async function khoChan(env, method, path, body, idem) {
       const [x] = await khoLay(env, sid, id); return x.ok ? { status: 200, data: x } : { status: 409, data: { error: x.message, code: x.code } };
     }
     // 27/12 11:54 (chủ server thử bằng app 9.44): app cũ tự đếm 30 giây rồi mới gửi, không biết chờ kho của mình đếm → báo "đã cất" sai. Lệnh cất đi đường này là app cũ → để vào kho cũ như trước.
-    KHO_CU.delete(sid); return null;
+    if (!c.chep || method !== 'POST') { KHO_CU.delete(sid); return null; }
+    return kcGiu(sid, async () => { const st = await kcSt(env, sid); if (st) return { status: 409, data: { error: st === 1 ? KC_BAO : g[2] ? KC_CU : KC_MOI, code: st === 1 ? 'dang_chuyen' : g[2] ? 'app_cu' : 'da_chuyen' } }; KHO_CU.delete(sid); KC_LUC.set(sid, Date.now()); if (KC_LUC.size > 5000) KC_LUC.clear(); return ipApi0(env, method, path, body, idem); });
   }
   const sid = String((body && body.steamId) || ''); if (method !== 'POST' || !/^7656119\d{10}$/.test(sid)) return null; const viM = await viCo(env, sid); if (!(await khoMinh(env, sid))) return viM ? { status: 503, data: { error: 'Cửa hàng khủng long đang tạm nghỉ.' } } : null;
   const it = ((await ipShopDinos(env)).list || []).find((x) => String(x.ipid) === decodeURIComponent(m[1])); if (!it || !khoLoai(it.sp)) return viM ? { status: 404, data: { error: 'Món này không còn trong cửa hàng.' } } : null; // không nhận ra món → để máy chủ kho cũ giao như trước
@@ -6913,6 +7006,7 @@ async function khoChan(env, method, path, body, idem) {
   return { status: 200, data: { ok: true, id: r.id, minh: 1 } };
 }
 async function khoCat(env, sid, ctx, doi) { // doi: mã con sắp lấy ra ngay sau đó (bấm Lấy ra lúc đang chơi con lớn) → kho đầy vẫn cho cất, con kia ra là vừa đủ chỗ
+  if ((await kcSt(env, sid)) === 1) return [{ ok: false, code: 'dang_chuyen', message: KC_BAO }, 200];
   { const L = await cbtLock(env, sid); if (L.s > 0) return [{ ok: false, code: 'COMBAT', lock: L.s, message: cbtMsg(L).replace('mới lấy khủng long trong kho ra được', 'mới cất kho được') }, 200]; }
   const [cap, cu, live] = await Promise.all([khoCap(env, sid), khoCu(env, sid), rbLiveM(env, sid)]); let con = cap - cu.L.length;
   if (KHO_ID.test(String(doi || ''))) { const v = KHO_NHO.get(sid) || (await khoDs(env, sid).catch(() => null)); if (v && (v.L || []).some((x) => x.ma === doi)) con++; }
@@ -6922,6 +7016,7 @@ async function khoCat(env, sid, ctx, doi) { // doi: mã con sắp lấy ra ngay 
   return [{ ok: true, minh: 1, viec: 'cat', id: ma, dem: giay, sp: live && !live.loi ? live.sp : '', g: live && !live.loi ? live.g : null, message: 'Đứng yên ' + giay + ' giây để cất khủng long vào kho.' }, 200];
 }
 async function khoLay(env, sid, id, ctx, diem, thay) { // thay: đang chơi con non thì bỏ con non đó
+  if ((await kcSt(env, sid)) === 1) return [{ ok: false, code: 'dang_chuyen', message: KC_BAO }, 200];
   { const L = await cbtLock(env, sid); if (L.s > 0) return [{ ok: false, code: 'COMBAT', lock: L.s, message: cbtMsg(L) }, 200]; }
   const r = await khoGoi(env, sid, 'lay', id, diem || '', thay ? '1' : ''); if (!r.ok) return [{ ok: false, code: r.code, message: khoBao(r.code) }, 200];
   const giay = Number(String(r.d).split('^')[1]) || KHO_LAY, tim = (q) => ((q && q.L) || []).find((y) => y.ma === id); const x = tim(KHO_NHO.get(sid)) || tim(await khoDs(env, sid).catch(() => null)); khoTheo(env, sid, 'lay', id, giay, ctx, x ? { sp: x.r.loai, g: Math.round(Number(x.r.lon) * 100), gen: Number(x.r.sd) || 0 } : null);
@@ -7122,7 +7217,15 @@ async function viHet(env) {
   for (const s of con.slice(0, 20)) { if (!(await khoMinh(env, s))) { hong++; continue; } if (await viDoi1(env, s).catch(() => false)) xong++; else hong++; await new Promise((z) => setTimeout(z, 600)); }
   return { ok: true, tong: L.length, xong, hong, con: con.length - xong };
 }
+// 27/12 16:42 (chủ server: "bất kỳ lệnh nào liên quan tới cộng trừ ultra thì phải nhảy ngay"): ghi lại lúc ví của ai đổi.
+// Lệnh của người đó làm ví đổi mà câu trả lời chưa có số dư thì cửa chung bên dưới gắn thêm (bal), app đổi số ngay.
+const VI_DAU = new Map();
 async function ipApi(env, method, path, body, idem) {
+  const r = await ipApiA(env, method, path, body, idem);
+  if (method === 'POST' && r && r.status >= 200 && r.status < 300) { const m = /^\/players\/(\d{17})\/currency$/.exec(path), s = m ? m[1] : /^\/shop\/dinos\//.test(path) && body && /^\d{17}$/.test(String(body.steamId || '')) ? String(body.steamId) : ''; if (s) { if (VI_DAU.size > 5000) VI_DAU.clear(); VI_DAU.set(s, Date.now()); } }
+  return r;
+}
+async function ipApiA(env, method, path, body, idem) {
   if (/\/(wallet|currency)$/.test(path)) { let k = null; try { k = await viChan(env, method, path, body, idem); } catch (e) { return { status: 503, data: { error: VI_BAN } }; } if (k) return k; } // ví của mình (vi.js)
   if (/\/garage|^\/shop\/dinos\/[^/]+\/buy$/.test(path)) { let k = null; try { k = await khoChan(env, method, path, body, idem); } catch (e) { if (method !== 'GET') return { status: 599, data: { error: KHO_LOI.timeout } }; } if (k) return k; }
   if (body && body._kho !== undefined) { body = Object.assign({}, body); delete body._kho; }
@@ -7544,14 +7647,25 @@ async function bpApi(env, pl, b) {
   const xp = Math.max(0, tot - base), need = Math.max(1, next - base);
   const prem = !!(P.premium === true || P.hasPremium || (P.premium && typeof P.premium === 'object' && P.premium.active !== false) || P.premiumSource);
   const out = { ok: true, season: { name: String(d.name || d.title || 'Battle Pass'), ends: d.endsAt || d.ends || d.endDate || null, n: nLv, xh: Number(d.xpPerHourPlaytime) || 0, xk: Number(d.xpPerPlayerKill) || 0, xa: Number(d.xpPerAiKill) || 0 }, rows: rows.map((r) => ({ l: r.l, f: r.f, p: r.p })), me: { lvl, xp, need, prem, cf, cp } };
-  out.g88lv = G88_LVS; try { out.g88 = await g88Count(env, sid); } catch (e) {}
-  if (op === 'claim') out.message = 'Đã nhận thưởng cấp ' + Math.round(Number(b.level)) + '.' + (b.g88 ? ' Tặng thêm 1 THẺ LỚN 88% — dùng ở tab THÔNG TIN KHỦNG LONG.' : '');
+  out.g88lv = G88_LVS; try { out.the = await theDs(env, sid); out.thecap = theCap(); out.g88 = (out.the.find((x) => x.k === 'g88') || {}).n; } catch (e) {}
+  if (op === 'claim') out.message = 'Đã nhận thưởng cấp ' + Math.round(Number(b.level)) + '.' + (b.g88 ? ' Tặng thêm 1 Thẻ lớn 88%.' : '');
   if (sid === KT_OWNER && b && b.raw) out.raw = { s: JSON.stringify(S.raw).slice(0, 2500), m: JSON.stringify(m.data).slice(0, 1500) }; // chủ server xem dữ liệu gốc để chỉnh
   return [out, 200];
 }
 // ===== 13/12: THẺ LỚN 88% — nhận hàng Premium ở cấp 15, 25, 35, 45 (chủ server chọn) trong Battle Pass → Trạm tặng 1 thẻ (mỗi cấp mỗi mùa 1 lần).
 // Dùng ở tab Thông tin: chọn 4 đột biến trước → Trạm đưa con đang chơi lên 88% (kiểm lại), được mới ghi đột biến và trừ thẻ.
 const G88_LVS = [15, 25, 35, 45], G88_PCT = 88;
+// ===== 27/12 16:48 (chủ server): KHO THẺ THƯỞNG ở trang Battle Pass =====
+// Thẻ nhận theo cấp nằm đó, người chơi bấm Sử dụng mới dùng. Thêm loại thẻ mới: thêm một mục vào đây (chữ trên thẻ, tên, mô tả, cấp nhận, cách đếm, cách dùng) là app tự hiện, không phải sửa app.
+const THE = {
+  g88: { chu: '88%', ten: 'Thẻ lớn 88%', mo: 'Đưa con đang chơi lên 88%. Dùng được khi con đó đã trên 50%.', en: { ten: '88% growth card', mo: 'Grows the dinosaur you are playing to 88%. Works once it is above 50%.', cap: '88% card' }, cap: G88_LVS, dem: (env, sid) => g88Count(env, sid), dung: (env, pl) => ipG88(env, pl, { muts: [] }) }
+};
+async function theDs(env, sid) { return Promise.all(Object.keys(THE).map(async (k) => { const t = THE[k]; return { k, chu: t.chu, ten: t.ten, mo: t.mo, n: await t.dem(env, sid), tu: t.cap && t.cap.length ? 'Nhận ở hàng Premium, cấp ' + t.cap.join(', ') : '', en: { ten: t.en.ten, mo: t.en.mo, tu: t.cap && t.cap.length ? 'Premium reward at levels ' + t.cap.join(', ') : '' } }; })); }
+const theCap = () => Object.keys(THE).flatMap((k) => (THE[k].cap || []).map((l) => ({ l, k, t: THE[k].ten, en: THE[k].en.cap })));
+async function theApi(env, pl, b) {
+  const t = Object.prototype.hasOwnProperty.call(THE, String(b.k || '')) ? THE[b.k] : null; if (!t) return [{ ok: false, message: 'Không có thẻ này.' }, 400];
+  const [x, st] = await t.dung(env, pl, b); return [Object.assign({}, x, { the: await theDs(env, String(pl.s)) }), st];
+}
 // 13/12: Gói Cao Cấp — mỗi ngày tự có 1 THẺ LỚN 88% (không cộng dồn qua ngày); dùng thẻ ngày trước, hết mới trừ thẻ Battle Pass
 async function g88Daily(env, sid) { try { if (!(await dgIsVip(env, sid))) return 0; return (await env.KV.get('g88d:' + sid + ':' + dayKey())) ? 0 : 1; } catch (e) { return 0; } }
 async function g88Count(env, sid) { if (sid === KT_OWNER) return 99; let n = 0; try { n = Number(await env.KV.get('g88:' + sid)) || 0; } catch (e) {} return n + (await g88Daily(env, sid)); }
@@ -7885,7 +7999,7 @@ async function ipGar0(env, pl) {
     return {
       dino_id: String(x.id || x.garageDinoId || ''), species: String(x.species || ''), asset_species: String(x.species || ''),
       nickname: x.name || '', gender: String(x.gender || '').toLowerCase(), sex: String(x.gender || '').toLowerCase(),
-      growth: gp, growth_percent: gp, is_prime: !!x.isPrimeElder, state: x.minh && x.tt && x.tt !== 'kho' ? 'dang' : 'stored', parked_at: x.parkedAt || null, stored_at: x.parkedAt || null,
+      growth: gp, growth_percent: gp, is_prime: !!x.isPrimeElder, state: x.cho || (x.minh && x.tt && x.tt !== 'kho') ? 'dang' : 'stored', cho: x.cho || undefined, parked_at: x.parkedAt || null, stored_at: x.parkedAt || null,
       mutations: ms, mutations_parent: par, mutations_elder: eld, mutation_count: ms.filter(Boolean).length + par.length + eld.length,
       vitals: x.minh ? ['health', 'stamina', 'hunger', 'thirst'].map((k) => ({ key: k, known: true, percent: x[k] })) : { health: x.health, hunger: x.hunger, thirst: x.thirst, stamina: x.stamina },
       minh: x.minh || undefined, tt: x.tt, gen: x.minh ? x.gen : undefined, xuong: x.xuong, da: x.da, vt: x.vt
