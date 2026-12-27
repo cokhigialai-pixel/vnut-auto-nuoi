@@ -8216,7 +8216,23 @@ function dbTo(d) { // bung=…;cai=…;minh=x,y,z;to=1;cho=x,y,z;ma;me;bo;chu;nh
     R.to.trung.push({ co: a[0] === '1' ? 1 : 0, p: Number(a[1]) || 0, ung: a[2] === '1' ? 1 : 0, rieng: a[3] === '1' ? 1 : 0, vao: ten(a[4]), xin: x ? ten(a[5]) || '?' : '', k: x ? Number(a[6]) || 0 : 0, nhan: a[7] === '1' ? ten(a[5]) || '?' : '' }); }
   return R;
 }
+// 27/12 12:43: bảng NHÓM (GROUP của game). Lệnh đi chung việc "to" của trạm chuyển tiếp: nhom'<việc>'<số>. k = số nhỏ plugin đặt thay cho Steam ID, app không thấy Steam ID của ai.
+const NH_LOI = { khong_thay_nguoi: 'Danh sách vừa đổi. Tìm lại tên rồi bấm.', khong_quyen: 'Chỉ trưởng nhóm mới làm được.', nguoi_vang: 'Người này đang không ở trong game.', khong_nhan: 'Người này đang tắt nhận lời mời.', cung_nhom: 'Người này đã ở trong nhóm của bạn.', nhom_day: 'Nhóm đã đủ người.',
+  da_moi: 'Bạn vừa mời người này. Chờ trả lời.', moi_nhieu: 'Bạn mời nhiều quá. Chờ 1 phút rồi mời tiếp.', moi_day: 'Người này đang có nhiều lời mời. Thử lại sau.', het_moi: 'Lời mời đã hết hạn.', mot_minh: 'Bạn đang không ở chung nhóm với ai.', khong_app: 'Người này chưa mở app bản mới. Đứng cạnh họ rồi giữ phím 2 để mời.', vua_tc: 'Người này vừa từ chối. Chờ 1 phút rồi mời lại.', sai: 'Máy chủ game chưa có phần này. Thử lại sau.', khong_an: 'Game chưa nhận. Thử lại.' };
+const nhTen = (x) => String(x || '?').split('^').join('|'); // tên hay có dấu | : plugin gửi bằng ^
+function nhDoc(d) { // mo;an;mx;k;vt;n;m1=k~tên~vai~loài~lớn~có mặt;l1=k~tên~còn giây (lời mời tới mình);d1=k~tên~còn giây (mình đã mời)
+  const K = {}; for (const x of String(d || '').split(';')) { const i = x.indexOf('='); if (i > 0) K[x.slice(0, i)] = x.slice(i + 1); } if (K.mo === undefined || K.k === undefined) return null;
+  const bo = (p, f) => { const L = []; for (let i = 1; i <= 200 && K[p + i] !== undefined; i++) L.push(f(K[p + i].split('~'))); return L; }, so = (x) => (x === undefined || x === '' || !isFinite(Number(x)) ? null : Number(x));
+  return { mo: K.mo === '1' ? 1 : 0, an: K.an === '1' ? 1 : 0, mx: so(K.mx) || 0, k: Number(K.k), vt: so(K.vt) || 0, ng: bo('m', (a) => ({ k: Number(a[0]), ten: nhTen(a[1]), vai: Number(a[2]) || 0, loai: a[3] || '', lon: so(a[4]), on: a[5] === '1' ? 1 : 0 })), lm: bo('l', (a) => ({ k: Number(a[0]), ten: nhTen(a[1]), con: so(a[2]) || 0 })), dm: bo('d', (a) => ({ k: Number(a[0]), ten: nhTen(a[1]), con: so(a[2]) || 0 })) };
+}
+async function nhApi(env, sid, b) {
+  const v = String((b && b.v) || 'xem'), k = Math.floor(Number((b && b.k) || 0)); if (!/^(xem|ds|roi|duoi|truong|moi|nhan|tc|cai|ten|gan|co)$/.test(v) || !(k >= 0 && k < 1e7)) return [{ ok: false, message: 'Mở lại bảng này rồi thử lại.' }, 400];
+  const j = await dbGoi(env, sid, 'to', "nhom'" + v + (/^(xem|ds|roi|gan|co)$/.test(v) ? '' : "'" + k)), d = String(j.d || '');
+  if (v === 'ds' && j.ok) return [{ ok: true, ds: d.split(';').slice(1).filter(Boolean).map((x) => { const i = x.indexOf('~'); return { k: Number(x.slice(0, i)), ten: nhTen(x.slice(i + 1)) }; }) }, 200];
+  const nh = nhDoc(d) || undefined; return j.ok ? [{ ok: true, nh }, 200] : [{ ok: false, code: j.code || 'loi', message: NH_LOI[j.code] || DB_LOI[j.code] || 'Máy chủ game đang bận. Thử lại.', nh }, 200];
+}
 async function dbApi(env, pl, b) {
+  if (b && b.op === 'nhom') return nhApi(env, String(pl.s), b);
   const sid = String(pl.s), op = String((b && b.op) || 'xem'), chu = sid === KT_OWNER, con = /^[\w]{1,60}$/.test(String(b.con || '')) ? String(b.con) : '', ten = (x) => /^[A-Za-z][A-Za-z '\-]{1,39}$/.test(x);
   const hong = (j) => { const x = dbDoc(j.d), ph = Number(j.retry_in) || 0; return [{ ok: false, code: j.code || 'loi', message: j.code === 'combat' ? 'Bạn vừa đánh nhau. Chờ ' + (ph > 90 ? Math.ceil(ph / 60) + ' phút' : ph + ' giây') + ' nữa.' : DB_LOI[j.code] || 'Máy chủ game đang bận. Thử lại.', d: x || undefined }, 200]; };
   if (op === 'to') { const j = await dbGoi(env, sid, 'to', ''); if (!j.ok) return hong(j); const R = dbTo(j.d); return [Object.assign({ ok: true }, R, chu ? { raw: j.d } : {}), 200]; }
