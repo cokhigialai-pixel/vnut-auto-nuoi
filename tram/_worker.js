@@ -2509,6 +2509,7 @@ async function qlApi(env, cmd, a, who) {
     const to = { c: 'xrcfg', t: 'xrtest', m: 'xrcmd' }[one(a.to)]; if (!to) return [{ ok: false, message: 'Không có lệnh này.' }, 400];
     const kv = a.kv && typeof a.kv === 'object' ? a.kv : {}, L = [];
     if (one(kv.op) === 'h3' && who && !who.own) return [{ ok: false, message: 'Chỉ chủ server xoá được bằng chứng.' }, 403]; // 25/12
+    if (one(kv.op) === 'h4' && who && !who.own) return [{ ok: false, message: 'Chỉ chủ server chốt được.' }, 403]; // 27/12: chốt một yêu cầu kiểm tra
     Object.keys(kv).slice(0, 24).forEach((k) => { if (/^[a-z0-9_]{1,12}$/.test(k)) L.push(k + '=' + one(kv[k]).slice(0, 60)); });
     return R('POST', '/adm/' + to, L.join('\n'), 9000);
   }
@@ -3793,7 +3794,7 @@ function qlSay(cmd, a) { // lệnh cũ (q.* / k.*) → câu ghi nhật ký; lệ
     if (a.to === 't') return o2 === 'stop' ? 'dừng dò wall' : 'dò wall người chơi';
     if (a.to === 'm') {
       if (o2 === 'v2') return 'đặt ' + so(k.n) + ' người chơi ảo lên bản đồ'; if (o2 === 'v3') return 'đặt ' + so(k.n) + ' người chơi ảo quanh người chơi';
-      if (o2 === 'k1') return 'đổi cài đặt bảng K.O'; if (o2 === 'h1') return 'đổi cài đặt chống gian lận'; if (o2 === 'h2') return 'soi ngay người chơi'; if (o2 === 'h3') return 'xoá 1 bản ghi bằng chứng'; // 25/12
+      if (o2 === 'k1') return 'đổi cài đặt bảng K.O'; if (o2 === 'h1') return 'đổi cài đặt chống gian lận'; if (o2 === 'h2') return 'soi ngay người chơi'; if (o2 === 'h3') return 'xoá 1 bản ghi bằng chứng'; if (o2 === 'h4') return 'chốt 1 yêu cầu kiểm tra của người chơi'; // 25/12, 27/12
       if (o2 === 'v4') return 'gỡ 1 nhóm người chơi ảo'; if (o2 === 'v5') return 'gỡ hết nhóm người chơi ảo đặt tay';
       const P = []; if (k.n != null) P.push('số lượng ' + so(k.n)); if (k.vm != null) P.push({ 0: 'hiện theo số', 1: 'hiện hết', 2: 'ẩn hết' }[k.vm] || 'đổi kiểu hiện'); if (k.v != null) P.push('hiện ' + so(k.v) + ' con'); if (k.mv != null) P.push(on(k.mv) + ' đi lại'); if (k.cx != null) P.push('đổi vùng thả'); else if (k.r != null) P.push('vùng thả rộng ' + so(k.r) + ' m');
       return 'người chơi ảo' + (P.length ? ': ' + P.join(', ') : '');

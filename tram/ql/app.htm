@@ -2317,11 +2317,28 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
     var K = (S.mh && S.mh.kh) || [];
     return sec(mR(30) + (K.length ? ' (' + K.length + ')' : ''), K.length ? K.slice(0, 40).map(function (x) { return row({ ico: avatar(x.n || '?', x.s, 's'), t: esc(x.n || x.s), s: esc(sp(x.c)), a: 'pdetCg', v: x.s }); }).join('') + (K.length > 40 ? '<div class="empty">và ' + (K.length - 40) + ' người nữa</div>' : '') : '<div class="empty">' + mT(32) + '</div>', mT(31));
   }
+  // 27/12 20:19: người chơi vừa bị hạ thì yêu cầu kiểm tra người hạ mình
+  function nhBy(id) { return ((S.mh && S.mh.nh) || []).filter(function (q) { return q.id === id; })[0] || null; }
+  function nhSt(q) {
+    if (q.k === 0) return '<span class="blue">' + mT(88, q.l) + '</span>';
+    if (q.k === 2) return '<span class="red">' + mT(q.y === 1 ? 103 : 90) + '</span>, ' + (q.o ? mT(98) : q.y === 1 || (S.mh.cfg || {}).bn ? mT(99) : '<b style="color:var(--orange)">' + mT(102) + '</b>');
+    return (q.k === 1 ? '<span class="green">' + (q.y === 2 ? mT(104) : mT(89, q.l)) + '</span>' : '<span class="gray">' + mT(91, esc(q.w || '')) + '</span>') + ', ' + (q.o ? mT(98) : mT(99));
+  }
+  function nhRow(q) {
+    return '<div class="row tap" data-a="cgNh" data-v="' + esc(q.id) + '">' + avatar(q.n || '?', q.s, 's') + '<div class="bd"><div class="tx"><div class="t1">' + esc(q.n || q.s) + '</div><div class="t2">' + nhSt(q) + '</div><div class="t3">' + esc(sp(q.c)) + (q.g > 0 ? ' ' + q.g + '%' : '') + ', ' + mT(87, esc(q.bn || q.b)) + ', ' + esc(tm(q.at * 1000)) + '</div></div></div></div>';
+  }
+  function nhSec() {
+    var M = S.mh, c = M.cfg || {}; if (!M.nh || !S.mhTx || S.mhTx.length < 106) return '';
+    return sec(mR(85) + (M.nh.length ? ' (' + M.nh.length + ')' : ''), M.nh.length ? M.nh.slice(0, S.nhAll ? 100 : 8).map(nhRow).join('') + (M.nh.length > 8 && !S.nhAll ? '<div class="row tap btnrow" data-a="cgNhAll">Xem thêm ' + (M.nh.length - 8) + '</div>' : '') : '<div class="empty">' + mT(86) + '</div>') +
+      sec('', row({ t: mT(93), right: '<span class="v" style="margin-right:10px">' + mT(94, c.ln) + '</span><div class="stp"><button data-a="cgLn" data-v="-1" aria-label="Bớt">−</button><button data-a="cgLn" data-v="1" aria-label="Thêm">+</button></div>', cls: 'noic' }) +
+        row({ t: mT(100), right: xrSw(c.bn, 'cgBn'), cls: 'noic' }), mT(92) + '<br><br>' + mT(101));
+  }
   function vCgb() {
     var M = S.mh, h = navBar('Bằng chứng'); if (!M || !S.mhTx) return cgWait(h);
     var c = M.cfg || {}, L = M.r || [], mark = S.mhMark != null ? S.mhMark : (S.seenMhAt || 0), xc = (S.xr && S.xr.cfg) || null;
     if (M.loi) h += '<div class="sec w"><div class="ntc w" style="margin:0">' + esc(M.loi) + '</div></div>';
     h += sec(mR(3) + (L.length ? ' (' + L.length + ')' : ''), L.length ? L.map(function (r) { return mhRow(r, mark); }).join('') : '<div class="empty">' + mT(4) + '</div>');
+    h += nhSec();
     h += sec(mR(57), mhSt(1) + mhSt(2) + (xc && S.xrTx ? row({ ico: ico('eye'), t: xT(1), s: xc.on ? '<span class="green">' + mT(59) + '</span>' : mT(58), a: 'nav', v: 'cg|xr' }) : ''));
     h += cgNoApp();
     h += sec(mR(60), row({ ico: ico('copy'), t: mT(7), right: xrSw(c.anh, 'cgAnh') }) +
@@ -2415,6 +2432,14 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
       case 'cgOn': return sw('on'); case 'cgBay': return sw('bay'); case 'cgAnh': return sw('anh'); case 'cgThu': return sw('thuad');
       case 'cgCung': { var n = Math.max(1, Math.min(3, (c.cung || 1) + (+v))); if (n !== c.cung) mhSetLater({ cung: n }); return true; }
       case 'cgNgay': { var B = [1, 3, 7, 14, 30, 60, 90], i = 0; while (i < B.length - 1 && B[i] < c.ngay) i++; var g = B[Math.max(0, Math.min(B.length - 1, i + (+v)))]; if (g !== c.ngay) mhSetLater({ ngay: g }); return true; }
+      case 'cgBn': { var bn = b.classList.contains('on') ? 0 : 1; b.classList.toggle('on', !!bn); if (M.cfg) M.cfg.bn = bn; mhCmd({ op: 'h1', baongay: bn }, mR(45)); return true; }
+      case 'cgLn': { var ln = Math.max(1, Math.min(20, (c.ln || 5) + (+v))); if (ln !== c.ln) { c.ln = ln; refresh(); clearTimeout(S.lnT); S.lnT = setTimeout(function () { mhCmd({ op: 'h1', lanngay: c.ln }, mR(45)); }, 900); } return true; }
+      case 'cgNhAll': S.nhAll = 1; refresh(); return true;
+      case 'cgNh': {
+        var q = nhBy(v); if (!q) return true; var rr = q.r && mhBy(q.r), chot = function (x) { return function () { mhCmd({ op: 'h4', g: q.id, v: x }, mR(45)).then(function (k) { if (k && k.ok) { q.k = x ? 2 : 1; q.y = x ? 1 : 2; q.o = 0; refresh(); } }); }; };
+        actionSheet(q.n || q.s, '', (rr ? [{ t: mR(95), fn: function () { push({ p: 'cgrep', id: rr.id, r: rr }); evLoad(rr); } }] : [])
+          .concat(ME.own && (q.k === 2 && q.y !== 1) ? [{ t: mR(96), dz: true, fn: chot(1) }] : [], ME.own && q.k === 2 ? [{ t: mR(97), fn: chot(0) }] : [],
+            [{ t: 'Xem người chơi này', fn: function () { push({ p: 'pdet', sid: q.s, name: q.n, title: 'Bằng chứng' }); } }, { t: 'Xem ' + (q.bn || 'người yêu cầu'), fn: function () { push({ p: 'pdet', sid: q.b, name: q.bn, title: 'Bằng chứng' }); } }])); return true; }
       case 'cgRep': { var r0 = mhBy(v); push({ p: 'cgrep', id: v, r: r0 }); evLoad(r0); return true; }
       case 'cgImg': { var r1 = mhBy(top().id) || top().r; if (r1) evOpen(r1, v); return true; }
       case 'cgPick': { var L = (M.p || []).filter(function (x) { return x.a; }); openSheet({ title: mR(70), left: 'Đóng', body: '<div class="sec"><div class="grp">' + (L.length ? L.map(function (x) { return row({ ico: avatar(x.n || '?', x.s, 's'), t: esc(x.n || x.s), s: esc(sp(x.c)), a: 'cgGo', v: x.s, nochev: 1 }); }).join('') : '<div class="empty">' + mT(71) + '</div>') + '</div></div>' }); return true; }
