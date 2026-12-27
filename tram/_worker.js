@@ -816,19 +816,67 @@ async function rcDino(env, sid, b, code, C, uk, un) {
   try { const Lg = (await env.KV.get('rclog', 'json')) || []; Lg.push({ at: Date.now(), c: code, s: sid, n: nmStr(b && b.name).slice(0, 24), p: 0, d: it.sp + ' · ' + nm + ' đột biến' }); await env.KV.put('rclog', JSON.stringify(Lg.slice(-300)), { expirationTtl: 90 * 86400 }); } catch (e) {}
   return [{ ok: true, dino: true, sp: it.sp, nm, pend: rcdView(P), message: minh ? 'Đã nhận ' + it.name + ' vào kho, có sẵn ' + nm + ' đột biến.' : 'Đã nhận ' + it.name + ' vào Kho khủng long. Lấy con này ra chơi rồi bấm CỘNG ĐỘT BIẾN ở ô NHẬP CODE để cộng đủ ' + nm + ' đột biến.' }, 200];
 }
-async function rcdOp(env, sid, b) {
-  const pk = 'rcdp:' + sid; let P = []; try { P = (await env.KV.get(pk, 'json')) || []; } catch (e) {}
-  if (b.op === 'pend') return [{ ok: true, pend: rcdView(P) }, 200];
-  const w = throttle('rcdm:' + sid, 8000); if (w) return [{ ok: false, message: 'Chờ ' + w + ' giây rồi bấm lại.' }, 429];
-  const k = gskSp(b.sp), i = P.findIndex((x) => { const a = gskSp(x.sp); return a && k && (a === k || a.includes(k) || k.includes(a)); });
-  if (i < 0) return [{ ok: false, code: 'none', pend: rcdView(P), message: 'Con đang chơi không phải khủng long nhận từ code (hoặc đã cộng rồi).' }, 200];
-  const x = P[i];
-  const r = await mutGhi(env, sid, mgSlots(x.m));
-  if (r.status >= 300 || r.status === 0 || (r.data && (r.data.ok === false || r.data.error))) return [{ ok: false, pend: rcdView(P), message: 'Chưa cộng được — ' + ipErr(r) }, 502];
+// 28/12: con mẫu của cửa hàng (chưa gắn bộ đột biến đã chọn) trông thế nào: lớn từ 75%, 16 ô chỉ có những đột biến có sẵn của con mẫu cùng loài.
+// '' = đúng con đó · 'nho' chưa đủ lớn · 'day' đã có từ 8 đột biến · 'khac' đột biến khác bộ có sẵn
+const RCD_HOI = new Map(), rcdSo = (S) => MG_GRP.flatMap((k) => (S && S[k]) || []).filter((x) => x && !/^none$/i.test(x)).length;
+function rcdKhop(S, T) { const a = rcdSo(S), t = rcdSo(T); if (!t) return !a; if (!a) return false; return MG_GRP.every((k) => { const c = ((T && T[k]) || []).map((x) => String(x || '').toLowerCase()); return ((S && S[k]) || []).every((x) => !x || /^none$/i.test(x) || c.includes(String(x).toLowerCase())); }); }
+async function rcdXet(env, live) {
+  if (!(live.g >= 75)) return 'nho';
+  const L = ((await ipShopDinos(env)).list || []).filter((x) => spKeyT(x.sp) === spKeyT(live.sp));
+  if (!L.length) return rcdSo(live.S) <= 4 ? '' : rcdSo(live.S) >= 8 ? 'day' : 'khac'; // chưa đọc được cửa hàng
+  if (L.some((x) => rcdKhop(live.S, x.S || mgSlots({ active: x.muts || [] })))) return '';
+  return rcdSo(live.S) >= 8 ? 'day' : 'khac';
+}
+async function rcdGan(env, sid, P, i, live) { // gắn bộ đột biến P[i] vào con đang chơi, xong mới bỏ khỏi hàng chờ
+  const pk = 'rcdp:' + sid, x = P[i], S = mgSlots(x.m), r = await mutGhi(env, sid, S, { con: live.con });
+  if (r.status >= 300 || r.status === 0 || (r.data && (r.data.ok === false || r.data.error))) return { ok: false, pend: rcdView(P), message: 'Chưa cộng được. ' + ipErr(r) };
   let pm = '';
   if (x.pr !== 0 && !x.primed) { try { const pr = await ipApi(env, 'POST', '/commands', { action: 'setprime', steamId: sid, eligible: true }); if (pr.status >= 200 && pr.status < 300 && !(pr.data && (pr.data.error || pr.data.ok === false))) pm = ' · đã cấp Prime'; } catch (e) {} } // 15/12: code có Prime
-  P.splice(i, 1); await env.KV.put(pk, JSON.stringify(P), { expirationTtl: 90 * 86400 });
-  return [{ ok: true, pend: rcdView(P), message: 'Đã cộng ' + x.n + ' đột biến cho ' + x.sp + pm + '.' }, 200];
+  P.splice(i, 1); await env.KV.put(pk, JSON.stringify(P), { expirationTtl: 90 * 86400 }); RCD_HOI.delete(sid);
+  const co = r.d && Array.isArray(r.d.m) ? new Set(r.d.m.map((y) => String(y || '').toLowerCase())) : null, thieu = co ? [...new Set(MG_GRP.flatMap((k) => S[k]).filter((y) => y && !/^none$/i.test(y) && !co.has(y.toLowerCase())))] : [], n = r.d && Array.isArray(r.d.m) ? r.d.m.filter(Boolean).length : x.n;
+  try { await paidAdd(env, sid, { k: 'rcdgan', w: 'cộng đột biến đã chọn cho ' + live.sp + ' ' + Math.floor(live.g) + '%: ' + n + '/' + x.n + (thieu.length ? ' · game không có: ' + thieu.join(', ') : ''), f: 0 }); } catch (e) {}
+  return { ok: true, pend: rcdView(P), sp: x.sp, n, message: 'Đã cộng ' + n + ' đột biến cho ' + x.sp + pm + '.' + (thieu.length ? ' Game hiện không có: ' + thieu.join(', ') + '.' : '') };
+}
+// vừa lấy con ra khỏi kho (app gọi sau 12, 35, 70 giây): đúng con mẫu cùng loài đang chờ đột biến thì tự gắn, khỏi phải bấm nút
+async function rcdTu(env, sid) {
+  await rcdBu(env, sid);
+  let P = []; try { P = (await env.KV.get('rcdp:' + sid, 'json')) || []; } catch (e) {} if (!P.length || throttle('rcdt:' + sid, 6000)) return null;
+  const live = await rbLiveM(env, sid); if (!live || live.loi) return null;
+  const i = P.findIndex((x) => spKeyT(x.sp) === spKeyT(live.sp)); if (i < 0 || (await rcdXet(env, live)) !== '' || !rcdSo(live.S)) return null;
+  const r = await rcdGan(env, sid, P, i, live); return r.ok ? r : null;
+}
+// 28/12: trả lại bộ đột biến đã mua mà nút cũ gắn nhầm vào con non hoặc gắn đè. Mỗi người đúng một lần (khoá trong D1), tới khi họ mở ô Nhập code hoặc lấy khủng long ra.
+const RCD_BU = {"613bf475f7e77d2d":[["Tyrannosaurus","8dj7c5fr02okm43g"]],"2e5cee169677bb3a":[["Triceratops","3adusjimtivhkpeq"],["Triceratops","dm3sgokmtuakgd48"]],"b4e4fd2166b881b2":[["Triceratops","3m8sj3fkntpu5q7v"],["Tyrannosaurus","l8js3fkacr6b2ws9"]],"98e5f2f84c2fe83a":[["Triceratops","43fam8sd15omaund"]],"6d12a4905966f8f2":[["Tyrannosaurus","kt673k24mlj840dg"],["Triceratops","u15revfk3tj8md0g"],["Tyrannosaurus","e2cvkfl3mjt48d0g"],["Tyrannosaurus","l2veck3f8jt4mg0d"],["Triceratops","51uhevkft3j8m0dg"],["Triceratops","71qhevfktj83md0g"]],"a444df1456294d3a":[["Triceratops","3fko8dms8mhjokt3"]]}, RCD_BT = ["Accelerated Prey Drive","Augmented Tapetum","Cannibalistic","Cellular Regeneration","Congenital Hypoalgesia","Efficient Digestion","Enhanced Digestion","Enlarged meniscus","Epidermal Fibrosis","Featherweight","Gastronomic Regeneration","Heightened Ghrelin","Hematophagy","Hemomania","Hydrodynamic","Hydroregenerative","Hypermetabolic Inanition","Increased Inspiratory Capacity","Infrasound Communication","Multichambered Lungs","Nocturnal","Osteophagic","Osteosclerosis","Photosynthetic Regeneration","Photosynthetic Tissue","Reinforced Tendons","Reniculate Kidneys","Sustained Hydration","Tactile Endurance","Traumatic Thrombosis","Truculency","Wader","Xerocole Adaptation"], RCD_BX = new Set();
+async function rcdBu(env, sid) {
+  if (RCD_BX.has(sid) || !env.DB) return; if (RCD_BX.size > 5000) RCD_BX.clear(); RCD_BX.add(sid);
+  try {
+    const L = RCD_BU[(await webBam('vnut-bu1|' + sid)).slice(0, 16)]; if (!L) return;
+    await env.DB.prepare('CREATE TABLE IF NOT EXISTS mot_lan (k TEXT PRIMARY KEY, at INTEGER)').run();
+    const w = await env.DB.prepare('INSERT OR IGNORE INTO mot_lan (k, at) VALUES (?, ?)').bind('rcdbu1:' + sid, Date.now()).run(); if (!(w && w.meta && w.meta.changes)) return;
+    const pk = 'rcdp:' + sid, P = (await env.KV.get(pk, 'json')) || [];
+    for (const [sp, c] of L) { const n = [...c].map((x) => RCD_BT['0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'.indexOf(x)]); P.push({ sp, name: sp + ' 16 đột biến', m: { active: n.slice(0, 4), parent: n.slice(4, 8), elderA: n.slice(8, 12), elderB: n.slice(12, 16) }, n: 16, code: 'TRẢ LẠI', at: Date.now(), pr: 0 }); }
+    await env.KV.put(pk, JSON.stringify(P.slice(-26)), { expirationTtl: 90 * 86400 });
+    try { await paidAdd(env, sid, { k: 'rcdbu', w: 'trả lại ' + L.length + ' bộ đột biến bị gắn nhầm', f: 0 }); } catch (e) {}
+  } catch (e) { RCD_BX.delete(sid); }
+}
+async function rcdOp(env, sid, b) {
+  await rcdBu(env, sid);
+  const pk = 'rcdp:' + sid; let P = []; try { P = (await env.KV.get(pk, 'json')) || []; } catch (e) {}
+  if (b.op === 'pend') return [{ ok: true, pend: rcdView(P) }, 200];
+  const w = throttle('rcdm:' + sid, 3000); if (w) return [{ ok: false, pend: rcdView(P), message: 'Chờ ' + w + ' giây rồi bấm lại.' }, 429];
+  const live = await rbLiveM(env, sid), con = '. Bộ đột biến vẫn còn nguyên.';
+  if (live && live.loi) return [{ ok: false, code: live.loi, pend: rcdView(P), message: DB_LOI[live.loi] || 'Máy chủ game đang bận. Thử lại.' }, 200];
+  if (!live) return [{ ok: false, code: 'no_dino', pend: rcdView(P), message: 'Chưa thấy khủng long đang chơi. Lấy con vừa mua ra khỏi kho trước' + con }, 200];
+  const i = P.findIndex((x) => spKeyT(x.sp) === spKeyT(live.sp));
+  if (i < 0) return [{ ok: false, code: 'none', pend: rcdView(P), message: 'Con đang chơi không phải khủng long nhận từ code (hoặc đã cộng rồi).' }, 200];
+  const x = P[i], v = await rcdXet(env, live), ten = live.sp + ' ' + Math.floor(live.g) + '%';
+  if (v === 'nho') return [{ ok: false, code: 'sai_con', pend: rcdView(P), message: 'Bạn đang chơi ' + ten + ', không phải con vừa mua. Lấy đúng con đó ra khỏi kho rồi bấm lại' + con }, 200];
+  if (v === 'day') return [{ ok: false, code: 'du_roi', pend: rcdView(P), message: live.sp + ' đang chơi đã có ' + rcdSo(live.S) + ' đột biến rồi. Để dành bộ này cho con khác' + con }, 200];
+  if (v === 'khac') { // con lớn nhưng đột biến đã khác bộ có sẵn: phải bấm hai lần cách nhau từ 3 giây tới 1 phút mới gắn
+    const t = RCD_HOI.get(sid) || 0, cach = Date.now() - t;
+    if (!(cach >= 3000 && cach <= 60e3)) { if (RCD_HOI.size > 3000) RCD_HOI.clear(); RCD_HOI.set(sid, Date.now()); return [{ ok: false, code: 'hoi', pend: rcdView(P), message: ten + ' đang chơi không giống con vừa mua. Muốn gắn ' + x.n + ' đột biến vào chính con này thì bấm thêm lần nữa trong 1 phút' + con }, 200]; }
+  }
+  const r = await rcdGan(env, sid, P, i, live); return [r, r.ok ? 200 : 502];
 }
 async function rcAdmin(env, cmd, a) {
   if (!env.KV) return [{ ok: false, message: 'Trạm chưa có KV.' }, 503];
@@ -7149,6 +7197,8 @@ async function kcLam(env, sid) {
   const co = new Map(((await db.prepare('SELECT ipid, ma, st FROM kc_con WHERE sid = ?').bind(sid).all()).results || []).map((x) => [x.ipid, x]));
   const P = L.length ? (await env.KV.get('rbpend:' + sid, 'json')) || [] : []; // con Tự động trùng sinh / mua ở cửa hàng: đột biến và số đời thật nằm ở đây
   for (const x of L) { const q = P.find((y) => y && y.id === id(x)); if (q) x._q = { m: q.m, st: q.st, pr: q.pr, want: q.want }; }
+  const R = L.length ? (await env.KV.get('rcdp:' + sid, 'json')) || [] : [], R1 = R.slice(); // 28/12: bộ đột biến đã chọn lúc mua mà chưa gắn (chỉ biết loài): đưa cho con mẫu cùng loài còn đúng bộ có sẵn
+  if (R.length) { const M = (await ipShopDinos(env)).list || []; for (const x of L) { if (x._q) continue; const sp = ipSp(x.species || x.class || ''), S = mgSlots(x.mutationSlots || { active: x.mutations || [] }), i = R1.findIndex((y) => spKeyT(y.sp) === spKeyT(sp)); if (i < 0 || !(ipGr(x.growth) >= 75) || !rcdSo(S) || !M.some((t) => spKeyT(t.sp) === spKeyT(sp) && rcdKhop(S, t.S || mgSlots({ active: t.muts || [] })))) continue; x._q = { m: R1[i].m, pr: R1[i].pr }; R1.splice(i, 1); } }
   // khoá kho của người này và cất bản dự phòng TRƯỚC, rồi mới chép
   await db.batch([db.prepare('INSERT INTO kc_ng (sid, st, n, at) VALUES (?, 1, 0, ?) ON CONFLICT (sid) DO UPDATE SET st = 1, at = excluded.at').bind(sid, luc)].concat(L.filter((x) => !co.has(id(x))).map((x) => db.prepare('INSERT OR IGNORE INTO kc_con (sid, ipid, ma, st, du, at) VALUES (?, ?, ?, 0, ?, ?)').bind(sid, id(x), ma(id(x)), JSON.stringify(x), luc))));
   const dat = (i, st) => db.prepare('UPDATE kc_con SET st = ?, at = ? WHERE sid = ? AND ipid = ?').bind(st, Math.floor(Date.now() / 1000), sid, i).run(); let n = 0, bo = 0, cho = 0;
@@ -7161,6 +7211,7 @@ async function kcLam(env, sid) {
     if (c.st === 1) { const r = await khoGoi(env, sid, 'xoa', c.ma); if (!r.ok) return { ok: false, code: r.code, message: khoBao(r.code), n }; } await dat(i, 3); } }
   await db.prepare('UPDATE kc_ng SET st = 2, n = ?, at = ? WHERE sid = ?').bind(n, Math.floor(Date.now() / 1000), sid).run();
   KC_XONG.set(sid, 1); KC_CHO.delete(sid); KC_GOC.delete(sid); KHO_CU.delete(sid); KHO_NHO.delete(sid); ipGetDrop('/players/' + sid + '/garage'); try { await garDrop(sid); } catch (e) {}
+  if (R1.length < R.length) { try { await env.KV.put('rcdp:' + sid, JSON.stringify(R1), { expirationTtl: 90 * 86400 }); } catch (e) {} }
   try { const con = new Set(L.map(id)); if (P.some((y) => y && con.has(y.id))) await env.KV.put('rbpend:' + sid, JSON.stringify(P.filter((y) => y && !con.has(y.id))), { expirationTtl: 120 * 86400 }); } catch (e) {}
   return { ok: true, n, bo, cho };
 }
@@ -7540,6 +7591,7 @@ async function healthNow(env) {
   try { const r = await relayAdm(env, 'GET', '/adm/st', '', 3000), j = r && r.json; v.relay = j && j.ok ? { v: j.v, chay_giay: j.up, app_noi: j.apps, rcon: j.rcon, rcon_tuoi_ms: j.pd_age, nguoi_rcon: j.np, game_chay: j.proc } : { err: r ? r.status : 0 }; } catch (e) { v.relay = { err: String(e && e.message || e).slice(0, 80) }; }
   try { const o = await onlineNow(env); v.online = o && o.n; } catch (e) {}
   try { const f = await relayFeed(env); v.cu_danh_ha_guc = f ? 'tram chuyen tiep VPS' : 'IslePilot'; } catch (e) {} // 13/12 tối: nguồn cú đánh / hạ gục
+  try { if (env.DB) { const q = await env.DB.prepare("SELECT COUNT(*) AS n FROM mot_lan WHERE k LIKE 'rcdbu1:%'").first(); if (q) v.rcdbu = q.n; } } catch (e) {}
   try { const u = await env.KV.get('altundo:1312', 'json'); if (u) v.huy_nh2 = { st: u.st, n: (u.done || []).filter((x) => x.ok).length, bo_qua: (u.done || []).filter((x) => !x.ok).length, ma: (u.done || []).map((x) => String(x.code).slice(-4) + (x.ok ? '' : '?')) }; } catch (e) {}
   try { v.chat = ctTinhTrang(env); } catch (e) {}
   try { v.nhatky = nkTinhTrang(env); } catch (e) {}
@@ -8429,6 +8481,7 @@ const GPRIME_CD = new Map();
 async function giftPrime(env, pl) {
   const sid = String(pl.s), pk = 'gpend:' + sid;
   try { await rbApply(env, sid); } catch (e) {} // con F3 do Tự động trùng sinh đưa vào kho → vừa lấy ra thì cộng lại 16 đột biến + số đời
+  try { const a = await rcdTu(env, sid); if (a) return [{ ok: true, rcd: a.n, sp: a.sp, message: a.message }, 200]; } catch (e) {} // 28/12: con mua 16 đột biến còn đang chờ gắn
   const last = GPRIME_CD.get(sid) || 0; if (Date.now() - last < 20e3) return [{ ok: true, wait: true }, 200];
   GPRIME_CD.set(sid, Date.now());
   let P = []; try { P = (await env.KV.get(pk, 'json')) || []; } catch (e) {}
@@ -8755,7 +8808,7 @@ async function daApi(env, pl, b) {
 // xem = trạng thái 16 ô + danh sách game cho chọn · cong = cộng vào ô chính đang trống (miễn phí, luật của game) · doi = Gói Cao Cấp đổi nhiều ô 1 lần (3 lần / ngày) · tsinh = trùng sinh (100%, tới F3) · to = tổ trứng · mang = bắt đầu mang 1 quả trứng trong bụng · duyet = cha mẹ nhận / từ chối người xin vào trứng · rieng = trứng riêng / chung
 const DB_LOI = { khong_con: 'Vào game với khủng long còn sống rồi thử lại.', khac_con: 'Bạn vừa đổi khủng long. Mở lại bảng này.', o_day: 'Ô này đã có đột biến.', chua_mo_o: 'Ô này chưa mở.', o_trong: 'Ô này đang trống. Chỉ đổi được ô đang có đột biến.', khong_duoc: 'Khủng long này không dùng được đột biến đó.', da_co: 'Khủng long đã có đột biến này.',
   chua_lon: 'Cần lớn đủ 100% mới trùng sinh được.', het_doi: 'Khủng long đã ở đời F3, không trùng sinh thêm.', khac_doi: 'Số đời vừa thay đổi. Mở lại bảng này.', nhanh_qua: 'Chờ 1 giây rồi bấm lại.', khong_an: 'Game chưa nhận. Thử lại.', khong_doi: 'Chưa đổi ô nào.', chua_mo: 'Chức năng này chưa mở cho bạn.', tat: 'Chức năng này đang tắt.',
-  khong_to: 'Bạn chưa có tổ.', khong_phai_chu: 'Chỉ cha mẹ của tổ mới duyệt được.', het_xin: 'Người này không còn xin nữa.', khac_nguoi: 'Danh sách vừa đổi. Xem lại tên rồi bấm.', xa_to: 'Đứng gần tổ rồi bấm lại.', sai_trung: 'Quả trứng này không đổi được.', khong_cai: 'Chỉ con cái mới mang trứng.', dang_mang: 'Quả này đang lớn rồi.', chua_mang: 'Khủng long chưa mang trứng được lúc này.', mang_lon: 'Khủng long chưa đủ lớn để mang trứng.', mang_ban: 'Cần có bạn đời, hoặc đột biến Sinh sản đơn tính, mới mang trứng được.',
+  khong_to: 'Bạn chưa có tổ.', khong_phai_chu: 'Chỉ cha mẹ của tổ mới duyệt được.', het_xin: 'Người này không còn xin nữa.', khac_nguoi: 'Danh sách vừa đổi. Xem lại tên rồi bấm.', xa_to: 'Đứng gần tổ rồi bấm lại.', sai_trung: 'Quả trứng này không đổi được.', khong_cai: 'Chỉ con cái mới mang trứng.', dang_mang: 'Quả này đang lớn rồi.', chua_mang: 'Khủng long đang hết dinh dưỡng α β γ hoặc quá đói nên chưa mang trứng được. Bấm Buff full ABY rồi bấm trứng lại.', mang_lon: 'Khủng long chưa đủ lớn để mang trứng.', mang_ban: 'Cần có bạn đời, hoặc đột biến Sinh sản đơn tính, mới mang trứng được.',
   no_plugin: 'Máy chủ game vừa khởi động lại. Thử lại sau 1 phút.', dautruong: DT_MSG, su_kien: 'Đang chơi sự kiện. Xong rồi dùng.', timeout: 'Máy chủ game chưa trả lời. Thử lại.' };
 async function dbGoi(env, sid, v, d) {
   try { const r = await relayAdm(env, 'POST', '/adm/db', 'sid=' + sid + '\nv=' + v + '\nd=' + (d || ''), 5000), j = r && r.json; return j && typeof j === 'object' ? j : { ok: false, code: 'timeout' }; } catch (e) { return { ok: false, code: 'timeout' }; }
