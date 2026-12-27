@@ -6913,6 +6913,17 @@ async function kcDat(env, sid, x, ma) {
   const t = String(x.name || '').replace(/[\x00-\x1f~;=^|<>]/g, '').trim().slice(0, 24); if (t) await khoGoi(env, sid, 'ten', ma, [...new TextEncoder().encode(t)].map((y) => y.toString(16).padStart(2, '0')).join(''));
   return { st: 1 };
 }
+// 27/12 17:37 (chủ server gửi hình: 9 con chép sang đều ghi "cất 1 phút trước"): con chép sang giữ ngày cất thật và mã cũ, lấy từ bản gốc trong kc_con
+const KC_GOC = new Map();
+async function kcGoc(env, sid) {
+  if (!KC_XONG.has(sid)) return null; const c = KC_GOC.get(sid); if (c && Date.now() - c.at < 600e3) return c.M;
+  try {
+    const r = await env.DB.prepare('SELECT ipid, ma, du FROM kc_con WHERE sid = ? AND st = 1').bind(sid).all(), M = new Map();
+    for (const x of r.results || []) { let t = ''; try { const d = JSON.parse(x.du); t = d.parkedAt || d.createdAt || ''; } catch (e) {} M.set(x.ma, { i: x.ipid, t: isFinite(Date.parse(t)) ? t : '' }); }
+    if (KC_GOC.size > 2000) KC_GOC.clear(); KC_GOC.set(sid, { at: Date.now(), M }); return M;
+  } catch (e) { return c ? c.M : null; }
+}
+const kcNgay = (M, x) => { const k = M && M.get(x.id); return k ? Object.assign(x, { cu: k.i }, k.t ? { parkedAt: k.t } : {}) : x; };
 async function kcCho(env, sid) { // những con đang chờ server game nạp loài: vẫn hiện trong kho, nút khoá
   const c = KC_CHO.get(sid); if (c && Date.now() - c.at < 30e3) return c.L; const r = await env.DB.prepare('SELECT ipid, ma, du FROM kc_con WHERE sid = ? AND st = 2').bind(sid).all(), L = (r.results || []).map((x) => { try { return Object.assign(JSON.parse(x.du), { cho: 1, _ma: x.ma, _i: x.ipid }); } catch (e) { return null; } }).filter(Boolean);
   if (KC_CHO.size > 3000) KC_CHO.clear(); KC_CHO.set(sid, { at: Date.now(), L }); return L;
@@ -6920,7 +6931,7 @@ async function kcCho(env, sid) { // những con đang chờ server game nạp lo
 async function kcSot(env, sid, ngay) { // thử lại những con đang chờ (2 phút một lần cho mỗi người, chủ server bấm thì thử ngay)
   if (!ngay && Date.now() - (KC_SOT.get(sid) || 0) < 120e3) return 0; const L = await kcCho(env, sid); if (!L.length) return 0; if (KC_SOT.size > 3000) KC_SOT.clear(); KC_SOT.set(sid, Date.now()); let n = 0;
   for (const x of L) { const r = await kcDat(env, sid, x, x._ma); if (r.st === 1) { await env.DB.prepare('UPDATE kc_con SET st = 1, at = ? WHERE sid = ? AND ipid = ?').bind(Math.floor(Date.now() / 1000), sid, x._i).run(); n++; } else if (r.ok === false) break; }
-  if (n) { KC_CHO.delete(sid); KHO_NHO.delete(sid); await env.DB.prepare('UPDATE kc_ng SET n = n + ? WHERE sid = ?').bind(n, sid).run(); try { await garDrop(sid); } catch (e) {} } return n;
+  if (n) { KC_CHO.delete(sid); KC_GOC.delete(sid); KHO_NHO.delete(sid); await env.DB.prepare('UPDATE kc_ng SET n = n + ? WHERE sid = ?').bind(n, sid).run(); try { await garDrop(sid); } catch (e) {} } return n;
 }
 // chép hết kho cũ của một người. { ok, n: số con đã vào kho mình, bo: số con không nhận ra loài }
 async function kcLam(env, sid) {
@@ -6944,7 +6955,7 @@ async function kcLam(env, sid) {
   if (L.length) { const con = new Set(L.map(id)); for (const [i, c] of co) if (!con.has(i) && c.st < 3) { // lần trước chép dở, trong lúc đó người chơi lấy con này ra ở trang bên kia → bỏ bản đã chép, không để thành hai con
     if (c.st === 1) { const r = await khoGoi(env, sid, 'xoa', c.ma); if (!r.ok) return { ok: false, code: r.code, message: khoBao(r.code), n }; } await dat(i, 3); } }
   await db.prepare('UPDATE kc_ng SET st = 2, n = ?, at = ? WHERE sid = ?').bind(n, Math.floor(Date.now() / 1000), sid).run();
-  KC_XONG.set(sid, 1); KC_CHO.delete(sid); KHO_CU.delete(sid); KHO_NHO.delete(sid); ipGetDrop('/players/' + sid + '/garage'); try { await garDrop(sid); } catch (e) {}
+  KC_XONG.set(sid, 1); KC_CHO.delete(sid); KC_GOC.delete(sid); KHO_CU.delete(sid); KHO_NHO.delete(sid); ipGetDrop('/players/' + sid + '/garage'); try { await garDrop(sid); } catch (e) {}
   try { const con = new Set(L.map(id)); if (P.some((y) => y && con.has(y.id))) await env.KV.put('rbpend:' + sid, JSON.stringify(P.filter((y) => y && !con.has(y.id))), { expirationTtl: 120 * 86400 }); } catch (e) {}
   return { ok: true, n, bo, cho };
 }
@@ -6981,8 +6992,8 @@ async function khoChan(env, method, path, body, idem) {
       if ((await kcSt(env, sid)) === 1) return { status: 503, data: { error: KC_BAO } };
       if (KC_XONG.has(sid)) await Promise.race([kcSot(env, sid).catch(() => 0), new Promise((z) => setTimeout(z, 3e3))]);
       const [a, b] = await Promise.all([khoDs(env, sid), khoCu(env, sid)]); if (!a) return { status: 503, data: { error: KHO_LOI.timeout } };
-      if (b.loi && !a.L.length) return b.loi;
-      return { status: 200, data: { garage: a.L.map(khoIp).concat(b.L), kiem: a.kiem, km: (await khoMinh(env, sid)) ? 1 : 0 } };
+      if (b.loi && !a.L.length) return b.loi; const goc = await kcGoc(env, sid);
+      return { status: 200, data: { garage: a.L.map((x) => kcNgay(goc, khoIp(x))).concat(b.L), kiem: a.kiem, km: (await khoMinh(env, sid)) ? 1 : 0 } };
     }
     if (method === 'POST' && KHO_ID.test(id)) {
       if (g[4] === 'sell') { const r = await khoGoi(env, sid, 'xoa', id); return r.ok && r.d === 'xoa' ? { status: 200, data: { ok: true, refund: 0 } } : { status: r.ok ? 404 : 409, data: { error: r.ok ? KHO_LOI.khong_co : khoBao(r.code) } }; }
@@ -7132,7 +7143,7 @@ async function viDoi(env, sid) {
   await db.batch([db.prepare('INSERT OR IGNORE INTO ul_vi (sid, du, at) VALUES (?, 0, ?)').bind(sid, viNow()),
     db.prepare('INSERT OR IGNORE INTO ul_so (sid, tien, ly, khoa, at) VALUES (?, ?, ?, ?, ?)').bind(sid, d.b, d.n === 1 ? 'Chuyển từ ví cũ' : 'Thưởng cộng ở ví cũ', 'vndoi:' + sid + ':' + d.n, viNow()),
     db.prepare('UPDATE ul_doi SET st = 1 WHERE sid = ? AND n = ?').bind(sid, d.n)]);
-  VI_CO.set(sid, 1); ipGetDrop('/players/' + sid + '/wallet'); return true;
+  VI_CO.set(sid, 1); if (VI_DAU.size > 5000) VI_DAU.clear(); VI_DAU.set(sid, Date.now()); ipGetDrop('/players/' + sid + '/wallet'); return true;
 }
 const viDoi1 = (env, sid) => { let p = VI_DANG.get(sid); if (!p) { p = viGiu(sid, () => viDoi(env, sid)).finally(() => VI_DANG.delete(sid)); VI_DANG.set(sid, p); } return p; };
 // gom tiền bên cũ vừa cộng vào ví cũ. Không bắt người chơi chờ quá 1,5 giây.
@@ -7222,7 +7233,7 @@ async function viHet(env) {
 const VI_DAU = new Map();
 async function ipApi(env, method, path, body, idem) {
   const r = await ipApiA(env, method, path, body, idem);
-  if (method === 'POST' && r && r.status >= 200 && r.status < 300) { const m = /^\/players\/(\d{17})\/currency$/.exec(path), s = m ? m[1] : /^\/shop\/dinos\//.test(path) && body && /^\d{17}$/.test(String(body.steamId || '')) ? String(body.steamId) : ''; if (s) { if (VI_DAU.size > 5000) VI_DAU.clear(); VI_DAU.set(s, Date.now()); } }
+  if (method === 'POST' && r && r.status >= 200 && r.status < 300) { const m = /^\/players\/(\d{17})\/(?:currency|battlepass\/claim)$/.exec(path), s = m ? m[1] : /^\/shop\/dinos\//.test(path) && body && /^\d{17}$/.test(String(body.steamId || '')) ? String(body.steamId) : ''; if (s) { if (VI_DAU.size > 5000) VI_DAU.clear(); VI_DAU.set(s, Date.now()); } }
   return r;
 }
 async function ipApiA(env, method, path, body, idem) {
@@ -8002,7 +8013,7 @@ async function ipGar0(env, pl) {
       growth: gp, growth_percent: gp, is_prime: !!x.isPrimeElder, state: x.cho || (x.minh && x.tt && x.tt !== 'kho') ? 'dang' : 'stored', cho: x.cho || undefined, parked_at: x.parkedAt || null, stored_at: x.parkedAt || null,
       mutations: ms, mutations_parent: par, mutations_elder: eld, mutation_count: ms.filter(Boolean).length + par.length + eld.length,
       vitals: x.minh ? ['health', 'stamina', 'hunger', 'thirst'].map((k) => ({ key: k, known: true, percent: x[k] })) : { health: x.health, hunger: x.hunger, thirst: x.thirst, stamina: x.stamina },
-      minh: x.minh || undefined, tt: x.tt, gen: x.minh ? x.gen : undefined, xuong: x.xuong, da: x.da, vt: x.vt
+      minh: x.minh || undefined, tt: x.tt, gen: x.minh ? x.gen : undefined, xuong: x.xuong, da: x.da, vt: x.vt, cu: x.cu || undefined
     };
   }).filter((x) => x.dino_id);
   const res = { ok: true, signed_in: true, garage: true, storage_on: true, source: 'islepilot', kiem: d.kiem || undefined, km: d.km, slots, slot_count: slots.length, unlimited: true };
