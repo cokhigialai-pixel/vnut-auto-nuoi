@@ -5221,14 +5221,45 @@ async function nkLuot(env) {
   for (const y of cu.values()) if (!M.has(y.uid)) ra.push(y);
   if (NK.M && ra.length > Math.max(15, cu.size * .03) && NK.hut < 3) { NK.hut++; NK.loi = 'hut ' + ra.length + ' nguoi, doc lai cho chac'; return; } NK.hut = 0;
   const ghi = (x) => env.DB.prepare('INSERT INTO nk_tv (uid, ten, nick, luc, vt, hinh) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(uid) DO UPDATE SET ten = excluded.ten, nick = excluded.nick, luc = excluded.luc, vt = excluded.vt, hinh = excluded.hinh').bind(x.uid, x.ten, x.nick, x.luc, x.vt, x.hinh);
-  if (!NK.M) { const L = [...M.values()].map(ghi); for (let i = 0; i < L.length; i += 80) await env.DB.batch(L.slice(i, i + 80)); await ghi({ uid: '#', ten: 'xong', nick: '', luc: gio, vt: '', hinh: '' }).run(); NK.M = M; NK.loi = ''; await nkDang(env, { content: 'Bắt đầu ghi từ ' + nkGio(gio) + ' ngày ' + nkVN(gio).getUTCDate() + '/' + (nkVN(gio).getUTCMonth() + 1) + '. Hiện có **' + nkSo(M.size) + '** thành viên.' }); return; }
+  if (!NK.M) { const L = [...M.values()].map(ghi); for (let i = 0; i < L.length; i += 80) await env.DB.batch(L.slice(i, i + 80)); await ghi({ uid: '#', ten: 'xong', nick: '', luc: gio, vt: '', hinh: '' }).run(); NK.M = M; NK.loi = ''; await nkDang(env, { content: 'Bắt đầu ghi từ ' + nkGio(gio) + ' ngày ' + nkVN(gio).getUTCDate() + '/' + (nkVN(gio).getUTCMonth() + 1) + '. Hiện có **' + nkSo(M.size) + '** thành viên.' }); await nkVt(env, null, M); return; }
   const E = ra.map((y) => ({ x: y, vao: 0, luc: M.has(y.uid) ? Math.min(gio, M.get(y.uid).luc - 1) : gio })).concat(vao.map((x) => ({ x, vao: 1, luc: Math.min(gio, x.luc || gio) }))).sort((a, b) => a.luc - b.luc), B = []; let tong = cu.size;
   for (const e of E) { tong += e.vao ? 1 : -1; B.push(env.DB.prepare('INSERT INTO nk_so (uid, ten, nick, vao, luc, o, vt, hinh, tong, ngay) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(e.x.uid, e.x.ten, e.x.nick, e.vao, e.luc, e.vao ? 0 : e.x.luc ? Math.max(1, e.luc - e.x.luc) : 0, e.vao ? '' : await nkVaiTro(env, e.x.vt), e.x.hinh, tong, nkNgay(e.luc))); }
   for (const y of ra) if (!M.has(y.uid)) B.push(env.DB.prepare('DELETE FROM nk_tv WHERE uid = ?').bind(y.uid)); for (const x of vao.concat(doi)) B.push(ghi(x));
-  if (B.length) await env.DB.batch(B); NK.M = M; NK.vao += vao.length; NK.ra += ra.length; NK.loi = ''; await nkHang(env); // cả lượt ghi một lần: hoặc đủ hoặc không có gì
+  if (B.length) await env.DB.batch(B); NK.M = M; NK.vao += vao.length; NK.ra += ra.length; NK.loi = ''; await nkHang(env); await nkVt(env, cu, M); // cả lượt ghi một lần: hoặc đủ hoặc không có gì
 }
+async function nkVt(env, cu, M) { try { await vtQuet(env, cu, M); } catch (e) { VT.loi = String((e && e.message) || e).slice(0, 80); } }
 function nkNen(env, ctx) { if (!ctOn(env) || NK.dang || Date.now() - NK.luc < 45e3) return; NK.luc = Date.now(); NK.dang = 1; const p = nkLuot(env).catch((e) => { NK.loi = String((e && e.message) || e).slice(0, 120); }).finally(() => { NK.dang = 0; }); try { ctx.waitUntil(p); } catch (e) {} }
-const nkTinhTrang = (env) => ({ bat: ctOn(env), kenh: !!NK.ch, thanh_vien: NK.n, vao: NK.vao, ra: NK.ra, luot: NK.luot, loi: NK.loi || undefined });
+const nkTinhTrang = (env) => ({ bat: ctOn(env), kenh: !!NK.ch, thanh_vien: NK.n, vao: NK.vao, ra: NK.ra, luot: NK.luot, gan_lai_vai_tro: VT.tra, go_tay: VT.tay, loi: NK.loi || undefined, loi_vai_tro: VT.loi || undefined });
+
+// ===== 27/12 19:36 (chủ server, vụ Quái Xế U40): THOÁT DISCORD RỒI VÀO LẠI THÌ TỰ CÓ LẠI VAI TRÒ =====
+// Ai rời server Discord là Discord xoá sạch vai trò của họ. Gói còn hạn (memlist) và vai trò bang trước đây chỉ gắn 1 lần lúc mua / vào bang nên vào lại bị mất (kho về 3 chỗ).
+// Nay thiếu vai trò của gói còn hạn / của bang thì Trạm gắn lại: (1) lúc tính số chỗ kho của người đó, (2) mỗi lượt đọc danh sách thành viên (nkLuot).
+// Vai trò bị gỡ tay trong lúc người đó vẫn ở trong Discord thì ghi vào vt_tay và KHÔNG tự gắn lại; có người gắn tay lại, hoặc mua / cộng gói mới thì bỏ ghi chú đó.
+const VT = { bang: null, tra: 0, tay: 0, loi: '', cho: new Map() };
+function vtBang(env) { return VT.bang || (VT.bang = env.DB.prepare('CREATE TABLE IF NOT EXISTS vt_tay (uid TEXT NOT NULL, rid TEXT NOT NULL, luc INTEGER NOT NULL, PRIMARY KEY (uid, rid))').run().catch((e) => { VT.bang = null; throw e; })); }
+async function vtGan(env, uid, rid) { // 1 lần gắn; hỏng thì 10 phút sau mới thử lại
+  const k = uid + ':' + rid, c = VT.cho.get(k); if (c && Date.now() < c) return false; if (VT.cho.size > 5000) VT.cho.clear(); VT.cho.set(k, Date.now() + 600e3);
+  const r = await memRole(env, uid, rid, true); if (r.ok) { VT.tra++; return true; } VT.loi = 'gan ' + r.st; return false;
+}
+async function vtMot(env, sid, uid, have) { // người này đang có vai trò `have`: gắn lại cái còn thiếu, thêm luôn vào `have`
+  if (!env.DB || !/^\d{15,21}$/.test(String(uid || ''))) return 0; const now = Math.floor(Date.now() / 1000), can = new Map(); let n = 0;
+  for (const m of await memListGet(env)) if (!m.off && m.e > now && String(m.uid) === String(uid) && /^\d{15,21}$/.test(String(m.rid || '')) && !have.includes(String(m.rid))) can.set(String(m.rid), m.k);
+  try { const g = await (await gdDb(env)).prepare("SELECT g.role FROM gd_m m JOIN gd_g g ON g.id = m.gid WHERE m.sid = ? AND g.dead = 0 AND g.role <> ''").bind(String(sid)).first(); if (g && !have.includes(String(g.role))) can.set(String(g.role), 'bang'); } catch (e) {}
+  if (!can.size) return 0; await vtBang(env); const T = new Set(((await env.DB.prepare('SELECT rid FROM vt_tay WHERE uid = ?').bind(String(uid)).all()).results || []).map((x) => String(x.rid)));
+  for (const [rid, k] of can) if (!T.has(rid) && (await vtGan(env, String(uid), rid))) { have.push(rid); n++; await payLog(env, { k: 'mem_lai', sid: String(sid), pk: k }); }
+  return n;
+}
+async function vtQuet(env, cu, M) { // cu = sổ lượt trước (null = lần đầu), M = danh sách vừa đọc. Tối đa 6 lần gắn mỗi lượt
+  const now = Math.floor(Date.now() / 1000), can = []; let con = 6; await vtBang(env);
+  for (const m of await memListGet(env)) if (!m.off && m.e > now && /^\d{15,21}$/.test(String(m.rid || '')) && M.has(String(m.uid))) can.push({ uid: String(m.uid), rid: String(m.rid), sid: m.sid, k: m.k });
+  try { for (const g of (await (await gdDb(env)).prepare("SELECT m.sid, m.uid, g.role FROM gd_m m JOIN gd_g g ON g.id = m.gid WHERE g.dead = 0 AND g.role <> '' AND m.rs = 1 AND m.uid <> ''").all()).results || []) if (M.has(String(g.uid))) can.push({ uid: String(g.uid), rid: String(g.role), sid: g.sid, k: 'bang' }); } catch (e) {}
+  const T = new Set(((await env.DB.prepare('SELECT uid, rid FROM vt_tay').all()).results || []).map((x) => x.uid + ':' + x.rid));
+  for (const x of can) {
+    const m = M.get(x.uid), co = m.vt.split(',').includes(x.rid), key = x.uid + ':' + x.rid; if (co) { if (T.has(key)) { T.delete(key); await env.DB.prepare('DELETE FROM vt_tay WHERE uid = ? AND rid = ?').bind(x.uid, x.rid).run(); } continue; } if (T.has(key)) continue;
+    const y = cu && cu.get(x.uid); if (y && y.luc && y.luc === m.luc && y.vt.split(',').includes(x.rid)) { T.add(key); VT.tay++; await env.DB.prepare('INSERT INTO vt_tay (uid, rid, luc) VALUES (?, ?, ?) ON CONFLICT(uid, rid) DO UPDATE SET luc = excluded.luc').bind(x.uid, x.rid, now).run(); continue; } // lượt trước còn, giờ mất mà người vẫn ở đây = gỡ tay
+    if (con <= 0) continue; con--; if (await vtGan(env, x.uid, x.rid)) { m.vt = m.vt ? m.vt + ',' + x.rid : x.rid; try { GAR_ROLE.delete(x.sid); } catch (e) {} await payLog(env, { k: 'mem_lai', sid: x.sid, pk: x.k }); }
+  }
+}
 
 export default {
   async fetch(req, env, ctx) {
@@ -7734,7 +7765,8 @@ async function garCap(env, sid) {
         const M = memCfg(env); await memRoles(env, M); await garStackLoad(env);
         const r = await dc(env, 'GET', '/guilds/' + M.guild + '/members/' + uid);
         if (!r.ok && r.st !== 404) return 0; // Discord lỗi tạm thời → không đoán
-        const have = r.ok && r.j && Array.isArray(r.j.roles) ? r.j.roles : [];
+        const have = r.ok && r.j && Array.isArray(r.j.roles) ? r.j.roles.map(String) : [];
+        if (r.ok) { try { await vtMot(env, sid, uid, have); } catch (e) { VT.loi = String((e && e.message) || e).slice(0, 80); } } // 27/12: thoát Discord vào lại bị mất vai trò của gói còn hạn → gắn lại
         for (const pk of M.pkgs) if (pk.role && GAR_ROLE_CAP[pk.k] && have.includes(String(pk.role))) rc = Math.max(rc, GAR_ROLE_CAP[pk.k]);
         for (const id in GAR_ROLE_EXTRA) if (have.includes(id)) rc = Math.max(rc, GAR_ROLE_EXTRA[id]);
         for (const x of GAR_CLAN) if (Date.now() < x.until) { try { const db = await gdDb(env), g = await db.prepare("SELECT role FROM gd_g WHERE dead = 0 AND tag = ? AND role <> ''").bind(x.tag).first(); if (g && have.includes(String(g.role))) rc = Math.max(rc, x.cap); } catch (e) {} }
