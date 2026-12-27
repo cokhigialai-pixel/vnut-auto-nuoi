@@ -176,15 +176,20 @@ async function shopLog(env, e) {
    · CHĂM SÓC = lệnh IslePilot (setstats / setstamina / setnutrition / setprime / carcass) · Chữa gãy xương: chưa có lệnh → bảo trì
    · SKIN = tạm bảo trì */
 const SHOP_SKIN_MAINT = true;
-async function ipBal(env, sid, ttl) {
+async function ipBal(env, sid, ttl) { try { const v = await viDu(env, String(sid)); if (v !== undefined) return v; } catch (e) { return null; } return ipBalCu(env, sid, ttl); }
+async function ipBalCu(env, sid, ttl) { // ví cũ
   try {
     // 12/12 (z50): số dư hiện trên app (gWal) đọc chung bộ nhớ 30 giây — mọi lệnh ghi của người đó (tiền, kho, mua) xoá nhớ ngay
-    const r = ttl ? await ipGetC(env, '/players/' + sid + '/wallet', ttl, true) : await ipApi(env, 'GET', '/players/' + sid + '/wallet'); if (r.status !== 200 || !r.data) return null;
+    const r = ttl ? await ipGetC(env, '/players/' + sid + '/wallet', ttl, true) : await ipApi0(env, 'GET', '/players/' + sid + '/wallet'); return r.status !== 200 || !r.data ? null : ipSoDu(r.data);
+  } catch (e) { return null; }
+}
+function ipSoDu(data) { // số dư trong trả lời của ví cũ
+  try {
     const pick = (o, dep) => { if (o == null || dep > 4) return null; if (typeof o === 'number') return o; if (typeof o === 'string' && /^-?\d+(\.\d+)?$/.test(o)) return Number(o);
       if (Array.isArray(o)) { const m = o.find((x) => x && (x.main === true || x.isMain === true || x.currencyId == null)) || o[0]; return pick(m, dep + 1); }
       if (typeof o === 'object') { for (const k of ['balance', 'main', 'amount', 'value', 'current', 'wallet', 'data']) if (o[k] != null) { const v = pick(o[k], dep + 1); if (v != null) return v; } }
       return null; };
-    const n = pick(r.data, 0); return n == null || !isFinite(n) ? null : Math.floor(n);
+    const n = pick(data, 0); return n == null || !isFinite(n) ? null : Math.floor(n);
   } catch (e) { return null; }
 }
 let ipShopMem = null, ipShopAt = 0;
@@ -2476,7 +2481,7 @@ async function qlApi(env, cmd, a, who) {
   };
   if (cmd === 'perf') return perfList(env, a); // z211: đo giật lag máy người chơi
   if (cmd === 'dacap') return daCapAdm(env, a, who); // 26/12: mẫu sẵn cấp riêng (Trạm tự giữ, không qua trạm chuyển tiếp)
-  if (cmd === 'st') { const [x, k, vu] = await Promise.all([R('GET', '/adm/st'), khoSt(env).catch(() => null), vuiSt(env).catch(() => null)]); if (x[0] && x[0].ok !== false) { if (k) x[0].kho = k; x[0].voice = await voCfg(env); if (vu) x[0].vui = vu; } return x; } // FPS máy chủ (fps) do trạm chuyển tiếp v46 trả kèm
+  if (cmd === 'st') { const [x, k, vu, uv] = await Promise.all([R('GET', '/adm/st'), khoSt(env).catch(() => null), vuiSt(env).catch(() => null), viSt(env).catch(() => null)]); if (x[0] && x[0].ok !== false) { if (k) x[0].kho = k; if (uv) x[0].vi = uv; x[0].voice = await voCfg(env); if (vu) x[0].vui = vu; } return x; } // FPS máy chủ (fps) do trạm chuyển tiếp v46 trả kèm
   if (cmd === 'pl') { const x = await R('GET', '/adm/pl?dt=1'); /* 25/12: kèm người trong đấu trường */ if (who && !who.own && !who.p.map && x[0] && Array.isArray(x[0].p)) x[0].p = x[0].p.map((q) => Object.assign({}, q, { x: null, y: null })); return x; } // 23/12: admin chưa có quyền bản đồ → không thấy vị trí
   if (cmd === 'lm') return R('GET', '/adm/lm' + (a.id ? '?id=' + encodeURIComponent(one(a.id).slice(0, 40)) : ''));
   if (cmd === 'dg') return R('GET', '/adm/dg' + (a.id ? '?id=' + encodeURIComponent(one(a.id).slice(0, 40)) : '')); // z159: nhật ký nhóm đông (trạm chuyển tiếp v26)
@@ -2546,6 +2551,11 @@ async function qlApi(env, cmd, a, who) {
   if (cmd === 'voicecfg') {
     const v = [0, 1, 2].includes(+a.muc) ? +a.muc : -1; if (v >= 0) { const c = Object.assign({}, await voCfg(env), { muc: v }); await env.KV.put('voicecfg', JSON.stringify(c)); VOC = { at: Date.now(), v: c }; }
     return [{ ok: true, voice: await voCfg(env) }, 200];
+  }
+  if (cmd === 'vicfg') { // 27/12: ví Ultra của server mình
+    const v = [0, 1, 2].includes(+a.muc) ? +a.muc : -1; if (v >= 0) { try { await viCfgSet(env, { muc: v }); } catch (e) { return [{ ok: false, message: 'Chưa mở được ví: ' + String((e && e.message) || e).slice(0, 120) }, 200]; } }
+    if (a.het) { const h = await viHet(env); return [Object.assign(h, { vi: await viSt(env) }), 200]; }
+    return [{ ok: true, vi: await viSt(env, !!a.soat) }, 200];
   }
   if (cmd === 'khocfg') { // kho của server mình: ghi xuống plugin trước rồi mới mở ở Trạm
     const v = [0, 1, 2].includes(+a.muc) ? +a.muc : -1;
@@ -3767,6 +3777,7 @@ function qlSay(cmd, a) { // lệnh cũ (q.* / k.*) → câu ghi nhật ký; lệ
   if (cmd === 'q.rs') return a.set ? 'sửa lịch tự khởi động lại' + (a.set.on != null ? ' (' + on(a.set.on) + ')' : a.set.times != null ? ': ' + (t(a.set.times).replace(/,/g, ', ') || 'bỏ hết mốc giờ') : a.set.warn != null ? ' (báo trước ' + t(a.set.warn, 40) + ' phút)' : '') : '';
   if (cmd === 'q.vui') return { bat: a.v ? 'bật' : 'tắt', chay: 'cho chạy', dung: 'dừng', gio: 'đổi giờ', thuong: 'đổi thưởng', mb: a.v ? 'bật mời bạn' : 'tắt mời bạn', tuong: 'đặt chỗ tượng vô địch' }[a.op] ? ({ bat: a.v ? 'bật' : 'tắt', chay: 'cho chạy', dung: 'dừng', gio: 'đổi giờ', thuong: 'đổi thưởng', mb: a.v ? 'bật mời bạn' : 'tắt mời bạn', tuong: 'đặt chỗ tượng vô địch' }[a.op] + (a.k ? ' ' + String(a.k) : '')) : '';
   if (cmd === 'q.voicecfg') return Number(a.muc) === 2 ? 'mở voice chat của server cho mọi người' : Number(a.muc) === 1 ? 'mở voice chat của server cho riêng chủ server' : 'dùng lại voice chat cũ';
+  if (cmd === 'q.vicfg') return a.muc == null ? (a.het ? 'chuyển nốt ví Ultra cũ' : '') : Number(a.muc) === 2 ? 'chuyển ví Ultra của mọi người về server mình' : Number(a.muc) === 1 ? 'chuyển ví Ultra của chủ server về server mình' : 'tắt chuyển ví Ultra';
   if (cmd === 'q.khocfg') return Number(a.muc) === 2 ? 'mở kho của server cho mọi người' : Number(a.muc) === 1 ? 'mở kho của server cho riêng chủ server' : 'tắt kho của server (con mới cất vào kho cũ)';
   if (cmd === 'q.dacfg') return Number(a.on) === 2 ? 'mở bảng màu ngoại hình cho mọi người' : Number(a.on) === 1 ? 'mở bảng màu ngoại hình cho riêng chủ server' : 'tắt bảng màu ngoại hình';
   if (cmd === 'q.gapcfg') return on(a.on) + ' gắp khủng long (phím G)';
@@ -4198,9 +4209,10 @@ async function ktUltCmd(env, a, who) {
   if (op === 'look') {
     const [p, bal] = await Promise.all([ipApi(env, 'GET', '/players/' + sid), ipBal(env, sid)]);
     const d = p.status === 200 && p.data ? (p.data.player || p.data.data || p.data) : null;
-    if (!d && bal == null) return [{ ok: false, sid, message: p.status === 404 ? 'Máy chủ chưa thấy người chơi này bao giờ.' : 'Chưa tra được — ' + ipErr(p) }, 200];
+    if (!d && (bal == null || p.status === 404)) return [{ ok: false, sid, message: p.status === 404 ? 'Máy chủ chưa thấy người chơi này bao giờ.' : 'Chưa tra được — ' + ipErr(p) }, 200];
     return [{ ok: true, sid, name: String((d && (d.name || d.persona || d.displayName)) || '').slice(0, 40), online: !!(d && d.online), bal }, 200];
   }
+  if (op === 'so') return [await viSo(env, sid, Math.trunc(Number(a.truoc)) || 0), 200]; // 27/12: sổ ví của 1 người
   if (op === 'give') {
     const amt = Math.trunc(Number(a.amt)); if (!amt || Math.abs(amt) > 10000000) return [{ ok: false, message: 'Số Ultra không hợp lệ (1 – 10.000.000).' }, 200];
     const oid = String(a.oid || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40); if (oid.length < 8) return [{ ok: false, message: 'Thiếu mã lệnh — tải lại app.' }, 400];
@@ -6805,7 +6817,7 @@ const KHO_LOI = { tat: 'Kho đang tắt để bảo trì.', khong_kho: 'Kho đan
   dang_dem: 'Đang cất hoặc lấy một con rồi. Chờ đếm xong.', trung_ma: 'Thử lại.', day: 'Kho đã đầy. Lấy bớt một con ra rồi cất.', khong_con: 'Bạn chưa có khủng long trong game.', dang_bay: 'Tắt chế độ bay admin rồi thử lại.', da_chet: 'Khủng long đã chết.',
   nho: 'Khủng long phải lớn từ 30% mới cất được.', mau: 'Máu phải từ 70% mới cất được.', chay_mau: 'Đang chảy máu, chưa cất được.', bi_giu: 'Đang bị ghim hoặc bị gắp, chưa cất được.', khong_co: 'Không còn con này trong kho.', dang_xu_ly: 'Con này đang được xử lý. Thử lại sau vài giây.',
   ban_ghi_hong: 'Kho chưa đọc được con này. Báo admin.', khong_thay: 'Vào game rồi mới lấy ra được.', con_song: 'Bạn đang có khủng long sống. Cất con đó vào kho trước.', con_nho: 'Con đang chơi còn nhỏ, chưa cất được. Lấy con trong kho ra thì con đang chơi sẽ mất.', trung_sinh: 'Bạn đang có khủng long chờ trùng sinh. Chọn xong rồi lấy kho ra.', lop: 'Server chưa có loài này.',
-  khong_ghi_duoc: 'Kho chưa ghi được. Thử lại.', khong_go_duoc: 'Chưa cất được. Khủng long vẫn còn trong game.', khong_ra: 'Game chưa sinh được khủng long. Con đó vẫn ở trong kho.', dat_khong_an: 'Game chưa sinh được khủng long. Con đó vẫn ở trong kho.', khong_nhap: 'Game chưa cho vào khủng long. Con đó vẫn ở trong kho.', khong_cho: 'Chưa tìm được chỗ thả. Con đó vẫn ở trong kho.',
+  khong_ghi_duoc: 'Kho chưa ghi được. Thử lại.', khong_go_duoc: 'Chưa cất được. Khủng long vẫn còn trong game.', khong_ra: 'Game chưa sinh được khủng long. Con đó vẫn ở trong kho.', dat_khong_an: 'Game chưa sinh được khủng long. Con đó vẫn ở trong kho.', khong_nhap: 'Game chưa cho vào khủng long. Con đó vẫn ở trong kho.', khong_cho: 'Chưa tìm được chỗ thả. Con đó vẫn ở trong kho.', chat_cho: 'Chỗ này chật quá. Ra chỗ trống rồi lấy lại.', chua_dat: 'Đáp xuống đất rồi lấy lại.',
   su_kien: 'Đang chơi sự kiện. Xong rồi mới dùng kho được.', vua_vao: 'Vừa vào game. Chờ vài giây rồi thử lại.', di_chuyen: 'Bạn vừa di chuyển nên chưa cất.', bi_danh: 'Khủng long vừa bị thương nên chưa cất.', huy: 'Đã huỷ.', qua_muon: 'Muộn rồi, không huỷ được nữa.', khong_dem: 'Không có gì để huỷ.', sap_nghi: 'Server sắp khởi động lại. Chờ lên lại rồi cất, lấy.', timeout: 'Server chưa trả lời. Thử lại sau vài giây.', no_plugin: 'Server vừa khởi động lại. Thử lại sau 1 phút.', dautruong: 'Bạn đang trong đấu trường. Thoát ra rồi dùng kho.', dau_truong: 'Bạn đang trong đấu trường. Thoát ra rồi dùng kho.' };
 const khoBao = (c) => KHO_LOI[c] || 'Server chưa đọc được khủng long của bạn. Thử lại sau vài giây.';
 async function khoCfg(env) {
@@ -6887,17 +6899,17 @@ async function khoChan(env, method, path, body, idem) {
     // 27/12 11:54 (chủ server thử bằng app 9.44): app cũ tự đếm 30 giây rồi mới gửi, không biết chờ kho của mình đếm → báo "đã cất" sai. Lệnh cất đi đường này là app cũ → để vào kho cũ như trước.
     KHO_CU.delete(sid); return null;
   }
-  const sid = String((body && body.steamId) || ''); if (method !== 'POST' || !/^7656119\d{10}$/.test(sid) || !(await khoMinh(env, sid))) return null;
-  const it = ((await ipShopDinos(env)).list || []).find((x) => String(x.ipid) === decodeURIComponent(m[1])); if (!it || !khoLoai(it.sp)) return null; // không nhận ra món → để máy chủ kho cũ giao như trước
+  const sid = String((body && body.steamId) || ''); if (method !== 'POST' || !/^7656119\d{10}$/.test(sid)) return null; const viM = await viCo(env, sid); if (!(await khoMinh(env, sid))) return viM ? { status: 503, data: { error: 'Cửa hàng khủng long đang tạm nghỉ.' } } : null;
+  const it = ((await ipShopDinos(env)).list || []).find((x) => String(x.ipid) === decodeURIComponent(m[1])); if (!it || !khoLoai(it.sp)) return viM ? { status: 404, data: { error: 'Món này không còn trong cửa hàng.' } } : null; // không nhận ra món → để máy chủ kho cũ giao như trước
   const [a, b, cap] = await Promise.all([khoDs(env, sid), khoCu(env, sid), khoCap(env, sid)]); if (!a || (b.loi && b.loi.status !== 404)) return { status: 503, data: { error: KHO_LOI.timeout } };
   if (a.L.length + b.L.length >= cap) return { status: 400, data: { error: 'Garage is full (max ' + cap + ')' } };
   const k = body._kho || {}, key = idem ? String(idem) : crypto.randomUUID();
   if (it.price > 0) {
     const bal = await ipBal(env, sid); if (bal == null) return { status: 503, data: { error: 'Chưa đọc được ví ULTRA, thử lại sau ít giây.' } }; if (bal < it.price) return { status: 402, data: { error: 'insufficient balance' } };
-    const t = await ipApi0(env, 'POST', '/players/' + sid + '/currency', { amount: -it.price, reason: 'Viet Nam Ultra · khủng long · ' + it.name }, key + ':kt'); if (t.status >= 300 || t.status === 0 || (t.data && (t.data.error || t.data.ok === false))) return t.status >= 300 ? t : { status: 502, data: { error: ipErr(t) } };
+    const t = await ipApi(env, 'POST', '/players/' + sid + '/currency', { amount: -it.price, reason: 'Viet Nam Ultra · khủng long · ' + it.name }, key + ':kt'); if (t.status >= 300 || t.status === 0 || (t.data && (t.data.error || t.data.ok === false))) return t.status >= 300 ? t : { status: 502, data: { error: ipErr(t) } };
   }
   const r = await khoThem(env, sid, { sp: it.sp, g: k.g || it.growth || 88, m: k.m || it.S || { active: it.muts }, st: k.st || 0, pr: k.pr == null ? it.prime : k.pr, sex: k.sex }, khoMa(key));
-  if (!r.ok) { if (it.price > 0) { try { await ipApi0(env, 'POST', '/players/' + sid + '/currency', { amount: it.price, reason: 'Viet Nam Ultra · hoàn lại (chưa giao được khủng long)' }, key + ':kh'); } catch (e) {} } return { status: 502, data: { error: r.message } }; }
+  if (!r.ok) { if (it.price > 0) { try { await ipApi(env, 'POST', '/players/' + sid + '/currency', { amount: it.price, reason: 'Viet Nam Ultra · hoàn lại (chưa giao được khủng long)' }, key + ':kh'); } catch (e) {} } return { status: 502, data: { error: r.message } }; }
   return { status: 200, data: { ok: true, id: r.id, minh: 1 } };
 }
 async function khoCat(env, sid, ctx, doi) { // doi: mã con sắp lấy ra ngay sau đó (bấm Lấy ra lúc đang chơi con lớn) → kho đầy vẫn cho cất, con kia ra là vừa đủ chỗ
@@ -6945,7 +6957,173 @@ async function khoApi(env, pl, b) { // POST /v1/ipkho { op: mo | tt | huy | ten 
   if (op === 'ten') { const id = String(b.id || ''), t = String(b.ten || '').replace(/[\x00-\x1f~;=^|<>]/g, '').trim().slice(0, 24); if (!KHO_ID.test(id)) return [{ ok: false, message: KHO_LOI.khong_co }, 200]; const r = await khoGoi(env, sid, 'ten', id, [...new TextEncoder().encode(t)].map((x) => x.toString(16).padStart(2, '0')).join('')); if (r.ok) await garDrop(sid); return [{ ok: r.ok, message: r.ok ? 'Đã đổi tên.' : khoBao(r.code) }, 200]; }
   return [{ ok: false, message: 'Không có lệnh này.' }, 400];
 }
+// ===== 27/12 05:40, 14:32 (chủ server: "làm phần tiền tệ, Ultra"): VÍ ULTRA CỦA MÌNH =====
+// Mọi chỗ trong Trạm xem / cộng / trừ ULTRA đều đi qua ipApi('/players/<sid>/wallet' | '/currency') → chỉ đứng chặn đúng một cửa (viChan), các chỗ khác không phải sửa.
+// ul_so = sổ: mỗi khoản 1 dòng, khoá chống trùng là UNIQUE. ul_vi = số dư, do trigger của sổ tự cộng, CHECK không cho xuống dưới 0.
+// Một lệnh ghi sổ = xong cả hai: sập giữa chừng không lệch, gửi 2 lần không tính 2 lần, tiêu quá số dư thì không ghi gì.
+// Chuyển ví: lần đầu đụng tới ví của một người thì lấy hết tiền ở ví cũ sang (ul_doi ghi ý định trước → rút ví cũ bằng khoá chống trùng → ghi sổ mới).
+// Bên cũ còn cộng tiền vào ví cũ (Battle Pass, thưởng của họ) → 10 phút / lần gom sang (viQuet).
+// KV vicfg { muc: 0 tắt · 1 chỉ chủ server và chi · 2 mọi người, chi: [], da }. Chỉ mở cho người đã dùng kho của mình. Ai đã chuyển thì ở luôn ví mới, kể cả khi hạ mức.
+const VI_RE = /^\/players\/(\d{17})\/(wallet|currency)$/, VI_CO = new Map(), VI_DANG = new Map(), VI_QUETAT = new Map(), VI_KHOA = new Map();
+let VIC = { at: 0, v: { muc: 0, chi: [], da: 0 } }, VI_BANG = null, VI_LUOT = 0, VI_SL = 0;
+const VI_BAN = 'Ví ULTRA đang bận, thử lại sau ít giây.';
+async function viCfg(env) {
+  if (Date.now() - VIC.at < 15e3) return VIC.v;
+  try { const v = await env.KV.get('vicfg', 'json'); VIC = { co: 1, at: Date.now(), v: { muc: v && [0, 1, 2].includes(v.muc) ? v.muc : 0, chi: v && Array.isArray(v.chi) ? v.chi.map(String) : [], da: v && v.da ? 1 : 0 } }; } catch (e) { if (!VIC.co) throw e; VIC.at = Date.now() - 10e3; } // chưa đọc được lần nào mà đoán là "tắt" thì tiền của người đã chuyển ví sẽ chạy nhầm sang ví cũ → báo bận
+  VIC.co = 1; return VIC.v;
+}
+async function viCfgSet(env, a) {
+  const c = Object.assign({}, await viCfg(env)); if ([0, 1, 2].includes(Number(a.muc))) c.muc = Number(a.muc); if (Array.isArray(a.chi)) c.chi = [...new Set(a.chi.map(String).filter((x) => /^7656119\d{10}$/.test(x)))].slice(0, 50); if (c.muc) c.da = 1;
+  if (c.muc) await viBang(env); // dựng bảng xong rồi mới mở
+  await env.KV.put('vicfg', JSON.stringify(c)); VIC = { co: 1, at: Date.now(), v: c }; return c;
+}
+function viBang(env) {
+  if (!VI_BANG) VI_BANG = env.DB.batch([
+    'CREATE TABLE IF NOT EXISTS ul_vi (sid TEXT PRIMARY KEY, du INTEGER NOT NULL DEFAULT 0 CHECK (du >= 0), at INTEGER NOT NULL DEFAULT 0)',
+    "CREATE TABLE IF NOT EXISTS ul_so (id INTEGER PRIMARY KEY AUTOINCREMENT, sid TEXT NOT NULL, tien INTEGER NOT NULL, con INTEGER, ly TEXT NOT NULL DEFAULT '', khoa TEXT NOT NULL UNIQUE, at INTEGER NOT NULL)",
+    'CREATE INDEX IF NOT EXISTS ul_so_sid ON ul_so (sid, id)',
+    'CREATE TABLE IF NOT EXISTS ul_doi (sid TEXT PRIMARY KEY, n INTEGER NOT NULL, b INTEGER NOT NULL, st INTEGER NOT NULL, at INTEGER NOT NULL)',
+    'CREATE TABLE IF NOT EXISTS ul_cu (khoa TEXT PRIMARY KEY, sid TEXT NOT NULL, tien INTEGER NOT NULL, st INTEGER NOT NULL, a INTEGER, at INTEGER NOT NULL)', // lệnh từng gửi lên ví cũ: st 0 chưa rõ kết quả · 1 ví cũ đã làm · 2 đã bù lại, làm ở ví mới
+    "CREATE TRIGGER IF NOT EXISTS ul_so_a BEFORE INSERT ON ul_so WHEN NOT EXISTS (SELECT 1 FROM ul_vi WHERE sid = NEW.sid) BEGIN SELECT RAISE(ABORT, 'chua_co_vi'); END",
+    'CREATE TRIGGER IF NOT EXISTS ul_so_b AFTER INSERT ON ul_so BEGIN UPDATE ul_vi SET du = du + NEW.tien, at = NEW.at WHERE sid = NEW.sid; UPDATE ul_so SET con = (SELECT du FROM ul_vi WHERE sid = NEW.sid) WHERE id = NEW.id; END',
+    "CREATE TRIGGER IF NOT EXISTS ul_so_c BEFORE UPDATE OF sid, tien, khoa ON ul_so BEGIN SELECT RAISE(ABORT, 'so_khong_sua'); END"
+  ].map((q) => env.DB.prepare(q))).catch((e) => { VI_BANG = null; throw e; });
+  return VI_BANG;
+}
+const viNow = () => Math.floor(Date.now() / 1000), viXong = (t) => t.status >= 200 && t.status < 300 && !(t.data && (t.data.error || t.data.ok === false)), viTuChoi = (t) => t.status >= 400 && t.status < 500 && ![408, 409, 425, 429].includes(t.status); // viTuChoi: bên cũ nói rõ là không làm
+const viKhoa = (k) => String(k).slice(0, 120); // dài bằng khoá gửi bên cũ
+// mỗi người một hàng: chuyển ví, gom tiền, và lệnh lên ví cũ không bao giờ chạy chồng nhau
+function viGiu(sid, fn) { const p = (VI_KHOA.get(sid) || Promise.resolve()).then(fn, fn), q = p.catch(() => {}); VI_KHOA.set(sid, q); q.then(() => { if (VI_KHOA.get(sid) === q) VI_KHOA.delete(sid); }); return p; }
+async function viMinh(env, sid) { const c = await viCfg(env); return (c.muc === 2 || (c.muc === 1 && (sid === KT_OWNER || c.chi.includes(sid)))) && (await khoMinh(env, sid)); } // người này được dùng ví của mình chưa
+async function viCo(env, sid) { // đã ở ví của mình chưa
+  if (VI_CO.has(sid)) return true; const c = await viCfg(env); if (!c.muc && !c.da) return false;
+  await viBang(env); const r = await env.DB.prepare('SELECT 1 AS x FROM ul_vi WHERE sid = ?').bind(sid).first(); if (!r) return false;
+  VI_CO.set(sid, 1); if (VI_CO.size > 5000) VI_CO.delete(VI_CO.keys().next().value); return true;
+}
+// ghi 1 khoản. { ok, con, lap: đã ghi từ trước } hoặc { ok: false, code: 'thieu' | 'trung' | 'loi' }
+async function viGhi(env, sid, tien, ly, khoa) {
+  const db = env.DB, xem = db.prepare('SELECT sid, tien, con FROM ul_so WHERE khoa = ?').bind(khoa);
+  try { const r = await db.batch([db.prepare('INSERT INTO ul_so (sid, tien, ly, khoa, at) VALUES (?, ?, ?, ?, ?)').bind(sid, tien, ly, khoa, viNow()), xem]); const x = r[1].results[0]; viSaoLuu(env); return { ok: true, con: x.con }; } catch (e) {
+    const s = String((e && e.message) || e);
+    if (/UNIQUE/i.test(s)) { const x = await xem.first(); return x && x.sid === sid && x.tien === tien ? { ok: true, con: x.con, lap: 1 } : { ok: false, code: 'trung' }; }
+    if (/CHECK/i.test(s)) return { ok: false, code: 'thieu' };
+    return { ok: false, code: 'loi', e: s.slice(0, 200) };
+  }
+}
+const viLy = (s) => { const t = String(s || '').replace(/^(Overlay )?Viet ?nam Ultra · /i, '').replace(/ · /g, ', ').replace(/[\x00-\x1f<>]/g, ' ').trim().slice(0, 120); return t.slice(0, 1).toUpperCase() + t.slice(1); };
+async function viDocCu(env, sid) { const r = await ipApi0(env, 'GET', '/players/' + sid + '/wallet'); return r.status === 404 ? 0 : r.status === 200 && r.data ? ipSoDu(r.data) : null; } // bên cũ chưa thấy người này bao giờ = không có đồng nào
+// lấy hết tiền đang có ở ví cũ sang ví mới. true = ví mới dùng được. Gọi trong viGiu.
+async function viDoi(env, sid) {
+  const db = env.DB; await viBang(env);
+  let d = await db.prepare('SELECT n, b, st, at FROM ul_doi WHERE sid = ?').bind(sid).first(), bo = 0;
+  if (!d || d.st === 1) {
+    const b = await viDocCu(env, sid); if (b == null) return false;
+    if (b <= 0) { // không có gì để chuyển (ví cũ âm thì coi như 0)
+      if (!d) await db.batch([db.prepare('INSERT OR IGNORE INTO ul_vi (sid, du, at) VALUES (?, 0, ?)').bind(sid, viNow()), db.prepare('INSERT OR IGNORE INTO ul_doi (sid, n, b, st, at) VALUES (?, 1, ?, 1, ?)').bind(sid, b, viNow())]);
+      VI_CO.set(sid, 1); return true;
+    }
+    d = { n: d ? d.n + 1 : 1, b, st: 0, at: viNow() };
+    await db.prepare('INSERT INTO ul_doi (sid, n, b, st, at) VALUES (?, ?, ?, 0, ?) ON CONFLICT (sid) DO UPDATE SET n = excluded.n, b = excluded.b, st = 0, at = excluded.at').bind(sid, d.n, d.b, d.at).run();
+  } else if (viNow() - d.at > 20 * 3600) { // ý định bỏ dở quá lâu: bên cũ có thể đã quên khoá chống trùng → xem ví cũ còn tiền không
+    const b = await viDocCu(env, sid); if (b == null) return false; bo = b < d.b ? 1 : 0; // không còn đủ = lần trước đã rút rồi
+  }
+  if (!bo) {
+    const t = await ipApi0(env, 'POST', '/players/' + sid + '/currency', { amount: -d.b, reason: 'Viet Nam Ultra · chuyển sang ví mới' }, 'vndoi:' + sid + ':' + d.n);
+    if (!viXong(t)) {
+      if (viTuChoi(t)) await (d.n > 1 ? db.prepare('UPDATE ul_doi SET st = 1 WHERE sid = ? AND n = ?').bind(sid, d.n) : db.prepare('DELETE FROM ul_doi WHERE sid = ? AND n = ? AND st = 0').bind(sid, d.n)).run(); // bên cũ từ chối hẳn: chưa rút đồng nào
+      return VI_CO.has(sid);
+    }
+  }
+  await db.batch([db.prepare('INSERT OR IGNORE INTO ul_vi (sid, du, at) VALUES (?, 0, ?)').bind(sid, viNow()),
+    db.prepare('INSERT OR IGNORE INTO ul_so (sid, tien, ly, khoa, at) VALUES (?, ?, ?, ?, ?)').bind(sid, d.b, d.n === 1 ? 'Chuyển từ ví cũ' : 'Thưởng cộng ở ví cũ', 'vndoi:' + sid + ':' + d.n, viNow()),
+    db.prepare('UPDATE ul_doi SET st = 1 WHERE sid = ? AND n = ?').bind(sid, d.n)]);
+  VI_CO.set(sid, 1); ipGetDrop('/players/' + sid + '/wallet'); return true;
+}
+const viDoi1 = (env, sid) => { let p = VI_DANG.get(sid); if (!p) { p = viGiu(sid, () => viDoi(env, sid)).finally(() => VI_DANG.delete(sid)); VI_DANG.set(sid, p); } return p; };
+// gom tiền bên cũ vừa cộng vào ví cũ. Không bắt người chơi chờ quá 1,5 giây.
+async function viQuet(env, sid, ngay) {
+  if (!ngay && Date.now() - (VI_QUETAT.get(sid) || 0) < 600e3) return; VI_QUETAT.set(sid, Date.now()); if (VI_QUETAT.size > 5000) VI_QUETAT.clear();
+  if (!ngay && (await ipIsHot())) return;
+  try { await Promise.race([viDoi1(env, sid), new Promise((r) => setTimeout(r, 1500))]); } catch (e) {}
+}
+// số dư: undefined = người này còn ở ví cũ · null = chưa đọc được
+async function viDu(env, sid) {
+  const c = await viCfg(env); if (!c.muc && !c.da) return undefined;
+  if (await viCo(env, sid)) await viQuet(env, sid); else {
+    if (!(await viMinh(env, sid))) return undefined;
+    if (c.muc === 2 && !VI_DANG.has(sid)) { if (Date.now() - VI_LUOT < 1300) return undefined; VI_LUOT = Date.now(); } // mở cho mọi người: mỗi lượt chuyển 1 người, bên cũ chỉ cho 120 lượt / phút. Chưa tới lượt thì dùng ví cũ thêm một lúc
+    if (!(await viDoi1(env, sid).catch(() => false))) return null;
+  }
+  const r = await env.DB.prepare('SELECT du FROM ul_vi WHERE sid = ?').bind(sid).first(); return r ? r.du : null;
+}
+async function viChan(env, method, path, body, idem) {
+  const m = VI_RE.exec(path); if (!m) return null; const c = await viCfg(env), sid = m[1];
+  if (m[2] === 'wallet') { if (method !== 'GET' || (!c.muc && !c.da)) return null; const b = await viDu(env, sid); return b === undefined ? null : b == null ? { status: 503, data: { error: VI_BAN } } : { status: 200, data: { balance: b } }; }
+  if (method !== 'POST') return null;
+  if (!(await viCo(env, sid))) {
+    if (!(await viMinh(env, sid))) return viCuGoi(env, sid, body, idem);
+    const b = await viDu(env, sid); if (b === null) return { status: 503, data: { error: VI_BAN } };
+    if (b === undefined) return viGiu(sid, async () => ((await viCo(env, sid)) ? viGoi(env, sid, body, idem, 1) : viCuGoi(env, sid, body, idem))); // chưa tới lượt chuyển: vẫn ở ví cũ, nhưng không chạy chồng với lúc chuyển
+  }
+  return viGoi(env, sid, body, idem);
+}
+// Lệnh lên ví cũ: ghi lại khoá. Mất trả lời giữa chừng rồi người đó chuyển ví, nơi gọi gửi lại cùng khoá → biết là khoá này ví cũ có thể đã làm (viLaiCu)
+async function viCuGoi(env, sid, body, idem) {
+  const path = '/players/' + sid + '/currency', k = idem ? viKhoa(idem) : ''; if (!k) return ipApi0(env, 'POST', path, body, idem);
+  try { await viBang(env); await env.DB.prepare('INSERT OR IGNORE INTO ul_cu (khoa, sid, tien, st, at) VALUES (?, ?, ?, 0, ?)').bind(k, sid, Math.round(Number(body && body.amount)) || 0, viNow()).run(); } catch (e) {}
+  const r = await ipApi0(env, 'POST', path, body, idem);
+  try { if (viXong(r)) await env.DB.prepare('UPDATE ul_cu SET st = 1 WHERE khoa = ?').bind(k).run(); else if (viTuChoi(r)) await env.DB.prepare('DELETE FROM ul_cu WHERE khoa = ? AND st = 0').bind(k).run(); } catch (e) {}
+  if (Math.random() < 0.005) { try { await env.DB.prepare('DELETE FROM ul_cu WHERE at < ?').bind(viNow() - 45 * 86400).run(); } catch (e) {} }
+  return r;
+}
+// Khoá này từng gửi lên ví cũ. Trả null = làm ở ví mới như thường. Gọi trong viGiu.
+async function viLaiCu(env, sid, body, k, c) {
+  const db = env.DB, path = '/players/' + sid + '/currency', ban = { status: 503, data: { error: VI_BAN } }, dat = (st) => db.prepare('UPDATE ul_cu SET st = ? WHERE khoa = ?').bind(st, k).run();
+  const roi = async () => { const r = await db.prepare('SELECT du FROM ul_vi WHERE sid = ?').bind(sid).first(); return { status: 200, data: { ok: true, balance: r ? r.du : 0 } }; };
+  if (c.st === 2) return null; if (c.st === 1) return roi();
+  let a = c.a; if (a == null) { a = await ipBalCu(env, sid); if (a == null) return ban; await db.prepare('UPDATE ul_cu SET a = ? WHERE khoa = ?').bind(a, k).run(); } // số dư ví cũ trước khi hỏi lại
+  const t = await ipApi0(env, 'POST', path, body, k); if (!viXong(t)) { if (!viTuChoi(t)) return ban; await dat(2); return null; }
+  const b = await ipBalCu(env, sid); if (b == null) return ban;
+  if (c.tien < 0 && b === a + c.tien) { // hoá ra lần trước ví cũ chưa làm, giờ mới trừ → trả lại ví cũ, trừ ở ví mới
+    if (!viXong(await ipApi0(env, 'POST', path, { amount: -c.tien, reason: 'Viet Nam Ultra · trả lại, trừ ở ví mới' }, 'vnbu:' + k))) return ban; await dat(2); return null;
+  }
+  await dat(1); if (c.tien > 0 && b > 0) await viDoi(env, sid).catch(() => {}); return roi(); // ví cũ đã làm; tiền cộng còn nằm bên đó thì gom sang luôn
+}
+async function viGoi(env, sid, body, idem, giu) {
+  const tien = Math.round(Number(body && body.amount)); if (!Number.isFinite(tien) || Math.abs(tien) > 1e9) return { status: 400, data: { error: 'invalid amount' } };
+  if (!tien) { const r0 = await env.DB.prepare('SELECT du FROM ul_vi WHERE sid = ?').bind(sid).first(); return { status: 200, data: { ok: true, balance: r0 ? r0.du : 0 } }; }
+  if (idem) { const k = viKhoa(idem), c = await env.DB.prepare('SELECT tien, st, a FROM ul_cu WHERE khoa = ? AND sid = ?').bind(k, sid).first(); if (c && c.st !== 2) { const lam = () => viLaiCu(env, sid, body, k, c), x = await (giu ? lam() : viGiu(sid, lam)); if (x) return x; } }
+  const r = await viGhi(env, sid, tien, viLy(body && body.reason), idem ? viKhoa(idem) : 'x:' + crypto.randomUUID()); ipGetDrop('/players/' + sid + '/wallet');
+  if (r.ok) return { status: 200, data: { ok: true, balance: r.con } };
+  if (r.code === 'thieu') return { status: 402, data: { error: 'insufficient balance' } };
+  if (r.code === 'trung') return { status: 409, data: { error: 'Lệnh này đã được xử lý.' } };
+  console.log('vi ' + sid + ' ' + tien + ' loi ' + r.e); return { status: 503, data: { error: VI_BAN } };
+}
+// mỗi giờ chép số dư của mọi người vào KV, giữ 14 ngày (tệp khác với sổ)
+function viSaoLuu(env) {
+  if (Date.now() - VI_SL < 3600e3) return; VI_SL = Date.now();
+  (async () => { try { const k = 'visl:' + new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 13); if (await env.KV.get(k)) return; const r = await env.DB.prepare('SELECT sid, du FROM ul_vi ORDER BY sid').all(); await env.KV.put(k, JSON.stringify({ at: Date.now(), L: (r.results || []).map((x) => [x.sid, x.du]) }), { expirationTtl: 14 * 86400 }); } catch (e) { VI_SL = Date.now() - 3000e3; } })();
+}
+async function viSt(env, soat) { // cho app quản lý
+  const c = await viCfg(env), v = { muc: c.muc }; if (!c.muc && !c.da) return v;
+  try { await viBang(env); const r = await env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(du), 0) AS t FROM ul_vi').first(), d = await env.DB.prepare('SELECT COUNT(*) AS n FROM ul_doi WHERE st = 0').first(); v.n = r.n; v.tong = r.t; v.do = d.n;
+    if (soat) { const x = await env.DB.prepare('SELECT COUNT(*) AS n FROM (SELECT v.sid FROM ul_vi v LEFT JOIN ul_so s ON s.sid = v.sid GROUP BY v.sid HAVING v.du <> COALESCE(SUM(s.tien), 0))').first(); v.lech = x.n; } } catch (e) { v.loi = String((e && e.message) || e).slice(0, 120); }
+  return v;
+}
+async function viSo(env, sid, truoc) { // sổ của 1 người: 40 khoản gần nhất
+  if (!(await viCo(env, sid))) return { ok: true, cu: 1, L: [] };
+  const r = await env.DB.prepare('SELECT id, tien, con, ly, at FROM ul_so WHERE sid = ? AND id < ? ORDER BY id DESC LIMIT 40').bind(sid, truoc > 0 ? truoc : 9e15).all(); return { ok: true, L: r.results || [] };
+}
+// chuyển nốt ví của những người chưa mở app (trước khi thôi dùng bên cũ): mỗi lần gọi tối đa 20 người, gọi tới khi con = 0
+async function viHet(env) {
+  if ((await viCfg(env)).muc !== 2) return { ok: false, message: 'Mở ví cho mọi người trước.' };
+  await viBang(env); const r = await ipApi0(env, 'GET', '/players?online=false'), L = r.status === 200 && r.data ? (Array.isArray(r.data) ? r.data : r.data.players || []) : null; if (!L) return { ok: false, message: 'Chưa đọc được danh sách người chơi.' };
+  const co = new Set(((await env.DB.prepare('SELECT sid FROM ul_vi').all()).results || []).map((x) => x.sid)), con = [...new Set(L.map((x) => String(x.steamId || x.steam_id || '')))].filter((s) => /^7656119\d{10}$/.test(s) && !co.has(s)); let xong = 0, hong = 0;
+  for (const s of con.slice(0, 20)) { if (!(await khoMinh(env, s))) { hong++; continue; } if (await viDoi1(env, s).catch(() => false)) xong++; else hong++; await new Promise((z) => setTimeout(z, 600)); }
+  return { ok: true, tong: L.length, xong, hong, con: con.length - xong };
+}
 async function ipApi(env, method, path, body, idem) {
+  if (/\/(wallet|currency)$/.test(path)) { let k = null; try { k = await viChan(env, method, path, body, idem); } catch (e) { return { status: 503, data: { error: VI_BAN } }; } if (k) return k; } // ví của mình (vi.js)
   if (/\/garage|^\/shop\/dinos\/[^/]+\/buy$/.test(path)) { let k = null; try { k = await khoChan(env, method, path, body, idem); } catch (e) { if (method !== 'GET') return { status: 599, data: { error: KHO_LOI.timeout } }; } if (k) return k; }
   if (body && body._kho !== undefined) { body = Object.assign({}, body); delete body._kho; }
   return ipApi0(env, method, path, body, idem);
@@ -7293,7 +7471,7 @@ const GAR_ROLE = new Map();
 async function garCap(env, sid) {
   try {
     if (!env.ISLEPILOT_API_KEY || !env.DISCORD_BOT_TOKEN) return 0;
-    const uid = await ipDiscordOf(env, sid);
+    const uid = ((await khoMinh(env, sid)) && (await dcLinked(env, sid))) || (await ipDiscordOf(env, sid));
     let c = GAR_ROLE.get(sid);
     if (!c || c.uid !== uid || Date.now() - c.at > 300e3) { // nhớ 5 phút mỗi người (đổi Discord thì tính lại ngay)
       let rc = 0;
@@ -7347,6 +7525,7 @@ async function bpApi(env, pl, b) {
     const r = await ipApi(env, 'POST', '/players/' + sid + '/battlepass/claim', { level: lv, track: tr }, 'vnbp:' + sid + ':' + lv + ':' + tr);
     const ok = r.status >= 200 && r.status < 300 && !(r.data && (r.data.ok === false || r.data.error));
     if (!ok) return [{ ok: false, message: 'Chưa nhận được — ' + ipErr(r) }, 200];
+    try { if (await viCo(env, sid)) await viQuet(env, sid, true); } catch (e) {}
     if (tr === 'premium' && G88_LVS.includes(lv)) { try { const S0 = await bpSeason(env), sk = String((S0 && S0.d && (S0.d.id || S0.d.name)) || ''); b.g88 = await g88Grant(env, sid, 'bp:' + sk + ':' + lv); } catch (e) {} } // 13/12: tặng THẺ LỚN 88%
   }
   const S = await bpSeason(env); if (!S) return [{ ok: false, message: 'Chưa đọc được Battle Pass — thử lại sau ít phút.' }, 502];
@@ -7736,7 +7915,10 @@ async function ipDel(env, sid, id) {
   if (g.status !== 200) return [{ ok: false, message: 'Chưa đọc được kho — thử lại sau vài giây.' }, 502];
   const x = (Array.isArray(L) ? L : []).find((o) => String(o.id || o.garageDinoId || '') === id);
   if (!x) return [{ ok: false, code: 'not_found', message: 'Không thấy con này trong Kho của bạn.' }, 404];
-  const b0 = await ipBal(env, sid);
+  if (KHO_ID.test(id) || !(await viCo(env, sid))) return ipDel1(env, sid, id, x, ipApi, ipBal); return viGiu(sid, () => ipDel1(env, sid, id, x, ipApi0, ipBalCu)); // 27/12: đã ở ví mới mà bán con ở kho cũ: tiền bán vào ví cũ, thu lại cũng ở ví cũ; giữ hàng để không bị gom sang ví mới giữa chừng
+}
+async function ipDel1(env, sid, id, x, tien, du) {
+  const b0 = await du(env, sid);
   if (b0 == null) return [{ ok: false, message: 'Chưa đọc được ví — thử lại sau vài giây. Chưa xoá gì cả.' }, 502];
   const key = 'vndel:' + sid + ':' + id + ':' + Date.now().toString(36);
   const r = await ipApi(env, 'POST', '/players/' + sid + '/garage/' + encodeURIComponent(id) + '/sell', {}, key + ':s');
@@ -7748,10 +7930,10 @@ async function ipDel(env, sid, id) {
   const num = (v) => { const n = Number(v); return isFinite(n) && n > 0 ? Math.round(n) : 0; };
   const dd = r.data || {};
   let paid = num(dd.amount) || num(dd.payout) || num(dd.price) || num(dd.sellPrice) || num(dd.credited) || num(dd.data && (dd.data.amount || dd.data.payout || dd.data.price));
-  if (!paid) { await new Promise((res) => setTimeout(res, 1200)); const b1 = await ipBal(env, sid); if (b1 != null && b1 > b0) paid = b1 - b0; }
+  if (!paid) { await new Promise((res) => setTimeout(res, 1200)); const b1 = await du(env, sid); if (b1 != null && b1 > b0) paid = b1 - b0; }
   let back = true;
   if (paid > 0) {
-    const t = await ipApi(env, 'POST', '/players/' + sid + '/currency', { amount: -paid, reason: 'Overlay Vietnam Ultra · xoá khủng long khỏi kho (không hoàn tiền)' }, key + ':t');
+    const t = await tien(env, 'POST', '/players/' + sid + '/currency', { amount: -paid, reason: 'Overlay Vietnam Ultra · xoá khủng long khỏi kho (không hoàn tiền)' }, key + ':t');
     back = t.status >= 200 && t.status < 300 && !(t.data && (t.data.ok === false || t.data.error));
   }
   try { const Lg = (await env.KV.get('dellog', 'json')) || []; Lg.push({ at: Date.now(), s: sid, sp: String(x.species || ''), paid, back, d: JSON.stringify(dd).slice(0, 200) }); await env.KV.put('dellog', JSON.stringify(Lg.slice(-60)), { expirationTtl: 14 * 86400 }); } catch (e) {}
@@ -9976,7 +10158,7 @@ async function garLinkSt(env, db, sid, fresh) {
   if (!env.ISLEPILOT_API_KEY) return [{ ok: true, st: -1 }, 200];
   // fresh = vừa bấm xong → hỏi thẳng máy chủ kho. Không fresh = đọc danh sách online (không tốn lượt hỏi); người ngoài server thì hỏi thẳng 20 giây / lần.
   if (fresh && throttle('dc:g:' + sid, 1500)) fresh = false;
-  if (!fresh) { let L = null; try { L = await ipPlayers(env); } catch (e) {} if (Array.isArray(L) && !ipFind(L, sid) && !throttle('dc:g2:' + sid, 20000)) fresh = true; } // không đọc được danh sách (máy chủ kho quá tải) → dùng bản nhớ, không hỏi thêm
+  if (!fresh) { let L = null; try { L = await ipPlayers(env); } catch (e) {} if (Array.isArray(L) && !ipFind(L, sid) && !throttle('dc:g2:' + sid, (await dcLinked(env, sid)) ? 600000 : 20000)) fresh = true; } // không đọc được danh sách (máy chủ kho quá tải) → dùng bản nhớ, không hỏi thêm
   const id = await ipDiscordOf(env, sid, fresh);
   if (id === null || (!id && !ipDiscSeen)) return [{ ok: true, st: -1 }, 200];
   if (!id) return [{ ok: true, st: 0 }, 200];
