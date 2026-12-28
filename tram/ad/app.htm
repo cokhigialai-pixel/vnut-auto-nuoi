@@ -1170,6 +1170,7 @@ html:not(.desk) .cdg{margin-top:1.625rem}
     { k: 'sys', t: 'Máy và admin', i: 'sys', c: '#B4C3CA', P: [
       ['sys', 'perf', 'Hiệu năng', 'sys', { i: 'gauge', d: 'App chạy trên máy từng người có mượt không', w: 'fps giat lag ram cpu' }],
       ['sys', 'ktcf', 'Cloudflare', 'sys', { i: 'cloud', d: 'Đã dùng bao nhiêu trong hạn mức', w: 'luot goi goi cuoc' }],
+      ['sys', 'tach', 'Nền tảng riêng', 'own', { i: 'may2', d: 'Phần nào đã chạy bằng máy chủ của mình', w: 'chuyen nen tang ben cu cat goi thue' }],
       ['sys', 'adm', 'Admin', 'own', { i: 'khoa', d: 'Ai được vào trang này và được làm gì', w: 'quyen them admin' }],
       ['sys', 'qlog', 'Nhật ký', 'own', { i: 'so', d: 'Ai đã làm gì, lúc nào', w: 'lich su lenh' }],
       ['sys', 'ktdev', 'Máy đã đăng nhập', 'own', { i: 'dt2', d: 'Những máy đang vào được trang này', w: 'thiet bi dien thoai ghep ma' }]] }
@@ -1385,7 +1386,7 @@ html:not(.desk) .cdg{margin-top:1.625rem}
       case 'find': return vFind();
       case 'srv': return vSrv(); case 'cd': return vCd(); case 'gio': return vGio(); case 'set': return vSet();
       case 'kho': return vMot('kho', 'Chép kho cũ', khoSec); case 'vi': return vMot('vi', 'Sổ ví Coin', viSec); case 'dt': return vMot('dt', 'Trong đấu trường', dtSec);
-      case 'cap': return navBar('Mẫu cấp riêng') + capSec(); case 'skr': return navBar('Chống nhái skin') + skrSec(); case 'skt': return vSkt(); case 'skm': return vSkm(); case 'skg': return vSkg(); case 'goicap': return vGoiCap(); case 'bpm': return vBp();
+      case 'cap': return navBar('Mẫu cấp riêng') + capSec(); case 'skr': return navBar('Chống nhái skin') + skrSec(); case 'skt': return vSkt(); case 'skm': return vSkm(); case 'skg': return vSkg(); case 'goicap': return vGoiCap(); case 'bpm': return vBp(); case 'tach': return vTach();
       case 'perf': return vPerf();
       case 'pl': return vPl(); case 'pdet': return vPdet(p);
       case 'map': return vMap();
@@ -1956,11 +1957,11 @@ html:not(.desk) .cdg{margin-top:1.625rem}
     }).join('');
     var h = '<div class="dn">' + dCard(sid, d) + '<div class="sts"><div>' + bars + '</div>' + (ed ? '<div class="two"><button class="btx pri lg" data-a="pFull" data-v="all">' + I.ok + 'Làm đầy tất cả</button><button class="btx lg" data-a="pNums">' + I.gear + 'Gõ số khác</button></div>' : '') + '</div></div>';
     if (!ed) return h;
-    var sw = function (i, t, k, v) { return '<button class="ac" data-a="pSw" data-v="' + k + '">' + I[i] + '<span>' + t + '</span><span class="sw' + (v ? ' on' : '') + '"></span></button>'; };
+    var tl = !!((S.pp[sid] || {}).r || {}).tl, sw = function (i, t, k, v) { return '<button class="ac" data-a="pSw" data-v="' + k + '">' + I[i] + '<span>' + t + '</span><span class="sw' + (v ? ' on' : '') + '"></span></button>'; };
     var bt = function (i, t, a, v, c) { return '<button class="ac' + (c || '') + '" data-a="' + a + '">' + I[i] + '<span>' + t + '</span>' + (v ? '<em>' + v + '</em>' : '') + '</button>'; };
     return h + '<div class="acg">' + sw('crown', 'Prime', 'prime', d.prime) + sw('lock', 'Khoá tăng trưởng', 'freeze', fz) + sw('shield', 'Bất tử', 'god', w.god) +
-      sw('bolt', 'Thể lực vô hạn', 'stam', w.stam) + bt('swap', 'Đổi loài', 'pSwap', esc(sp(d.sp))) + bt('undo', 'Đời trùng sinh', 'pGen', g.n != null ? 'F' + g.n : g.busy ? '…' : '') +
-      bt('size', 'Kích thước', 'pScale', d.sc ? 'x' + String(d.sc).replace('.', ',') : '') + bt('loc', 'Dịch chuyển tới điểm', 'pTp') + bt('tree', 'Gỡ kẹt', 'pUns') + bt('meat', 'Thả mồi cho ăn', 'pBait') + sw('light', 'Da cầu vồng', 'rb', w.rb) + bt('skull', 'Hạ sát', 'pSlay', '', ' dz') + '</div>' +
+      sw('bolt', 'Thể lực vô hạn', 'stam', w.stam) + (tl ? '' : bt('swap', 'Đổi loài', 'pSwap', esc(sp(d.sp)))) + bt('undo', 'Đời trùng sinh', 'pGen', g.n != null ? 'F' + g.n : g.busy ? '…' : '') +
+      (tl ? '' : bt('size', 'Kích thước', 'pScale', d.sc ? 'x' + String(d.sc).replace('.', ',') : '')) + bt('loc', 'Dịch chuyển tới điểm', 'pTp') + bt('tree', 'Gỡ kẹt', 'pUns') + bt('meat', 'Thả mồi cho ăn', 'pBait') + (tl ? '' : sw('light', 'Da cầu vồng', 'rb', w.rb)) + bt('skull', 'Hạ sát', 'pSlay', '', ' dz') + '</div>' +
       (can('map') ? '<div class="bf"><button class="btx" data-a="showmap" data-v="' + sid + '">' + I.map + 'Xem trên bản đồ</button></div>' : '');
   }
   function dCard(sid, d) {
@@ -2139,13 +2140,19 @@ html:not(.desk) .cdg{margin-top:1.625rem}
     if (!desk() && !x) return '<div class="gray" style="margin-bottom:0.625rem">Chọn con muốn trả lại.</div>' + list;
     var on = isOnl(sid), d = dn(sid), live = on && d && !d.dead, k = x.kn ? ', bị ' + esc(x.kn) + (x.ks ? ' (' + esc(sp(x.ks)) + ')' : '') + ' hạ' : x.cause ? ', ' + esc(chetVi(x.cause)) : '';
     var form = bdForm('die', { title: 'Trả lại con ' + esc(sp(x.sp)) + ' này', sub: 'Chết ' + esc(x.at ? tm(x.at) : 'không rõ lúc nào') + k + (x.back ? '. <span class="green">Đã trả lại ' + esc(tm(x.back)) + '</span>' : ''),
-      foot: '<button class="btx pri lg" data-a="dieGo"' + (live ? '' : ' disabled') + '>' + I.undo + 'Khôi phục vào con đang chơi</button><button class="btx lg" data-a="dieGar">' + I.box + 'Cất vào kho</button>' });
-    form += '<div class="sf" style="padding-top:0.75rem">' + (live ? '' : 'Người này ' + (on ? 'đang không có con nào còn sống' : 'đang không ở trong server') + ' nên chỉ cất vào kho được. ') + (x.full ? '' : 'Máy chủ chỉ ghi lại các đột biến đang có của con đã chết. Cha mẹ và tổ tiên thì chọn thêm ở trên, hoặc bấm Cộng đủ 16.') + '</div>';
+      foot: (x.nguyen ? '<button class="btx pri lg" data-a="dieY">' + I.box + 'Trả vào kho, y như lúc còn sống</button>' : '') + (g.r.tl ? '' : '<button class="btx' + (x.nguyen ? '' : ' pri') + ' lg" data-a="dieGo"' + (live ? '' : ' disabled') + '>' + I.undo + 'Khôi phục vào con đang chơi</button>') + '<button class="btx' + (x.nguyen || !g.r.tl ? '' : ' pri') + ' lg" data-a="dieGar">' + I.box + (x.nguyen ? 'Cất vào kho theo ô đã sửa ở trên' : 'Cất vào kho') + '</button>' });
+    form += '<div class="sf" style="padding-top:0.75rem">' + (live || g.r.tl ? '' : 'Người này ' + (on ? 'đang không có con nào còn sống' : 'đang không ở trong server') + ' nên chỉ cất vào kho được. ') + (x.full ? '' : 'Máy chủ chỉ ghi lại các đột biến đang có của con đã chết. Cha mẹ và tổ tiên thì chọn thêm ở trên, hoặc bấm Cộng đủ 16.') + '</div>';
     if (!desk()) return '<button class="btx sm" data-a="dieSel" data-v="" style="margin-bottom:0.75rem">' + I.back.replace('<svg', '<svg style="width:0.5625rem;height:0.9375rem"') + 'Danh sách con đã chết</button>' + form;
     return '<div class="dw">' + (pick ? '<div><button class="btx sm" data-a="mClose" data-v="die" style="margin-bottom:0.625rem;width:100%">' + I.back.replace('<svg', '<svg style="width:0.5625rem;height:0.9375rem"') + 'Danh sách con đã chết</button>' + pkHTML('die') + '</div>' : list) + '<div>' + form + '</div></div>';
   }
   function bdArg(b) { mFix(b.m); return { sp: b.sp, g: Math.max(1, Math.min(100, Math.round(Number(b.g) || 88))), gen: b.gen, prime: !!b.prime, m: mClone(b.m) }; }
   function bdTxt(a) { return sp(a.sp) + ' ' + a.g + '%, đời F' + a.gen + (a.prime ? ', Prime' : '') + ', ' + mCnt(a.m) + ' đột biến'; }
+  function dieY() { // trả con đã chết vào kho bằng đúng bản ghi lúc còn sống
+    var sid = curSid(), b = S.bd.die; if (!b || b.sid !== sid) return; var x = ((S.pdie[sid] || {}).r || { L: [] }).L.filter(function (y) { return y.id === b.id; })[0], nm = nmOf(sid); if (!x) return;
+    alertBox('Trả con này vào kho của ' + nm + '?', sp(x.sp) + ' ' + (x.g || 0) + '%, ' + mCnt(x.m) + ' đột biến, đời F' + (x.gen || 0) + (x.prime ? ', Prime' : '') + '. Giữ cả màu da. Máu, thể lực, ăn uống đầy.' + (x.back ? '\nCon này đã trả một lần rồi.' : ''), [{ t: 'Huỷ' }, { t: 'Trả vào kho', style: 'b', fn: function () {
+      hud('Đang cất vào kho…'); call('p.restore', { sid: sid, nm: nm, did: x.id, sp: x.sp, g: x.g, m: x.m, to: 'gar', y: 1 }).then(function (r) { if (r && r.ok) { hud(String(r.message).replace(/\.$/, '')); garLoad(sid, true); dieLoad(sid, true); } else { closeHud(); alertBox('Chưa làm được', (r && r.message) || 'Thử lại sau.', [{ t: 'Đóng', style: 'b' }]); } plUpd(); });
+    } }]);
+  }
   function dieGo(gar) {
     var sid = curSid(), b = S.bd.die; if (!b || b.sid !== sid) return; var a = bdArg(b), d = dn(sid), nm = nmOf(sid); a.did = b.id; if (gar) { a.to = 'gar'; a.g = Math.max(88, a.g); }
     alertBox(gar ? 'Cất vào kho của ' + nm + '?' : 'Trả lại cho ' + nm + '?', bdTxt(a) + '.\n' + (gar ? 'Người chơi lấy con này ra khỏi kho là có đủ đột biến. Con trong kho lớn ít nhất 88%.' + garFull(sid) : 'Con ' + sp(d && d.sp) + ' ' + Math.round((d && d.g) || 0) + '% đang chơi sẽ biến thành con này.'), [{ t: 'Huỷ' }, { t: gar ? 'Cất vào kho' : 'Khôi phục', style: 'b', fn: function () {
@@ -2236,7 +2243,7 @@ html:not(.desk) .cdg{margin-top:1.625rem}
       case 'bF': S.bd[k[0]].gen = +k[1]; plUpd(); return true;
       case 'bSp': spPick('Chọn loài', S.bd[v].sp, true, function (c) { var q = S.bd[v]; q.sp = c; MG.forEach(function (g) { q.m[g[0]] = q.m[g[0]].map(function (x) { var r = MI[nfd(x)]; return r && !mFit(r, c, q.sex) ? '' : x; }); }); plUpd(); }); return true;
       case 'dieSel': { S.dsel[sid] = ''; delete S.bd.die; var X = ((S.pdie[sid] || {}).r || { L: [] }).L.filter(function (x) { return x.id === v; })[0]; if (X) dieSel(sid, X); plUpd(); return true; }
-      case 'dieGo': dieGo(false); return true; case 'dieGar': dieGo(true); return true; case 'dieRe': S.pdie[sid] = {}; dieLoad(sid, true); plUpd(); return true;
+      case 'dieGo': dieGo(false); return true; case 'dieGar': dieGo(true); return true; case 'dieY': dieY(); return true; case 'dieRe': S.pdie[sid] = {}; dieLoad(sid, true); plUpd(); return true;
       case 'garAdd': S.garAdd = +v; if (+v) { delete S.bd.add; } plUpd(); if (+v && desk() && S.bd.add) { S.bd.add.sel = mFirst(S.bd.add); plUpd(); } return true;
       case 'garGo': garGo(); return true; case 'garRe': S.pgar[sid] = {}; garLoad(sid, true); plUpd(); return true;
       case 'garSee': case 'garDel': { var g = ((S.pgar[sid] || {}).r || { L: [] }).L.filter(function (x) { return x.id === v; })[0]; if (!g) return true;
@@ -3596,6 +3603,23 @@ html:not(.desk) .cdg{margin-top:1.625rem}
       return row({ ico: avatar(nmOf(m.sid), m.sid, 's'), t: esc(nmOf(m.sid)), s: esc(m.name) + (m.man ? ', cấp tay' : '') + ', hết hạn ' + esc(memDay(m.e)), right: soH(left(m.e)), a: can('pl') ? 'pVi' : null, v: m.sid, nochev: 1 });
     }).join('')) + '</div></div>';
   }
+  // ---------- 28/12: NỀN TẢNG RIÊNG. S.tc = trả lời của q.tach ----------
+  var TCP = [['lenh', 'Lệnh lên khủng long, dịch chuyển', 'Prime, hồi máu, làm no, khoá lớn, hạ sát, dịch chuyển, mã mời bạn'], ['nguoi', 'Người chơi', 'Danh sách, hồ sơ, giờ chơi, cảnh cáo, con đã chết'], ['cam', 'Danh sách cấm', 'Người trong danh sách vào server là bị mời ra ngay']];
+  function tcTai() { if (S.tcDang) return; S.tcDang = 1; S.tcAt = Date.now(); call('q.tach', { op: 'xem' }).then(function (r) { S.tcDang = 0; tcNhan(r); }); }
+  function tcNhan(r) { S.tcAt = Date.now(); if (r && r.ok) { S.tc = r; S.tcLoi = ''; } else S.tcLoi = (r && r.message) || 'Chưa đọc được.'; if (curPage() === 'tach') refresh(); return !!(r && r.ok); }
+  function vTach() {
+    if (!S.tcAt || Date.now() - S.tcAt > 15000) setTimeout(tcTai, 0); var d = S.tc, h = navBar('Nền tảng riêng'); if (!d) return h + (S.tcLoi ? gErr(S.tcLoi) : wait_()); if (S.tcLoi) h += gErr(S.tcLoi);
+    var ok = !!(d.lenh && d.lenh.ready), x = String((d.lenh && d.lenh.st) || '').split('|');
+    h += sec('Chạy bằng', TCP.map(function (q) { return row({ t: q[1], s: q[2], right: seg3('tc_' + q[0], d.cfg[q[0]], [[0, 'Bên cũ'], [1, 'Mình, chỉ tôi'], [2, 'Mình, mọi người']]) }); }).join(''), ok ? '' : 'Server game chưa có phần này nên chưa bật được. Cài vào VPS xong thì trang này tự nhận.');
+    h += sec('Tình trạng', row({ t: 'Phần trong game', right: soH(ok ? '<span class="green">Đang chạy</span>' : '<span class="orange">Chưa cài</span>') }) + row({ t: 'Đang đọc được', right: soH(d.dang < 0 ? '…' : n0(d.dang) + ' người') }) + (ok ? row({ t: 'Lệnh đã làm', right: soH(n0(x[2] || 0)) }) : '') + row({ t: 'Lệnh lỗi từ lúc Trạm chạy', s: d.ln.cuoi ? 'Gần nhất: ' + esc(d.ln.cuoi) : '', right: soH(n0(d.ln.loi) + ' / ' + n0(d.ln.n)) }) + row({ t: 'Con đã chết ghi được', s: d.chet.loi ? esc(d.chet.loi) : '', right: soH(n0(d.chet.n)) }) + row({ t: 'Sổ người chơi đã chép', s: d.chep.loi ? esc(d.chep.loi) : d.chep.n ? n0(d.chep.gio) + ' người có giờ chơi, ' + n0(d.chep.dc) + ' người có Discord' : '', right: soH(n0(d.chep.n)) }));
+    var sn = TCP.every(function (q) { return d.cfg[q[0]] === 2; }); h += sec('Bên cũ', row({ t: d.cfg.cu ? 'Còn hỏi bên cũ' : '<span class="green">Đã cắt hẳn</span>', s: d.cfg.cu ? n0(d.cu.calls) + ' lần từ lúc Trạm chạy' + (d.cu.since ? ', khoảng ' + n0(d.cu.calls / Math.max(1, (Date.now() - d.cu.since) / 60000)) + ' lần một phút' : '') : 'Trạm không hỏi bên cũ câu nào nữa.', right: nutH(d.cfg.cu ? 'Cắt hẳn' : 'Mở lại', 'tcCu', d.cfg.cu ? 0 : 1, d.cfg.cu ? 'dz' : '') }), d.cfg.cu && !sn ? 'Bật cả ba phần cho mọi người rồi hãy cắt.' : '');
+    return h;
+  }
+  function tcBam(a, v) {
+    var gui = function (k, n, t) { hud('Đang đổi…'); call('q.tach', { op: 'dat', k: k, v: n }).then(function (r) { if (tcNhan(r)) hud(t); else { closeHud(); hud((r && r.message) || 'Chưa đổi được', true); } }); }, d = S.tc; if (!d) return;
+    if (a === 'tcCu') { if (+v) return gui('cu', 1, 'Đã mở lại'); return alertBox('Cắt hẳn bên cũ?', 'Trạm thôi hỏi bên cũ. Phần nào chưa chuyển sẽ báo đã ngừng. Mở lại được bất cứ lúc nào.', [{ t: 'Huỷ' }, { t: 'Cắt hẳn', style: 'dz', fn: function () { gui('cu', 0, 'Đã cắt'); } }]); }
+    var k = a.slice(3), n = +v; if (d.cfg[k] === n) return; if (n && !(d.lenh && d.lenh.ready)) return hud('Server game chưa có phần này', true); gui(k, n, ['Đã về bên cũ', 'Chỉ mình bạn dùng', 'Đã mở cho mọi người'][n]);
+  }
   // ---------- 28/12: BATTLE PASS CỦA MÌNH. S.bp = { now, L: [mùa] }, S.bpS = mùa đang sửa ----------
   function bpTai() { if (S.bpDang) return; S.bpDang = 1; S.bpAt = Date.now(); call('q.bp', { op: 'ds' }).then(function (r) { S.bpDang = 0; bpNhan(r); }); }
   function bpNhan(r) { S.bpAt = Date.now(); if (r && r.ok) { S.bp = r; S.bpLoi = ''; } else S.bpLoi = (r && r.message) || 'Chưa đọc được.'; if (curPage() === 'bpm' && !S.bpS) refresh(); return !!(r && r.ok); }
@@ -3978,6 +4002,7 @@ html:not(.desk) .cdg{margin-top:1.625rem}
       case 'goiD': goiO().d = +v; goiO().u = ''; return refresh();
       case 'goiDo': return goiDo();
       case 'bpTao': case 'bpSua': case 'bpXoa': case 'bpHuy': case 'bpLuu': case 'bpDien': case 'bpTop': return bpBam(a, v);
+      case 'tcCu': case 'tc_lenh': case 'tc_nguoi': case 'tc_cam': return tcBam(a, v);
       case 'back': return pop();
       case 'find': return push({ p: 'find' });
       case 'gsGo': return gsGo(+v);
