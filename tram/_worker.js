@@ -196,7 +196,19 @@ function ipSoDu(data) { // số dư trong trả lời của ví cũ
   } catch (e) { return null; }
 }
 let ipShopMem = null, ipShopAt = 0;
+// ===== 28/12 15:45 (chủ server: "khi nhấp vào nhận code hoặc là mua trên cửa hàng thì nó sẽ trực tiếp là hệ thống của mình tạo ra cái con đó và đưa thẳng vào kho của người chơi luôn, không còn liên quan gì đến bên Pilot nữa") =====
+// Con mẫu (loài, %, đột biến có sẵn, Prime, giá) giờ nằm ở Trạm: KV khomau, chép MỘT lần từ danh sách đang dùng, từ đó không hỏi bên kia nữa.
+// Tặng / bán = khoGiao: kiểm chỗ trống rồi kho.lua trên server game ghi con đó vào kho. Coin chỉ đụng tới khi MUA (trừ đúng giá một lần, giao không được thì hoàn).
+let MAU = null, MAU_AT = 0;
 async function ipShopDinos(env) {
+  if (MAU && Date.now() - MAU_AT < 300e3) return MAU;
+  let k = null; try { k = await env.KV.get('khomau', 'json'); } catch (e) { return MAU || { list: [], err: 'Trạm đang bận.', raw: '' }; }
+  if (!(k && Array.isArray(k.list) && k.list.length)) { const c = await mauCu(env); if (!c.list.length) return c; k = { at: Date.now(), list: c.list }; try { await env.KV.put('khomau', JSON.stringify(k)); } catch (e) {} }
+  MAU = { list: k.list, err: '', raw: '' }; MAU_AT = Date.now(); return MAU;
+}
+// loài chưa có con mẫu (thêm món mới, admin tặng): 88%, Prime, chưa có đột biến nào
+const mauTrong = (sp) => { const l = khoLoai(sp); return l ? { id: 'mau_' + l.toLowerCase(), ipid: '', cat: 'dino', name: l + ' 88%', price: 0, on: true, sp: l, growth: 88, ip: 1, muts: [], prime: true, S: null, nm: 0 } : null; };
+async function mauCu(env) { // đọc danh sách cũ ở bên kia, chỉ chạy khi Trạm chưa có khomau
   if (ipShopMem && Date.now() - ipShopAt < 300e3) return ipShopMem; // z44: danh sách shop ít đổi → nhớ 5 phút
   const r = await ipApi(env, 'GET', '/shop/dinos');
   if (r.status !== 200 || !r.data) { // máy chủ bận (429) / lỗi → dùng danh sách đọc được gần nhất (KV), không trả danh sách rỗng
@@ -447,7 +459,7 @@ function vsdClean(it) {
   if (!/^vd_[a-z0-9]{4,16}$/.test(id) || !/^[A-Za-z]{3,30}$/.test(sp) || ![0, 4, 8, 12, 16].includes(nm)) return null;
   return { id, sp, nm, price: Math.max(0, Math.min(1e6, Math.round(Number(it.price) || 0))), name: String(it.name || '').replace(/[<>]/g, '').trim().slice(0, 60), on: it.on !== false };
 }
-const vsdTpl = (list, sp) => (list || []).filter((x) => spKeyT(x.sp) === spKeyT(sp)).sort((a, b) => Math.abs(a.growth - 88) - Math.abs(b.growth - 88) || a.price - b.price)[0] || null;
+const vsdTpl = (list, sp) => (list || []).filter((x) => spKeyT(x.sp) === spKeyT(sp)).sort((a, b) => Math.abs(a.growth - 88) - Math.abs(b.growth - 88) || a.price - b.price)[0] || mauTrong(sp);
 const vsdName = (v) => v.name || (v.sp + (v.nm ? ' · ' + v.nm + ' đột biến' : ''));
 async function shopBuyIP(env, sid, own, it, b) {
   const label = it.name, oid = sid + ':' + it.id + ':' + Date.now() + ':' + Math.random().toString(36).slice(2, 8);
@@ -459,29 +471,23 @@ async function shopBuyIP(env, sid, own, it, b) {
     // lấy ra chơi rồi bấm CỘNG ĐỘT BIẾN (ô NHẬP CODE) là đổi sang bộ đã chọn — dùng chung hàng chờ của khủng long nhận từ code.
     let pickS = null;
     if (it.nm >= 4 && (it.vd || (Array.isArray(b && b.m) && b.m.some(Boolean)))) { const go = mutGo(b && b.m); if (go) { last.delete('shop:' + sid); return [{ ok: false, message: go }, 400]; } pickS = rcdSlots(b && b.m, it.nm); if (!pickS) { last.delete('shop:' + sid); return [{ ok: false, message: 'Chọn đủ ' + it.nm + ' đột biến (trong mỗi nhóm ô không chọn trùng).' }, 400]; } }
-    const fee = it.vd ? (own ? 0 : it.price) : it.price; let adj = 0;
-    if (it.vd) { // món chủ server tự tạo: giá do chủ server đặt ≠ giá con mẫu → bù / trừ phần chênh trước khi lấy con mẫu
-      if (fee > 0) { const bal = await ipBal(env, sid);
-        if (bal == null) { last.delete('shop:' + sid); return [{ ok: false, message: 'Chưa đọc được ví COIN — thử lại sau ít giây.' }, 503]; }
-        if (bal < fee) { last.delete('shop:' + sid); return [{ ok: false, code: 'pay_failed', message: 'Không đủ COIN (cần ' + fee + ', còn ' + bal + ').' }, 402]; } }
-      adj = (Number(it.tprice) || 0) - fee;
-      if (adj !== 0) { const c = await ipApi(env, 'POST', '/players/' + sid + '/currency', { amount: adj, reason: 'Overlay Venator · Cửa hàng · ' + label }, 'vnsha:' + oid);
-        if (!c || c.status >= 300 || (c.data && c.data.error)) { last.delete('shop:' + sid); return [{ ok: false, code: 'pay_failed', message: 'Chưa trừ được COIN: ' + ipErr(c) }, 502]; } }
+    const fee = it.vd && own ? 0 : it.price;
+    if (fee > 0) {
+      const bal = await ipBal(env, sid);
+      if (bal == null) { last.delete('shop:' + sid); return [{ ok: false, message: 'Chưa đọc được ví COIN. Thử lại sau ít giây.' }, 503]; }
+      if (bal < fee) { last.delete('shop:' + sid); return [{ ok: false, code: 'pay_failed', message: 'Không đủ COIN (cần ' + fee + ', còn ' + bal + ').' }, 402]; }
+      const c = await ipApi(env, 'POST', '/players/' + sid + '/currency', { amount: -fee, reason: 'Venator · Cửa hàng · ' + label }, 'vnsha:' + oid);
+      if (!kpDuoc(c)) { last.delete('shop:' + sid); return [{ ok: false, code: 'pay_failed', message: 'Chưa trừ được COIN: ' + ipErr(c) }, 502]; }
     }
-    let G0 = null; if (pickS) { try { G0 = await rbGarIds(env, sid); } catch (e) {} } // 20/12: nhớ kho trước khi mua → biết đúng con vừa mua để lấy ra là TỰ có đột biến đã chọn
-    const r = await ipApi(env, 'POST', '/shop/dinos/' + encodeURIComponent(it.ipid) + '/buy', { steamId: sid, _kho: pickS ? { m: pickS } : undefined }, 'vnshop:' + oid);
-    if (r.status >= 300 && adj !== 0) { try { await ipApi(env, 'POST', '/players/' + sid + '/currency', { amount: -adj, reason: 'Overlay Venator · hoàn lại (chưa mua được) · ' + label }, 'vnshb:' + oid); } catch (e) {} }
-    if (r.status >= 300) { last.delete('shop:' + sid); await shopLog(env, { s: sid, i: it.id, n: label, f: fee, r: 'fail ' + ipErr(r) }); return [{ ok: false, message: /garage is full/i.test(ipErr(r)) ? 'Kho của bạn không đủ chỗ chứa.' : /insufficient|not enough|balance|funds/i.test(ipErr(r)) ? 'Không đủ COIN (cần ' + fee + ').' : ipErr(r) }, 502]; }
+    const r = await khoGiao(env, sid, it.mau || it, { m: pickS || undefined }, 'vnshop:' + oid);
+    if (!r.ok) {
+      let ho = false; if (fee > 0) { try { ho = kpDuoc(await ipApi(env, 'POST', '/players/' + sid + '/currency', { amount: fee, reason: 'Venator · hoàn lại (chưa giao được) · ' + label }, 'vnshb:' + oid)); } catch (e) {} }
+      last.delete('shop:' + sid); await shopLog(env, { s: sid, i: it.id, n: label, f: fee, r: 'fail ' + r.message + (fee > 0 ? (ho ? ' · đã hoàn' : ' · CHƯA hoàn ' + fee) : '') });
+      return [{ ok: false, code: r.day ? 'gar_full' : 'giao', message: (r.day ? 'Kho của bạn không đủ chỗ chứa.' : r.message) + (fee > 0 ? (ho ? ' Đã trả lại ' + fee + ' COIN.' : ' Chưa trả lại được ' + fee + ' COIN, báo admin.') : '') }, 502];
+    }
     if (!own) await useAdd(env, 'shop', sid);
-    await shopLog(env, { s: sid, i: it.id, n: label, f: fee, r: 'ok ip' + (it.vd ? ' vd' : '') }); try { await garDrop(sid); } catch (e) {}
-    let auto = false;
-    if (pickS && r.data && r.data.minh) auto = true; // kho mình: con vào kho đã mang đủ đột biến
-    else if (pickS && G0) { // tìm đúng con vừa vào kho → ghi vào hàng chờ theo MÃ CON (giống con F3 của Tự động trùng sinh): lấy ra khỏi kho là tự cộng, không phải bấm gì
-      try { let nid = ''; for (let i = 0; i < 4 && !nid; i++) { if (i) await new Promise((z) => setTimeout(z, 900)); const G1 = await rbGarIds(env, sid); if (G1) { const n = G1.filter((o) => !G0.some((q) => q.id === o.id) && spKeyT(o.sp) === spKeyT(it.sp)); if (n.length) nid = n[n.length - 1].id; } }
-        if (nid) { const bk = 'rbpend:' + sid; let B = (await env.KV.get(bk, 'json')) || []; B.push({ id: nid, sp: it.sp, m: pickS, st: 0, g: it.growth, shop: 1, at: Date.now() }); await env.KV.put(bk, JSON.stringify(B.slice(-60)), { expirationTtl: 120 * 86400 }); auto = true; } } catch (e) {}
-    }
-    if (pickS && !auto) { try { const pk = 'rcdp:' + sid; let P = (await env.KV.get(pk, 'json')) || []; P.push({ sp: it.sp, name: it.name, m: pickS, n: it.nm, code: 'CỬA HÀNG', at: Date.now(), pr: 0 }); if (P.length > 20) P = P.slice(-20); await env.KV.put(pk, JSON.stringify(P), { expirationTtl: 90 * 86400 }); } catch (e) { pickS = null; } }
-    return [{ ok: true, fee, state: 'delivered', item: it.id, name: label, cd: 0, bal: await ipBal(env, sid), message: 'Đã mua ' + label + ' — khủng long đã vào kho.' + (pickS && auto ? ' Lấy con này ra khỏi kho là tự có đủ ' + it.nm + ' đột biến bạn đã chọn.' : pickS ? ' Lấy con này ra chơi rồi bấm CỘNG ĐỘT BIẾN ở ô NHẬP CODE (tab Nhiệm vụ) để đổi sang ' + it.nm + ' đột biến bạn đã chọn.' : '') }, 200];
+    await shopLog(env, { s: sid, i: it.id, n: label, f: fee, r: 'ok' + (it.vd ? ' vd' : '') });
+    return [{ ok: true, fee, state: 'delivered', item: it.id, name: label, cd: 0, bal: await ipBal(env, sid), message: 'Đã mua ' + label + '. Khủng long đã vào kho' + (pickS ? ', có đủ ' + it.nm + ' đột biến bạn chọn.' : '.') }, 200];
   }
   if (await dtIn(env, sid, true)) { last.delete('shop:' + sid); return [{ ok: false, code: 'dautruong', message: DT_MSG }, 409]; }
   { const vd = await vuiDs(env, true).catch(() => null); if (vd && vd.has(String(sid))) { last.delete('shop:' + sid); return [{ ok: false, code: 'su_kien', message: VUI_MSG }, 409]; } } // 23/12: món dùng ngay cho con đang chơi
@@ -552,7 +558,7 @@ async function shopApi(env, pl, b) {
       : ID.list.map((x) => ({ id: x.id, cat: 'dino', name: x.name, price: x.price, real: x.price, on: true, pick: '', sp: x.sp, img: '', growth: x.growth, uses: 0, cd: 0, ip: 1, nm: x.nm || 0 }));
     const plants = PLANTS.map((x) => ({ id: x.id, cat: 'plant', name: x.name, price: own ? 0 : x.price, real: x.price, on: true, pick: '', sp: x.name, img: '', growth: 0, uses: 0, cd: 0, big: x.big }));
     const o = { ok: true, owner: own, ip: true, skin_maint: SHOP_SKIN_MAINT, gap: SHOP_GAP / 1000, items: dinos.concat(care, plants), left: Math.max(0, SHOP_DAY - (await usedToday(env, 'shop', sid))), bal: await ipBal(env, sid) };
-    if (own) { o.ip_err = ID.err || ''; o.ip_raw = ID.raw || ''; o.vsd = V; o.vsp = [...new Set(ID.list.map((x) => x.sp))].sort(); o.xsp = XAC_SP; }
+    if (own) { o.ip_err = ID.err || ''; o.ip_raw = ID.raw || ''; o.vsd = V; o.vsp = [...new Set(ID.list.map((x) => x.sp).concat(XAC_SP))].sort(); o.xsp = XAC_SP; }
     return [o, 200];
   }
   if (op === 'list') {
@@ -603,7 +609,7 @@ async function shopApi(env, pl, b) {
   if (env.ISLEPILOT_API_KEY && /^vd_/.test(String(b.id || ''))) { // 20/12: món khủng long chủ server tự tạo
     const v = (await vsdGet(env)).find((x) => x.id === String(b.id)), t = v ? vsdTpl((await ipShopDinos(env)).list, v.sp) : null;
     if (v && !t) return [{ ok: false, code: 'no_tpl', message: 'Món này tạm chưa bán được — Shop khủng long chưa có con mẫu ' + v.sp + '.' }, 409];
-    it = v ? { id: v.id, cat: 'dino', name: vsdName(v), price: v.price, on: v.on, sp: v.sp, growth: t.growth, ip: 1, vd: 1, nm: v.nm, ipid: t.ipid, tprice: t.price } : null;
+    it = v ? { id: v.id, cat: 'dino', name: vsdName(v), price: v.price, on: v.on, sp: v.sp, growth: t.growth, ip: 1, vd: 1, nm: v.nm, mau: t } : null;
   }
   if (!it || (!it.on && !own)) return [{ ok: false, code: 'gone', message: 'Món này hiện không bán.' }, 404];
   if (!own && (await usedToday(env, 'shop', sid)) >= SHOP_DAY) return [{ ok: false, code: 'day_limit', message: 'Hôm nay bạn đã mua đủ ' + SHOP_DAY + ' lần — mai quay lại nhé.' }, 429];
@@ -813,25 +819,12 @@ async function rcDino(env, sid, b, code, C, uk, un) {
   const S = san ? san.m : rcdSlots(b.m, nm); if (!S) return [{ ok: false, message: 'Chọn đủ ' + nm + ' đột biến (trong mỗi nhóm ô không chọn trùng).' }, 400];
   await env.KV.put(uk, String(un + 1), { expirationTtl: 400 * 86400 }); // giữ lượt trước — bấm 2 lần không nhận 2 con
   const oid = 'vnrcd:' + code + ':' + sid + (un ? ':' + (un + 1) : ''), undo = async () => { try { if (un) await env.KV.put(uk, String(un), { expirationTtl: 400 * 86400 }); else await env.KV.delete(uk); } catch (e) {} };
-  let paid = false;
-  if (it.price > 0) {
-    const c = await ipApi(env, 'POST', '/players/' + sid + '/currency', { amount: it.price, reason: 'Overlay Venator · code khủng long ' + code }, oid + ':c');
-    if (c.status >= 300 || c.status === 0 || (c.data && (c.data.ok === false || c.data.error))) { await undo(); return [{ ok: false, message: 'Chưa nhận được — ' + ipErr(c) }, 502]; }
-    paid = true;
-  }
-  const r = await ipApi(env, 'POST', '/shop/dinos/' + encodeURIComponent(it.ipid) + '/buy', { steamId: sid, _kho: { m: S, pr: C.pr === 0 ? 0 : 1 } }, oid + ':b');
-  await garDrop(sid);
-  if (r.status >= 300 || r.status === 0 || (r.data && (r.data.ok === false || r.data.error))) {
-    if (paid) { try { await ipApi(env, 'POST', '/players/' + sid + '/currency', { amount: -it.price, reason: 'Overlay Venator · thu lại code khủng long chưa giao' }, oid + ':r'); } catch (e) {} }
-    await undo(); const e = ipErr(r);
-    return [{ ok: false, message: /garage is full/i.test(e) ? 'Kho khủng long đã đầy — lấy bớt 1 con ra khỏi Kho rồi nhập lại code.' : 'Chưa giao được khủng long — ' + e }, 502];
-  }
+  const r = await khoGiao(env, sid, it, { m: S, pr: C.pr === 0 ? 0 : 1 }, oid + ':b');
+  if (!r.ok) { await undo(); return [{ ok: false, code: r.day ? 'gar_full' : undefined, message: r.day ? 'Kho khủng long đã đầy — lấy bớt 1 con ra khỏi Kho rồi nhập lại code.' : 'Chưa giao được khủng long. ' + r.message }, 502]; }
   C.used = (C.used || 0) + 1; C.last = Date.now(); try { await env.KV.put('rc:' + code, JSON.stringify(C)); } catch (e) {}
   const pk = 'rcdp:' + sid; let P = []; try { P = (await env.KV.get(pk, 'json')) || []; } catch (e) {}
-  const minh = !!(r.data && r.data.minh); if (!minh) P.push({ sp: it.sp, name: it.name, m: S, n: nm, code, at: Date.now(), pr: C.pr === 0 ? 0 : 1 }); if (P.length > 20) P = P.slice(-20); // 15/12: pr = cấp Prime khi lấy ra
-  await env.KV.put(pk, JSON.stringify(P), { expirationTtl: 90 * 86400 });
   try { const Lg = (await env.KV.get('rclog', 'json')) || []; Lg.push({ at: Date.now(), c: code, s: sid, n: nmStr(b && b.name).slice(0, 24), p: 0, d: it.sp + ' · ' + nm + ' đột biến' }); await env.KV.put('rclog', JSON.stringify(Lg.slice(-300)), { expirationTtl: 90 * 86400 }); } catch (e) {}
-  return [{ ok: true, dino: true, sp: it.sp, nm, pend: rcdView(P), message: minh ? 'Đã nhận ' + it.name + ' vào kho, có sẵn ' + nm + ' đột biến.' : 'Đã nhận ' + it.name + ' vào Kho khủng long. Lấy con này ra chơi rồi bấm CỘNG ĐỘT BIẾN ở ô NHẬP CODE để cộng đủ ' + nm + ' đột biến.' }, 200];
+  return [{ ok: true, dino: true, sp: it.sp, nm, pend: rcdView(P), message: 'Đã nhận ' + it.name + ' vào kho, có sẵn ' + nm + ' đột biến' + (khoDoiTheo(S) ? ', đời F' + khoDoiTheo(S) : '') + '.' }, 200];
 }
 // 28/12: con mẫu của cửa hàng (chưa gắn bộ đột biến đã chọn) trông thế nào: lớn từ 75%, 16 ô chỉ có những đột biến có sẵn của con mẫu cùng loài.
 // '' = đúng con đó · 'nho' chưa đủ lớn · 'day' đã có từ 8 đột biến · 'khac' đột biến khác bộ có sẵn
@@ -3958,27 +3951,13 @@ function qlMut16(m) { // 16 ô gửi từ app → { active, parent, elderA, elde
 }
 async function qlMutPut(env, sid, S) { return mutGhi(env, sid, S); }
 async function qlEnt(env, sid, n, g) { let r = await relayEnt(env, sid, n, g); if (!r.ok && !/khong thay|chet/i.test(String(r.message || ''))) { await qlSleep(2600); r = await relayEnt(env, sid, n, g); } return r; }
-// Tặng 1 con vào kho: mua con mẫu cùng loài ở Shop khủng long (bù đúng giá, ví người chơi không đổi), Trạm NHỚ đột biến + số đời + % (rbpend) —
-// người chơi lấy ra khỏi kho là app tự cộng lại (cùng cách con F3 của Tự động trùng sinh).
+// Tặng 1 con vào kho: hệ thống của mình tạo thẳng, đủ đột biến + số đời + % ngay từ đầu (28/12: không mua con mẫu bên kia nữa, không đụng tới ví)
 async function qlGive(env, sid, q, why) {
   const sh = await ipShopDinos(env), it = rbTpl(sh.list, q.sp) || vsdTpl(sh.list, q.sp);
-  if (!it) return { ok: false, message: 'Shop khủng long chưa có con mẫu ' + q.sp + ' nên chưa đưa vào kho được. Thêm loài này vào Shop rồi làm lại.' };
-  const G0 = await rbGarIds(env, sid); if (!G0) return { ok: false, message: 'Chưa đọc được kho của người này — thử lại sau vài giây.' };
-  const oid = 'vnqg:' + sid + ':' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); let paid = false;
-  if (it.price > 0) { const c = await ipApi(env, 'POST', '/players/' + sid + '/currency', { amount: it.price, reason: 'Venator · admin tặng khủng long (bù giá)' }, oid + ':c'); if (!qlOk(c)) return { ok: false, message: 'Chưa đưa vào kho được — ' + ipErr(c) }; paid = true; }
-  const br = await ipApi(env, 'POST', '/shop/dinos/' + encodeURIComponent(it.ipid) + '/buy', { steamId: sid, _kho: { m: q.m, st: q.gen, g: Math.max(1, Math.min(100, Math.round(q.g))), pr: q.prime ? 1 : 0 } }, oid + ':b'); await garDrop(sid);
-  if (qlOk(br) && br.data && br.data.minh) { const g = Math.max(1, Math.min(100, Math.round(q.g))); await paidAdd(env, sid, { k: 'qlgive', w: why + ': ' + q.sp + ' F' + q.gen + ' ' + g + '% · ' + mgCount(q.m) + ' đột biến vào kho', f: 0 }); return { ok: true, id: br.data.id, g }; }
-  if (!qlOk(br)) {
-    if (paid) { try { await ipApi(env, 'POST', '/players/' + sid + '/currency', { amount: -it.price, reason: 'Venator · thu lại (chưa đưa được vào kho)' }, oid + ':r'); } catch (e) {} }
-    const e = ipErr(br); return { ok: false, message: /garage is full/i.test(e) ? 'Kho của người này đã đầy' + (((e.match(/max (\d+)/) || [])[1]) ? ' (' + e.match(/max (\d+)/)[1] + ' chỗ)' : '') + '.' : 'Chưa đưa vào kho được — ' + e };
-  }
-  let nid = ''; for (let i = 0; i < 4 && !nid; i++) { if (i) await qlSleep(900); const G1 = await rbGarIds(env, sid); if (G1) { const n = G1.filter((o) => !G0.some((y) => y.id === o.id) && spKeyT(o.sp) === spKeyT(q.sp)); if (n.length) nid = n[n.length - 1].id; } }
-  if (!nid) return { ok: false, message: 'Đã đưa con mẫu vào kho nhưng chưa nhận ra nó nên chưa ghi được đột biến. Vào mục Kho kiểm tra lại.' };
-  const pk = 'rbpend:' + sid; let P = []; try { P = (await env.KV.get(pk, 'json')) || []; } catch (e) {}
-  const g = Math.max(RB_AT, Math.min(100, Math.round(q.g)));
-  P.push({ id: nid, sp: q.sp, m: q.m, st: q.gen, g: it.growth, want: g, at: Date.now(), adm: 1, pr: q.prime ? 1 : 0 }); await env.KV.put(pk, JSON.stringify(P.slice(-60)), { expirationTtl: 120 * 86400 });
-  await paidAdd(env, sid, { k: 'qlgive', w: why + ': ' + q.sp + ' F' + q.gen + ' ' + g + '% · ' + mgCount(q.m) + ' đột biến vào kho', f: 0 });
-  return { ok: true, id: nid, g };
+  if (!it) return { ok: false, message: 'Server chưa có loài ' + q.sp + '.' };
+  const g = Math.max(1, Math.min(100, Math.round(q.g))), r = await khoGiao(env, sid, it, { m: q.m, st: q.gen, g, pr: q.prime ? 1 : 0 }, 'vnqg:' + sid + ':' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
+  if (!r.ok) return { ok: false, message: r.day ? 'Kho của người này đã đầy (' + r.cap + ' chỗ).' : 'Chưa đưa vào kho được. ' + r.message };
+  await paidAdd(env, sid, { k: 'qlgive', w: why + ': ' + q.sp + ' F' + Math.max(q.gen, khoDoiTheo(mgSlots(q.m))) + ' ' + g + '% · ' + mgCount(q.m) + ' đột biến vào kho', f: 0 }); return { ok: true, id: r.id, g };
 }
 // ---- p.*: HỒ SƠ NGƯỜI CHƠI ---- trả [kết quả, mã, câu nhật ký]
 async function plyApi(env, cmd, a, who) {
@@ -4145,7 +4124,7 @@ async function qlGift(env, cmd, a) {
     return [{ ok: true, n, message: 'Đã trả lại lượt hôm nay cho ' + n + ' người.' }, 200, 'trả lại lượt nhận khủng long miễn phí hôm nay cho ' + n + ' người'];
   }
   if (cmd === 'chest') return qlChest(env, a);
-  if (cmd === 'shop') { const sh = await ipShopDinos(env); return [{ ok: true, items: await vsdGet(env), sp: [...new Set((sh.list || []).map((x) => x.sp))].sort(), base: (sh.list || []).map((x) => ({ sp: x.sp, n: x.name, g: x.growth, price: x.price })) }, 200]; }
+  if (cmd === 'shop') { const sh = await ipShopDinos(env); return [{ ok: true, items: await vsdGet(env), sp: [...new Set((sh.list || []).map((x) => x.sp).concat(XAC_SP))].sort(), base: (sh.list || []).map((x) => ({ sp: x.sp, n: x.name, g: x.growth, price: x.price })) }, 200]; }
   if (cmd === 'shopset') {
     if (!Array.isArray(a.items)) return [{ ok: false, message: 'Thiếu danh sách.' }, 400];
     const seen = new Set(), clean = []; for (const it of a.items.slice(0, 80)) { const c = vsdClean(it); if (c && !seen.has(c.id)) { seen.add(c.id); clean.push(c); } }
@@ -7211,11 +7190,23 @@ async function khoCu(env, sid) { // kho cũ: nhớ 45 giây, vừa cất / lấy
 const khoIp = (x) => { // bản ghi của mình → đúng dạng máy chủ kho cũ trả, để mọi chỗ đang đọc kho dùng y như trước
   const r = x.r, n = (k) => Number(r[k]) || 0, db = String(r.db || '').split(','), g4 = (i) => [0, 1, 2, 3].map((j) => db[i + j] || 'None'), pc = (k) => (r[k] == null ? 100 : Math.round(n(k) * 100));
   return { id: x.ma, minh: 1, tt: x.tt, name: x.ten || '', species: r.loai, gender: r.cai === '1' ? 'female' : 'male', growth: Math.round(n('lon') * 1000) / 1000, isPrimeElder: r.prime === '1' || String(r.dk || '')[10] === '1', mutations: g4(0), mutationSlots: { active: g4(0), parent: g4(4), elderA: g4(8), elderB: g4(12) }, parkedAt: new Date(x.at * 1000).toISOString(),
-    gen: n('sd'), health: 100, stamina: pc('luc'), hunger: pc('doi'), thirst: pc('khat'), xuong: [100, 100, 100], da: r.da ? 1 : 0, vt: r.x && r.y ? [Math.round(n('x')), Math.round(n('y'))] : undefined };
+    gen: khoDoi(r), health: 100, stamina: pc('luc'), hunger: pc('doi'), thirst: pc('khat'), xuong: [100, 100, 100], da: r.da ? 1 : 0, vt: r.x && r.y ? [Math.round(n('x')), Math.round(n('y'))] : undefined };
 };
 async function khoCap(env, sid) { // số chỗ: như cũ (theo vai trò Discord). Discord đang lỗi thì dùng số đọc được lần trước
   const c = await garCap(env, sid), k = 'khocap:' + sid; if (c > 0) { if (KHO_CAPM.get(sid) !== c) { KHO_CAPM.set(sid, c); try { await env.KV.put(k, String(c), { expirationTtl: 120 * 86400 }); } catch (e) {} } return c; }
   let v = KHO_CAPM.get(sid) || 0; if (!v) { try { v = Number(await env.KV.get(k)) || 0; } catch (e) {} } return v || GAR_BASE;
+}
+// 28/12 15:16 (chủ server: "nhận code khủng long 16 mutation nhưng mà người ta nhận về chỉ được F0"): số đời theo đúng luật trùng sinh, mỗi lần trùng sinh thêm một hàng đột biến: có hàng cha mẹ = F1, thêm tổ tiên 1 = F2, thêm tổ tiên 2 = F3
+const khoDoiTheo = (S) => { const co = (k) => ((S && S[k]) || []).some((x) => x && !/^none$/i.test(String(x))); return co('elderB') ? 3 : co('elderA') ? 2 : co('parent') ? 1 : 0; };
+// Con do hệ thống tạo ra mà chưa ai chơi (chưa có chỗ đứng x, y trong bản ghi): số đời ghi thiếu thì tính lại. Con người chơi tự cất thì giữ nguyên số đời của game.
+const khoDoi = (r) => { const sd = Number(r.sd) || 0; if (r.x || r.y) return sd; const d = String(r.db || '').split(','), g = (i) => d.slice(i, i + 4); return Math.max(sd, khoDoiTheo({ parent: g(4), elderA: g(8), elderB: g(12) })); };
+// Tạo một con rồi đưa thẳng vào kho. it = con mẫu, k = { m, g, pr, st, sex } đè lên con mẫu, key = khoá chống giao hai lần. Không đụng tới ví. Trả { ok, id } hoặc { ok: false, day, cap, message }
+async function khoGiao(env, sid, it, k, key) {
+  k = k || {}; if (!it || !khoLoai(it.sp)) return { ok: false, message: KHO_LOI.lop }; if (!(await khoMinh(env, sid))) return { ok: false, message: KHO_LOI.tat };
+  const [a, b, cap] = await Promise.all([khoDs(env, sid), khoCu(env, sid).catch(() => ({ L: [] })), khoCap(env, sid)]); if (!a) return { ok: false, message: KHO_LOI.timeout };
+  if (a.L.length + ((b && b.L) || []).length >= cap) return { ok: false, day: 1, cap, message: KHO_LOI.day }; // kho cũ bên kia không đọc được thì chỉ đếm kho mình, không chặn
+  const r = await khoThem(env, sid, { sp: it.sp, g: k.g || it.growth || 88, m: k.m || it.S || { active: it.muts || [] }, st: k.st || 0, pr: k.pr == null ? it.prime : k.pr, sex: k.sex }, khoMa(key));
+  try { await garDrop(sid); } catch (e) {} return r.ok ? { ok: true, id: r.id } : { ok: false, code: r.code, message: r.message };
 }
 const khoLoai = (s) => XAC_SP.find((n) => spKeyT(n) === spKeyT(s)) || '';
 // Đưa 1 con vào kho mình: q = { sp, g (%), sex 'f' | 'm' | '', m (4 hàng ô), st (số đời), pr (Prime) }
@@ -7223,7 +7214,7 @@ async function khoThem(env, sid, q, ma) {
   const loai = khoLoai(q.sp); if (!loai) return { ok: false, code: 'lop', message: KHO_LOI.lop };
   const S = mgSlots(q.m || {}), db = MG_GRP.flatMap((k) => S[k]).map((x) => (/^[A-Za-z][A-Za-z \-]{1,39}$/.test(x) ? x : '')), g = Math.max(1, Math.min(100, Number(q.g) || 88));
   const cai = q.sex === 'f' ? 1 : q.sex === 'm' ? 0 : crypto.getRandomValues(new Uint8Array(1))[0] & 1, id = ma || khoMa();
-  const bg = 'v 1;loai ' + loai + ';cai ' + cai + ';lon ' + (g / 100).toFixed(3) + ';tuoi 0;dk ' + (q.pr ? '1' : '0').repeat(11) + ';prime ' + (q.pr && g >= 75 ? 1 : 0) + ';db ' + db.join(',') + ';sd ' + Math.max(0, Math.min(9, Number(q.st) | 0));
+  const bg = 'v 1;loai ' + loai + ';cai ' + cai + ';lon ' + (g / 100).toFixed(3) + ';tuoi 0;dk ' + (q.pr ? '1' : '0').repeat(11) + ';prime ' + (q.pr && g >= 75 ? 1 : 0) + ';db ' + db.join(',') + ';sd ' + Math.max(khoDoiTheo(S), Math.min(9, Number(q.st) | 0));
   let r; for (let i = 0; i < 3; i++) { if (i) await new Promise((z) => setTimeout(z, 700)); r = await khoGoi(env, sid, 'them', id, bg); if (r.ok || !r.xa) break; } // gửi lại cùng mã: kho không nhận 2 lần
   if (r.ok) { try { await env.KV.put('khon:' + sid, '1'); } catch (e) {} return { ok: true, id }; }
   return { ok: false, code: r.code, message: khoBao(r.code) };
@@ -7416,7 +7407,7 @@ async function khoLay(env, sid, id, ctx, diem, thay, man) { // thay: đang chơi
     if (r.xa) { khoTheo(env, sid, 'lay', id, KHO_LAY, ctx, null); return [{ ok: false, code: r.code, message: 'Server chưa trả lời. Khủng long không ra thì ' + KHO_PHI + ' Coin tự về ví sau khoảng 1 phút.' }, 200]; } // không chắc lệnh đã tới chưa
     const h = await kpHoan(env, { khoa: thu.khoa, sid, tien: KHO_PHI }).catch(() => 0); return [{ ok: false, code: r.code, hoan: h, message: khoBao(r.code) + (h ? ' Đã trả lại ' + h + ' Coin.' : '') }, 200];
   }
-  const giay = Number(String(r.d).split('^')[1]) || KHO_LAY, tim = (q) => ((q && q.L) || []).find((y) => y.ma === id); const x = tim(KHO_NHO.get(sid)) || tim(await khoDs(env, sid).catch(() => null)); khoTheo(env, sid, 'lay', id, giay, ctx, x ? { sp: x.r.loai, g: Math.round(Number(x.r.lon) * 100), gen: Number(x.r.sd) || 0 } : null);
+  const giay = Number(String(r.d).split('^')[1]) || KHO_LAY, tim = (q) => ((q && q.L) || []).find((y) => y.ma === id); const x = tim(KHO_NHO.get(sid)) || tim(await khoDs(env, sid).catch(() => null)); khoTheo(env, sid, 'lay', id, giay, ctx, x ? { sp: x.r.loai, g: Math.round(Number(x.r.lon) * 100), gen: khoDoi(x.r), doi: khoDoi(x.r) > (Number(x.r.sd) || 0) ? khoDoi(x.r) : 0 } : null);
   return [{ ok: true, minh: 1, viec: 'lay', id, dem: giay, sp: x ? x.r.loai : '', g: x ? Math.round(Number(x.r.lon) * 100) : null, message: giay + ' giây nữa vào khủng long.' }, 200];
 }
 async function rfKho(env, sid, s) { // khôi phục khi chết (Gói Cao Cấp): 1 = con đó đang nằm trong kho của mình (cất chứ không phải chết), -1 = chưa đọc được kho, 0 = không có
@@ -7430,6 +7421,7 @@ function khoTheo(env, sid, viec, ma, giay, ctx, con) { // chạy nền: đếm x
       await new Promise((z) => setTimeout(z, i ? 2000 : giay * 1000 + 400)); const t = await khoTt(env, sid); if (t.st === 'dem' || t.st === 'ban') continue;
       if (t.st !== 'xong' || t.id !== ma) break; if (viec === 'lay') await kpXong(env, sid, ma, t.kq); await garDrop(sid); KHO_NHO.delete(sid); if (!t.kq) return;
       if (viec === 'cat') { try { await rfPut(env, sid, null, true); } catch (e) {} }
+      if (viec === 'lay' && con && con.doi) { let ok = false; for (let j = 0; j < 4 && !ok; j++) { if (j) await new Promise((z) => setTimeout(z, 1500)); const y = await relayEnt(env, sid, con.doi); ok = y.ok && y.after === con.doi; } if (!ok) con.gen = con.gen + ' (chưa đặt được số đời)'; } // 28/12: con phát trước lúc sửa, bản ghi còn F0
       await paidAdd(env, sid, { k: 'kho', w: (viec === 'cat' ? 'cất kho: ' : 'lấy kho ra: ') + (con ? con.sp + (con.gen ? ' F' + con.gen : '') + ' ' + Math.round(con.g) + '%' : ma), f: 0 }); return;
     }
     if (viec === 'lay') { await kpBang(env); const x = await env.DB.prepare('SELECT khoa, sid, ma, tien FROM kp_lay WHERE sid = ? AND ma = ? AND st = 1 ORDER BY at DESC LIMIT 1').bind(sid, ma).first(); if (x) { KHO_NHO.delete(sid); await kpKiem(env, x); } }
@@ -7672,7 +7664,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 90, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 91, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
@@ -9175,7 +9167,7 @@ async function vuiGate(env, sid, path, b) { const nen = DT_NEN.test(path), doi =
 const GA_G = { g1: { vnd: 2398000, vi: ['1.000.000đ tiền mặt', 'Gói Cao Cấp 999', 'Tự động nuôi 30 ngày'], en: ['1,000,000 VND cash', 'Premium Package 999', '30 days of Auto-grow'] }, g2: { vnd: 1898000, vi: ['Gói Cao Cấp 999', 'Tự động nuôi 30 ngày', '500 Coin'], en: ['Premium Package 999', '30 days of Auto-grow', '500 Coin'] }, g3: { vnd: 1699500, vi: ['Battle Pass', 'Tự động nuôi 15 ngày', '1.000 Coin'], en: ['Battle Pass', '15 days of Auto-grow', '1,000 Coin'] } }, GA_NGUOI = 100, GA_COIN = 1000; // mỗi người tham gia 100 Coin, 1 Coin = 1.000đ
 const GA_DD = 1800e3, GA_GOI = 600e3, GA_GIAY = 300, GA_ROT = 180, GA_NGHI = 90e3; // điểm danh trước 30 phút · gọi rồi 10 phút phải vào · một trận 5 phút · rớt mạng 3 phút · đánh xong nghỉ 1,5 phút mới bị gọi tiếp
 const GA_THU_SAN = [8, 1, 7, 3, 9, 6, 4, 10, 5, 2], GA_KE = { 1: 2, 2: 1, 4: 5, 5: 4 }, GA_CHINH = 10; // 10 sàn chủ server chọn 04:03 (giaidau.lua). Sàn sát nhau không đánh cùng lúc. Sàn 10 = bán kết, tranh hạng ba, chung kết
-const GA_LOAI = ['Tyrannosaurus', 'Triceratops'], GA_LOAI_LOI = 'Giải này chỉ dùng T-Rex hoặc Trike.'; // 28/12 12:39 (chủ server): chỉ hai loài này được vào giải. Trang và app đọc danh sách từ đây (lc), đổi ở đây là đổi hết
+const GA_LOAI = ['Tyrannosaurus', 'Triceratops'], GA_LOAI_LOI = 'Giải này chỉ dùng T-Rex hoặc Trice.'; // 28/12 12:39 (chủ server): chỉ hai loài này được vào giải. Trang và app đọc danh sách từ đây (lc), đổi ở đây là đổi hết
 const GA_LUC = { dong: Date.parse('2027-01-01T22:00:00+07:00'), so: Date.parse('2027-01-02T20:00:00+07:00'), trong: Date.parse('2027-01-03T20:00:00+07:00') };
 // ga_g.st: 0 đang nhận đăng ký · 1 đã chốt cặp · 2 đang sơ loại · 3 xong sơ loại · 4 đang vòng trong · 5 xong giải · 9 đã huỷ
 let gaSan = false, GAC = { at: 0, v: null }, GAM = { at: 0, d: null }, gaXep = Promise.resolve();
@@ -9607,22 +9599,9 @@ async function giftApi(env, pl, b) {
   const n = S.n + 1, oid = 'vngift:' + sid + ':' + day + ':' + n + ':' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), S1 = { n, by: Object.assign({}, S.by, { [it.id]: (S.by[it.id] || 0) + 1 }) };
   await env.KV.put(k, JSON.stringify(S1), { expirationTtl: 3 * 86400 }); // giữ lượt trước (chống bấm 2 lần cùng lúc), lỗi thì trả lại
   const undo = async () => { try { await env.KV.put(k, JSON.stringify(S), { expirationTtl: 3 * 86400 }); } catch (e) {} };
-  let paid = false;
-  if (it.price > 0) {
-    const c = await ipApi(env, 'POST', '/players/' + sid + '/currency', { amount: it.price, reason: 'Overlay Venator · quà khủng long miễn phí ' + day }, oid + ':c');
-    if (c.status >= 300 || c.status === 0 || (c.data && (c.data.ok === false || c.data.error))) { await undo(); await giftLog(env, sid, it, 'currency', c); return [{ ok: false, message: 'Chưa nhận được — ' + ipErr(c) }, 502]; }
-    paid = true;
-  }
-  const r = await ipApi(env, 'POST', '/shop/dinos/' + encodeURIComponent(it.ipid) + '/buy', { steamId: sid, _kho: { m: m ? Object.assign({}, it.S || {}, { active: m.map((x, i) => x || (it.muts || [])[i] || '') }) : undefined, pr: 1 } }, oid + ':b');
-  await garDrop(sid);
-  await giftLog(env, sid, it, 'buy', r);
-  // z42: IslePilot trả 200 nhưng { ok:false } khi mua không được (lệnh hành động) → trước đây vẫn báo "đã vào Kho"
-  if (r.status >= 300 || r.status === 0 || (r.data && (r.data.ok === false || r.data.error))) {
-    if (paid) { try { await ipApi(env, 'POST', '/players/' + sid + '/currency', { amount: -it.price, reason: 'Overlay Venator · thu lại quà chưa giao ' + day }, oid + ':r'); } catch (e) {} }
-    const e = ipErr(r), vi = /garage is full/i.test(e) ? 'Kho khủng long đã đầy (tối đa ' + ((e.match(/max (\d+)/) || [])[1] || 3) + ' con) — lấy bớt 1 con ra khỏi kho rồi nhận lại.' : /not enough|insufficient/i.test(e) ? 'Máy chủ chưa cộng kịp điểm — bấm nhận lại sau vài giây.' : 'Chưa nhận được — ' + e;
-    await undo(); return [{ ok: false, message: vi }, 502];
-  }
-  if (!(r.data && r.data.minh)) P.push({ sp: it.sp, m, f: (it.muts || []).slice(0, 4), at: Date.now() }); if (P.length > 40) P = P.slice(-40); // kho mình: con quà vào kho đã có đủ Prime + đột biến, không phải cộng sau
+  const r = await khoGiao(env, sid, it, { m: m ? Object.assign({}, it.S || {}, { active: m.map((x, i) => x || (it.muts || [])[i] || '') }) : undefined, pr: 1 }, oid + ':b');
+  await giftLog(env, sid, it, 'giao', { status: r.ok ? 200 : 502, data: r });
+  if (!r.ok) { await undo(); return [{ ok: false, code: r.day ? 'gar_full' : undefined, message: r.day ? 'Kho khủng long đã đầy (tối đa ' + r.cap + ' con) — lấy bớt 1 con ra khỏi kho rồi nhận lại.' : 'Chưa nhận được. ' + r.message }, 502]; }
   await env.KV.put(pk, JSON.stringify(P), { expirationTtl: 60 * 86400 });
   try { await shopLog(env, { s: sid, i: it.id, n: '🎁 ' + it.name, f: 0, r: 'gift' }); } catch (e) {}
   return [Object.assign({ ok: true, name: it.name, message: 'Đã nhận ' + it.name + ' — khủng long đã vào Kho khủng long.' }, base, { left: Math.max(0, L - n), pend: P.filter((x) => Array.isArray(x.m) && x.m.length).map((x) => ({ sp: x.sp, m: x.m, f: x.f || [] })) }), 200];
