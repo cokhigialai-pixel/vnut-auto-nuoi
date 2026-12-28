@@ -2631,7 +2631,7 @@ async function qlApi(env, cmd, a, who) {
     }
     return R('GET', '/adm/dt?ngan=1');
   }
-  if (cmd === 'vui') return vuiQl(env, a); if (cmd === 'giai') return gaQl(env, a);
+  if (cmd === 'vui') return vuiQl(env, a); if (cmd === 'giai') return gaQl(env, a); if (cmd === 'bp') return bpQl(env, a);
   if (cmd === 'voicecfg') {
     const v = [0, 1, 2].includes(+a.muc) ? +a.muc : -1; if (v >= 0) { const c = Object.assign({}, await voCfg(env), { muc: v }); await env.KV.put('voicecfg', JSON.stringify(c)); VOC = { at: Date.now(), v: c }; }
     return [{ ok: true, voice: await voCfg(env) }, 200];
@@ -3822,7 +3822,7 @@ function qlNeed(cmd, a) { // '' = ai vào được app cũng xem được · 'ow
     if (c === 'lm' || c === 'dg' || c === 'lmcfg') return 'watch';
     if (c === 'perf') return 'sys';
     if (c === 'rcon') return op === 'dm' ? 'pl' : op === 'kick' || op === 'ban' ? 'ban' : 'srv';
-    if (c === 'rs' || c === 'gapcfg' || c === 'dacfg' || c === 'dacap' || c === 'skr' || c === 'khocfg' || c === 'voicecfg' || c === 'vui' || c === 'giai' || c === 'dt') return 'srv';
+    if (c === 'rs' || c === 'gapcfg' || c === 'dacfg' || c === 'dacap' || c === 'skr' || c === 'khocfg' || c === 'voicecfg' || c === 'vui' || c === 'giai' || c === 'dt' || c === 'bp') return 'srv';
     if (c === 'zx' || c === 'pa' || c === 'sa' || c === 'alcfg') return 'map';
     if (c === 'xr' || c === 'xrp' || c === 'bvcfg' || c === 'bvis') return 'xr';
     return 'own';
@@ -3861,6 +3861,7 @@ function qlSay(cmd, a) { // lệnh cũ (q.* / k.*) → câu ghi nhật ký; lệ
   const op = String(a.op || ''), t = (v, n) => qlTxt(v, n || 120), on = (v) => (v ? 'bật' : 'tắt');
   if (cmd === 'q.rcon') return op === 'announce' ? 'thông báo toàn server: ' + t(a.msg) : op === 'dm' ? 'nhắn riêng: ' + t(a.msg) : op === 'kick' ? 'kick' + (a.msg ? ': ' + t(a.msg) : '') : op === 'ban' ? 'cấm ' + (Number(a.min) ? a.min + ' phút' : 'vĩnh viễn') + (a.msg ? ': ' + t(a.msg) : '') : op === 'save' ? 'lưu thế giới' : op === 'wipe' ? 'xoá xác' : 'lệnh máy chủ ' + t(op, 20);
   if (cmd === 'q.rs') return a.set ? 'sửa lịch tự khởi động lại' + (a.set.on != null ? ' (' + on(a.set.on) + ')' : a.set.times != null ? ': ' + (t(a.set.times).replace(/,/g, ', ') || 'bỏ hết mốc giờ') : a.set.warn != null ? ' (báo trước ' + t(a.set.warn, 40) + ' phút)' : '') : '';
+  if (cmd === 'q.bp') return a.op === 'luu' ? (a.id ? 'sửa mùa Battle Pass ' : 'tạo mùa Battle Pass ') + t(a.ten, 40) : a.op === 'xoa' ? 'xoá một mùa Battle Pass' : '';
   if (cmd === 'q.giai') { const m = { muc: ['tắt giải đấu', 'mở giải đấu cho riêng chủ server', 'mở giải đấu cho mọi người'][+a.v], phut: 'đổi số giờ phải chơi mới được đăng ký giải', luc: 'đổi giờ giải đấu', duoi: 'gỡ một người khỏi giải đấu', chot: 'chốt cặp giải đấu', thu: 'cho đánh thử một trận 1v1', thudung: 'dừng trận đánh thử', nghi: +a.v ? 'tạm dừng giải đấu' : 'cho giải đấu chạy tiếp', batdau: 'bắt đầu giải đấu ngay', dd: 'điểm danh hộ một người', loai: +a.v === 0 ? 'bỏ loại một người khỏi giải' : 'loại một người khỏi giải', thang: 'sửa kết quả một trận của giải', lai: 'cho đánh lại một trận của giải', molai: 'mở lại đăng ký giải đấu', tao: 'tạo giải đấu', huy: 'huỷ giải đấu' }[op]; return m || ''; }
   if (cmd === 'q.vui') return { bat: a.v ? 'bật' : 'tắt', chay: 'cho chạy', dung: 'dừng', gio: 'đổi giờ', thuong: 'đổi thưởng', mb: a.v ? 'bật mời bạn' : 'tắt mời bạn', tuong: 'đặt chỗ tượng vô địch' }[a.op] ? ({ bat: a.v ? 'bật' : 'tắt', chay: 'cho chạy', dung: 'dừng', gio: 'đổi giờ', thuong: 'đổi thưởng', mb: a.v ? 'bật mời bạn' : 'tắt mời bạn', tuong: 'đặt chỗ tượng vô địch' }[a.op] + (a.k ? ' ' + String(a.k) : '')) : '';
   if (cmd === 'q.voicecfg') return Number(a.muc) === 2 ? 'mở voice chat của server cho mọi người' : Number(a.muc) === 1 ? 'mở voice chat của server cho riêng chủ server' : 'dùng lại voice chat cũ';
@@ -7697,7 +7698,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 95, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 96, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
@@ -7710,6 +7711,7 @@ async function healthNow(env) {
   try { const u = await env.KV.get('altundo:1312', 'json'); if (u) v.huy_nh2 = { st: u.st, n: (u.done || []).filter((x) => x.ok).length, bo_qua: (u.done || []).filter((x) => !x.ok).length, ma: (u.done || []).map((x) => String(x.code).slice(-4) + (x.ok ? '' : '?')) }; } catch (e) {}
   try { v.chat = ctTinhTrang(env); } catch (e) {}
   try { v.nhatky = nkTinhTrang(env); } catch (e) {}
+  try { const m = await bpMua(env); v.bp = { mua: m ? m.ten : 'ben cu', nguoi: BPN.n, ha: BPN.ha, loi: BPN.loi || undefined }; } catch (e) { v.bp = { loi: String(e && e.message || e).slice(0, 80) }; }
   v.tk = { nguoi: TKN.n, luot: TKN.lan, loi: TKN.loi || undefined }; v.phong = { ten: DP.ten || undefined, loi: DP.loi || undefined };
   HL = { at: Date.now(), v };
   return v;
@@ -7868,13 +7870,11 @@ async function dcFeedBg(env) {
 }
 let KFG_AT = 0;
 async function kfGuildSlow(env) {
-  if (!env.DB || Date.now() - KFG_AT < 60000) return;
-  KFG_AT = Date.now();
-  if ((await ipIsHot()) || !(await ipLock('kfguild', 55000))) return;
-  const r = await ipApi(env, 'GET', '/killfeed'); if (r.status !== 200 || !r.data) return;
-  const a = Array.isArray(r.data) ? r.data : (r.data.kills || r.data.killfeed || r.data.items || r.data.data || r.data.rows || []);
-  await gdKills(env, a);
+  if (!env.DB || Date.now() - KFG_AT < 15000) return;
+  KFG_AT = Date.now(); if (!(await ipLock('kfguild', 12000))) return;
+  const rf = await relayFeed(env).catch(() => null); if (rf && Array.isArray(rf.kills)) await gdKills(env, kfRieng(rf)); // 28/12: điểm bang tính từ sổ hạ gục của server mình
 }
+const kfRieng = (rf) => rf.kills.map((k) => { const A = (rf.nm || {})[k.a] || [], V = (rf.nm || {})[k.v] || []; return { id: String(k.id), killerSteamId: String(k.a || ''), victimSteamId: String(k.v || ''), emittedAt: new Date(Number(k.t) || Date.now()).toISOString(), cause: 'player', killerName: k.kn || A[0] || '', victimName: k.vn || V[0] || '', killerSpecies: ipSp(k.ks || A[1] || ''), victimSpecies: ipSp(k.vs || V[1] || ''), victimGrowth: k.vg || V[2] || '' }; });
 // 13/12 tối: nhật ký sát thương của 1 người từ sổ cú đánh của trạm chuyển tiếp VPS (nhớ 10 giây mỗi người)
 async function clFromRelay(env, sid) {
   if (!env.RCON_PASS || Date.now() - RFEED_DOWN < 30000) return null;
@@ -8048,7 +8048,7 @@ async function bpSeason(env) {
   }
   return BP_SEASON.v;
 }
-async function bpApi(env, pl, b) {
+async function bpApiCu(env, pl, b) { // bên cũ, chỉ còn dùng tới hết mùa 3 (30/12)
   if (!env.ISLEPILOT_API_KEY) return [{ ok: false, message: 'Battle Pass đang tạm đóng.' }, 503];
   const sid = String(pl.s), op = String((b && b.op) || 'state');
   if (op === 'claim') {
@@ -8082,6 +8082,97 @@ async function bpApi(env, pl, b) {
   if (sid === KT_OWNER && b && b.raw) out.raw = { s: JSON.stringify(S.raw).slice(0, 2500), m: JSON.stringify(m.data).slice(0, 1500) }; // chủ server xem dữ liệu gốc để chỉnh
   return [out, 200];
 }
+// ===== 28/12: SỔ NGƯỜI CHƠI của mình: tên, lần đầu vào, lần cuối thấy. Ghi mỗi phút từ danh sách đang chơi của server; giờ chơi nằm ở tk_n =====
+let NG_B = null; const NGN = { loi: '' };
+function ngBang(env) { return NG_B || (NG_B = env.DB.prepare("CREATE TABLE IF NOT EXISTS ng (sid TEXT PRIMARY KEY, ten TEXT NOT NULL DEFAULT '', dau INTEGER NOT NULL, cuoi INTEGER NOT NULL)").run().catch((e) => { NG_B = null; throw e; })); }
+function ngDoc(txt) { const M = new Map(); for (const l of String(txt || '').split(/\r?\n/)) { const m = /^\s*Name:\s*(.*?),\s*PlayerID:\s*(7656119\d{10})/.exec(l); if (m) M.set(m[2], m[1].replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 40)); } return M; }
+async function ngNhip(env, txt, now) {
+  await ngBang(env); const M = ngDoc(txt); if (!M.size) return 0;
+  await env.DB.batch([...M].map(([s, n]) => env.DB.prepare("INSERT INTO ng (sid, ten, dau, cuoi) VALUES (?1, ?2, ?3, ?3) ON CONFLICT (sid) DO UPDATE SET ten = CASE WHEN excluded.ten = '' THEN ten ELSE excluded.ten END, cuoi = excluded.cuoi").bind(s, n, now))); return M.size;
+}
+async function ngTen(env, L) { // Steam ID → tên gặp gần nhất
+  const o = {}; try { await ngBang(env); for (let i = 0; i < L.length; i += 50) { const q = L.slice(i, i + 50); for (const x of (await env.DB.prepare('SELECT sid, ten FROM ng WHERE sid IN (' + q.map(() => '?').join(',') + ')').bind(...q).all()).results || []) if (x.ten) o[String(x.sid)] = String(x.ten); } } catch (e) {} return o;
+}
+// ===================== 28/12 19:56 (chủ server: "chuyển hết tất cả nền tảng về riêng của mình"): BATTLE PASS CỦA MÌNH =====================
+// bp_m: mùa. bd, kt = giờ bắt đầu, kết thúc · cap = số cấp · xcap = XP một cấp · xg, xh, xa = XP một giờ chơi, một lần hạ người, một lần hạ thú · th = { t: [Coin hàng thường theo cấp], p: [hàng Premium], the: [cấp Premium có Thẻ lớn 88%] }.
+// bp_x: tiến độ từng người. xp tính bằng PHẦN NGHÌN XP để cộng từng phút không bị làm tròn mất. bp_n: cấp nào đã nhận. bp_h: lượt hạ gục đã xét, mỗi lượt một lần.
+// Mùa của mình chưa tới giờ thì trang Battle Pass vẫn đọc bên cũ (bpApiCu); tới giờ là tự đổi sang mùa của mình, không phải đẩy Trạm đúng lúc đó.
+const BP_MAC = { ten: 'Season 4', bd: Date.parse('2026-12-31T00:00:00+07:00'), kt: Date.parse('2027-02-01T00:00:00+07:00'), cap: 50, xcap: 1000, xg: 100, xh: 300, xa: 0, the: [15, 25, 35, 45] }, BP_CAP_NGAY = 2;
+let BP_B = null, BPM = { at: 0, L: [] }; const BP_PRE = new Map(), BPH = new Set(), BPN = { n: 0, ha: 0, loi: '' };
+const bpThuong = (cap) => { const a = Array.from({ length: cap }, (_, i) => ((i + 1) % 10 ? 1 : 10)); return { t: a, p: a.map((x) => x * 10), the: BP_MAC.the.filter((l) => l <= cap) }; }; // y như mùa 3: mỗi cấp 1 / 10 Coin, cấp chẵn chục 10 / 100
+function bpBang(env) {
+  return BP_B || (BP_B = env.DB.batch(['CREATE TABLE IF NOT EXISTS bp_m (id INTEGER PRIMARY KEY AUTOINCREMENT, ten TEXT NOT NULL, bd INTEGER NOT NULL, kt INTEGER NOT NULL, cap INTEGER NOT NULL, xcap INTEGER NOT NULL, xg INTEGER NOT NULL, xh INTEGER NOT NULL, xa INTEGER NOT NULL DEFAULT 0, th TEXT NOT NULL, xoa INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL)',
+    'CREATE TABLE IF NOT EXISTS bp_x (mid INTEGER NOT NULL, sid TEXT NOT NULL, xp INTEGER NOT NULL DEFAULT 0, giay INTEGER NOT NULL DEFAULT 0, ha INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (mid, sid))',
+    'CREATE TABLE IF NOT EXISTS bp_n (mid INTEGER NOT NULL, sid TEXT NOT NULL, cap INTEGER NOT NULL, hang TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (mid, sid, cap, hang))',
+    'CREATE TABLE IF NOT EXISTS bp_h (id TEXT PRIMARY KEY, mid INTEGER NOT NULL, a TEXT NOT NULL, v TEXT NOT NULL, at INTEGER NOT NULL)', 'CREATE INDEX IF NOT EXISTS bp_h_av ON bp_h (a, v, at)'].map((x) => env.DB.prepare(x)))
+    .then(async () => { const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM bp_m').first(); if (!Number(n && n.n)) await bpThem(env, BP_MAC); }).catch((e) => { BP_B = null; throw e; }));
+}
+async function bpThem(env, m) { return env.DB.prepare('INSERT INTO bp_m (ten, bd, kt, cap, xcap, xg, xh, xa, th, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(m.ten, m.bd, m.kt, m.cap, m.xcap, m.xg, m.xh, m.xa || 0, JSON.stringify(m.th || bpThuong(m.cap)), Date.now()).run(); }
+const bpDoc = (r) => { let th = null; try { th = JSON.parse(r.th); } catch (e) {} const o = { id: Number(r.id), ten: String(r.ten) }; for (const k of ['bd', 'kt', 'cap', 'xcap', 'xg', 'xh', 'xa']) o[k] = Number(r[k]) || 0; o.th = th && Array.isArray(th.t) && Array.isArray(th.p) ? { t: th.t, p: th.p, the: Array.isArray(th.the) ? th.the.map(Number) : [] } : bpThuong(o.cap); return o; };
+async function bpMuaDs(env, moi) { // mới nhất đứng trước, nhớ 30 giây
+  if (!env.DB) return []; if (!moi && BPM.at && Date.now() - BPM.at < 30e3) return BPM.L; await bpBang(env);
+  const r = await env.DB.prepare('SELECT * FROM bp_m WHERE xoa = 0 ORDER BY bd DESC, id DESC LIMIT 40').all(); BPM = { at: Date.now(), L: (r.results || []).map(bpDoc) }; return BPM.L;
+}
+async function bpMua(env) { const L = await bpMuaDs(env), n = Date.now(); return L.find((m) => m.bd <= n) || null; } // mùa đang chạy, hoặc mùa vừa hết mà chưa có mùa mới
+async function bpPrem(env, sid) { // Battle Pass Premium hoặc Gói Cao Cấp: mua trong app, hoặc có vai trò Discord
+  if (await dgIsVip(env, sid)) return true; const c = BP_PRE.get(sid); if (c && Date.now() - c.at < (c.v ? 600e3 : 60e3)) return c.v;
+  const now = Math.floor(Date.now() / 1000), L = env.KV ? await memListGet(env) : []; let v = L.some((m) => m.sid === sid && m.k === 'bp' && Number(m.e) > now && !m.off);
+  if (!v) try { const M = memCfg(env), P = M.pkgs.find((x) => x.k === 'bp'), u = String((await ipDiscordOf(env, sid)) || ''); if (P && P.role && env.DISCORD_BOT_TOKEN && /^\d{15,21}$/.test(u)) { const r = await dc(env, 'GET', '/guilds/' + M.guild + '/members/' + u); if (r.ok && r.j && Array.isArray(r.j.roles)) v = r.j.roles.map(String).includes(String(P.role)); else if (c && r.st !== 404) v = c.v; } } catch (e) { if (c) v = c.v; }
+  if (BP_PRE.size > 3000) BP_PRE.clear(); BP_PRE.set(sid, { at: Date.now(), v }); return v;
+}
+async function bpApi(env, pl, b) { let m = null; try { m = await bpMua(env); } catch (e) { BPN.loi = String((e && e.message) || e).slice(0, 120); return [{ ok: false, message: 'Chưa đọc được Battle Pass, thử lại sau ít phút.' }, 200]; } return m ? bpRieng(env, pl, b, m) : bpApiCu(env, pl, b); }
+async function bpRieng(env, pl, b, m) {
+  const sid = String(pl.s), op = String((b && b.op) || 'state'), db = env.DB, xau = (t, st) => [{ ok: false, message: t }, st || 200];
+  const x = await db.prepare('SELECT xp FROM bp_x WHERE mid = ? AND sid = ?').bind(m.id, sid).first(), xp = Math.floor((Number(x && x.xp) || 0) / 1000), lvl = Math.min(m.cap, Math.floor(xp / m.xcap)), prem = await bpPrem(env, sid); let tang = false;
+  if (op === 'claim') {
+    const lv = Math.round(Number(b.level)), tr = b.track === 'premium' ? 'p' : 't'; if (!(lv >= 1 && lv <= m.cap)) return xau('Cấp không hợp lệ.', 400);
+    if (lv > lvl) return xau('Bạn chưa tới cấp ' + lv + '.'); if (tr === 'p' && !prem) return xau('Hàng này cần Battle Pass Premium.');
+    const tien = Math.max(0, Math.round(Number(m.th[tr][lv - 1]) || 0)), the = tr === 'p' && m.th.the.includes(lv); if (!tien && !the) return xau('Cấp này không có thưởng.');
+    const w = throttle('bpc:' + sid, 800); if (w) return xau('Chờ ' + w + ' giây rồi bấm lại.', 429);
+    const g = await db.prepare('INSERT INTO bp_n (mid, sid, cap, hang, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING cap').bind(m.id, sid, lv, tr, Date.now()).first(); if (!g) return xau('Bạn đã nhận thưởng cấp này rồi.');
+    if (tien) { // ghi "đã nhận" trước, cộng tiền sau. Cộng chưa được thì gỡ dấu; bấm lại vẫn cùng khoá chống trùng nên không bao giờ được cộng hai lần
+      let r = null; try { r = await ipApi(env, 'POST', '/players/' + sid + '/currency', { amount: tien, reason: 'Venator · Battle Pass ' + m.ten + ', cấp ' + lv + (tr === 'p' ? ' Premium' : '') }, 'vnbpr:' + m.id + ':' + sid + ':' + lv + ':' + tr); } catch (e) {}
+      if (!kpDuoc(r)) { await db.prepare('DELETE FROM bp_n WHERE mid = ? AND sid = ? AND cap = ? AND hang = ?').bind(m.id, sid, lv, tr).run(); return xau('Chưa cộng được Coin, bấm lại sau ít giây.'); }
+    }
+    if (the) { try { tang = await g88Grant(env, sid, 'bpr:' + m.id + ':' + lv); } catch (e) {} }
+  }
+  const N = (await db.prepare('SELECT cap, hang FROM bp_n WHERE mid = ? AND sid = ?').bind(m.id, sid).all()).results || [], chu = (n) => (n > 0 ? n + ' Coin' : ''), sau = xp - lvl * m.xcap;
+  const out = { ok: true, season: { name: m.ten, ends: new Date(m.kt).toISOString(), n: m.cap, xh: m.xg, xk: m.xh, xa: m.xa }, rows: Array.from({ length: m.cap }, (_, i) => ({ l: i + 1, f: chu(Number(m.th.t[i]) || 0), p: chu(Number(m.th.p[i]) || 0) })), me: { lvl, xp: lvl >= m.cap ? m.xcap : sau, need: m.xcap, prem, cf: N.filter((q) => q.hang === 't').map((q) => Number(q.cap)), cp: N.filter((q) => q.hang === 'p').map((q) => Number(q.cap)) } };
+  out.g88lv = m.th.the; try { out.the = await theDs(env, sid, m.th.the); out.thecap = m.th.the.map((l) => ({ l, k: 'g88', t: THE.g88.ten, en: THE.g88.en.cap })); out.g88 = (out.the.find((q) => q.k === 'g88') || {}).n; } catch (e) {}
+  if (op === 'claim') out.message = 'Đã nhận thưởng cấp ' + Math.round(Number(b.level)) + '.' + (tang ? ' Tặng thêm 1 Thẻ lớn 88%.' : '');
+  return [out, 200];
+}
+async function bpNhip(env, L, dt) { // mỗi phút, từ tkNhip: L = Steam ID đang trong server, dt = số giây từ lượt trước
+  const m = await bpMua(env); if (!m || Date.now() >= m.kt) return; const cong = Math.round(dt * m.xg * 1000 / 3600); BPN.n = L.length;
+  if (cong > 0 && L.length) await env.DB.batch(L.map((s) => env.DB.prepare('INSERT INTO bp_x (mid, sid, xp, giay) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (mid, sid) DO UPDATE SET xp = xp + ?3, giay = giay + ?4').bind(m.id, s, cong, dt)));
+  await bpHa(env, m); BPN.loi = '';
+}
+async function bpHa(env, m) { // hạ gục: chỉ người thật hạ người thật, không tính trong đấu trường, cùng một người bị hạ chỉ tính 2 lần một ngày (như điểm bang hội)
+  if (!(m.xh > 0)) return; const rf = await relayFeed(env).catch(() => null); if (!rf || !Array.isArray(rf.kills)) return; const S = /^7656119\d{10}$/, dt = await dtNow(env).catch(() => null), db = env.DB;
+  for (const k of rf.kills) {
+    const a = String(k.a || ''), v = String(k.v || ''), t = Number(k.t) || 0, id = String(k.id); if (BPH.has(id)) continue; if (!S.test(a) || !S.test(v) || a === v || t < m.bd || t >= m.kt || dtLuc(dt, a, v, t)) { BPH.add(id); continue; }
+    if (!(await db.prepare('SELECT 1 AS n FROM tk_n WHERE sid = ?').bind(v).first())) { BPH.add(id); continue; }
+    const n = await db.prepare('INSERT INTO bp_h (id, mid, a, v, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING RETURNING id').bind(id, m.id, a, v, t).first(); BPH.add(id); if (!n) continue;
+    const ngay = Date.parse(new Date(t + 7 * 3600e3).toISOString().slice(0, 10) + 'T00:00:00+07:00'), c = await db.prepare('SELECT COUNT(*) AS n FROM bp_h WHERE a = ? AND v = ? AND at >= ? AND at <= ?').bind(a, v, ngay, t).first(); if (Number(c && c.n) > BP_CAP_NGAY) continue;
+    await db.prepare('INSERT INTO bp_x (mid, sid, xp, ha) VALUES (?1, ?2, ?3, 1) ON CONFLICT (mid, sid) DO UPDATE SET xp = xp + ?3, ha = ha + 1').bind(m.id, a, m.xh * 1000).run(); BPN.ha++;
+  }
+  if (BPH.size > 4000) BPH.clear();
+}
+async function bpQl(env, a) { // trang quản lý: { op: ds | luu | xoa | top }
+  const op = String(a.op || 'ds'), xau = (t) => [{ ok: false, message: t }, 200], db = env.DB; if (!db) return xau('Chưa có cơ sở dữ liệu.'); let id = Number(a.id) || 0;
+  if (op === 'luu') {
+    const so = (v, lo, hi) => { v = Math.round(Number(v)); return v >= lo && v <= hi ? v : null; }, ten = String(a.ten || '').replace(/[<>"\\]/g, '').trim().slice(0, 40), bd = Number(a.bd), kt = Number(a.kt), cap = so(a.cap, 5, 200), xcap = so(a.xcap, 50, 100000), xg = so(a.xg, 0, 100000), xh = so(a.xh, 0, 100000);
+    if (!ten) return xau('Chưa đặt tên mùa.'); if (!(bd > 1.7e12 && kt < 2.2e12 && kt - bd >= 3600e3)) return xau('Giờ kết thúc phải sau giờ bắt đầu.'); if (cap == null) return xau('Số cấp từ 5 tới 200.'); if (xcap == null) return xau('XP một cấp từ 50 tới 100.000.'); if (xg == null || xh == null) return xau('Số XP chưa đúng.');
+    const day = (L) => Array.from({ length: cap }, (_, i) => Math.max(0, Math.min(100000, Math.round(Number(Array.isArray(L) ? L[i] : 0) || 0)))), th = JSON.stringify({ t: day(a.t), p: day(a.p), the: [...new Set((Array.isArray(a.the) ? a.the : []).map(Number).filter((l) => l >= 1 && l <= cap))].sort((x, y) => x - y) });
+    const L = await bpMuaDs(env, 1); if (L.some((m) => m.id !== id && bd < m.kt && m.bd < kt)) return xau('Trùng giờ với một mùa khác.');
+    if (id) { if (!L.some((m) => m.id === id)) return xau('Không có mùa này.'); await db.prepare('UPDATE bp_m SET ten = ?, bd = ?, kt = ?, cap = ?, xcap = ?, xg = ?, xh = ?, th = ? WHERE id = ?').bind(ten, bd, kt, cap, xcap, xg, xh, th, id).run(); }
+    else await bpThem(env, { ten, bd, kt, cap, xcap, xg, xh, xa: 0, th: JSON.parse(th) });
+  } else if (op === 'xoa') { const m = (await bpMuaDs(env, 1)).find((q) => q.id === id); if (!m) return xau('Không có mùa này.'); if (m.bd <= Date.now() && Date.now() < m.kt) return xau('Mùa đang chạy thì không xoá được. Đổi giờ kết thúc nếu muốn dừng sớm.'); await db.prepare('UPDATE bp_m SET xoa = 1 WHERE id = ?').bind(id).run(); }
+  else if (op === 'top') { const r = (await db.prepare('SELECT x.sid AS sid, x.xp AS xp, x.giay AS giay, x.ha AS ha, (SELECT COUNT(*) FROM bp_n n WHERE n.mid = x.mid AND n.sid = x.sid) AS nhan FROM bp_x x WHERE x.mid = ? ORDER BY x.xp DESC LIMIT 50').bind(id).all()).results || []; const T = await ngTen(env, r.map((q) => String(q.sid))); return [{ ok: true, L: r.map((q) => ({ sid: String(q.sid), n: T[String(q.sid)] || '', xp: Math.floor(Number(q.xp) / 1000), giay: Number(q.giay), ha: Number(q.ha), nhan: Number(q.nhan) })) }, 200]; }
+  else if (op !== 'ds') return xau('Không có lệnh này.');
+  const L = await bpMuaDs(env, 1), D = new Map(((await db.prepare('SELECT mid, COUNT(*) AS n, AVG(xp) AS tb FROM bp_x GROUP BY mid').all()).results || []).map((q) => [Number(q.mid), q])), C = new Map(((await db.prepare('SELECT mid, COUNT(*) AS n FROM bp_n GROUP BY mid').all()).results || []).map((q) => [Number(q.mid), Number(q.n)]));
+  return [{ ok: true, now: Date.now(), L: L.map((m) => Object.assign({}, m, { nguoi: Number((D.get(m.id) || {}).n) || 0, tb: Math.floor((Number((D.get(m.id) || {}).tb) || 0) / 1000 / m.xcap * 10) / 10, nhan: C.get(m.id) || 0 })) }, 200];
+}
 // ===== 13/12: THẺ LỚN 88% — nhận hàng Premium ở cấp 15, 25, 35, 45 (chủ server chọn) trong Battle Pass → Trạm tặng 1 thẻ (mỗi cấp mỗi mùa 1 lần).
 // Dùng ở tab Thông tin: chọn 4 đột biến trước → Trạm đưa con đang chơi lên 88% (kiểm lại), được mới ghi đột biến và trừ thẻ.
 const G88_LVS = [15, 25, 35, 45], G88_PCT = 88;
@@ -8090,7 +8181,7 @@ const G88_LVS = [15, 25, 35, 45], G88_PCT = 88;
 const THE = {
   g88: { chu: '88%', ten: 'Thẻ lớn 88%', mo: 'Đưa con đang chơi lên 88%. Dùng được khi con đó đã trên 50%.', en: { ten: '88% growth card', mo: 'Grows the dinosaur you are playing to 88%. Works once it is above 50%.', cap: '88% card' }, cap: G88_LVS, dem: (env, sid) => g88Count(env, sid), dung: (env, pl) => ipG88(env, pl, { muts: [] }) }
 };
-async function theDs(env, sid) { return Promise.all(Object.keys(THE).map(async (k) => { const t = THE[k]; return { k, chu: t.chu, ten: t.ten, mo: t.mo, n: await t.dem(env, sid), tu: t.cap && t.cap.length ? 'Nhận ở hàng Premium, cấp ' + t.cap.join(', ') : '', en: { ten: t.en.ten, mo: t.en.mo, tu: t.cap && t.cap.length ? 'Premium reward at levels ' + t.cap.join(', ') : '' } }; })); }
+async function theDs(env, sid, caps) { return Promise.all(Object.keys(THE).map(async (k) => { const t = caps && k === 'g88' ? Object.assign({}, THE[k], { cap: caps }) : THE[k]; return { k, chu: t.chu, ten: t.ten, mo: t.mo, n: await t.dem(env, sid), tu: t.cap && t.cap.length ? 'Nhận ở hàng Premium, cấp ' + t.cap.join(', ') : '', en: { ten: t.en.ten, mo: t.en.mo, tu: t.cap && t.cap.length ? 'Premium reward at levels ' + t.cap.join(', ') : '' } }; })); }
 const theCap = () => Object.keys(THE).flatMap((k) => (THE[k].cap || []).map((l) => ({ l, k, t: THE[k].ten, en: THE[k].en.cap })));
 async function theApi(env, pl, b) {
   const t = Object.prototype.hasOwnProperty.call(THE, String(b.k || '')) ? THE[b.k] : null; if (!t) return [{ ok: false, message: 'Không có thẻ này.' }, 400];
@@ -9106,7 +9197,8 @@ async function relayFeed(env) {
     const add = (Array.isArray(j.hits) ? j.hits : []).filter((h) => h && h.id != null && !seen.has(String(h.id)))
       .map((h) => ({ id: String(h.id), t: (Number(h.t) || now - sk) + sk, a: String(h.a || ''), v: String(h.v || ''), d: Math.round(Number(h.d) || 0), k: !!h.k, s: now }));
     let nm = Object.assign({}, (st && st.nm) || {}, j.nm || {}); if (Object.keys(nm).length > 600) nm = j.nm || {};
-    const st2 = { at: now, last: String(j.last || (st && st.last) || 0), rows: old.concat(add).slice(-300), kills: (Array.isArray(j.kills) ? j.kills : []).map((k) => Object.assign({}, k, { t: (Number(k.t) || now - sk) + sk })), nm };
+    const kc = new Map(((st && st.kills) || []).map((k) => [String(k.id), k])), lon = (s) => ((j.nm || {})[s] || [])[2] || (((st && st.nm) || {})[s] || [])[2] || ''; // vg: con bị hạ lớn bao nhiêu, ghi ngay lần đầu thấy (lát nữa người đó đã sang con mới)
+    const st2 = { at: now, last: String(j.last || (st && st.last) || 0), rows: old.concat(add).slice(-300), kills: (Array.isArray(j.kills) ? j.kills : []).map((k) => { const c = kc.get(String(k.id)); return Object.assign({}, k, { t: c ? c.t : (Number(k.t) || now - sk) + sk, vg: c ? c.vg : lon(String(k.v || '')) }); }), nm };
     try { await c.put(ck, new Response(JSON.stringify(st2), { headers: { 'Cache-Control': 'max-age=600', 'content-type': 'application/json' } })); } catch (e) {}
     return st2;
   } catch (e) { RFEED_DOWN = Date.now(); return null; }
@@ -9907,6 +9999,7 @@ async function gdKills(env, a) {
     const ids = a.map((k) => String(k && k.id != null ? k.id : '')).filter((x) => /^\d{1,19}$/.test(x)); if (!ids.length) return;
     const top = ids.reduce((m, x) => (big(x) > big(m) ? x : m), ids[0]);
     if (GDK.last == null) { const r = await db.prepare("SELECT v FROM gd_kv WHERE k = 'kfid'").first(); GDK.last = r ? String(r.v) : ''; }
+    if (GDK.last && big(GDK.last) < 1000000000000n && big(top) > 1000000000000n) { await db.prepare("UPDATE gd_kv SET v = ? WHERE k = 'kfid'").bind(top).run(); GDK.last = top; return; } // 28/12: đổi từ bảng tin bên cũ sang sổ của mình, mã lượt hạ to hơn hẳn: ghi mốc, không tính lại lượt cũ
     if (!GDK.last) { await db.prepare("INSERT INTO gd_kv (k, v) VALUES ('kfid', ?) ON CONFLICT(k) DO NOTHING").bind(top).run(); GDK.last = top; return; } // lần đầu: chỉ ghi mốc, không tính lượt cũ
     const L0 = big(GDK.last), fresh = a.filter((k) => k && /^\d{1,19}$/.test(String(k.id)) && big(k.id) > L0);
     if (!fresh.length) return;
@@ -11080,8 +11173,10 @@ async function tkNhip(env) { // 1 phút / lượt, chạy nền
   const now = Date.now(); if (TKN.dang && now - TKN.at < 240e3 || now - TKN.at < 60e3) return;
   const dt = TKN.at ? Math.min(150, Math.round((now - TKN.at) / 1000)) : 0; TKN.at = now; TKN.dang = 1;
   try {
-    await tkBang(env); const L = [...new Set([...String((await pdShared(env)) || '').matchAll(/PlayerID:\s*(7656119\d{10})/g)].map((m) => m[1]))]; TKN.n = L.length; if (!L.length) return;
+    await tkBang(env); const txt = String((await pdShared(env)) || ''), L = [...new Set([...txt.matchAll(/PlayerID:\s*(7656119\d{10})/g)].map((m) => m[1]))]; TKN.n = L.length; if (!L.length) return;
+    try { await ngNhip(env, txt, now); NGN.loi = ''; } catch (e) { NGN.loi = String((e && e.message) || e).slice(0, 120); }
     if (dt) await env.DB.batch(L.map((s) => env.DB.prepare('INSERT INTO tk_n (sid, giay, at) VALUES (?, ?, ?) ON CONFLICT (sid) DO UPDATE SET giay = giay + excluded.giay, at = excluded.at').bind(s, dt, now)));
+    if (dt) { try { await bpNhip(env, L, dt); } catch (e) { BPN.loi = String((e && e.message) || e).slice(0, 120); } }
     if (TKN.lan++ % 5 === 2) for (const s of L) { try { const v = tkLau(await tkQs(env, s)); if (v) await env.DB.prepare('UPDATE tk_n SET lau = ? WHERE sid = ? AND lau < ?').bind(v, s, v).run(); } catch (e) { break; } }
     const x = await env.DB.prepare('SELECT sid FROM tk_n WHERE goc IS NULL AND at > ? ORDER BY RANDOM() LIMIT 1').bind(now - 300e3).first(); if (x) await tkGoc(env, String(x.sid)); // mỗi phút chép 1 người, không dồn lượt hỏi bên cũ
     TKN.loi = '';
@@ -11126,6 +11221,7 @@ function tkTen(ly) {
   if (/khỏi kho/i.test(s)) return ['kho', hoa(s.replace(/\s*\(.*\)$/, '')), 'Dinosaur removed from the garage'];
   if (/trùng sinh/i.test(s)) return ['ts', hoa(s), 'Rebirth']; if (/prime/i.test(s)) return ['long', /hoàn/i.test(s) ? 'Hoàn tiền Set Prime' : 'Set Prime', /hoàn/i.test(s) ? 'Refund: Set Prime' : 'Set Prime']; if (/đột biến/i.test(s)) return ['long', hoa(s), 'Mutations'];
   if ((m = /^(Chủ server|Admin) (cộng|trừ)(?:, (.+))?$/i.exec(s))) return ['ad', m[1] + ' ' + m[2] + (m[3] ? ': ' + m[3] : ''), (/^admin/i.test(m[1]) ? 'Admin' : 'Server owner') + (m[2] === 'cộng' ? ' added' : ' removed') + (m[3] ? ': ' + m[3] : '')];
+  if ((m = /^Battle Pass .+?, cấp (\d+)( Premium)?$/i.exec(s))) return ['nv', 'Battle Pass cấp ' + m[1] + (m[2] ? ', hàng Premium' : ''), 'Battle Pass level ' + m[1] + (m[2] ? ', Premium row' : '')];
   if (/^(Chuyển từ ví cũ|Chuyển sang ví mới)/i.test(s)) return ['vi', 'Số dư mang từ ví cũ sang', 'Balance moved from the old wallet']; if (/^Thưởng cộng ở ví cũ/i.test(s)) return ['vi', 'Thưởng Battle Pass và thưởng khác', 'Battle Pass and other rewards'];
   return ['khac', hoa(s) || 'Giao dịch Coin', s ? '' : 'Coin transaction'];
 }

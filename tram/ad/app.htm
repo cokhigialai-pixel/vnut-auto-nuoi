@@ -649,7 +649,7 @@ html.desk .row.tap:hover .t1{color:var(--acc)}html.desk .row.tap:hover .chev{col
 .row>.bd>.fld.rt{margin-left:auto}
 textarea.fld{background:var(--cell);padding:0.75rem 0.875rem}
 .nin{border:0;background:var(--cell);height:2.375rem;font:600 0.9688rem var(--f)}.nin:focus,.srch:focus-within,.fld.rt:focus,textarea.fld:focus{outline:2px solid var(--acc);outline-offset:-2px}
-input[type=date].fld{color-scheme:dark}
+input[type=date].fld,input[type=datetime-local].fld{color-scheme:dark}
 .tsel{border:0;background:var(--cell);height:2.25rem;padding:0 0.5625rem;margin:0}.tsel select{font:700 0.9375rem var(--f);color:var(--lab)}.tsel b{color:var(--lab2)}
 .selx{border:0;background-color:var(--cell);font:600 0.875rem var(--f)}
 /* số liệu: chữ to, ngăn nhau bằng vạch dọc */
@@ -713,6 +713,7 @@ input[type=date].fld{color-scheme:dark}
 #side,#sub,#dau{display:none}
 html.desk #app{left:var(--side);top:var(--top)}
 html.desk.co2 #app{left:calc(var(--side) + var(--sub))}
+html.desk:not(.vao) #app{left:0;top:0}
 html.desk .pg{padding:0.625rem 3.5rem 4.375rem 3rem;column-gap:3.5rem;grid-template-columns:minmax(0,1fr)}
 html.desk.co2 .pg{padding-left:0.875rem}
 html.desk .pg>.sec,html.desk .pg>.sec.w{margin:2rem 0 0}html.desk .pg>.sec:first-child,html.desk .pg>.subs+.sec{margin-top:0}html.desk .pg>.hd+.sec{margin-top:1.375rem}
@@ -828,6 +829,10 @@ html:not(.desk) .ph1{padding:0.875rem 1rem 0}html:not(.desk) .ph1 h2{font-size:1
 .mnl{padding:0 0 0.625rem}.mnl .it{display:flex;align-items:center;width:100%;border:0;background:none;color:#C6D4D9;text-align:left;height:3.25rem;padding:0 1.5rem;font:700 1.0625rem/1.2 var(--f);gap:1.0625rem}.mnl .it svg{width:1.5625rem;height:1.5625rem;flex:none}.mnl .it.on{background:var(--acc);color:#0A0F12}.mnl .it.on svg{color:#0A0F12!important}
 html:not(.desk) .cdg{margin-top:1.625rem}
 .gsm{padding:1rem 0 0}.gsm label{border:0;background:var(--cell);height:2.875rem}.gsm+.gsr{background:none;margin:0.5rem 0 0}.gsm+.gsr .h{padding:0.875rem 0 0.25rem}.gsm+.gsr button{padding:0.25rem 0}
+/* 28/12: Battle Pass */
+.bpg{display:grid;grid-template-columns:repeat(auto-fill,minmax(15.625rem,1fr));gap:0.375rem 1.375rem;padding:0.75rem 0 1rem}.bpg .c{display:grid;grid-template-columns:2.75rem 1fr 1fr;gap:0.5rem;align-items:center}.bpg .c>b{font:700 0.9375rem/1 var(--f);color:var(--lab2);text-align:right;padding-right:0.25rem}.bpg .c.to>b{color:var(--acc)}.bpg .c .fld.rt{width:100%;min-width:0;height:2.25rem;text-align:right}.bpg .c.dau{grid-column:1/-1;max-width:15.625rem;color:var(--lab2);font:600 0.8438rem/1 var(--f)}.bpg .c.dau span{text-align:right;padding-right:0.625rem}.bpg .c.dau>b{font-size:0.8438rem}
+.bpn{display:flex;flex-wrap:wrap;align-items:center;gap:0.625rem 0.75rem;padding:0.875rem 0 0.375rem;font:500 0.9375rem/1.4 var(--f)}.bpn .fld.rt{height:2.375rem;text-align:right;min-width:0;flex:0 0 4.625rem;width:4.625rem}.bpn .btx{margin-left:auto}
+.nut2{display:flex;gap:0.5rem}
 </style>
 </head>
 <body>
@@ -1139,6 +1144,7 @@ html:not(.desk) .cdg{margin-top:1.625rem}
       ['gift', 'gday', 'Khủng long miễn phí', 'gift', { i: 'trung', d: 'Mỗi người được nhận mấy con một ngày', s: TT.gday, w: 'khung long mien phi moi ngay luot nhan' }],
       ['gift', 'gchest', 'Duyệt rương', 'gift', { i: 'ruong', d: 'Rương Coin lớn chờ bạn đồng ý', w: 'ruong tuan cho duyet' }],
       ['gift', 'gshop', 'Bán khủng long', 'gift', { i: 'don', d: 'Con nào đang bán, giá bao nhiêu Coin', w: 'cua hang khung long gia ban' }],
+      ['gift', 'bpm', 'Battle Pass', 'srv', { i: 'cup', d: 'Mùa, XP và phần thưởng từng cấp', w: 'battle pass mua season xp cap thuong premium the 88' }],
       ['gift', 'ktds', 'Cửa hàng Discord', 'gift', { i: 'tin', d: 'Đăng bảng nút mua hàng vào kênh Discord', w: 'dang discord kenh nut mua' }]] },
     { k: 'goi', t: 'Gói thành viên', i: 'gem', c: '#B58BFF', P: [
       ['kt', 'goicap', 'Cấp gói', 'ult', { i: 'gem', d: 'Tặng gói cho một người, có hiệu lực ngay', w: 'cong goi thanh vien cao cap 999 battle pass garage skin tu dong nuoi tang giai thuong' }],
@@ -1244,7 +1250,8 @@ html:not(.desk) .cdg{margin-top:1.625rem}
   try { RQ.addEventListener('change', function () { try { sideUpd(); } catch (e) {} }); } catch (e) {}
   function sideUpd() { // máy tính: menu trái, đầu trang (tên + ô tìm), cột giữa
     var el = document.getElementById('side'), dau = document.getElementById('dau'), sb = document.getElementById('sub'), H = document.documentElement;
-    if (!desk() || !S.paired) { [el, dau, sb].forEach(function (x) { if (x) x.remove(); }); H.classList.remove('co2', 'bando'); return; }
+    if (!desk() || !S.paired) { [el, dau, sb].forEach(function (x) { if (x) x.remove(); }); H.classList.remove('co2', 'bando', 'vao'); return; }
+    H.classList.add('vao');
     var cur = ftCur(), put_ = function (e, h) { if (e.__h !== h) { e.innerHTML = h; e.__h = h; } }, t = S.st;
     if (!el) { el = document.createElement('nav'); el.id = 'side'; el.innerHTML = '<button class="brand" data-a="ft" data-v="home" aria-label="Trang chính">' + LOGO + '<i class="chu">' + CHU + '</i></button><div class="ls"></div><button class="me" data-a="nav" data-v="sys|set"></button>'; document.body.appendChild(el); }
     if (!dau) {
@@ -1378,7 +1385,7 @@ html:not(.desk) .cdg{margin-top:1.625rem}
       case 'find': return vFind();
       case 'srv': return vSrv(); case 'cd': return vCd(); case 'gio': return vGio(); case 'set': return vSet();
       case 'kho': return vMot('kho', 'Chép kho cũ', khoSec); case 'vi': return vMot('vi', 'Sổ ví Coin', viSec); case 'dt': return vMot('dt', 'Trong đấu trường', dtSec);
-      case 'cap': return navBar('Mẫu cấp riêng') + capSec(); case 'skr': return navBar('Chống nhái skin') + skrSec(); case 'skt': return vSkt(); case 'skm': return vSkm(); case 'skg': return vSkg(); case 'goicap': return vGoiCap();
+      case 'cap': return navBar('Mẫu cấp riêng') + capSec(); case 'skr': return navBar('Chống nhái skin') + skrSec(); case 'skt': return vSkt(); case 'skm': return vSkm(); case 'skg': return vSkg(); case 'goicap': return vGoiCap(); case 'bpm': return vBp();
       case 'perf': return vPerf();
       case 'pl': return vPl(); case 'pdet': return vPdet(p);
       case 'map': return vMap();
@@ -1564,7 +1571,7 @@ html:not(.desk) .cdg{margin-top:1.625rem}
     var tt = sec('Giải solo 1v1', row({ t: 'Tình trạng', right: g.nghi && danh ? '<span class="orange">Đang tạm dừng</span>' : GD[g.gd] || '' }) + (g.thieu ? row({ t: '<span class="orange">Chưa đủ người điểm danh nên chưa bắt đầu</span>', s: 'Đủ hai người điểm danh thì bấm Bắt đầu ngay ở dưới.' }) : '') + (danh ? row({ t: 'Server game', right: gm.ok ? (gm.dt ? '<span class="green">Đang nối</span>' : '<span class="orange">Đấu trường đang tắt</span>') : '<span class="orange">Chưa nối được</span>', s: gm.ok ? '' : 'Trận đang đánh vẫn chạy trong game, máy tự hỏi lại 2 giây một lần.' }) : '') + row({ t: 'Người đăng ký', right: String(g.dk == null ? g.n : g.dk) }) + (g.st === 1 ? row({ t: 'Đã điểm danh sơ loại', right: g.dd1 + ' / ' + g.n }) : g.st === 3 ? row({ t: 'Đã điểm danh vòng trong', right: g.dd2 + ' / ' + g.can2 }) : '') + row({ t: 'Số cặp vòng đầu', right: g.p + (mo && 2 * g.p > g.n ? ' (' + (2 * g.p - g.n) + ' người chờ đối thủ)' : '') }) + row({ t: 'Tổng giải thưởng', right: String(g.tong).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + 'đ' }) +
       (mo ? nut('Chốt cặp và bốc thăm ngay', 'gaChot') : g.st === 1 ? nut('Bắt đầu sơ loại ngay', 'gaBd') : g.st === 3 ? nut('Bắt đầu vòng trong ngay', 'gaBd') : danh ? nut(g.nghi ? 'Cho giải chạy tiếp' : 'Tạm dừng giải', 'gaNghi', g.nghi ? 0 : 1) : ''),
       mo ? 'Tới giờ đóng đăng ký thì tự chốt, không cần bấm.' : g.st === 1 || g.st === 3 ? 'Tới giờ thì tự bắt đầu, không cần bấm. Ai chưa điểm danh lúc bắt đầu là mất suất.' : danh ? (g.nghi ? 'Đang dừng: không gọi cặp mới, không đưa ai vào sàn.' : 'Tạm dừng thì trận đang đánh vẫn đánh cho xong, chỉ không gọi thêm cặp mới.') : '');
-    var kq = g.st !== 5 ? '' : sec('Kết quả', [['Vô địch', g.vd, '1.000.000đ và Gói Cao Cấp 999'], ['Hạng nhì', g.nhi, 'Gói Cao Cấp 999 và 500 Coin'], ['Hạng ba', g.ba, 'Battle Pass và 1.000 Coin']].map(function (x) { return row({ t: x[0] + ': ' + (x[1] ? esc(x[1].ten) : 'không có'), s: x[2], a: x[1] ? 'gaHs' : '', v: x[1] ? x[1].sid : '' }); }).join(''), 'Giải thưởng do bạn tự trao, bấm vào tên để mở hồ sơ. 100 Coin của mỗi người tham gia thì máy đã tự cộng.');
+    var kq = g.st !== 5 ? '' : sec('Kết quả', [['Vô địch', g.vd, '1.000.000đ, Gói Cao Cấp 999, Tự động nuôi 30 ngày'], ['Hạng nhì', g.nhi, 'Gói Cao Cấp 999, Tự động nuôi 30 ngày, 500 Coin'], ['Hạng ba', g.ba, 'Battle Pass, Tự động nuôi 15 ngày, 1.000 Coin']].map(function (x) { return row({ t: x[0] + ': ' + (x[1] ? esc(x[1].ten) : 'không có'), s: x[2], a: x[1] ? 'gaHs' : '', v: x[1] ? x[1].sid : '' }); }).join(''), 'Giải thưởng do bạn tự trao, bấm vào tên để mở hồ sơ. 100 Coin của mỗi người tham gia thì máy đã tự cộng.');
     var dang = tr.filter(function (t) { return t.st < 3; }), roi = tr.filter(function (t) { return t.st === 3; });
     var tD = !danh ? '' : sec('Đang gọi và đang đánh (' + dang.length + ')', dang.length ? dang.map(gaDong).join('') : row({ t: 'Chưa có trận nào' }), 'Bấm vào một trận để xử thắng, cho đánh lại hoặc loại người.'), tX = !roi.length ? '' : sec('Trận đã xong (' + roi.length + ')', roi.slice(0, 60).map(gaDong).join(''), roi.length > 60 ? 'Chỉ hiện 60 trận gần nhất.' : '');
     var li = sec('Lịch (giờ Việt Nam)', [['dong', 'Đóng đăng ký', g.st < 1], ['so', 'Sơ loại', g.st < 2], ['trong', 'Vòng trong', g.st < 4]].map(function (x) { return row({ t: x[1], s: gaThu(g[x[0]]), right: gaLuc(g[x[0]]), a: x[2] ? 'gaGio' : '', v: x[0] }); }).join('') + row({ t: 'Phải chơi đủ mới đăng ký được', right: d.phut ? (d.phut / 60).toLocaleString('vi') + ' giờ' : 'Không cần', a: 'gaPhut' }) + (!mo && g.st < 2 ? nut('Mở lại đăng ký', 'gaMoLai') : ''));
@@ -3589,6 +3596,53 @@ html:not(.desk) .cdg{margin-top:1.625rem}
       return row({ ico: avatar(nmOf(m.sid), m.sid, 's'), t: esc(nmOf(m.sid)), s: esc(m.name) + (m.man ? ', cấp tay' : '') + ', hết hạn ' + esc(memDay(m.e)), right: soH(left(m.e)), a: can('pl') ? 'pVi' : null, v: m.sid, nochev: 1 });
     }).join('')) + '</div></div>';
   }
+  // ---------- 28/12: BATTLE PASS CỦA MÌNH. S.bp = { now, L: [mùa] }, S.bpS = mùa đang sửa ----------
+  function bpTai() { if (S.bpDang) return; S.bpDang = 1; S.bpAt = Date.now(); call('q.bp', { op: 'ds' }).then(function (r) { S.bpDang = 0; bpNhan(r); }); }
+  function bpNhan(r) { S.bpAt = Date.now(); if (r && r.ok) { S.bp = r; S.bpLoi = ''; } else S.bpLoi = (r && r.message) || 'Chưa đọc được.'; if (curPage() === 'bpm' && !S.bpS) refresh(); return !!(r && r.ok); }
+  function bpGio(ms) { return new Date(ms + 7 * 3600e3).toISOString().slice(0, 16); }
+  function bpNgay(ms) { return gaLuc(ms).replace(/^(\S+) (\S+)$/, '$1 ngày $2'); }
+  function bpMoi(m) { var L = ((S.bp || {}).L || []), cuoi = L[0], bd = Math.max(cuoi ? cuoi.kt : 0, Math.ceil(now() / 3600e3) * 3600e3), g = m || cuoi || { cap: 50, xcap: 1000, xg: 100, xh: 300, th: { t: [], p: [], the: [15, 25, 35, 45] } }; S.bpS = { id: m ? m.id : 0, ten: m ? m.ten : 'Season ' + ((parseInt(String((cuoi || {}).ten || '').replace(/\D/g, ''), 10) || L.length) + 1), bd: bpGio(m ? m.bd : bd), kt: bpGio(m ? m.kt : bd + 30 * 86400e3), cap: g.cap, xcap: g.xcap, xg: g.xg, xh: g.xh, t: g.th.t.slice(), p: g.th.p.slice(), the: g.th.the.join(', '), f: [1, 10, 10, 100], chay: m && m.bd <= now() ? 1 : 0 }; refresh(); }
+  function bpO(k, v, w) { return '<input class="fld rt" inputmode="numeric" data-k2="bpF:' + k + '" data-a="bpF" data-v="' + k + '" value="' + esc(v) + '"' + (w ? ' style="width:' + w + 'px"' : '') + '>'; }
+  function bpDong(t, s, o) { return '<div class="row"><div class="bd"><div class="tx"><div class="t1">' + t + '</div>' + (s ? '<div class="t2">' + s + '</div>' : '') + '</div>' + o + '</div></div>'; }
+  function bpBang(o) { var h = '', n = Math.max(0, Math.min(200, +o.cap || 0)); for (var i = 0; i < n; i++) h += '<div class="c' + ((i + 1) % 10 ? '' : ' to') + '"><b>' + (i + 1) + '</b>' + bpO('t:' + i, o.t[i] || 0) + bpO('p:' + i, o.p[i] || 0) + '</div>'; return h; }
+  function vBpSua() {
+    var o = S.bpS, h = navBar(o.id ? 'Sửa ' + esc(o.ten) : 'Tạo mùa mới', { right: nutH('Quay lại', 'bpHuy') });
+    return h + sec('Mùa', bpDong('Tên mùa', 'Người chơi thấy tên này trên đầu trang', '<input class="fld rt" data-k2="bpF:ten" data-a="bpF" data-v="ten" maxlength="40" value="' + esc(o.ten) + '">') +
+      bpDong('Bắt đầu', o.chay ? 'Mùa đang chạy' : 'Tới giờ này máy tự đổi mùa', '<input class="fld rt" type="datetime-local" data-k2="bpF:bd" data-a="bpF" data-v="bd" value="' + esc(o.bd) + '">') + bpDong('Kết thúc', 'Hết giờ thì thôi cộng XP', '<input class="fld rt" type="datetime-local" data-k2="bpF:kt" data-a="bpF" data-v="kt" value="' + esc(o.kt) + '">')) +
+      sec('XP', bpDong('Số cấp', '', bpO('cap', o.cap)) + bpDong('XP để lên một cấp', '', bpO('xcap', o.xcap)) + bpDong('Chơi một giờ được', '', bpO('xg', o.xg)) + bpDong('Hạ một người chơi được', 'Cùng một người chỉ tính 2 lần một ngày, trong đấu trường không tính', bpO('xh', o.xh)), o.chay ? 'Mùa đang chạy: đổi XP để lên một cấp thì cấp của mọi người đổi theo ngay.' : '') +
+      '<div class="sec w"><div class="sh"><span>Thưởng từng cấp, tính bằng Coin</span></div><div class="grp"><div class="bpn"><span>Mỗi cấp: thường</span>' + bpO('f0', o.f[0], 74) + '<span>Premium</span>' + bpO('f1', o.f[1], 74) + '<span>Cấp chẵn chục: thường</span>' + bpO('f2', o.f[2], 74) + '<span>Premium</span>' + bpO('f3', o.f[3], 74) + nutH('Điền hết các cấp', 'bpDien') + '</div><div class="bpg"><div class="c dau"><b>Cấp</b><span>Thường</span><span>Premium</span></div>' + bpBang(o) + '</div>' +
+      bpDong('Cấp Premium có thêm Thẻ lớn 88%', 'Viết số cấp, cách nhau bằng dấu phẩy', '<input class="fld rt" data-k2="bpF:the" data-a="bpF" data-v="the" value="' + esc(o.the) + '">') + '<div class="goix"><p>' + (o.id ? '' : 'Tạo xong người chơi chưa thấy gì, tới giờ bắt đầu mới đổi mùa.') + '</p><button class="btx lg pri" data-a="bpLuu"' + (S.bpGui ? ' disabled' : '') + '>' + (S.bpGui ? 'Đang lưu' : o.id ? 'Lưu mùa này' : 'Tạo mùa') + '</button></div></div></div>';
+  }
+  function vBp() {
+    if (S.bpS) return vBpSua(); if (!S.bpAt || Date.now() - S.bpAt > 20000) setTimeout(bpTai, 0);
+    var d = S.bp, h = navBar('Battle Pass', { right: d ? nutH('Tạo mùa mới', 'bpTao', null, 'pri') : '' }); if (!d) return h + (S.bpLoi ? gErr(S.bpLoi) : wait_());
+    var t = d.now + (Date.now() - S.bpAt), chay = d.L.filter(function (m) { return m.bd <= t; })[0], sap = d.L.filter(function (m) { return m.bd > t; }).reverse(), cu = d.L.filter(function (m) { return m.bd <= t && m !== chay; });
+    if (S.bpLoi) h += gErr(S.bpLoi);
+    if (chay) h += sec(esc(chay.ten), row({ t: chay.kt > t ? '<span class="green">Đang chạy</span>' : '<span class="orange">Đã hết mùa</span>', s: (chay.kt > t ? 'Hết lúc ' : 'Hết từ ') + bpNgay(chay.kt), right: nutH('Sửa', 'bpSua', chay.id) }) + row({ t: 'Người có XP', right: soH(n0(chay.nguoi)) }) + row({ t: 'Cấp trung bình', right: soH(String(chay.tb).replace('.', ',') + ' / ' + chay.cap) }) + row({ t: 'Lượt nhận thưởng', right: soH(n0(chay.nhan)) }) + row({ t: 'Người dẫn đầu', right: nutH('Xem', 'bpTop', chay.id) }), chay.kt > t ? '' : 'Người chơi vẫn nhận nốt thưởng được cho tới khi có mùa mới.') + bpTopSec(chay);
+    else h += sec('Đang chạy', row({ t: 'Mùa 3 của bên cũ', s: 'Hết ngày 30/12. Mùa ở dưới tự bắt đầu, không cần bấm gì.' }));
+    if (sap.length) h += sec('Sắp tới', sap.map(function (m) { return row({ t: esc(m.ten), s: 'Từ ' + bpNgay(m.bd) + ' tới ' + bpNgay(m.kt) + ', ' + m.cap + ' cấp', right: '<span class="nut2">' + nutH('Sửa', 'bpSua', m.id) + nutH('Xoá', 'bpXoa', m.id, 'dz') + '</span>' }); }).join(''));
+    if (cu.length) h += sec('Đã qua', cu.map(function (m) { return row({ t: esc(m.ten), s: 'Hết ngày ' + bpNgay(m.kt).replace(/^.* ngày /, '') + ', ' + n0(m.nguoi) + ' người có XP', right: nutH('Xem', 'bpTop', m.id) }) + bpTopSec(m, 1); }).join(''));
+    return h;
+  }
+  function bpTopSec(m, trong) {
+    var T = S.bpT; if (!T || T.id !== m.id) return ''; var a = !T.L ? row({ t: '<span class="gray">Đang đọc…</span>' }) : !T.L.length ? row({ t: '<span class="gray">Chưa có ai</span>' }) : T.L.slice(0, 20).map(function (x, i) { return row({ ico: avatar(nmOf(x.sid), x.sid, 's'), t: (i + 1) + '. ' + esc(nmOf(x.sid)), s: 'Chơi ' + Math.floor(x.giay / 3600) + ' giờ, hạ ' + x.ha + ' người, nhận ' + x.nhan + ' lượt thưởng', right: soH('Cấp ' + Math.min(m.cap, Math.floor(x.xp / m.xcap))), a: can('pl') ? 'pVi' : null, v: x.sid, nochev: 1 }); }).join(''); return trong ? a : sec('Người dẫn đầu', a);
+  }
+  function bpGo(k, v) { // đang gõ trong bảng sửa mùa: nhớ lại, không vẽ lại trang
+    var o = S.bpS, m; if (!o) return; if (k === 'ten' || k === 'bd' || k === 'kt' || k === 'the') { o[k] = v; return; } var n = parseInt(String(v).replace(/\D/g, ''), 10) || 0;
+    if ((m = /^([tp]):(\d+)$/.exec(k))) o[m[1]][+m[2]] = n; else if ((m = /^f(\d)$/.exec(k))) o.f[+m[1]] = n; else { o[k] = n; if (k === 'cap') { clearTimeout(S.bpHen); S.bpHen = setTimeout(function () { var g = A.querySelector('.bpg'); if (g && S.bpS) { for (var i = 0; i < S.bpS.cap; i++) { if (S.bpS.t[i] == null) S.bpS.t[i] = S.bpS.f[(i + 1) % 10 ? 0 : 2]; if (S.bpS.p[i] == null) S.bpS.p[i] = S.bpS.f[(i + 1) % 10 ? 1 : 3]; } g.innerHTML = '<div class="c dau"><b>Cấp</b><span>Thường</span><span>Premium</span></div>' + bpBang(S.bpS); } }, 500); } }
+  }
+  function bpLuu() {
+    var o = S.bpS, ms = function (x) { return Date.parse(x + ':00+07:00'); }, bd = ms(o.bd), kt = ms(o.kt); if (S.bpGui) return; if (!(kt > bd)) return hud('Giờ kết thúc phải sau giờ bắt đầu', true);
+    var gui = function () { S.bpGui = 1; refresh(); call('q.bp', { op: 'luu', id: o.id, ten: o.ten, bd: bd, kt: kt, cap: o.cap, xcap: o.xcap, xg: o.xg, xh: o.xh, t: o.t.slice(0, o.cap), p: o.p.slice(0, o.cap), the: o.the.split(/[,;\s]+/).map(Number).filter(Boolean) }).then(function (r) { S.bpGui = 0; if (r && r.ok) { S.bpS = null; bpNhan(r); hud(o.id ? 'Đã lưu ' + o.ten : 'Đã tạo ' + o.ten); } else hud((r && r.message) || 'Chưa lưu được', true); refresh(); }); };
+    if (o.chay) alertBox('Lưu mùa đang chạy?', 'Người chơi thấy thay đổi ngay.', [{ t: 'Huỷ' }, { t: 'Lưu', style: 'b', fn: gui }]); else gui();
+  }
+  function bpBam(a, v) {
+    var L = ((S.bp || {}).L || []), m = L.filter(function (x) { return x.id === +v; })[0];
+    if (a === 'bpTao') return bpMoi(); if (a === 'bpSua') return m && bpMoi(m); if (a === 'bpHuy') { S.bpS = null; return refresh(); } if (a === 'bpLuu') return bpLuu();
+    if (a === 'bpDien') { var o = S.bpS; for (var i = 0; i < o.cap; i++) { o.t[i] = o.f[(i + 1) % 10 ? 0 : 2]; o.p[i] = o.f[(i + 1) % 10 ? 1 : 3]; } return refresh(); }
+    if (a === 'bpTop') { if (S.bpT && S.bpT.id === +v) { S.bpT = null; return refresh(); } S.bpT = { id: +v, L: null }; refresh(); return call('q.bp', { op: 'top', id: +v }).then(function (r) { if (S.bpT && S.bpT.id === +v) { S.bpT.L = (r && r.L) || []; S.bpT.L.forEach(function (x) { if (x.n && !PN[x.sid]) PN[x.sid] = x.n; }); refresh(); } }); }
+    if (a === 'bpXoa' && m) return alertBox('Xoá ' + m.ten + '?', 'Mùa này chưa chạy nên không ai mất gì.', [{ t: 'Huỷ' }, { t: 'Xoá', style: 'dz', fn: function () { call('q.bp', { op: 'xoa', id: m.id }).then(function (r) { if (bpNhan(r)) hud('Đã xoá ' + m.ten); else hud(S.bpLoi, true); }); } }]);
+  }
 
   function memDay(e) { var d = new Date((e + 7 * 3600) * 1000); return ('0' + d.getUTCDate()).slice(-2) + '/' + ('0' + (d.getUTCMonth() + 1)).slice(-2) + '/' + d.getUTCFullYear(); }
   function memLoad() { return call('k.mem', { op: 'list', sid: '' }).then(function (r) { if (!r || !r.ok) return; S.memAll = r.list || []; if (top().p === 'ktmem') refresh(); }); }
@@ -3909,7 +3963,7 @@ html:not(.desk) .cdg{margin-top:1.625rem}
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-a]'); if (!b) return;
     var a = b.getAttribute('data-a'), v = b.getAttribute('data-v');
-    if (a === 'kq' || a === 'mq' || a === 'bG' || a === 'viA' || a === 'viN' || a === 'viU' || a === 'goiQ' || a === 'goiU' || a === 'goiDc') return;
+    if (a === 'kq' || a === 'mq' || a === 'bG' || a === 'viA' || a === 'viN' || a === 'viU' || a === 'goiQ' || a === 'goiU' || a === 'goiDc' || a === 'bpF') return;
     if (xrClick(a, v, b)) return; // 15/12: trang mở rộng xr
     if ((a.slice(0, 2) === 'cg' || a === 'pdetCg') && cgClick(a, v, b)) return; // 25/12: chống gian lận
     if (plClick(a, v, b) || gClick(a, v, b)) return; // 23/12: hồ sơ người chơi, quà và cửa hàng, admin
@@ -3923,6 +3977,7 @@ html:not(.desk) .cdg{margin-top:1.625rem}
       case 'goiK': goiO().k = v; return refresh();
       case 'goiD': goiO().d = +v; goiO().u = ''; return refresh();
       case 'goiDo': return goiDo();
+      case 'bpTao': case 'bpSua': case 'bpXoa': case 'bpHuy': case 'bpLuu': case 'bpDien': case 'bpTop': return bpBam(a, v);
       case 'back': return pop();
       case 'find': return push({ p: 'find' });
       case 'gsGo': return gsGo(+v);
@@ -4039,7 +4094,7 @@ html:not(.desk) .cdg{margin-top:1.625rem}
   document.addEventListener('input', function (e) {
     var a = e.target.getAttribute('data-a');
     if (a && plInput(a, e.target)) return;
-    if (a === 'goiQ') return goiGo(e.target); if (a === 'goiU') { if (e.target.value) { goiO().u = e.target.value; refresh(); } return; } if (a === 'goiDc') { goiO().dc = e.target.value.replace(/\D/g, '').slice(0, 21); return; }
+    if (a === 'goiQ') return goiGo(e.target); if (a === 'goiU') { if (e.target.value) { goiO().u = e.target.value; refresh(); } return; } if (a === 'goiDc') { goiO().dc = e.target.value.replace(/\D/g, '').slice(0, 21); return; } if (a === 'bpF') return bpGo(e.target.getAttribute('data-v'), e.target.value);
     if (a === 'kq') { S.kq = e.target.value; clearTimeout(qT); qT = setTimeout(refresh, 150); }
   });
   document.addEventListener('change', function (e) { if (e.target.getAttribute && e.target.getAttribute('data-sel') === 'plX') { S.plX = e.target.value; e.target.blur(); var pr = A.querySelector('.plr'); if (pr) pr.scrollTop = 0; plUpd(); } });
