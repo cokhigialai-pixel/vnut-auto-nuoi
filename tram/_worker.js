@@ -4309,18 +4309,18 @@ async function ktSteamStart(env, b, ip, origin) {
   try { await crypto.subtle.importKey('jwk', { kty: 'EC', crv: 'P-256', x: b.x, y: b.y, ext: true }, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']); } catch (e) { return [{ ok: false, message: 'Khoá điện thoại không hợp lệ.' }, 400]; }
   const r = new Uint8Array(18); crypto.getRandomValues(r); let st = ''; for (const c of r) st += c.toString(16).padStart(2, '0');
   await env.KV.put('kts:' + st, JSON.stringify({ x: b.x, y: b.y, ua: String(b.ua || '').replace(/[\x00-\x1f<>]/g, '').slice(0, 40), at: Date.now() }), { expirationTtl: 900 });
-  const ret = origin + '/kt/steam?st=' + st + (b.b === 'ql' ? '&b=ql' : ''); // 13/12: đăng nhập từ app quản lý → quay về /ql
+  const ret = origin + '/kt/steam?st=' + st + (b.b === 'ql' || b.b === 'ad' ? '&b=' + b.b : ''); // 28/12: ad = trang quản lý mới /admin // 13/12: đăng nhập từ app quản lý → quay về /ql
   const q = new URLSearchParams({ 'openid.ns': 'http://specs.openid.net/auth/2.0', 'openid.mode': 'checkid_setup', 'openid.return_to': ret, 'openid.realm': origin + '/', 'openid.identity': 'http://specs.openid.net/auth/2.0/identifier_select', 'openid.claimed_id': 'http://specs.openid.net/auth/2.0/identifier_select' });
   return [{ ok: true, url: KT_STEAM + '?' + q.toString() }, 200];
 }
 async function ktSteamBack(env, url) {
-  const P = url.searchParams, st = String(P.get('st') || ''), ql = P.get('b') === 'ql';
-  const back = (m) => Response.redirect(url.origin + (ql ? '/ql/?' : '/kt/?') + (m ? 'err=' + encodeURIComponent(m) : 'ok=1'), 302);
+  const P = url.searchParams, st = String(P.get('st') || ''), bb = String(P.get('b') || ''), ql = bb === 'ql' || bb === 'ad';
+  const back = (m) => Response.redirect(url.origin + (bb === 'ad' ? '/admin?' : ql ? '/ql/?' : '/kt/?') + (m ? 'err=' + encodeURIComponent(m) : 'ok=1'), 302);
   if (!env.KV || !/^[0-9a-f]{36}$/.test(st)) return back('Phiên đăng nhập không hợp lệ — thử lại.');
   if (P.get('openid.mode') !== 'id_res') return back('Đã huỷ đăng nhập Steam.');
   const pend = await env.KV.get('kts:' + st, 'json'); if (!pend) return back('Phiên đăng nhập đã hết hạn (15 phút) — thử lại.');
   try { await env.KV.delete('kts:' + st); } catch (e) {}
-  if (P.get('openid.op_endpoint') !== KT_STEAM || P.get('openid.return_to') !== url.origin + '/kt/steam?st=' + st + (ql ? '&b=ql' : '')) return back('Phản hồi đăng nhập không khớp — thử lại.');
+  if (P.get('openid.op_endpoint') !== KT_STEAM || P.get('openid.return_to') !== url.origin + '/kt/steam?st=' + st + (ql ? '&b=' + bb : '')) return back('Phản hồi đăng nhập không khớp — thử lại.');
   const m = String(P.get('openid.claimed_id') || '').match(/^https:\/\/steamcommunity\.com\/openid\/id\/(7656119\d{10})$/);
   if (!m || P.get('openid.identity') !== P.get('openid.claimed_id')) return back('Steam không trả về tài khoản hợp lệ.');
   // hỏi lại Steam xem phản hồi này có đúng do Steam ký không
@@ -4346,6 +4346,10 @@ async function qlFile(env, url) {
   let r = await env.ASSETS.fetch(new Request(new URL('/ql/' + f[0], url.origin)));
   if (r.status >= 300 && r.status < 400 && r.headers.get('location')) r = await env.ASSETS.fetch(new Request(new URL(r.headers.get('location'), url.origin)));
   return new Response(r.body, { status: r.status, headers: { 'content-type': f[1], 'cache-control': f[2], 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY' } });
+}
+async function adFile(env, url) { // 28/12: trang quản lý mới venator.asia/admin
+  if (!env.ASSETS) return null; const r = await env.ASSETS.fetch(new Request(new URL('/ad/app.htm', url.origin))); if (!r.ok) return null;
+  return new Response(r.body, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY', 'x-robots-tag': 'noindex, nofollow' } });
 }
 async function ktFile(env, url) {
   const f = KT_FILES[url.pathname]; if (!f || !env.ASSETS) return null;
@@ -5522,8 +5526,9 @@ export default {
       try { const [r, st] = await killsConsole(env, url.pathname === '/v1/kfraw'); return out(r, st, origin); } catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
     }
     // 8/12: KẾ TOÁN trên điện thoại — trang tĩnh /kt + lệnh /v1/kt (chỉ nhận từ chính trang Trạm)
-    if (req.method === 'GET' && url.pathname === '/kt/steam') { try { return await ktSteamBack(env, url); } catch (e) { return Response.redirect(url.origin + '/kt/?err=' + encodeURIComponent('Lỗi trạm khi đăng nhập Steam.'), 302); } }
+    if (req.method === 'GET' && url.pathname === '/kt/steam') { try { return await ktSteamBack(env, url); } catch (e) { return Response.redirect(url.origin + (url.searchParams.get('b') === 'ad' ? '/admin?err=' : '/kt/?err=') + encodeURIComponent('Lỗi trạm khi đăng nhập Steam.'), 302); } }
     if (req.method === 'GET' && (url.pathname === '/kt' || url.pathname.startsWith('/kt/'))) { const r = await ktFile(env, url); if (r) return r; }
+    if (req.method === 'GET' && /^\/admin\/?$/i.test(url.pathname)) { const r = await adFile(env, url); if (r) return r; } // 28/12: trang quản lý mới
     if (req.method === 'GET' && (url.pathname === '/ql' || url.pathname.startsWith('/ql/'))) { const r = await qlFile(env, url); if (r) return r; } // 13/12: app quản lý
     if (req.method === 'POST' && (url.pathname === '/v1/kt' || url.pathname === '/v1/kt/pair' || url.pathname === '/v1/kt/steam')) {
       if (origin !== url.origin) return out({ ok: false, code: 'bad_origin', message: 'Nguồn gửi không được phép.' }, 403, origin);
@@ -7692,7 +7697,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 94, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 95, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
