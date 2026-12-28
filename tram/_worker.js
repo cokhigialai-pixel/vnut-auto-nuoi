@@ -7698,7 +7698,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 97, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 98, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
@@ -7711,7 +7711,7 @@ async function healthNow(env) {
   try { const u = await env.KV.get('altundo:1312', 'json'); if (u) v.huy_nh2 = { st: u.st, n: (u.done || []).filter((x) => x.ok).length, bo_qua: (u.done || []).filter((x) => !x.ok).length, ma: (u.done || []).map((x) => String(x.code).slice(-4) + (x.ok ? '' : '?')) }; } catch (e) {}
   try { v.chat = ctTinhTrang(env); } catch (e) {}
   try { v.nhatky = nkTinhTrang(env); } catch (e) {}
-  try { const gl = await gskActive(env); v.skr = { bang: new Set(gl.map((x) => x.gid)).size, bo: gl.length, soi: SKR.n, nhai: SKR.nhai, tra: SKR.tra, loi: SKR.loi || undefined, trung: gl.filter((x) => x.mat).map((x) => [x.tag, x.sp || '', gskDate(x.mua), gskDate(x.luc), x.mat.tag, gskDate(x.mat.mua), gskDate(x.mat.luc), Math.round(x.mat.p * 100)]) }; } catch (e) { v.skr = { loi: String(e && e.message || e).slice(0, 80) }; }
+  try { const gl = await gskActive(env); v.skr = { bang: new Set(gl.map((x) => x.gid)).size, bo: gl.length, soi: SKR.n, nhai: SKR.nhai, tra: SKR.tra, loi: SKR.loi || undefined, trung: gl.filter((x) => x.mat).map((x) => [x.tag, x.sp || '', gskDate(x.mua), gskDate(x.luc), x.mat.tag, gskDate(x.mat.mua), gskDate(x.mat.luc), Math.round(x.mat.p * 100)]), cap: (() => { const o = []; for (let i = 0; i < gl.length; i++) for (let j = i + 1; j < gl.length; j++) if (gl[i].gid !== gl[j].gid) { const p = Math.max(skrGiong(skrLuu(gl[i].d), skrLuu(gl[j].d)), skrGiong(skrLuu(gl[j].d), skrLuu(gl[i].d))); if (p >= 0.3) o.push([gl[i].tag, gl[i].sp || '', gl[j].tag, gl[j].sp || '', Math.round(p * 100)]); } return o.sort((a, b) => b[4] - a[4]).slice(0, 14); })(), gan: [...((SKR.gan && SKR.gan.values()) || [])].filter((x) => Date.now() - x[6] < 600e3).sort((a, b) => b[3] - a[3]).slice(0, 24).map((x) => x.slice(0, 6)), so: [...new Set(gl.map((x) => x.tag))].map((t) => [t, gl.filter((x) => x.tag === t).length, gskDate(gl.find((x) => x.tag === t).mua)]), log: (await skrLog(env)).slice(0, 12).map((x) => [x.tag, x.p, x.cls, x.tra, Math.round((Date.now() - x.at) / 60e3)]) }; } catch (e) { v.skr = { loi: String(e && e.message || e).slice(0, 80) }; }
   try { const m = await bpMua(env); v.bp = { mua: m ? m.ten : 'ben cu', nguoi: BPN.n, ha: BPN.ha, loi: BPN.loi || undefined }; } catch (e) { v.bp = { loi: String(e && e.message || e).slice(0, 80) }; }
   v.tk = { nguoi: TKN.n, luot: TKN.lan, loi: TKN.loi || undefined }; v.phong = { ten: DP.ten || undefined, loi: DP.loi || undefined };
   HL = { at: Date.now(), v };
@@ -10462,6 +10462,7 @@ async function skrSoi(env) {
   }
   for (const k of SKR.ng.keys()) if (!co.has(k)) SKR.ng.delete(k); if (!q) return;
   const w = SKR.ng.get(q.sid) || {}; w.at = T; SKR.ng.set(q.sid, w); const j = await daGoi(env, q.sid, 'xem', ''), x = j.ok ? daDoc(j.da) : null; if (!x) { w.nghi = null; return; } SKR.n++;
+  try { const Lz = await gskActive(env), gz = await daGid(env, q.sid), Vz = skrNhin([0, 1, 2, 3, 4, 9].map((i) => x.c[i])); let bz = null; for (const y of Lz) { const p = skrGiong(Vz, skrLuu(y.d)); if (!bz || p > bz[0]) bz = [p, y.tag, y.sp || '', y.gid === gz ? 1 : 0]; } SKR.gan = SKR.gan || new Map(); if (bz) SKR.gan.set(q.sid, [bz[1], bz[2], kfClean(x.cls), Math.round(bz[0] * 100), bz[3], (Lz.find((y) => y.gid === gz) || {}).tag || (gz ? 'bang chua mua skin' : 'khong bang'), T]); } catch (e) {}
   const V = [0, 1, 2, 3, 4, 9].map((i) => x.c[i]), r = await skrTim(env, q.sid, V, x.cls); if (!r.hit) { w.nghi = null; return; }
   if (!w.nghi || w.nghi.con !== x.con) { w.nghi = { at: T, con: x.con }; return; }
   w.nghi = null; const md = gskNorm({ c: GSK_DEF }); if (skrGiong(skrNhin(V), skrLuu(md)) >= 0.95) return; // đang ở màu mặc định thì không còn gì để trả
