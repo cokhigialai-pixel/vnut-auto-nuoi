@@ -3263,7 +3263,7 @@ async function paySepay(env, req) {
   const txid = String(d.id || d.referenceCode || '');
   if (txid) { if (await env.KV.get('tx:' + txid)) return R({ success: true, dup: true }); await env.KV.put('tx:' + txid, '1', { expirationTtl: 60 * 86400 }); }
   const amt = Math.floor(Number(d.transferAmount) || 0);
-  const pick = (s) => { const m = String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ' ').match(/(?:VNUT|TIENSINHHOAT2027)\s?(\d{8})/); return m ? 'VNUT' + m[1] : ''; }; // 5/12: nội dung CK hiện cho người chơi là TIENSINHHOAT2027 + 8 số của mã đơn
+  const pick = (s) => { const m = String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ' ').match(/(?:VNUT|VENATOR|TIENSINHHOAT2027)\s?(\d{8})/); return m ? 'VNUT' + m[1] : ''; }; // 5/12: nội dung CK hiện cho người chơi là TIENSINHHOAT2027 + 8 số của mã đơn
   const code = pick(d.code) || pick(d.content) || pick(d.description);
   const accs = [d.accountNumber, d.subAccount].filter(Boolean).map((x) => String(x).replace(/\s+/g, '').toUpperCase()); // BIDV qua SePay: tiền vào tài khoản ảo (subAccount, vd 96247TUNGLAM)
   if (C.acc && accs.length && !accs.includes(C.acc.toUpperCase())) { await payLog(env, { k: 'other_acc', tx: txid, amt, code }); return R({ success: true }); }
@@ -3274,6 +3274,7 @@ async function paySepay(env, req) {
 
 // 6/12: xử lý 1 khoản tiền vào cho đơn `code` (dùng chung cho SePay tự báo và chủ bấm "Đã nhận tiền" ở tài khoản dự phòng)
 async function payApply(env, code, txid, amt) {
+  if (/^VNUT0/.test(code)) { const d = await env.KV.get('dn:' + code.slice(4), 'json'); if (d && d.sid) { await dnTien(env, d, code, txid, amt); return; } } // 29/12: mã riêng ở kênh donate
   const o = await env.KV.get('ord:' + code, 'json');
   if (!o) { await payLog(env, { k: 'no_order', tx: txid, amt, code }); return; }
   if (o.st === 'paid') { await payLog(env, { k: 'extra', tx: txid, amt, code, sid: o.sid }); return; }
@@ -5290,7 +5291,7 @@ async function ctKenh(env) {
   CT.chAt = Date.now();
   const r = await ctDc(env, 'GET', '/guilds/' + String(env.DISCORD_GUILD || MEM_GUILD) + '/channels'); if (!r.ok) { CT.err = 'ds kenh ' + r.status; return CT.ch; }
   const L = await r.json(), ten = (c) => kBo(c.name).toLowerCase();
-  const c = (Array.isArray(L) ? L : []).filter((c) => (c.type === 0 || c.type === 5) && /chien[-\s_]*su/.test(ten(c))).sort((a, b) => (/ban[-\s_]*luan/.test(ten(b)) ? 1 : 0) - (/ban[-\s_]*luan/.test(ten(a)) ? 1 : 0) || a.name.length - b.name.length)[0];
+  const c = (Array.isArray(L) ? L : []).filter((c) => (c.type === 0 || c.type === 5) && /chien[-\s_]*su|chat[-\s_]*vn/.test(ten(c))).sort((a, b) => (/chat[-\s_]*vn/.test(ten(b)) ? 1 : 0) - (/chat[-\s_]*vn/.test(ten(a)) ? 1 : 0) || (/ban[-\s_]*luan/.test(ten(b)) ? 1 : 0) - (/ban[-\s_]*luan/.test(ten(a)) ? 1 : 0) || a.name.length - b.name.length)[0];
   if (!c) { CT.err = 'khong thay kenh'; return CT.ch; }
   if (CT.ch && CT.ch !== c.id) { CT.last = ''; CT.wh = null; CT.whAt = 0; }
   CT.ch = c.id; CT.ten = kT(c.name); return CT.ch;
@@ -5587,37 +5588,105 @@ async function kPhong(env) { // chạy MỘT lần cho mọi kênh và nhóm kê
     if (!hong) { KP.xong = 1; KP.loi = ''; await env.KV.put('kphong2', String(Date.now())); CT.chAt = 0; }
   } catch (e) { KP.loi = String((e && e.message) || e).slice(0, 80); }
 }
-// ===== 29/12 04:39 (chủ server: "làm cho tao một kênh donate như này nữa"): KÊNH 💚│donate =====
-// Mã QR do đúng chỗ đang tạo mã cho đơn mua gói (qr.sepay.vn, PAY_BANK + PAY_ACC), không kèm số tiền. Tiền về có nội dung "Venator donate", không trùng mã đơn nào nên không bị tính là mua gói (sổ ghi no_code).
-// KV donate { ch, id, v }: đổi DN_V thì bot sửa lại bài cũ. Chủ server xoá kênh thì bot không tạo lại.
-const DN_V = 1, DN = { luc: 0, loi: '', xong: 0, lan: 0 };
-const DN_CHU = ['# 💚 ỦNG HỘ SERVER', '-# SUPPORT THE SERVER', '', 'Venator chạy được là nhờ anh em. Tiền ủng hộ dùng để trả tiền máy chủ, đường truyền và làm thêm tính năng mới. Góp bao nhiêu tùy bạn, hoàn toàn tự nguyện.', '-# Venator runs on the support of its players. Donations pay for the server, the network and new features. Any amount is welcome and entirely voluntary.', '',
-  'Đây là tiền ủng hộ, không đổi ra Coin hay gói thành viên. Muốn nạp Coin hoặc mua gói thì vào app Venator hoặc venator.asia.', '-# Donations are not exchanged for Coin or packages. To buy those, use the Venator app or venator.asia.', '',
-  '## 🇻🇳 Quét mã QR để chuyển khoản', 'Mở app ngân hàng bất kỳ, quét mã bên dưới rồi tự nhập số tiền. Nội dung chuyển khoản: `Venator donate`', '-# Scan the code below with any Vietnamese banking app and enter the amount. Transfer note: Venator donate', '',
-  'Cảm ơn bạn đã đồng hành cùng Venator! 🦖', '-# Thank you for supporting Venator!'].join('\n');
+// ===== 29/12 04:39 → 04:47 (chủ server): KÊNH 💚│donate, "Cái tiền ủng hộ này là sẽ quy đổi ra coin. Mày làm cái chương trình nào đấy cho tao luôn đi" =====
+// Bài trong kênh có nút: "Lấy mã QR của tôi" (mã riêng, tự nhập số tiền) và "PayPal / Visa" (chọn mức). Tiền về thì Coin tự vào ví như nạp Coin trong app, cùng mức thưởng: từ 100.000đ +10%, 200.000đ +15%, 500.000đ +20%.
+// Mã riêng: KV dnma:<Steam> = 8 số bắt đầu bằng 0 (đơn mua luôn bắt đầu từ 1 tới 9 nên không trùng) · dn:<8 số> = { sid, name, uid, dapp, dtok, dts } · nội dung chuyển khoản "VENATOR 0xxxxxxx".
+// Mỗi lần tiền về tạo một đơn nạp Coin đã trả (kind ultra) rồi đi đúng đường cộng Coin cũ: có chống trùng, cộng bù khi lỗi, có trong sổ thu.
+const DN_V = 2, DN = { luc: 0, loi: '', xong: 0, lan: 0, tra: 0 };
+const dnPt = (v) => (v >= 500000 ? 20 : v >= 200000 ? 15 : v >= 100000 ? 10 : 0), dnCoin = (v) => Math.floor(Math.floor(v / 1000) * (100 + dnPt(v)) / 100 + 1e-9);
+const dnChu = (pp) => ['# 💚 ỦNG HỘ SERVER', '-# SUPPORT THE SERVER', '', 'Venator chạy được là nhờ anh em. Tiền ủng hộ dùng để trả tiền máy chủ, đường truyền và làm thêm tính năng mới.', '-# Venator runs on the support of its players. Donations pay for the server, the network and new features.', '',
+  '## 🪙 Ủng hộ là có Coin', '**1.000đ = 1 Coin**, tiền về là tự vào ví. Từ 100.000đ thưởng thêm 10%, từ 200.000đ thêm 15%, từ 500.000đ thêm 20%.', '-# 1,000 VND = 1 Coin, added to your wallet automatically. Bonus: +10% from 100,000 VND, +15% from 200,000, +20% from 500,000.', '',
+  '## 🇻🇳 Chuyển khoản ngân hàng', 'Bấm **Lấy mã QR của tôi**. Bot gửi riêng cho bạn một mã QR, quét bằng app ngân hàng rồi tự nhập số tiền.', '-# Press the first button to get your own QR code for Vietnamese banking apps.', ''].concat(pp ? ['## 🌐 PayPal, Visa, Mastercard', 'Bấm **PayPal / Visa**, chọn mức muốn ủng hộ. Trả xong là có Coin.', '-# Outside Vietnam? Press PayPal / Visa, pick an amount and pay. Coin is added right after.', 'Muốn tự nhập số tiền thì vào https://paypal.me/venatorvn, nhớ ghi Steam ID vào lời nhắn để admin cộng Coin.', '-# For any other amount use paypal.me/venatorvn and write your Steam ID in the note. An admin adds the Coin.', '']
+    : ['## 🌐 PayPal (cho người ở nước ngoài)', 'Bấm nút **PayPal** hoặc vào https://paypal.me/venatorvn. Nhớ ghi Steam ID vào lời nhắn để admin cộng Coin.', '-# Outside Vietnam? Use the PayPal button and write your Steam ID in the note. An admin adds the Coin.', ''],
+  ['Discord phải nối với Steam thì bot mới biết cộng Coin cho ai. Chỉ cần nối một lần.', '-# Link Discord to Steam once so the bot knows whose wallet to fill.', '', 'Cảm ơn bạn đã đồng hành cùng Venator! 🦖', '-# Thank you for supporting Venator!']).join('\n');
+const dnNut = (pp) => [{ type: 1, components: [{ type: 2, style: 3, label: 'Lấy mã QR của tôi', emoji: { name: '💚' }, custom_id: 'dn:qr' }].concat(pp ? [{ type: 2, style: 1, label: 'PayPal / Visa', emoji: { name: '🌐' }, custom_id: 'dn:pp' }] : [{ type: 2, style: 5, label: 'PayPal', emoji: { name: '🌐' }, url: 'https://paypal.me/venatorvn' }], [{ type: 2, style: 5, label: 'Nối Discord với Steam', url: DC_SHOP }]) }];
+async function kTao(env, L, ten, mauTen, topic) { // tạo một kênh chỉ đọc trong nhóm INFO, quyền xem giống kênh mẫu, bot đăng được
+  const me = await dc(env, 'GET', '/users/@me'); if (!me.ok) return { loi: 'bot ' + me.st };
+  const nhom = L.find((x) => x.type === 4 && /INFO/i.test(kBo(x.name))), mau = L.find((x) => x.type === 0 && mauTen.test(kBo(x.name))) || L.find((x) => x.type === 0 && /link[-\s]?web/i.test(kBo(x.name))); if (!nhom || !mau) return { loi: 'không thấy nhóm INFO' };
+  const po = (mau.permission_overwrites || []).filter((o) => o.id !== me.j.id).map((o) => ({ id: o.id, type: o.type, allow: String(o.allow), deny: String(o.deny) })), ev = po.find((o) => o.id === String(MEM_GUILD));
+  if (ev) ev.deny = String(BigInt(ev.deny) | 2048n); else po.push({ id: String(MEM_GUILD), type: 0, allow: '0', deny: '2048' }); po.push({ id: me.j.id, type: 1, allow: String(1024 + 2048 + 16384 + 32768 + 65536), deny: '0' });
+  const t = await dcPost(env, '/guilds/' + MEM_GUILD + '/channels', { name: kD(ten), type: 0, parent_id: nhom.id, topic, position: (Number(mau.position) || 0) + 1, permission_overwrites: po }); return t.ok && t.j && t.j.id ? { id: t.j.id } : { loi: 'tạo kênh ' + t.st };
+}
 async function dnKenh(env) {
   if (DN.xong || DN.lan > 6 || Date.now() - DN.luc < 60e3 || !env.DISCORD_BOT_TOKEN || !env.TRAM_LOCAL_HOST) return; DN.luc = Date.now(); DN.lan++;
   try {
-    const cu = (await env.KV.get('donate', 'json')) || {}; if (cu.id && cu.v === DN_V) { DN.xong = 1; return; }
-    const C = payCfg(env); if (!C.bank || !C.acc) { DN.loi = 'chưa có tài khoản nhận tiền'; return; }
-    let ch = cu.ch || '';
+    const cu = (await env.KV.get('donate', 'json')) || {}, pp = ppReady(env) ? 1 : 0; if (cu.id && cu.v === DN_V && cu.pp === pp) { DN.xong = 1; return; } let ch = cu.ch || '';
     if (!ch) {
-      const r = await dc(env, 'GET', '/guilds/' + MEM_GUILD + '/channels'), me = await dc(env, 'GET', '/users/@me'); if (!r.ok || !Array.isArray(r.j) || !me.ok) { DN.loi = 'đọc kênh ' + r.st + ' ' + me.st; return; }
-      const co = r.j.find((x) => x.type === 0 && /donate/i.test(kT(x.name))); if (co) ch = co.id;
-      else {
-        const nhom = r.j.find((x) => x.type === 4 && /INFO/i.test(kT(x.name))), mau = r.j.find((x) => x.type === 0 && /tai[-\s]?overlay/i.test(kBo(x.name))) || r.j.find((x) => x.type === 0 && /link[-\s]?web/i.test(kT(x.name))); if (!nhom || !mau) { DN.loi = 'không thấy nhóm INFO'; return; }
-        const po = (mau.permission_overwrites || []).filter((o) => o.id !== me.j.id).map((o) => ({ id: o.id, type: o.type, allow: String(o.allow), deny: String(o.deny) })), ev = po.find((o) => o.id === String(MEM_GUILD));
-        if (ev) ev.deny = String(BigInt(ev.deny) | 2048n); else po.push({ id: String(MEM_GUILD), type: 0, allow: '0', deny: '2048' }); po.push({ id: me.j.id, type: 1, allow: String(1024 + 2048 + 16384 + 32768 + 65536), deny: '0' }); // mọi người chỉ đọc, bot đăng được
-        const t = await dcPost(env, '/guilds/' + MEM_GUILD + '/channels', { name: kD('💚・donate'), type: 0, parent_id: nhom.id, topic: 'Ủng hộ server / Support the server', position: (Number(mau.position) || 0) + 1, permission_overwrites: po }); if (!t.ok || !t.j || !t.j.id) { DN.loi = 'tạo kênh ' + t.st; return; } ch = t.j.id;
-      }
-      await env.KV.put('donate', JSON.stringify({ ch }));
+      const r = await dc(env, 'GET', '/guilds/' + MEM_GUILD + '/channels'); if (!r.ok || !Array.isArray(r.j)) { DN.loi = 'đọc kênh ' + r.st; return; }
+      const co = r.j.find((x) => x.type === 0 && /donate/i.test(kBo(x.name))); if (co) ch = co.id; else { const t = await kTao(env, r.j, '💚・donate', /tai[-\s]?overlay/i, 'Ủng hộ server / Support the server'); if (!t.id) { DN.loi = t.loi; return; } ch = t.id; } await env.KV.put('donate', JSON.stringify({ ch }));
     }
-    const h = await fetch('https://qr.sepay.vn/img?acc=' + encodeURIComponent(C.acc) + '&bank=' + encodeURIComponent(C.bank) + '&des=' + encodeURIComponent('Venator donate') + '&template=qronly', { signal: AbortSignal.timeout(15e3) }), anh = h.ok ? await h.arrayBuffer() : null, kieu = String(h.headers.get('content-type') || '');
-    if (!anh || anh.byteLength < 600 || !/^image\//.test(kieu)) { DN.loi = 'mã QR ' + h.status + ' ' + kieu.slice(0, 20); return; }
-    const f = new FormData(); f.append('payload_json', JSON.stringify({ content: DN_CHU, allowed_mentions: { parse: [] }, flags: 4, attachments: [{ id: 0, filename: 'venator-donate.png', description: 'Mã QR chuyển khoản ủng hộ Venator' }] })); f.append('files[0]', new Blob([anh], { type: 'image/png' }), 'venator-donate.png');
-    const p = await fetch('https://discord.com/api/v10/channels/' + ch + '/messages' + (cu.id ? '/' + cu.id : ''), { method: cu.id ? 'PATCH' : 'POST', headers: { Authorization: 'Bot ' + env.DISCORD_BOT_TOKEN }, body: f, signal: AbortSignal.timeout(20e3) }), j = await p.json().catch(() => null);
-    if (!p.ok || !j || !j.id) { DN.loi = 'đăng bài ' + p.status; return; } await env.KV.put('donate', JSON.stringify({ ch, id: j.id, v: DN_V })); DN.xong = 1; DN.loi = '';
+    const p = await dcPost(env, '/channels/' + ch + '/messages' + (cu.id ? '/' + cu.id : ''), { content: dnChu(pp), components: dnNut(pp), attachments: [], embeds: [], allowed_mentions: { parse: [] }, flags: 4 }, cu.id ? 'PATCH' : 'POST');
+    if (!p.ok || !p.j || !p.j.id) { DN.loi = 'đăng bài ' + p.st; return; } await env.KV.put('donate', JSON.stringify({ ch, id: p.j.id, v: DN_V, pp })); DN.xong = 1; DN.loi = '';
   } catch (e) { DN.loi = String((e && e.message) || e).slice(0, 80); }
+}
+async function dnMa(env, sid) { // mã 8 số của riêng một người, có rồi thì giữ nguyên mãi
+  const c = await env.KV.get('dnma:' + sid); if (/^0\d{7}$/.test(String(c || ''))) return c;
+  for (let i = 0; i < 30; i++) { const r = new Uint32Array(1); crypto.getRandomValues(r); const m = '0' + String(1000000 + (r[0] % 9000000)); if (await env.KV.get('dn:' + m)) continue; await env.KV.put('dn:' + m, JSON.stringify({ sid, at: Date.now() })); await env.KV.put('dnma:' + sid, m); return m; } return '';
+}
+async function dnBam(env, it, viec) { // người chơi bấm nút trong kênh donate
+  const app = it.application_id, tok = it.token, u = (it.member && it.member.user) || it.user || {}, uid = String(u.id || ''), name = String((it.member && it.member.nick) || u.global_name || u.username || '').slice(0, 32), vi = /^vi/i.test(String(it.locale || 'vi')), N = (a, b) => (vi ? a : b);
+  const loi = (t, noi) => dsEdit(app, tok, { content: '⚠️ ' + t, embeds: [], components: noi ? [{ type: 1, components: [{ type: 2, style: 5, label: N('Nối Discord với Steam', 'Link Discord to Steam'), url: DC_SHOP }] }] : [] });
+  const sid = await dsSid(env, uid); if (!sid) return loi(N('Discord của bạn chưa nối với Steam nên bot chưa biết cộng Coin cho ai. Bấm nút dưới, đăng nhập Steam rồi bấm **Ủy quyền**, xong quay lại bấm lần nữa.', 'Your Discord is not linked to Steam yet, so the bot does not know whose wallet to fill. Press the button below, sign in with Steam, press **Authorize**, then come back and try again.'), 1);
+  const S = await getSec(env); if (S.ban.includes(sid)) return loi(N('Tài khoản Steam này đang bị khoá.', 'This Steam account is blocked.')); const cuoi = '…' + sid.slice(-4);
+  if (viec === 'pp') { // chọn mức
+    if (!ppReady(env)) return loi(N('PayPal đang tạm đóng.', 'PayPal is closed for now.'));
+    return dsEdit(app, tok, { content: '', embeds: [{ color: 0x2f80ed, title: '🌐 PayPal / Visa / Mastercard', description: N('Chọn mức muốn ủng hộ. Coin vào ví Steam `' + cuoi + '`.', 'Pick an amount. Coin goes to the wallet of Steam `' + cuoi + '`.') }], components: [{ type: 1, components: ULTRA_DEF.map((p) => ({ type: 2, style: 2, label: '$' + PP_USD.ultra[p.k] + ' = ' + p.pts + ' Coin', custom_id: 'dnp:' + p.k })) }] });
+  }
+  if (/^u\d+$/.test(viec)) { // PayPal: tạo đơn nạp Coin rồi đưa đường trả tiền
+    const [r] = await memNew(env, { sid, pkg: viec, name }); if (!r || !r.ok) return loi((r && r.message) || N('Chưa tạo được đơn. Thử lại sau.', 'Could not create the order. Please try again.'));
+    const o = await env.KV.get('ord:' + r.order, 'json'); if (o) { o.dapp = app; o.dtok = tok; o.dts = Date.now(); o.via = 'discord'; await env.KV.put('ord:' + r.order, JSON.stringify(o), { expirationTtl: 7 * 86400 }); }
+    const [q] = await ppCreate(env, { order: r.order }); if (!q || !q.ok || !q.url) return loi(N('PayPal chưa trả lời. Thử lại sau ít phút.', 'PayPal did not answer. Please try again in a few minutes.'));
+    return dsEdit(app, tok, { content: '', embeds: [{ color: 0x2f80ed, title: '$' + q.usd + ' = ' + r.pts + ' Coin', description: N('Bấm nút dưới để trả bằng PayPal hoặc thẻ. Trả xong Coin tự vào ví.', 'Press the button below to pay with PayPal or a card. Coin is added as soon as the payment goes through.') }], components: [{ type: 1, components: [{ type: 2, style: 5, label: N('Trả $' + q.usd, 'Pay $' + q.usd), url: q.url }] }] });
+  }
+  const C = payCfg(env); if (!C.ready) return loi(N('Chuyển khoản đang tạm đóng.', 'Bank transfer is closed for now.')); if (await payAltOn(env)) return loi(N('Ngân hàng đang bảo trì. Thử lại sau, hoặc nạp Coin trong app.', 'The bank is under maintenance. Please try again later, or top up in the app.'));
+  const m = await dnMa(env, sid); if (!m) return loi(N('Chưa tạo được mã. Thử lại.', 'Could not create the code. Please try again.')); await env.KV.put('dn:' + m, JSON.stringify({ sid, name, uid, at: Date.now(), dapp: app, dtok: tok, dts: Date.now() })); const nd = 'VENATOR ' + m;
+  return dsEdit(app, tok, { content: '', embeds: [{ color: 0x57c98a, title: N('💚 Mã ủng hộ của bạn', '💚 Your donation code'), description: N('Quét mã bằng app ngân hàng rồi tự nhập số tiền. Tiền về là Coin tự vào ví Steam `' + cuoi + '`.\nMã này của riêng bạn, lần sau dùng lại được.', 'Scan the code with a Vietnamese banking app and enter the amount. Coin goes to the wallet of Steam `' + cuoi + '`.\nThe code is yours and can be used again.'),
+    fields: [{ name: N('Nội dung chuyển khoản', 'Transfer note'), value: '`' + nd + '`', inline: true }, { name: N('Ngân hàng', 'Bank'), value: String(C.bank), inline: true }, { name: N('Số tài khoản', 'Account'), value: '`' + C.acc + '`', inline: true }, { name: N('Chủ tài khoản', 'Account holder'), value: String(C.name || '-'), inline: true }],
+    image: { url: 'https://qr.sepay.vn/img?acc=' + encodeURIComponent(C.acc) + '&bank=' + encodeURIComponent(C.bank) + '&des=' + encodeURIComponent(nd) + '&template=qronly' }, footer: { text: N('Chuyển tay thì ghi đúng nội dung ở trên. Chỉ mình bạn thấy tin nhắn này.', 'If you type it by hand, keep the note exactly as shown. Only you can see this message.') } }], components: [] });
+}
+async function dnTien(env, d, code, txid, amt) { // tiền về theo mã riêng → một đơn nạp Coin đã trả
+  const pts = dnCoin(amt); if (!(pts > 0)) { await payLog(env, { k: 'no_code', tx: txid, amt, content: 'Ủng hộ dưới 1.000đ, mã ' + code }); return; }
+  let c = ''; for (let i = 0; i < 20 && !c; i++) { const r = new Uint32Array(1); crypto.getRandomValues(r); const x = 'VNUT' + String(10000000 + (r[0] % 90000000)); if (!(await env.KV.get('ord:' + x))) c = x; }
+  const o = { kind: 'ultra', code: c, sid: d.sid, name: d.name || '', k: 'dn', pname: 'Ủng hộ server', pts, vnd: amt, at: Date.now(), st: 'paid', paid: amt, tx: [txid], via: 'discord', dapp: d.dapp, dtok: d.dtok, dts: d.dts }; await env.KV.put('ord:' + c, JSON.stringify(o), { expirationTtl: 30 * 86400 });
+  await ultraPaid(env, o, c, txid, amt); DN.tra++; await dsNotify(env, o, c);
+}
+// ===== 29/12 04:45 (chủ server, theo mẫu Cydeva): KÊNH 🟢│server-status, bot sửa một bài mỗi phút · "tạo lại cho tao cái kênh" 💀│killfeed (tin hạ gục do dcfKill đăng) =====
+// KV svst { ch, id, on, tu: trạng thái từ, chay: chạy từ, ke: lần khởi động lại kế tiếp }. Chủ server xoá kênh thì bot thôi, không tạo lại.
+const SV = { luc: 0, on: -1, loi: '', n: 0, tat: 0, ban: 0 };
+const svGio = (times, bay) => { let v = 0; for (const t of String(times || '').split(',')) { const m = /^(\d{1,2}):(\d{2})$/.exec(t.trim()); if (!m) continue; const ngay = Math.floor((bay + 25200) / 86400) * 86400 - 25200; for (const d of [0, -86400]) { const x = ngay + d + m[1] * 3600 + m[2] * 60; if (x <= bay && x > v) v = x; } } return v; }; // mốc khởi động lại gần nhất đã qua (giờ Việt Nam)
+function svThe(s, n, bay) {
+  const on = s.on === 1; return { color: on ? 0x57f287 : 0xed4245, title: 'VENATOR', description: on ? '## 🟢 Đang mở / Online\nServer chạy bình thường.\n-# The server is running normally.' : '## 🔴 Đang tắt / Offline\nServer đang khởi động lại hoặc bảo trì, chờ vài phút rồi vào lại.\n-# The server is restarting or under maintenance. Please try again in a few minutes.',
+    fields: [{ name: '👥 Người chơi / Players', value: on && n != null ? '**' + n + '**' : '-', inline: true }, { name: '⏱️ Chạy từ / Up since', value: on && s.chay ? '<t:' + s.chay + ':R>' : '-', inline: true }, { name: '🦖 Tốc độ lớn / Growth', value: 'x5', inline: true }, { name: '🔄 Khởi động lại / Next restart', value: s.ke > bay ? '<t:' + s.ke + ':t> (<t:' + s.ke + ':R>)' : '-', inline: true }, { name: '🕒 Trạng thái từ / Status since', value: s.tu ? '<t:' + s.tu + ':R>' : '-', inline: true }],
+    footer: { text: 'Tự cập nhật mỗi phút / Updates every minute' }, timestamp: new Date(bay * 1000).toISOString() };
+}
+async function svNhip(env) {
+  if (SV.ban || SV.tat || Date.now() - SV.luc < 60e3 || !env.DISCORD_BOT_TOKEN || !env.TRAM_LOCAL_HOST) return; SV.luc = Date.now(); SV.ban = 1;
+  try {
+    const bay = Math.floor(Date.now() / 1000), s = (await env.KV.get('svst', 'json')) || {}; if (s.tat) { SV.tat = 1; return; } const goc = JSON.stringify(s);
+    let j = null; try { const r = await relayAdm(env, 'GET', '/adm/st', '', 5000); j = r && r.json; } catch (e) {} if (!j || j.ok === false) { SV.hut = (SV.hut || 0) + 1; if (SV.hut < 3) return; j = { proc: 0 }; } else SV.hut = 0; // trạm chuyển tiếp không trả lời 3 lần liền mới coi là tắt
+    const on = Number(j.proc) === 1 && (j.pd_age == null || (Number(j.pd_age) >= 0 && Number(j.pd_age) < 120e3)) ? 1 : 0, rs = j.rs || {}, ke = Number(rs.next) || 0;
+    if (s.on == null) { s.on = on; s.chay = on ? svGio(rs.times, bay) || bay : 0; s.tu = s.chay || bay; } else if (on !== s.on) { s.on = on; s.tu = bay; if (on) s.chay = bay; } else if (on && s.ke && ke > s.ke && bay > s.ke) { s.chay = s.tu = s.ke; } if (ke) s.ke = ke; SV.on = on; // khởi động lại nhanh quá, chưa kịp thấy lúc tắt
+    let n = null; if (on) { try { const v = await onlineNow(env), b = await baitOnline(env); n = v && v.n != null ? v.n + b + (baitMem.d || 0) : null; } catch (e) {} }
+    if (!s.ch) {
+      const r = await dc(env, 'GET', '/guilds/' + MEM_GUILD + '/channels'); if (!r.ok || !Array.isArray(r.j)) { SV.loi = 'đọc kênh ' + r.st; return; } const co = r.j.find((x) => x.type === 0 && /server[-\s]?status/i.test(kBo(x.name)));
+      if (co) s.ch = co.id; else { const t = await kTao(env, r.j, '🟢・server-status', /tai[-\s]?overlay/i, 'Trạng thái server tự động / Automated server status'); if (!t.id) { SV.loi = t.loi; return; } s.ch = t.id; }
+      if (!s.kf) { if (!r.j.some((x) => x.type === 0 && /killfeed/i.test(kBo(x.name)))) { const t = await kTao(env, r.j, '💀・killfeed', /donate/i, 'Tin hạ gục trong game / Kills in the game'); if (t.id) { s.kf = t.id; await env.KV.delete('dcf:kf'); DCF.ch = null; DCF.chAt = 0; } else SV.loi = 'killfeed: ' + t.loi; } else s.kf = '1'; }
+    }
+    const B = { content: '', embeds: [svThe(s, n, bay)], allowed_mentions: { parse: [] } }; let p = await dcPost(env, '/channels/' + s.ch + '/messages' + (s.id ? '/' + s.id : ''), B, s.id ? 'PATCH' : 'POST');
+    if (p.st === 404 && s.id) { const mat = p.j && p.j.code === 10003; if (mat) { s.tat = 1; SV.tat = 1; } else { s.id = ''; p = await dcPost(env, '/channels/' + s.ch + '/messages', B); } } // 10003 = kênh đã bị xoá
+    if (p.ok && p.j && p.j.id) { s.id = p.j.id; SV.n++; SV.loi = ''; } else if (!SV.tat) SV.loi = 'đăng ' + p.st; if (JSON.stringify(s) !== goc) await env.KV.put('svst', JSON.stringify(s));
+  } catch (e) { SV.loi = String((e && e.message) || e).slice(0, 80); } finally { SV.ban = 0; }
+}
+const DK = { luc: 0, xong: 0, lan: 0, loi: '' }; async function kDoi(env) { // 29/12 04:52: "ban-luan-chien-su" → "chat-vn", một lần
+  if (DK.xong || DK.lan > 8 || Date.now() - DK.luc < 90e3 || !env.DISCORD_BOT_TOKEN || !env.TRAM_LOCAL_HOST) return; DK.luc = Date.now(); DK.lan++;
+  try {
+    if (await env.KV.get('kdoi:chatvn')) { DK.xong = 1; return; } const r = await dc(env, 'GET', '/guilds/' + MEM_GUILD + '/channels'); if (!r.ok || !Array.isArray(r.j)) { DK.loi = 'đọc kênh ' + r.st; return; }
+    const c = r.j.find((x) => (x.type === 0 || x.type === 5) && /ban[-\s_]*luan[-\s_]*chien[-\s_]*su/i.test(kBo(x.name))); if (!c) { if (r.j.some((x) => /chat[-\s_]*vn/i.test(kBo(x.name)))) { await env.KV.put('kdoi:chatvn', '1'); DK.xong = 1; } else DK.loi = 'không thấy kênh'; return; }
+    const moi = kD(kT(c.name).replace(/ban[-\s_]*luan[-\s_]*chien[-\s_]*su/i, 'chat-vn')), p = await dcPost(env, '/channels/' + c.id, { name: moi }, 'PATCH'); if (!p.ok) { DK.loi = 'đổi tên ' + p.st; return; } await env.KV.put('kdoi:chatvn', '1'); DK.xong = 1; DK.loi = '';
+  } catch (e) { DK.loi = String((e && e.message) || e).slice(0, 80); }
+}
+let BT = 0; async function botTen(env) { // tên hiện của bot trong server: tên cũ "VNUT" → Venator (một lần)
+  if (BT || !env.DISCORD_BOT_TOKEN || !env.TRAM_LOCAL_HOST) return; BT = 1; try { if (await env.KV.get('botten')) return; const r = await dcPost(env, '/guilds/' + MEM_GUILD + '/members/@me', { nick: 'Venator' }, 'PATCH'); if (r.ok) await env.KV.put('botten', '1'); else DN.bot = 'đổi tên bot ' + r.st; } catch (e) { BT = 0; }
 }
 // ===== 28/12 17:40 (chủ server: "phải làm cái thời gian đếm ngược tới lúc giải diễn ra"): PHÒNG GIẢI ĐẤU TRÊN DISCORD TỰ ĐẾM NGƯỢC =====
 // Bot đổi tên phòng theo giải: ⏳ còn 5 ngày 2h → còn 23 giờ → còn 2h40 → còn 50 phút → 🔥 đang đấu → (xong sơ loại) ⏳ còn … tới vòng trong → 🏆 tên nhà vô địch.
@@ -5652,7 +5721,7 @@ export default {
     const url = new URL(req.url), origin = req.headers.get('Origin') || '';
     if (env.TRAM_LOCAL_HOST && RCON_HOST !== env.TRAM_LOCAL_HOST) { RCON_HOST = env.TRAM_LOCAL_HOST; RELAY_HOST = env.TRAM_LOCAL_HOST; } // 14/12: chỉ Trạm VPS
     try { nkNen(env, ctx); } catch (e) {} // 27/12: nhật ký thành viên vào / ra Discord
-    try { if (ctx && ctx.waitUntil && Date.now() - rbgAt >= 5e3) ctx.waitUntil(rbGuardTick(env).catch(() => {})); } catch (e) {} try { if (ctx && ctx.waitUntil && env.TRAM_LOCAL_HOST) { ctx.waitUntil(gaNhip(env)); ctx.waitUntil(mo956(env)); ctx.waitUntil(kPhong(env)); ctx.waitUntil(dnKenh(env)); ctx.waitUntil(tkNhip(env)); ctx.waitUntil(dpNhip(env)); skrBg(env, ctx); } } catch (e) {} // 21/12: giữ đúng % con Tự động trùng sinh vừa lấy khỏi kho
+    try { if (ctx && ctx.waitUntil && Date.now() - rbgAt >= 5e3) ctx.waitUntil(rbGuardTick(env).catch(() => {})); } catch (e) {} try { if (ctx && ctx.waitUntil && env.TRAM_LOCAL_HOST) { ctx.waitUntil(gaNhip(env)); ctx.waitUntil(mo956(env)); ctx.waitUntil(kPhong(env)); ctx.waitUntil(dnKenh(env)); ctx.waitUntil(svNhip(env)); ctx.waitUntil(botTen(env)); ctx.waitUntil(kDoi(env)); ctx.waitUntil(tkNhip(env)); ctx.waitUntil(dpNhip(env)); skrBg(env, ctx); } } catch (e) {} // 21/12: giữ đúng % con Tự động trùng sinh vừa lấy khỏi kho
     if (url.pathname === '/v1/_mig' && req.method === 'POST') return migApi(env, req); // 14/12: chuyển nhà sang Trạm VPS
     if (url.pathname === '/v1/_airun' && req.method === 'POST') return aiRelayApi(env, req); // 14/12: Trạm VPS nhờ chạy AI
     if (url.pathname === '/v1/_steam' && req.method === 'POST') return steamRelayApi(env, req); // 14/12: Trạm VPS nhờ hỏi Steam
@@ -6682,6 +6751,7 @@ async function dsInteract(env, req, ctx) {
       if (ctx && ctx.waitUntil) ctx.waitUntil(job);
       return dsJson({ type: 5, data: { flags: 64 } });
     }
+    if (id === 'dn:qr' || id === 'dn:pp' || /^dnp:u\d+$/.test(id)) { const job = dnBam(env, it, id.startsWith('dnp:') ? id.slice(4) : id.slice(3)).catch((e) => dsEdit(it.application_id, it.token, { content: '⚠️ Lỗi: ' + String(e && e.message || e).slice(0, 120) })); if (ctx && ctx.waitUntil) ctx.waitUntil(job); return dsJson({ type: 5, data: { flags: 64 } }); } // 29/12: kênh donate
     if (id.startsWith('b:')) { const k = id.slice(2); const job = dsBuy(env, it, k).catch((e) => dsEdit(it.application_id, it.token, { content: '⚠️ Lỗi: ' + String(e && e.message || e).slice(0, 120) })); if (ctx && ctx.waitUntil) ctx.waitUntil(job); return dsJson({ type: 5, data: { flags: 64 } }); }
     if (id.startsWith('c:')) {
       const code = id.slice(2); const o = /^VNUT\d{8}$/.test(code) ? await env.KV.get('ord:' + code, 'json') : null;
@@ -7985,7 +8055,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 113, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 114, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
@@ -8002,7 +8072,7 @@ async function healthNow(env) {
   try { v.tach = Object.assign({}, await tachCfg(env), { chep: { xong: NGC.dang === 2 ? 1 : 0, nguoi: NGC.n, dc: NGC.dc, gio: NGC.gio, lan: CMN.lan, cach: CMN.b + '/' + CMN.c, vo: CMN.vo, loi: NGC.loi || undefined }, chet: XCN.n, xloi: XCN.loi || undefined, viec: LNS.n, viec_loi: LNS.loi, viec_cuoi: LNS.cuoi || undefined, xong: (await env.KV.get('cuxong', 'json')) || undefined }); } catch (e) {}
   try { const m = await bpMua(env); v.bp = { mua: m ? m.ten : 'ben cu', nguoi: BPN.n, ha: BPN.ha, loi: BPN.loi || undefined }; } catch (e) { v.bp = { loi: String(e && e.message || e).slice(0, 80) }; }
   v.tk = { nguoi: TKN.n, luot: TKN.lan, loi: TKN.loi || undefined }; v.phong = { ten: DP.ten || undefined, loi: DP.loi || undefined };
-  v.donate = { xong: DN.xong, lan: DN.lan, loi: DN.loi || undefined };
+  v.donate = { xong: DN.xong, lan: DN.lan, tra: DN.tra, pp: ppReady(env) ? 1 : 0, bot: DN.bot, loi: DN.loi || undefined }; v.status = { on: SV.on, dang: SV.n, tat: SV.tat || undefined, loi: SV.loi || undefined }; v.chatvn = { xong: DK.xong, loi: DK.loi || undefined };
   v.kenh_phong = { xong: KP.xong, doi: KP.n, xem: KP.da.size, loi: KP.loi || undefined };
   try { const c = await ttCfg(env); v.tanthu = { muc: c.muc, tv: TTM.tv, co_the: TTM.co, deo: TTM.deo, doc_giay: TTM.doc ? Math.round((Date.now() - TTM.doc) / 1000) : -1, chao: TTM.chao.size, tra: TTM.tra, loi: TTM.loi || undefined, moi_ban: (await vuiCfg(env)).mb }; } catch (e) { v.tanthu = { loi: String(e && e.message || e).slice(0, 80) }; }
   HL = { at: Date.now(), v };
