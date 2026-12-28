@@ -4172,8 +4172,13 @@ async function qlGive(env, sid, q, why) {
   await paidAdd(env, sid, { k: 'qlgive', w: why + ': ' + q.sp + ' F' + Math.max(q.gen, khoDoiTheo(mgSlots(q.m))) + ' ' + g + '% · ' + mgCount(q.m) + ' đột biến vào kho', f: 0 }); return { ok: true, id: r.id, g };
 }
 // ---- p.*: HỒ SƠ NGƯỜI CHƠI ---- trả [kết quả, mã, câu nhật ký]
+const QL_DANG = new Map(); // lượt trả / tặng khủng long đang làm dở
 async function plyApi(env, cmd, a, who) {
   const bad = (m, code) => [{ ok: false, message: m, code: code || undefined }, 200], own = who.own;
+  if ((cmd === 'garadd' || cmd === 'restore') && !a._giu) { // 28/12 23:57 (chủ server): bỏ thời gian chờ khi trả khủng long. Xong con này là bấm được con khác ngay, chỉ chặn bấm trùng đúng con đang làm dở
+    const kk = cmd + ':' + String(a.sid || '') + ':' + (cmd === 'restore' && a.to !== 'gar' ? 'song' : a.did ? String(a.did) : JSON.stringify([a.sp, a.g, a.gen, a.m])), t0 = QL_DANG.get(kk) || 0;
+    if (Date.now() - t0 < 60e3) return bad('Con này đang làm dở, đợi xong rồi bấm tiếp.'); QL_DANG.set(kk, Date.now()); try { return await plyApi(env, cmd, Object.assign({}, a, { _giu: 1 }), who); } finally { QL_DANG.delete(kk); }
+  }
   if (!env.ISLEPILOT_API_KEY) return bad('Trạm chưa nối được máy chủ quản lý.');
   const dbg = (r) => (own && a.dbg ? JSON.stringify(r && r.data).slice(0, 6000) : undefined);
   if (cmd === 'find') {
@@ -4281,11 +4286,10 @@ async function plyApi(env, cmd, a, who) {
   if (cmd === 'bait') return say(await C({ action: 'carcass', species: 'Triceratops', growth: 1, aheadM: 4 }), 'Đã thả 1 xác Triceratops trước mặt.', 'thả mồi cho ăn');
   if (cmd === 'slay') return say(await C({ action: 'slay' }), 'Đã hạ sát.', 'hạ sát khủng long');
   if (cmd === 'garadd' || (cmd === 'restore' && a.to === 'gar')) {
-    if (cmd === 'restore' && a.y) { const w = throttle('qlgive:' + sid, 6e3); if (w) return bad('Vừa đưa 1 con vào kho — chờ ' + w + ' giây.'); const x = await xcTra(env, sid, a.did); if (x && x.ok) { await qlBack(env, sid, a.did); await paidAdd(env, sid, { k: 'qlgive', w: 'khôi phục con đã chết: ' + x.sp + ', y như lúc còn sống, vào kho', f: 0 }); return [{ ok: true, message: 'Đã đưa ' + x.sp + ' vào kho, y như lúc còn sống.' }, 200, 'khôi phục vào kho: ' + x.sp + ' (y như lúc còn sống)']; } last.delete('qlgive:' + sid); return bad(x ? x.message : 'Không còn bản ghi của con này.'); } // 28/12: sổ của mình có đủ bản ghi, trả y như lúc còn sống
+    if (cmd === 'restore' && a.y) { const x = await xcTra(env, sid, a.did); if (x && x.ok) { await qlBack(env, sid, a.did); await paidAdd(env, sid, { k: 'qlgive', w: 'khôi phục con đã chết: ' + x.sp + ', y như lúc còn sống, vào kho', f: 0 }); return [{ ok: true, message: 'Đã đưa ' + x.sp + ' vào kho, y như lúc còn sống.' }, 200, 'khôi phục vào kho: ' + x.sp + ' (y như lúc còn sống)']; } return bad(x ? x.message : 'Không còn bản ghi của con này.'); } // 28/12: sổ của mình có đủ bản ghi, trả y như lúc còn sống
     const sp = String(a.sp || ''), S = qlMut16(a.m || {}); if (!/^[A-Za-z]{3,30}$/.test(sp)) return bad('Chưa chọn loài.'); if (!S) return bad('Trong mỗi nhóm 4 ô không được chọn trùng.');
-    const w = throttle('qlgive:' + sid, 6e3); if (w) return bad('Vừa đưa 1 con vào kho — chờ ' + w + ' giây.');
     const q = { sp, g: Math.max(1, Math.min(100, Number(a.g) || 88)), gen: Math.max(0, Math.min(10, Math.round(Number(a.gen) || 0))), prime: !!a.prime, m: S }, r = await qlGive(env, sid, q, cmd === 'restore' ? 'khôi phục con đã chết' : 'admin tặng khủng long');
-    if (!r.ok) { last.delete('qlgive:' + sid); return bad(r.message); }
+    if (!r.ok) { return bad(r.message); }
     if (cmd === 'restore') await qlBack(env, sid, a.did);
     return [{ ok: true, id: r.id, g: r.g, message: 'Đã đưa ' + sp + ' ' + r.g + '% vào kho. Người chơi lấy ra là có đủ ' + mgCount(S) + ' đột biến.' }, 200, (cmd === 'restore' ? 'khôi phục vào kho: ' : 'tặng vào kho: ') + sp + ' F' + q.gen + ' ' + r.g + '%, ' + mgCount(S) + ' đột biến'];
   }
@@ -4297,10 +4301,9 @@ async function plyApi(env, cmd, a, who) {
   if (cmd === 'restore') { // trả con đã chết vào CON ĐANG CHƠI: đúng loài, % lớn, số đời, 16 đột biến, Prime rồi làm đầy chỉ số
     const sp = String(a.sp || ''), g = Math.max(1, Math.min(100, Math.round(Number(a.g) || 88))), gen = Math.max(0, Math.min(10, Math.round(Number(a.gen) || 0))), S = qlMut16(a.m || {});
     if (!/^[A-Za-z]{3,30}$/.test(sp)) return bad('Chưa chọn loài.'); if (!S) return bad('Trong mỗi nhóm 4 ô không được chọn trùng.');
-    const w = throttle('qlrs:' + sid, 8e3); if (w) return bad('Vừa khôi phục xong — chờ ' + w + ' giây.');
-    const live = await rbLive(env, sid); if (!live) { last.delete('qlrs:' + sid); return bad('Người này phải đang ở trong server với 1 con còn sống. Không thì bấm "Cất vào kho".', 'no_dino'); }
+    const live = await rbLive(env, sid); if (!live) { return bad('Người này phải đang ở trong server với 1 con còn sống. Không thì bấm "Cất vào kho".', 'no_dino'); }
     const miss = []; let changed = false;
-    if (spKeyT(live.sp) !== spKeyT(sp)) { const r = await C({ action: 'swap', species: sp, growth: g / 100 }); if (!qlOk(r)) { last.delete('qlrs:' + sid); return bad('Chưa đổi được sang ' + sp + ' — ' + ipErr(r) + '. Con đang chơi còn nguyên.'); } changed = true; await qlSleep(2600); }
+    if (spKeyT(live.sp) !== spKeyT(sp)) { const r = await C({ action: 'swap', species: sp, growth: g / 100 }); if (!qlOk(r)) { return bad('Chưa đổi được sang ' + sp + ' — ' + ipErr(r) + '. Con đang chơi còn nguyên.'); } changed = true; await qlSleep(2600); }
     const e = await qlEnt(env, sid, gen, g); if (!e.ok) { const z = await C({ action: 'setstats', growth: g / 100 }); miss.push(qlOk(z) ? 'số đời' : '% lớn và số đời'); }
     const m = await qlMutPut(env, sid, S); if (!qlOk(m)) { await qlSleep(1500); const m2 = await qlMutPut(env, sid, S); if (!qlOk(m2)) miss.push('đột biến (' + ipErr(m2) + ')'); }
     if (a.prime) { const r = await C({ action: 'setprime', eligible: true }); if (!qlOk(r)) miss.push('Prime'); }
@@ -7915,7 +7918,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 104, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 105, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
