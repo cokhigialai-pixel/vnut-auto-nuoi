@@ -7207,10 +7207,11 @@ async function khoCu(env, sid) { // kho cũ: nhớ 45 giây, vừa cất / lấy
   if (r.status === 200 && r.data) { const d = r.data, L = Array.isArray(d) ? d : (d.garage || d.dinos || d.slots || []), v = { at: Date.now(), L: Array.isArray(L) ? L : [] }; if (KHO_CU.size > 3000) KHO_CU.clear(); KHO_CU.set(sid, v); return v; }
   return c ? Object.assign({}, c, { cu: 1 }) : { at: 0, L: [], loi: r };
 }
+// 28/12 13:46 (chủ server): lấy ra khỏi kho là đầy máu, hết chảy máu, lành xương (kho.lua v8 lo) → trong kho hiện đúng cái sẽ nhận được: máu 100, xương 100
 const khoIp = (x) => { // bản ghi của mình → đúng dạng máy chủ kho cũ trả, để mọi chỗ đang đọc kho dùng y như trước
   const r = x.r, n = (k) => Number(r[k]) || 0, db = String(r.db || '').split(','), g4 = (i) => [0, 1, 2, 3].map((j) => db[i + j] || 'None'), pc = (k) => (r[k] == null ? 100 : Math.round(n(k) * 100));
   return { id: x.ma, minh: 1, tt: x.tt, name: x.ten || '', species: r.loai, gender: r.cai === '1' ? 'female' : 'male', growth: Math.round(n('lon') * 1000) / 1000, isPrimeElder: r.prime === '1' || String(r.dk || '')[10] === '1', mutations: g4(0), mutationSlots: { active: g4(0), parent: g4(4), elderA: g4(8), elderB: g4(12) }, parkedAt: new Date(x.at * 1000).toISOString(),
-    gen: n('sd'), health: pc('mau'), stamina: pc('luc'), hunger: pc('doi'), thirst: pc('khat'), xuong: [pc('gd'), pc('gt'), pc('gc')], da: r.da ? 1 : 0, vt: r.x && r.y ? [Math.round(n('x')), Math.round(n('y'))] : undefined };
+    gen: n('sd'), health: 100, stamina: pc('luc'), hunger: pc('doi'), thirst: pc('khat'), xuong: [100, 100, 100], da: r.da ? 1 : 0, vt: r.x && r.y ? [Math.round(n('x')), Math.round(n('y'))] : undefined };
 };
 async function khoCap(env, sid) { // số chỗ: như cũ (theo vai trò Discord). Discord đang lỗi thì dùng số đọc được lần trước
   const c = await garCap(env, sid), k = 'khocap:' + sid; if (c > 0) { if (KHO_CAPM.get(sid) !== c) { KHO_CAPM.set(sid, c); try { await env.KV.put(k, String(c), { expirationTtl: 120 * 86400 }); } catch (e) {} } return c; }
@@ -7671,7 +7672,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 88, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 89, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
@@ -9442,7 +9443,14 @@ function gaNhipHoi(d, m) { // app hỏi lại sau mấy giây
   if (!d) return 300; const now = Date.now(), g = d.g; if (!m) return g.st ? 300 : 120; if (m.tr && m.tr.st < 3) return m.tr.st === 1 ? 4 : 6; if ((m.dd && m.dd.mo && !m.dd.da)) return 10; if (g.st === 2 || g.st === 4) return m.con ? 8 : 60;
   const moc = [g.dong, g.so - GA_DD, g.so, g.trong - GA_DD, g.trong].filter((x) => x > now).map((x) => (x - now) / 1000); return Math.max(8, Math.min(120, Math.ceil(Math.min(...moc, 120)) + 1));
 }
-async function gaMinhApi(env, sid) { const d = await gaXem(env), m = d ? gaMinhDay(d, sid) : null; return [{ ok: true, now: Date.now(), nhip: gaNhipHoi(d, m), gd: d ? gaGd(d) : '', nghi: d && d.kq.nghi ? 1 : 0, m }, 200]; }
+// 28/12 13:48 (mẫu 3), 13:49 (chủ server): bảng báo giải trên đỉnh màn hình cho MỌI NGƯỜI, từ hôm nay tới hết ngày cuối, 30 phút một lần, mỗi lần 15 giây. App tự đếm giờ và viết chữ (gabao.go), đây chỉ đưa số.
+function gaBao(d) {
+  if (!d) return null; const gd = gaGd(d), g = d.g, r = { gd, n: d.pub.n, tong: d.pub.tong }, ten = (s) => { const x = s && d.ng.get(String(s)); return x ? x.ten : ''; };
+  if (gd === 'mo') r.toi = g.dong; else if (gd === 'khoa') r.toi = g.so; else if (gd === 'cho') { r.toi = g.trong; r.con = gaCoMat2(d).size; }
+  else if (gd === 'xong') { r.vd = ten(d.kq.vd); r.nhi = ten(d.kq.nhi); r.ba = ten(d.kq.ba); const x = (d.kq.xong || g.trong) + 7 * 3600e3; r.het = (Math.floor(x / 864e5) + 1) * 864e5 - 7 * 3600e3; } // xong giải thì báo nhà vô địch tới hết ngày hôm đó (giờ Việt Nam)
+  return r;
+}
+async function gaMinhApi(env, sid) { const d = await gaXem(env), m = d ? gaMinhDay(d, sid) : null; return [{ ok: true, now: Date.now(), nhip: gaNhipHoi(d, m), gd: d ? gaGd(d) : '', nghi: d && d.kq.nghi ? 1 : 0, m, bao: gaBao(d) }, 200]; }
 async function gaDiemDanh(env, db, sid, chu) { // chu = chủ server điểm danh hộ, trước giờ cũng được
   const d0 = await gaXem(env); if (!d0) return 'Chưa có giải nào.'; const d = await gaMoi(env, db, d0.g.id), ng = chu ? (d.g.st <= 1 ? 1 : d.g.st === 3 ? 2 : 0) : gaDdMo(d); if (!d.ng.has(sid)) return 'Bạn chưa đăng ký giải này.'; if ((d.kq.loai || []).includes(sid)) return 'Bạn đã bị loại khỏi giải.';
   if (!ng) return d.g.st >= 2 && d.g.st !== 3 ? 'Đã hết giờ điểm danh.' : 'Chưa tới giờ điểm danh.'; if (ng === 2 && !gaCoMat2(d).has(sid)) return 'Bạn không còn trong giải.';
