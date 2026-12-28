@@ -1079,7 +1079,7 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
     var times = (rs.times || '').split(',').filter(Boolean), warn = (rs.warn || '').split(',').filter(Boolean).map(function (x) { return +x >= 60 ? Math.round(+x / 60) + ' phút' : x + ' giây'; });
     h += sec('Tự khởi động lại', row({ ico: ico('clock'), t: 'Khởi động lại theo giờ', right: '<div class="sw' + (rs.on ? ' on' : '') + '" data-a="rsOn"></div>' }) + row({ ico: ico('cal'), t: 'Mốc giờ', val: esc(times.join(', ') || 'Chưa có'), a: 'rtimes' }) + row({ ico: ico('bell'), t: 'Báo trước', val: '<span style="white-space:normal">' + esc(warn.join(', ')) + '</span>', a: 'rwarn' }),
       rs.on && rs.next ? 'Máy chủ lưu thế giới rồi tắt, tự bật lại sau khoảng 15 giây.' : '');
-    h += khoSec(t.kho) + viSec(t.vi) + voSec(t.voice) + gapSec(t.gap) + dtSec(t.dt) + daSec(t.da) + (t.da ? capSec() : '');
+    h += khoSec(t.kho) + viSec(t.vi) + voSec(t.voice) + gapSec(t.gap) + dtSec(t.dt) + daSec(t.da) + (t.da ? capSec() + skrSec() : '');
     var dt = function (ok, tx) { return '<span class="dot" style="background:' + (ok ? 'var(--green)' : 'var(--red)') + '"></span>' + tx; };
     return h + sec('Tình trạng kết nối', row({ ico: ico('srv'), t: 'Máy chủ game', val: dt(t.proc, t.proc ? 'Đang chạy' : 'Đang tắt') }) + row({ ico: ico('bolt'), t: 'Đường gửi lệnh (RCON)', val: dt(rc, esc(cap(t.rcon || 'chưa rõ'))) }) + row({ ico: ico('link'), t: 'Trạm chuyển tiếp', val: 'Bản ' + esc(t.v) + ', chạy ' + esc(dur(t.up)) }) + row({ ico: ico('ppl'), t: 'Dữ liệu người chơi', val: t.pd_age >= 0 ? esc(String(Math.round(t.pd_age / 100) / 10).replace('.', ',') + ' giây trước') : 'chưa có' }));
   }
@@ -1273,12 +1273,35 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
   function capSec() {
     var c = S.cap; if (!c || !c.ok) return '';
     var h = '', n = Math.min(c.n || 0, CAPM.length);
-    for (var i = 0; i < n; i++) { var x = capCua(i); h += row({ ico: '<div class="capi">' + capHinh(CAPM[i]) + '</div>', t: 'Mẫu ' + (i + 1), s: x ? '<span class="capd">Chỉ ' + esc(capAi(x)) + '</span>' : 'Ai có gói cũng dùng được', a: 'capMo', v: i }); }
+    for (var i = 0; i < n; i++) { var x = capCua(i); h += row({ ico: '<div class="capi">' + capHinh(CAPM[i]) + '</div>', t: 'Mẫu ' + (i + 1), s: x ? '<span class="capd">Chỉ ' + esc(capAi(x)) + '</span>' : skrMau(i) ? '<span class="capd">Đang khoá: giống skin bang [' + esc(skrMau(i)) + ']</span>' : 'Ai có gói cũng dùng được', a: 'capMo', v: i }); }
     return sec('Mẫu sẵn cấp riêng', h, 'Bấm vào một mẫu để cấp cho một bang hoặc một Steam ID. Mẫu đã cấp thì người khác thấy có ổ khoá và không mặc được, kể cả nhập mã skin.');
   }
   function loadCap() {
     if (!can('srv')) return Promise.resolve();
     return call('q.dacap', {}).then(function (r) { if (!r || !r.ok) return; var k = JSON.stringify([r.L, r.bang]); if (k === S.capK && S.cap) return; S.capK = k; S.cap = r; if (S.tab === 'srv' && !document.querySelector('.sheet.on') && !document.querySelector('.al')) refresh(); });
+  }
+  // 28/12 (chủ server 15:00): CHỐNG NHÁI SKIN BANG. S.skr = trả lời q.skr: { on, chi, n, bang: [tag], mau: [{ i, tag }], L: [{ at, sid, ten, loai, tag, p, cls, tra: 0 chỉ ghi lại · 1 đã về màu mặc định · 2 đã trả lại màu cũ }] }
+  function skrMau(i) { var L = (S.skr && S.skr.mau) || []; for (var k = 0; k < L.length; k++) if (+L[k].i === i) return L[k].tag; return ''; }
+  function skrSec() {
+    var c = S.skr; if (!c || !c.ok) return '';
+    var g = (c.bang || []).map(function (t) { return '[' + esc(t) + ']'; }).join(' ');
+    var h = row({ ico: ico('ban'), t: 'Không cho nhái skin bang', s: !c.on ? 'Đang tắt' : c.chi ? '<span class="orange">Tạm ngừng trả màu: 10 phút qua bắt hơn 8 người</span>' : g ? 'Đang giữ skin của ' + g : 'Chưa bang nào mua skin', right: '<div class="sw' + (c.on ? ' on' : '') + '" data-a="skrOn"></div>' });
+    (c.L || []).slice(0, 10).forEach(function (x) {
+      h += row({ ico: ico('ppl'), t: esc(x.ten || nmOf(x.sid) || x.sid), s: 'Giống ' + (x.loai === 'bang' ? 'skin bang [' + esc(x.tag) + ']' : 'mẫu cấp riêng') + ' ' + x.p + '%, ' + ago(x.at) + '. ' + (x.tra === 1 ? 'Đã về màu mặc định' : x.tra === 2 ? '<span class="green">Đã trả lại màu cũ</span>' : 'Chỉ ghi lại'), a: 'skrXem', v: x.at });
+    });
+    return sec('Chống nhái skin bang', h, 'Màu giống từ khoảng 3 phần 4 con trở lên là tính là nhái. Bảng màu trong app không cho mặc. Chỉnh thẳng trong game thì server đưa con đó về màu mặc định và nhắn riêng cho người đó. Người trong bang thì không bị gì. Bắt nhầm thì bấm vào tên để trả lại màu.');
+  }
+  function loadSkr() {
+    if (!can('srv')) return Promise.resolve();
+    return call('q.skr', {}).then(function (r) { if (!r || !r.ok) return; var k = JSON.stringify([r.on, r.chi, r.L, r.bang, r.mau]); if (k === S.skrK && S.skr) return; S.skrK = k; S.skr = r; if (S.tab === 'srv' && !document.querySelector('.sheet.on') && !document.querySelector('.al')) refresh(); });
+  }
+  function skrDat(a, noi) {
+    if (S.skrBusy) return; S.skrBusy = 1;
+    return call('q.skr', a).then(function (r) { S.skrBusy = 0; if (r && r.ok) { S.skr = r; S.skrK = ''; hud(noi); } else { var m = (r && r.message) || 'Không đổi được'; if (m.length > 60) alertBox('Chưa được', m, [{ t: 'Đóng' }]); else hud(m, true); } refresh(); });
+  }
+  function skrXem(at) {
+    var x = ((S.skr && S.skr.L) || []).filter(function (y) { return y.at === at; })[0]; if (!x) return; var ten = x.ten || nmOf(x.sid) || x.sid;
+    alertBox('Trả lại màu cho ' + ten + '?', (x.tra === 2 ? 'Đã trả lại một lần rồi. ' : '') + 'Con đang chơi mặc lại màu cũ. 30 ngày tới người này mặc màu đó không bị đụng tới.', [{ t: 'Huỷ' }, { t: 'Trả lại', style: 'b', fn: function () { skrDat({ op: 'tralai', at: at }, 'Đã trả lại màu'); } }]);
   }
   function capMo(i) {
     var x = capCua(i);
@@ -3208,6 +3231,7 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
     if (t === 'srv' || now_ || pollN % 4 === 0 || (t === 'map' && !S.zx)) ps.push(loadSt()); // thanh trên cần số người + tình trạng máy chủ
     if (plv) ps.push(loadPl());
     if (t === 'srv' && (now_ || !S.cap || pollN % 6 === 0)) ps.push(loadCap()); // 26/12: mẫu sẵn cấp riêng
+    if (t === 'srv' && (now_ || !S.skr || pollN % 6 === 0)) ps.push(loadSkr()); // 28/12: chống nhái skin bang
     if (can('pl') && now() - (S.tagAt || 0) > 5 * 60e3) ps.push(loadTags());
     if (sid && S.pp[sid]) { // hồ sơ đang mở
       var o = S.pp[sid]; if (isOnl(sid) && (S.ptab === 'dino' || S.ptab === 'mut') && now() - (o.lat || 0) > 6e3) ps.push(ppLive(sid)); if (now() - (o.at || 0) > 45e3) ps.push(ppLoad(sid));
@@ -3486,6 +3510,8 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
       case 'khoOn': return +v === 2 ? alertBox('Mở kho cho mọi người?', 'Con mới cất của mọi người sẽ nằm trong kho của server mình.', [{ t: 'Huỷ' }, { t: 'Mở', style: 'b', fn: function () { khoDat(2); } }]) : khoDat(+v);
       case 'daOn': return +v === 2 ? alertBox('Mở bảng màu cho mọi người?', 'Ai có app bản mới đều chỉnh được màu da ngay trên con đang chơi.', [{ t: 'Huỷ' }, { t: 'Mở', style: 'b', fn: function () { daDat(2); } }]) : daDat(+v);
       case 'capMo': return capMo(+v);
+      case 'skrOn': { var so = !b.classList.contains('on'); return so ? skrDat({ op: 'on', v: 1 }, 'Đã bật chống nhái') : alertBox('Tắt chống nhái skin bang?', 'Server thôi soi màu trong game. Bảng màu trong app vẫn chặn.', [{ t: 'Huỷ' }, { t: 'Tắt', style: 'dz', fn: function () { skrDat({ op: 'on', v: 0 }, 'Đã tắt'); } }]); }
+      case 'skrXem': return skrXem(+v);
       case 'capBang': return capBang(+v);
       case 'capSid': return capSid(+v);
       case 'capBangGo': { var cq = String(v).split(':'); return capHoi(+cq[0], 'bang', +cq[1]); }
