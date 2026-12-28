@@ -5289,8 +5289,8 @@ async function ctKenh(env) {
   if (!CT.ch && Date.now() - CT.chAt < 15e3) return '';
   CT.chAt = Date.now();
   const r = await ctDc(env, 'GET', '/guilds/' + String(env.DISCORD_GUILD || MEM_GUILD) + '/channels'); if (!r.ok) { CT.err = 'ds kenh ' + r.status; return CT.ch; }
-  const L = await r.json(), ten = (c) => kT(c.name).toLowerCase();
-  const c = (Array.isArray(L) ? L : []).filter((c) => (c.type === 0 || c.type === 5) && /chiến[-\s_]*sự/.test(ten(c))).sort((a, b) => (/bàn[-\s_]*luận/.test(ten(b)) ? 1 : 0) - (/bàn[-\s_]*luận/.test(ten(a)) ? 1 : 0) || a.name.length - b.name.length)[0];
+  const L = await r.json(), ten = (c) => kBo(c.name).toLowerCase();
+  const c = (Array.isArray(L) ? L : []).filter((c) => (c.type === 0 || c.type === 5) && /chien[-\s_]*su/.test(ten(c))).sort((a, b) => (/ban[-\s_]*luan/.test(ten(b)) ? 1 : 0) - (/ban[-\s_]*luan/.test(ten(a)) ? 1 : 0) || a.name.length - b.name.length)[0];
   if (!c) { CT.err = 'khong thay kenh'; return CT.ch; }
   if (CT.ch && CT.ch !== c.id) { CT.last = ''; CT.wh = null; CT.whAt = 0; }
   CT.ch = c.id; CT.ten = kT(c.name); return CT.ch;
@@ -5474,7 +5474,7 @@ async function nkDoc(env) { // cả danh sách, 1000 người một trang. null 
 async function nkKenh(env) {
   if (NK.ch && Date.now() - NK.chLuc < 600e3) return NK.ch; if (!NK.ch && Date.now() - NK.chLuc < 40e3) return ''; NK.chLuc = Date.now();
   const r = await nkDc(env, 'GET', '/guilds/' + nkG(env) + '/channels'); if (!r.ok) { NK.loi = 'doc kenh ' + r.status; return NK.ch; } const K = await r.json(); if (!Array.isArray(K)) return NK.ch;
-  const nho = String((await env.KV.get('nkkenh')) || ''); let c = K.find((x) => x.id === nho) || K.find((x) => x.type === 0 && /nhật[-\s_]*ký[-\s_]*ra[-\s_]*vào/.test(kT(x.name)));
+  const nho = String((await env.KV.get('nkkenh')) || ''); let c = K.find((x) => x.id === nho) || K.find((x) => x.type === 0 && /nhat[-\s_]*ky[-\s_]*ra[-\s_]*vao/.test(kBo(x.name)));
   if (!c && nho) { NK.ch = ''; NK.wh = null; NK.loi = 'kenh da bi xoa: dang tat'; return ''; }
   if (!c) { // chỉ quản trị viên thấy: @everyone không xem được, bot được xem, gửi, nhúng thẻ, đọc tin cũ, quản lý webhook
     if (!NK.me) { const q = await nkDc(env, 'GET', '/users/@me'); if (q.ok) NK.me = String((await q.json()).id || ''); if (!NK.me) { NK.loi = 'khong biet bot la ai'; return ''; } }
@@ -5568,14 +5568,15 @@ async function vtQuet(env, cu, M) { // cu = sổ lượt trước (null = lần 
 // ===== 29/12 04:33 (chủ server: "đổi hết các kênh thành cái phông chữ này", mẫu của Cydeva): TÊN KÊNH DISCORD KIỂU CHỮ ĐẬM CÓ CHÂN =====
 // Chữ kiểu này là ký tự toán học (U+1D400…), dấu tiếng Việt là dấu rời. Máy vẫn tìm kênh theo tên thường: kT(tên) đưa mọi kiểu chữ về chữ thường, "│" về "・".
 const kT = (s) => String(s || '').normalize('NFKD').replace(/\s*\u2502\s*/g, '\u30fb').normalize('NFC');
-const kD = (s) => [...kT(s).normalize('NFD')].map((c) => { const n = c.codePointAt(0); return n >= 65 && n <= 90 ? String.fromCodePoint(0x1D400 + n - 65) : n >= 97 && n <= 122 ? String.fromCodePoint(0x1D41A + n - 97) : n >= 48 && n <= 57 ? String.fromCodePoint(0x1D7CE + n - 48) : c; }).join('').replace(/\u30fb/g, '\u2502');
+const kBo = (s) => kT(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').normalize('NFC'); // 29/12 04:42 (chủ server: "bị lỗi phông chữ tiếng Việt"): kiểu chữ này không có chữ có dấu → bỏ dấu
+const kD = (s) => [...kBo(s)].map((c) => { const n = c.codePointAt(0); return n >= 65 && n <= 90 ? String.fromCodePoint(0x1D400 + n - 65) : n >= 97 && n <= 122 ? String.fromCodePoint(0x1D41A + n - 97) : n >= 48 && n <= 57 ? String.fromCodePoint(0x1D7CE + n - 48) : c; }).join('').replace(/\u30fb/g, '\u2502');
 const kBang = (a, b) => String(a || '').normalize('NFC') === String(b || '').normalize('NFC');
 function kTen(c) { let t = kT(c.name); if (c.type !== 4 && !t.includes('\u30fb')) t = t.replace(/^([^\p{L}\p{N}\s-]+)[\s-]+(?=[\p{L}\p{N}])/u, '$1\u30fb'); return kD(t); } // kênh: biểu tượng │ tên · nhóm kênh: biểu tượng rồi tên
 const KP = { luc: 0, xong: 0, n: 0, loi: '', da: new Set() };
 async function kPhong(env) { // chạy MỘT lần cho mọi kênh và nhóm kênh, xong thì ghi KV kphong (kèm tên cũ để đổi lại được)
   if (KP.xong || Date.now() - KP.luc < 90e3 || !env.DISCORD_BOT_TOKEN || !env.TRAM_LOCAL_HOST) return; KP.luc = Date.now();
   try {
-    if (await env.KV.get('kphong')) { KP.xong = 1; return; }
+    if (await env.KV.get('kphong2')) { KP.xong = 1; return; }
     const r = await dc(env, 'GET', '/guilds/' + MEM_GUILD + '/channels'); if (!r.ok || !Array.isArray(r.j)) { KP.loi = 'danh sách kênh ' + r.st; return; }
     const cu = (await env.KV.get('kphongcu', 'json')) || {}; for (const c of r.j) if (!cu[c.id]) cu[c.id] = c.name; await env.KV.put('kphongcu', JSON.stringify(cu)); let hong = 0;
     for (const c of r.j) {
@@ -5583,8 +5584,40 @@ async function kPhong(env) { // chạy MỘT lần cho mọi kênh và nhóm kê
       const k = await dcPost(env, '/channels/' + c.id, { name: ten }, 'PATCH'); if (k.ok) { KP.da.add(c.id); KP.n++; } else { hong++; KP.loi = 'đổi tên ' + k.st; if (k.st === 429) await new Promise((z) => setTimeout(z, Math.min(15e3, (Number(k.j && k.j.retry_after) || 5) * 1000))); }
       await new Promise((z) => setTimeout(z, 600));
     }
-    if (!hong) { KP.xong = 1; KP.loi = ''; await env.KV.put('kphong', String(Date.now())); CT.chAt = 0; }
+    if (!hong) { KP.xong = 1; KP.loi = ''; await env.KV.put('kphong2', String(Date.now())); CT.chAt = 0; }
   } catch (e) { KP.loi = String((e && e.message) || e).slice(0, 80); }
+}
+// ===== 29/12 04:39 (chủ server: "làm cho tao một kênh donate như này nữa"): KÊNH 💚│donate =====
+// Mã QR do đúng chỗ đang tạo mã cho đơn mua gói (qr.sepay.vn, PAY_BANK + PAY_ACC), không kèm số tiền. Tiền về có nội dung "Venator donate", không trùng mã đơn nào nên không bị tính là mua gói (sổ ghi no_code).
+// KV donate { ch, id, v }: đổi DN_V thì bot sửa lại bài cũ. Chủ server xoá kênh thì bot không tạo lại.
+const DN_V = 1, DN = { luc: 0, loi: '', xong: 0, lan: 0 };
+const DN_CHU = ['# 💚 ỦNG HỘ SERVER', '-# SUPPORT THE SERVER', '', 'Venator chạy được là nhờ anh em. Tiền ủng hộ dùng để trả tiền máy chủ, đường truyền và làm thêm tính năng mới. Góp bao nhiêu tùy bạn, hoàn toàn tự nguyện.', '-# Venator runs on the support of its players. Donations pay for the server, the network and new features. Any amount is welcome and entirely voluntary.', '',
+  'Đây là tiền ủng hộ, không đổi ra Coin hay gói thành viên. Muốn nạp Coin hoặc mua gói thì vào app Venator hoặc venator.asia.', '-# Donations are not exchanged for Coin or packages. To buy those, use the Venator app or venator.asia.', '',
+  '## 🇻🇳 Quét mã QR để chuyển khoản', 'Mở app ngân hàng bất kỳ, quét mã bên dưới rồi tự nhập số tiền. Nội dung chuyển khoản: `Venator donate`', '-# Scan the code below with any Vietnamese banking app and enter the amount. Transfer note: Venator donate', '',
+  'Cảm ơn bạn đã đồng hành cùng Venator! 🦖', '-# Thank you for supporting Venator!'].join('\n');
+async function dnKenh(env) {
+  if (DN.xong || DN.lan > 6 || Date.now() - DN.luc < 60e3 || !env.DISCORD_BOT_TOKEN || !env.TRAM_LOCAL_HOST) return; DN.luc = Date.now(); DN.lan++;
+  try {
+    const cu = (await env.KV.get('donate', 'json')) || {}; if (cu.id && cu.v === DN_V) { DN.xong = 1; return; }
+    const C = payCfg(env); if (!C.bank || !C.acc) { DN.loi = 'chưa có tài khoản nhận tiền'; return; }
+    let ch = cu.ch || '';
+    if (!ch) {
+      const r = await dc(env, 'GET', '/guilds/' + MEM_GUILD + '/channels'), me = await dc(env, 'GET', '/users/@me'); if (!r.ok || !Array.isArray(r.j) || !me.ok) { DN.loi = 'đọc kênh ' + r.st + ' ' + me.st; return; }
+      const co = r.j.find((x) => x.type === 0 && /donate/i.test(kT(x.name))); if (co) ch = co.id;
+      else {
+        const nhom = r.j.find((x) => x.type === 4 && /INFO/i.test(kT(x.name))), mau = r.j.find((x) => x.type === 0 && /tai[-\s]?overlay/i.test(kBo(x.name))) || r.j.find((x) => x.type === 0 && /link[-\s]?web/i.test(kT(x.name))); if (!nhom || !mau) { DN.loi = 'không thấy nhóm INFO'; return; }
+        const po = (mau.permission_overwrites || []).filter((o) => o.id !== me.j.id).map((o) => ({ id: o.id, type: o.type, allow: String(o.allow), deny: String(o.deny) })), ev = po.find((o) => o.id === String(MEM_GUILD));
+        if (ev) ev.deny = String(BigInt(ev.deny) | 2048n); else po.push({ id: String(MEM_GUILD), type: 0, allow: '0', deny: '2048' }); po.push({ id: me.j.id, type: 1, allow: String(1024 + 2048 + 16384 + 32768 + 65536), deny: '0' }); // mọi người chỉ đọc, bot đăng được
+        const t = await dcPost(env, '/guilds/' + MEM_GUILD + '/channels', { name: kD('💚・donate'), type: 0, parent_id: nhom.id, topic: 'Ủng hộ server / Support the server', position: (Number(mau.position) || 0) + 1, permission_overwrites: po }); if (!t.ok || !t.j || !t.j.id) { DN.loi = 'tạo kênh ' + t.st; return; } ch = t.j.id;
+      }
+      await env.KV.put('donate', JSON.stringify({ ch }));
+    }
+    const h = await fetch('https://qr.sepay.vn/img?acc=' + encodeURIComponent(C.acc) + '&bank=' + encodeURIComponent(C.bank) + '&des=' + encodeURIComponent('Venator donate') + '&template=qronly', { signal: AbortSignal.timeout(15e3) }), anh = h.ok ? await h.arrayBuffer() : null, kieu = String(h.headers.get('content-type') || '');
+    if (!anh || anh.byteLength < 600 || !/^image\//.test(kieu)) { DN.loi = 'mã QR ' + h.status + ' ' + kieu.slice(0, 20); return; }
+    const f = new FormData(); f.append('payload_json', JSON.stringify({ content: DN_CHU, allowed_mentions: { parse: [] }, flags: 4, attachments: [{ id: 0, filename: 'venator-donate.png', description: 'Mã QR chuyển khoản ủng hộ Venator' }] })); f.append('files[0]', new Blob([anh], { type: 'image/png' }), 'venator-donate.png');
+    const p = await fetch('https://discord.com/api/v10/channels/' + ch + '/messages' + (cu.id ? '/' + cu.id : ''), { method: cu.id ? 'PATCH' : 'POST', headers: { Authorization: 'Bot ' + env.DISCORD_BOT_TOKEN }, body: f, signal: AbortSignal.timeout(20e3) }), j = await p.json().catch(() => null);
+    if (!p.ok || !j || !j.id) { DN.loi = 'đăng bài ' + p.status; return; } await env.KV.put('donate', JSON.stringify({ ch, id: j.id, v: DN_V })); DN.xong = 1; DN.loi = '';
+  } catch (e) { DN.loi = String((e && e.message) || e).slice(0, 80); }
 }
 // ===== 28/12 17:40 (chủ server: "phải làm cái thời gian đếm ngược tới lúc giải diễn ra"): PHÒNG GIẢI ĐẤU TRÊN DISCORD TỰ ĐẾM NGƯỢC =====
 // Bot đổi tên phòng theo giải: ⏳ còn 5 ngày 2h → còn 23 giờ → còn 2h40 → còn 50 phút → 🔥 đang đấu → (xong sơ loại) ⏳ còn … tới vòng trong → 🏆 tên nhà vô địch.
@@ -5619,7 +5652,7 @@ export default {
     const url = new URL(req.url), origin = req.headers.get('Origin') || '';
     if (env.TRAM_LOCAL_HOST && RCON_HOST !== env.TRAM_LOCAL_HOST) { RCON_HOST = env.TRAM_LOCAL_HOST; RELAY_HOST = env.TRAM_LOCAL_HOST; } // 14/12: chỉ Trạm VPS
     try { nkNen(env, ctx); } catch (e) {} // 27/12: nhật ký thành viên vào / ra Discord
-    try { if (ctx && ctx.waitUntil && Date.now() - rbgAt >= 5e3) ctx.waitUntil(rbGuardTick(env).catch(() => {})); } catch (e) {} try { if (ctx && ctx.waitUntil && env.TRAM_LOCAL_HOST) { ctx.waitUntil(gaNhip(env)); ctx.waitUntil(mo956(env)); ctx.waitUntil(kPhong(env)); ctx.waitUntil(tkNhip(env)); ctx.waitUntil(dpNhip(env)); skrBg(env, ctx); } } catch (e) {} // 21/12: giữ đúng % con Tự động trùng sinh vừa lấy khỏi kho
+    try { if (ctx && ctx.waitUntil && Date.now() - rbgAt >= 5e3) ctx.waitUntil(rbGuardTick(env).catch(() => {})); } catch (e) {} try { if (ctx && ctx.waitUntil && env.TRAM_LOCAL_HOST) { ctx.waitUntil(gaNhip(env)); ctx.waitUntil(mo956(env)); ctx.waitUntil(kPhong(env)); ctx.waitUntil(dnKenh(env)); ctx.waitUntil(tkNhip(env)); ctx.waitUntil(dpNhip(env)); skrBg(env, ctx); } } catch (e) {} // 21/12: giữ đúng % con Tự động trùng sinh vừa lấy khỏi kho
     if (url.pathname === '/v1/_mig' && req.method === 'POST') return migApi(env, req); // 14/12: chuyển nhà sang Trạm VPS
     if (url.pathname === '/v1/_airun' && req.method === 'POST') return aiRelayApi(env, req); // 14/12: Trạm VPS nhờ chạy AI
     if (url.pathname === '/v1/_steam' && req.method === 'POST') return steamRelayApi(env, req); // 14/12: Trạm VPS nhờ hỏi Steam
@@ -6301,14 +6334,14 @@ async function annHen(env) { // tình trạng các bài hẹn giờ mới (28/12
   return Promise.all(ANNS.filter((A) => A.soi).map(async (A) => { let kq = null; try { kq = env.KV ? await env.KV.get('ann:' + A.id) : null; } catch (e) {} let st = null; try { st = kq ? JSON.parse(kq).st || null : null; } catch (e) {}
     return Object.assign({ id: A.id, luc: new Date(A.at + 7 * 3600e3).toISOString().slice(0, 16), xong: !!kq, st }, env.DISCORD_BOT_TOKEN ? await annSoi(env, A) : { loi: 'chưa có bot' }); }));
 }
-function annKenh(L, A) { return (Array.isArray(L) ? L : []).filter((x) => A.ch ? x.id === A.ch : (x.type === 0 || x.type === 5) && kT(x.name).includes(A.chName) && !/phụ/.test(kT(x.name))).sort((a, b) => a.name.length - b.name.length)[0]; }
+function annKenh(L, A) { return (Array.isArray(L) ? L : []).filter((x) => A.ch ? x.id === A.ch : (x.type === 0 || x.type === 5) && kBo(x.name).includes(kBo(A.chName)) && !/(^|[-\s・])phu([-\s]|$)/.test(kBo(x.name))).sort((a, b) => a.name.length - b.name.length)[0]; }
 let annChk = 0, annDone = false;
 async function annOne(env, A) {
   if (Date.now() < A.at || Date.now() - A.at > 6 * 3600e3) return Object.assign({ id: A.id, due: Date.now() >= A.at }, A.soi && Date.now() < A.at ? await annSoi(env, A) : {});
   const k = 'ann:' + A.id;
   if (!A.ch && A.chName) { // tìm kênh theo tên trong máy chủ (kênh chữ / kênh thông báo, bỏ 'phụ')
     try { const r = await fetch('https://discord.com/api/v10/guilds/' + MEM_GUILD + '/channels', { headers: { Authorization: 'Bot ' + env.DISCORD_BOT_TOKEN } }); const L = await r.json();
-      const c = (Array.isArray(L) ? L : []).filter(x => (x.type === 0 || x.type === 5) && kT(x.name).includes(A.chName) && !/phụ/.test(kT(x.name))).sort((a, b) => a.name.length - b.name.length)[0];
+      const c = (Array.isArray(L) ? L : []).filter(x => (x.type === 0 || x.type === 5) && kBo(x.name).includes(kBo(A.chName)) && !/(^|[-\s・])phu([-\s]|$)/.test(kBo(x.name))).sort((a, b) => a.name.length - b.name.length)[0];
       if (c) A.ch = c.id; } catch (e) {}
     if (!A.ch) return { id: A.id, err: 'no_channel' };
   }
@@ -6341,7 +6374,7 @@ async function annDedupe(env, A) { // 8/12: bài X8 bị đăng trùng 2 lần �
   const H = { Authorization: 'Bot ' + env.DISCORD_BOT_TOKEN };
   try {
     let ch = A.ch;
-    if (!ch) { const L = await (await fetch('https://discord.com/api/v10/guilds/' + MEM_GUILD + '/channels', { headers: H })).json(); const c = (Array.isArray(L) ? L : []).filter(x => (x.type === 0 || x.type === 5) && kT(x.name).includes(A.chName) && !/phụ/.test(kT(x.name))).sort((a, b) => a.name.length - b.name.length)[0]; if (c) ch = c.id; }
+    if (!ch) { const L = await (await fetch('https://discord.com/api/v10/guilds/' + MEM_GUILD + '/channels', { headers: H })).json(); const c = (Array.isArray(L) ? L : []).filter(x => (x.type === 0 || x.type === 5) && kBo(x.name).includes(kBo(A.chName)) && !/(^|[-\s・])phu([-\s]|$)/.test(kBo(x.name))).sort((a, b) => a.name.length - b.name.length)[0]; if (c) ch = c.id; }
     if (!ch) return;
     const me = await (await fetch('https://discord.com/api/v10/users/@me', { headers: H })).json();
     const M = await (await fetch('https://discord.com/api/v10/channels/' + ch + '/messages?limit=50', { headers: H })).json();
@@ -7952,7 +7985,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 112, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 113, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
@@ -7969,6 +8002,7 @@ async function healthNow(env) {
   try { v.tach = Object.assign({}, await tachCfg(env), { chep: { xong: NGC.dang === 2 ? 1 : 0, nguoi: NGC.n, dc: NGC.dc, gio: NGC.gio, lan: CMN.lan, cach: CMN.b + '/' + CMN.c, vo: CMN.vo, loi: NGC.loi || undefined }, chet: XCN.n, xloi: XCN.loi || undefined, viec: LNS.n, viec_loi: LNS.loi, viec_cuoi: LNS.cuoi || undefined, xong: (await env.KV.get('cuxong', 'json')) || undefined }); } catch (e) {}
   try { const m = await bpMua(env); v.bp = { mua: m ? m.ten : 'ben cu', nguoi: BPN.n, ha: BPN.ha, loi: BPN.loi || undefined }; } catch (e) { v.bp = { loi: String(e && e.message || e).slice(0, 80) }; }
   v.tk = { nguoi: TKN.n, luot: TKN.lan, loi: TKN.loi || undefined }; v.phong = { ten: DP.ten || undefined, loi: DP.loi || undefined };
+  v.donate = { xong: DN.xong, lan: DN.lan, loi: DN.loi || undefined };
   v.kenh_phong = { xong: KP.xong, doi: KP.n, xem: KP.da.size, loi: KP.loi || undefined };
   try { const c = await ttCfg(env); v.tanthu = { muc: c.muc, tv: TTM.tv, co_the: TTM.co, deo: TTM.deo, doc_giay: TTM.doc ? Math.round((Date.now() - TTM.doc) / 1000) : -1, chao: TTM.chao.size, tra: TTM.tra, loi: TTM.loi || undefined, moi_ban: (await vuiCfg(env)).mb }; } catch (e) { v.tanthu = { loi: String(e && e.message || e).slice(0, 80) }; }
   HL = { at: Date.now(), v };
@@ -10175,7 +10209,7 @@ const gdWkTxt = (wk) => String(wk).slice(8, 10) + '/' + String(wk).slice(5, 7);
 const gdDayOf = (t) => new Date(t * 1000 + 7 * 3600e3).toISOString().slice(0, 10);
 function gdLv(C, xp) { let l = 1; for (let i = 0; i < C.lv.length; i++) if (Number(xp) >= C.lv[i]) l = i + 1; return l; }
 function gdCap(C, g) { return C.base + C.perLv * (gdLv(C, g.xp) - 1) + C.slotAdd * (Number(g.slots) || 0); }
-function gdKey(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().replace(/[^a-z0-9]/g, ''); }
+function gdKey(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().replace(/[^a-z0-9]/g, ''); }
 function gdBad(s) { const l = String(s || '').toLowerCase(); if (/(lồn|cặc|buồi|địt|đéo|fuck|nigg|hitler|porn)/.test(l)) return true; return l.split(/[^\p{L}\p{N}]+/u).some((w) => GD_BADW.has(w)); }
 function gdNameIn(v) { return String(v == null ? '' : v).normalize('NFC').replace(/\s+/g, ' ').trim(); }
 function gdNameErr(s) {
@@ -10185,7 +10219,7 @@ function gdNameErr(s) {
   if (gdBad(s)) return 'Tên bang có từ không phù hợp.';
   return '';
 }
-function gdTagIn(v) { return String(v == null ? '' : v).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'D').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+function gdTagIn(v) { return String(v == null ? '' : v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'D').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
 function gdTagErr(t) { if (t.length < 2 || t.length > 4) return 'Tag bang 2–4 ký tự (chữ không dấu hoặc số).'; if (GD_RES.includes(t)) return 'Tag này server giữ lại, chọn tag khác.'; if (gdBad(t)) return 'Tag có từ không phù hợp.'; return ''; }
 const gdTxt = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 const gdPname = (v) => gdTxt(nmStr(v), 32);
