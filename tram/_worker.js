@@ -3853,7 +3853,7 @@ function qlSay(cmd, a) { // lệnh cũ (q.* / k.*) → câu ghi nhật ký; lệ
   const op = String(a.op || ''), t = (v, n) => qlTxt(v, n || 120), on = (v) => (v ? 'bật' : 'tắt');
   if (cmd === 'q.rcon') return op === 'announce' ? 'thông báo toàn server: ' + t(a.msg) : op === 'dm' ? 'nhắn riêng: ' + t(a.msg) : op === 'kick' ? 'kick' + (a.msg ? ': ' + t(a.msg) : '') : op === 'ban' ? 'cấm ' + (Number(a.min) ? a.min + ' phút' : 'vĩnh viễn') + (a.msg ? ': ' + t(a.msg) : '') : op === 'save' ? 'lưu thế giới' : op === 'wipe' ? 'xoá xác' : 'lệnh máy chủ ' + t(op, 20);
   if (cmd === 'q.rs') return a.set ? 'sửa lịch tự khởi động lại' + (a.set.on != null ? ' (' + on(a.set.on) + ')' : a.set.times != null ? ': ' + (t(a.set.times).replace(/,/g, ', ') || 'bỏ hết mốc giờ') : a.set.warn != null ? ' (báo trước ' + t(a.set.warn, 40) + ' phút)' : '') : '';
-  if (cmd === 'q.giai') { const m = { muc: ['tắt giải đấu', 'mở giải đấu cho riêng chủ server', 'mở giải đấu cho mọi người'][+a.v], phut: 'đổi số giờ phải chơi mới được đăng ký giải', luc: 'đổi giờ giải đấu', duoi: 'gỡ một người khỏi giải đấu', chot: 'chốt cặp giải đấu', molai: 'mở lại đăng ký giải đấu', tao: 'tạo giải đấu', huy: 'huỷ giải đấu' }[op]; return m || ''; }
+  if (cmd === 'q.giai') { const m = { muc: ['tắt giải đấu', 'mở giải đấu cho riêng chủ server', 'mở giải đấu cho mọi người'][+a.v], phut: 'đổi số giờ phải chơi mới được đăng ký giải', luc: 'đổi giờ giải đấu', duoi: 'gỡ một người khỏi giải đấu', chot: 'chốt cặp giải đấu', thu: 'cho đánh thử một trận 1v1', thudung: 'dừng trận đánh thử', nghi: +a.v ? 'tạm dừng giải đấu' : 'cho giải đấu chạy tiếp', batdau: 'bắt đầu giải đấu ngay', dd: 'điểm danh hộ một người', loai: +a.v === 0 ? 'bỏ loại một người khỏi giải' : 'loại một người khỏi giải', thang: 'sửa kết quả một trận của giải', lai: 'cho đánh lại một trận của giải', molai: 'mở lại đăng ký giải đấu', tao: 'tạo giải đấu', huy: 'huỷ giải đấu' }[op]; return m || ''; }
   if (cmd === 'q.vui') return { bat: a.v ? 'bật' : 'tắt', chay: 'cho chạy', dung: 'dừng', gio: 'đổi giờ', thuong: 'đổi thưởng', mb: a.v ? 'bật mời bạn' : 'tắt mời bạn', tuong: 'đặt chỗ tượng vô địch' }[a.op] ? ({ bat: a.v ? 'bật' : 'tắt', chay: 'cho chạy', dung: 'dừng', gio: 'đổi giờ', thuong: 'đổi thưởng', mb: a.v ? 'bật mời bạn' : 'tắt mời bạn', tuong: 'đặt chỗ tượng vô địch' }[a.op] + (a.k ? ' ' + String(a.k) : '')) : '';
   if (cmd === 'q.voicecfg') return Number(a.muc) === 2 ? 'mở voice chat của server cho mọi người' : Number(a.muc) === 1 ? 'mở voice chat của server cho riêng chủ server' : 'dùng lại voice chat cũ';
   if (cmd === 'q.vicfg') return a.muc == null ? (a.het ? 'chuyển nốt ví Coin cũ' : '') : Number(a.muc) === 2 ? 'chuyển ví Coin của mọi người về server mình' : Number(a.muc) === 1 ? 'chuyển ví Coin của chủ server về server mình' : 'tắt chuyển ví Coin';
@@ -5345,7 +5345,7 @@ export default {
     const url = new URL(req.url), origin = req.headers.get('Origin') || '';
     if (env.TRAM_LOCAL_HOST && RCON_HOST !== env.TRAM_LOCAL_HOST) { RCON_HOST = env.TRAM_LOCAL_HOST; RELAY_HOST = env.TRAM_LOCAL_HOST; } // 14/12: chỉ Trạm VPS
     try { nkNen(env, ctx); } catch (e) {} // 27/12: nhật ký thành viên vào / ra Discord
-    try { if (ctx && ctx.waitUntil && Date.now() - rbgAt >= 5e3) ctx.waitUntil(rbGuardTick(env).catch(() => {})); } catch (e) {} // 21/12: giữ đúng % con Tự động trùng sinh vừa lấy khỏi kho
+    try { if (ctx && ctx.waitUntil && Date.now() - rbgAt >= 5e3) ctx.waitUntil(rbGuardTick(env).catch(() => {})); } catch (e) {} try { if (ctx && ctx.waitUntil && env.TRAM_LOCAL_HOST) ctx.waitUntil(gaNhip(env)); } catch (e) {} // 21/12: giữ đúng % con Tự động trùng sinh vừa lấy khỏi kho
     if (url.pathname === '/v1/_mig' && req.method === 'POST') return migApi(env, req); // 14/12: chuyển nhà sang Trạm VPS
     if (url.pathname === '/v1/_airun' && req.method === 'POST') return aiRelayApi(env, req); // 14/12: Trạm VPS nhờ chạy AI
     if (url.pathname === '/v1/_steam' && req.method === 'POST') return steamRelayApi(env, req); // 14/12: Trạm VPS nhờ hỏi Steam
@@ -9155,9 +9155,12 @@ async function vuiGate(env, sid, path, b) { const nen = DT_NEN.test(path), doi =
 // ===== 28/12 (chủ server 02:59): GIẢI SOLO 1V1. Bảng đăng ký chính là nhánh đấu (03:12) =====
 // D1: ga_g (giải), ga_n (người đăng ký), ga_c (cặp vòng đầu). KV giaicfg { muc: 0 tắt · 1 chỉ chủ server · 2 mọi người, phut: phải chơi đủ bao nhiêu phút mới đăng ký được }.
 // Cặp số i đứng ở chỗ nào trong nhánh do app tự tính từ số cặp (39-giai.js, thuTu). Vòng trong có t chỗ = luỹ thừa của 2 lớn nhất không quá số cặp;
-// t - e cặp đăng ký sớm nhất thắng là vào thẳng, các cặp còn lại ghép đôi đánh thêm một trận. Chốt đăng ký thì máy xáo chỗ trong từng nhóm một lần.
+// t - e cặp thắng là vào thẳng, các cặp còn lại ghép đôi đánh thêm một trận. Ai rơi vào chỗ nào do máy bốc thăm lúc chốt, không ưu tiên ai (04:00 chủ server bỏ luật ưu tiên người đăng ký sớm).
 const GA_G = { g1: { vnd: 1999000, vi: ['1.000.000đ tiền mặt', 'Gói Cao Cấp 999'], en: ['1,000,000 VND cash', 'Premium Package 999'] }, g2: { vnd: 1499000, vi: ['Gói Cao Cấp 999', '500 Coin'], en: ['Premium Package 999', '500 Coin'] }, g3: { vnd: 1500000, vi: ['Battle Pass', '1.000 Coin'], en: ['Battle Pass', '1,000 Coin'] } }, GA_NGUOI = 100, GA_COIN = 1000; // mỗi người tham gia 100 Coin, 1 Coin = 1.000đ
+const GA_DD = 1800e3, GA_GOI = 600e3, GA_GIAY = 300, GA_ROT = 180, GA_NGHI = 90e3; // điểm danh trước 30 phút · gọi rồi 10 phút phải vào · một trận 5 phút · rớt mạng 3 phút · đánh xong nghỉ 1,5 phút mới bị gọi tiếp
+const GA_THU_SAN = [8, 1, 7, 3, 9, 6, 4, 10, 5, 2], GA_KE = { 1: 2, 2: 1, 4: 5, 5: 4 }, GA_CHINH = 10; // 10 sàn chủ server chọn 04:03 (giaidau.lua). Sàn sát nhau không đánh cùng lúc. Sàn 10 = bán kết, tranh hạng ba, chung kết
 const GA_LUC = { dong: Date.parse('2027-01-01T22:00:00+07:00'), so: Date.parse('2027-01-02T20:00:00+07:00'), trong: Date.parse('2027-01-03T20:00:00+07:00') };
+// ga_g.st: 0 đang nhận đăng ký · 1 đã chốt cặp · 2 đang sơ loại · 3 xong sơ loại · 4 đang vòng trong · 5 xong giải · 9 đã huỷ
 let gaSan = false, GAC = { at: 0, v: null }, GAM = { at: 0, d: null }, gaXep = Promise.resolve();
 const GA_PH = new Map(); // sid → { at, p }: số phút đã chơi trong server, nhớ 10 phút
 async function gaCfg(env) { if (GAC.v && Date.now() - GAC.at < 15e3) return GAC.v; let v = null; try { v = await env.KV.get('giaicfg', 'json'); } catch (e) { if (GAC.v) return GAC.v; } v = v || {}; GAC = { at: Date.now(), v: { muc: [0, 1, 2].includes(v.muc) ? v.muc : 1, phut: v.phut >= 0 ? v.phut | 0 : 180 } }; return GAC.v; }
@@ -9168,7 +9171,10 @@ async function gaDb(env) {
     "CREATE TABLE IF NOT EXISTS ga_g (id INTEGER PRIMARY KEY AUTOINCREMENT, dong INTEGER NOT NULL, so INTEGER NOT NULL, trong INTEGER NOT NULL, st INTEGER NOT NULL DEFAULT 0, ban INTEGER NOT NULL DEFAULT 1, kq TEXT NOT NULL DEFAULT '{}', at INTEGER NOT NULL)", // st: 0 đang nhận đăng ký · 1 đã chốt cặp · 9 đã huỷ
     "CREATE TABLE IF NOT EXISTS ga_n (n INTEGER PRIMARY KEY AUTOINCREMENT, gid INTEGER NOT NULL, sid TEXT NOT NULL, ten TEXT NOT NULL DEFAULT '', av TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL, phut INTEGER NOT NULL DEFAULT -1, coin INTEGER NOT NULL DEFAULT 0, UNIQUE (gid, sid))",
     "CREATE TABLE IF NOT EXISTS ga_c (id INTEGER PRIMARY KEY AUTOINCREMENT, gid INTEGER NOT NULL, a TEXT NOT NULL, b TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL, so INTEGER NOT NULL DEFAULT 0, th INTEGER NOT NULL DEFAULT 0, tu TEXT NOT NULL DEFAULT '')", // a = người mở cặp, b = người nhận đấu, tu = người vừa bị đổi ra (không nhận lại đúng cặp này)
-    'CREATE INDEX IF NOT EXISTS ga_c_g ON ga_c (gid)'].map((x) => db.prepare(x))); gaSan = true; }
+    'CREATE INDEX IF NOT EXISTS ga_c_g ON ga_c (gid)',
+    // trận: o = ô trong nhánh (a<cặp> vòng đầu · b<chỗ> đánh thêm · v<cột>.<ô> vòng trong · h tranh hạng ba). st: 1 đã gọi · 2 đang trong game · 3 xong. sa, sb = lúc bấm Sẵn sàng; la, lb = loài|đột biến; va, vb = số trận thắng (chung kết)
+    "CREATE TABLE IF NOT EXISTS ga_t (id INTEGER PRIMARY KEY AUTOINCREMENT, gid INTEGER NOT NULL, o TEXT NOT NULL, a TEXT NOT NULL, b TEXT NOT NULL, st INTEGER NOT NULL DEFAULT 1, goi INTEGER NOT NULL DEFAULT 0, han INTEGER NOT NULL DEFAULT 0, sa INTEGER NOT NULL DEFAULT 0, sb INTEGER NOT NULL DEFAULT 0, la TEXT NOT NULL DEFAULT '', lb TEXT NOT NULL DEFAULT '', san INTEGER NOT NULL DEFAULT 0, lan INTEGER NOT NULL DEFAULT 1, va INTEGER NOT NULL DEFAULT 0, vb INTEGER NOT NULL DEFAULT 0, bd INTEGER NOT NULL DEFAULT 0, xg INTEGER NOT NULL DEFAULT 0, kq INTEGER NOT NULL DEFAULT 0, ly TEXT NOT NULL DEFAULT '', ct TEXT NOT NULL DEFAULT '', UNIQUE (gid, o))",
+    'CREATE TABLE IF NOT EXISTS ga_d (gid INTEGER NOT NULL, sid TEXT NOT NULL, ng INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (gid, sid, ng))'].map((x) => db.prepare(x))); gaSan = true; }
   return db;
 }
 const gaKhoa = (f) => { const p = Promise.race([gaXep, new Promise((z) => setTimeout(z, 6000))]).then(f, f); gaXep = p.then(() => {}, () => {}); return p; }; // mọi lệnh ghi xếp hàng làm lần lượt. Chờ tối đa 6 giây: người đứng trước tắt máy giữa chừng thì lời hứa của họ không bao giờ xong
@@ -9177,17 +9183,20 @@ const gaXao = (L) => { for (let i = L.length - 1; i > 0; i--) { const j = Number
 async function gaDoc(env) { // bản chung cho mọi người xem, nhớ 1,5 giây; không ai đổi gì thì khỏi đọc lại danh sách
   if (GAM.at && Date.now() - GAM.at < 1500) return GAM.d; const db = await gaDb(env); if (!db) return null; const luc = Date.now();
   const g = await db.prepare('SELECT * FROM ga_g WHERE st < 9 ORDER BY id DESC LIMIT 1').first(); if (!g) { GAM = { at: luc, d: null }; return null; } if (GAM.d && GAM.d.g.id === g.id && GAM.d.g.ban === g.ban) { GAM.at = luc; return GAM.d; }
-  const [N, C] = await Promise.all([db.prepare('SELECT * FROM ga_n WHERE gid = ? ORDER BY n').bind(g.id).all(), db.prepare('SELECT * FROM ga_c WHERE gid = ? ORDER BY so, id').bind(g.id).all()]), ng = new Map((N.results || []).map((x) => [String(x.sid), x])); let kq = {}; try { kq = JSON.parse(g.kq) || {}; } catch (e) {}
+  const rong = { results: [] }, [N, C, TR, DD] = await Promise.all([db.prepare('SELECT * FROM ga_n WHERE gid = ? ORDER BY n').bind(g.id).all(), db.prepare('SELECT * FROM ga_c WHERE gid = ? ORDER BY so, id').bind(g.id).all(), g.st > 1 ? db.prepare('SELECT * FROM ga_t WHERE gid = ? ORDER BY id').bind(g.id).all() : rong, g.st ? db.prepare('SELECT sid, ng FROM ga_d WHERE gid = ?').bind(g.id).all() : rong]), ng = new Map((N.results || []).map((x) => [String(x.sid), x])); let kq = {}; try { kq = JSON.parse(g.kq) || {}; } catch (e) {}
   const nguoi = (s) => { const x = s && ng.get(String(s)); return x ? { k: x.n, ten: x.ten, ...(x.av ? { av: x.av } : {}) } : null; }, L = (C.results || []).filter((c) => ng.has(String(c.a)));
-  const cap = L.map((c, i) => ({ id: c.id, i: c.so || i + 1, a: nguoi(c.a), b: nguoi(c.b), ...(c.th ? { th: c.th } : {}) })), n = ng.size;
-  const d = { g, ng, L, kq, pub: { n, p: cap.length, dong: g.dong, so: g.so, trong: g.trong, tong: GA_G.g1.vnd + GA_G.g2.vnd + GA_G.g3.vnd + n * GA_NGUOI * GA_COIN, thuong: GA_G, cap, l2: kq.l2 || {}, v: kq.v || [], ba: kq.ba ? nguoi(kq.ba) : null } };
+  const T = new Map((TR.results || []).map((t) => [t.o, t])), dd = { 1: new Set(), 2: new Set() }; for (const x of DD.results || []) if (dd[x.ng]) dd[x.ng].add(String(x.sid));
+  const cap = L.map((c, i) => ({ id: c.id, i: c.so || i + 1, a: nguoi(c.a), b: nguoi(c.b), ...(c.th ? { th: c.th } : {}) })), n = g.st > 1 ? new Set(L.flatMap((c) => [String(c.a), String(c.b || '')]).filter(Boolean)).size : ng.size; // từ lúc bắt đầu chỉ tính người có mặt
+  const tr = [...T.values()].filter((t) => t.st < 3).map((t) => ({ o: t.o, st: t.st, a: nguoi(t.a), b: nguoi(t.b), ...(t.va + t.vb ? { va: t.va, vb: t.vb } : {}) })); // trận đang gọi / đang đánh
+  const d = { g, ng, L, kq, T, dd, pub: { n, p: cap.length, dong: g.dong, so: g.so, trong: g.trong, tong: GA_G.g1.vnd + GA_G.g2.vnd + GA_G.g3.vnd + n * GA_NGUOI * GA_COIN, thuong: GA_G, cap, l2: kq.l2 || {}, v: kq.v || [], ba: kq.ba ? nguoi(kq.ba) : null, tr, ...(kq.nghi ? { nghi: 1 } : {}) } };
   if (!GAM.d || GAM.d.g.id !== g.id || GAM.d.g.ban <= g.ban) GAM = { at: luc, d }; return d;
 }
 async function gaXem(env) { // như gaDoc, thêm: tới giờ đóng đăng ký thì chốt cặp luôn. Không gọi hàm này lúc đang giữ khoá
   const d = await gaDoc(env); if (!d || d.g.st || Date.now() < d.g.dong || !d.L.length) return d; await gaKhoa(async () => gaChot(await gaDb(env), d.g.id)); return gaDocMoi(env);
 }
-const gaGd = (d) => (!d.g.st ? (Date.now() < d.g.dong ? 'mo' : 'khoa') : d.kq.xong ? 'xong' : d.kq.trong ? 'trong' : Date.now() >= d.g.so ? 'so' : 'khoa'); // mo · khoa · so · trong · xong
-const gaPub = (d) => { const gd = gaGd(d), phut = GAC.v ? GAC.v.phut : 180; return Object.assign({ ban: d.g.id + '.' + d.g.ban + '.' + gd + '.' + phut, gd, phut }, d.pub); };
+const gaGd = (d) => (!d.g.st ? (Date.now() < d.g.dong ? 'mo' : 'khoa') : ['', 'khoa', 'so', 'cho', 'trong', 'xong'][d.g.st] || 'khoa'); // mo · khoa · so · cho (xong sơ loại, chờ vòng trong) · trong · xong
+const gaDdMo = (d) => { const n = Date.now(), g = d.g; return g.st === 1 && n >= g.so - GA_DD && n < g.so + 6e4 ? 1 : g.st === 3 && n >= g.trong - GA_DD && n < g.trong + 6e4 ? 2 : 0; }; // đang trong giờ điểm danh ngày nào
+const gaPub = (d) => { const gd = gaGd(d), phut = GAC.v ? GAC.v.phut : 180, dm = gaDdMo(d); return Object.assign({ ban: d.g.id + '.' + d.g.ban + '.' + gd + dm + '.' + phut, gd, phut, ...(dm ? { ddn: d.dd[dm].size } : {}) }, d.pub); };
 function gaDocMoi(env) { GAM.at = 0; return gaDoc(env); }
 const gaTang = (db, gid) => db.prepare('UPDATE ga_g SET ban = ban + 1 WHERE id = ?').bind(gid);
 function gaMinh(d, sid) { // chỗ của người đang xem
@@ -9217,17 +9226,19 @@ async function gaChot(db, gid) { // đóng đăng ký: người lẻ được gh
   const L = ((await db.prepare('SELECT * FROM ga_c WHERE gid = ? ORDER BY id').bind(gid).all()).results || []).map((c) => ({ id: c.id, a: String(c.a), b: String(c.b || '') })), Q = [];
   const le = L.filter((c) => !c.b), du = le.length % 2 ? le.shift() : null; gaXao(le); // lẻ một người: người đăng ký sớm nhất trong số chưa có cặp được qua lượt đầu
   for (let i = 0; i + 1 < le.length; i += 2) { const x = le[i].id < le[i + 1].id ? le[i] : le[i + 1], y = x === le[i] ? le[i + 1] : le[i]; x.b = y.a; y.bo = 1; Q.push(db.prepare('UPDATE ga_c SET b = ? WHERE id = ?').bind(x.b, x.id), db.prepare('DELETE FROM ga_c WHERE id = ?').bind(y.id)); }
-  const P = L.filter((c) => !c.bo), p = P.length; if (!p) return false; const t = gaVong(p), di = 2 * t - p, som = P.slice(0, di), sau = P.slice(di);
-  if (du && sau.length && som.includes(du)) { som.splice(som.indexOf(du), 1); som.push(sau.shift()); sau.push(du); } // người qua lượt đầu không được vào thẳng vòng trong mà chưa đánh trận nào
-  gaXao(som); gaXao(sau); som.concat(sau).forEach((c, i) => Q.push(db.prepare('UPDATE ga_c SET so = ?, th = ? WHERE id = ?').bind(i + 1, c.b ? 0 : 1, c.id)));
+  const P = gaXao(L.filter((c) => !c.bo)), p = P.length; if (!p) return false; const t = gaVong(p), di = 2 * t - p; // di chỗ đầu: thắng là vào thẳng vòng trong
+  if (du && di < p && P.indexOf(du) < di) { const i = P.indexOf(du), j = di + Number(crypto.getRandomValues(new Uint32Array(1))[0]) % (p - di), x = P[i]; P[i] = P[j]; P[j] = x; } // người qua lượt đầu không được vào thẳng vòng trong mà chưa đánh trận nào
+  P.forEach((c, i) => Q.push(db.prepare('UPDATE ga_c SET so = ?, th = ? WHERE id = ?').bind(i + 1, c.b ? 0 : 1, c.id)));
   Q.push(db.prepare("UPDATE ga_g SET st = 1, ban = ban + 1, kq = ? WHERE id = ? AND st = 0").bind(JSON.stringify({ boc: Date.now() }), gid)); await db.batch(Q); return true;
 }
 async function gaApi(env, pl, b) {
   const sid = String(pl.s), op = String((b && b.op) || 'xem'), C = await gaCfg(env); if (!(await gaThay(env, sid))) return [{ ok: false, code: 'chua_mo', message: 'Giải đấu chưa mở.' }, 200];
+  if (op === 'minh') return gaMinhApi(env, sid);
   const w = op === 'co' || op === 'xem' ? 0 : throttle('giai:' + op + ':' + sid, { bo: 8000 }[op] || 1200); if (w) return [{ ok: false, code: 'too_soon', retry_in: w, message: 'Chậm lại một chút, thử lại sau ' + w + ' giây.' }, 200];
   if (op === 'co') { const d = await gaXem(env); return [{ ok: true, co: d ? 1 : 0 }, 200]; }
-  const xem = (d, them) => [Object.assign({ ok: true, now: Date.now() }, d ? { giai: Object.assign(gaPub(d), { minh: gaMinh(d, sid) }) } : { trong: 1 }, them || {}), 200], loi = (m, d, code) => { const r = xem(d); r[0].ok = false; r[0].code = code || 'khong'; r[0].message = m; return r; };
+  const xem = (d, them) => [Object.assign({ ok: true, now: Date.now() }, d ? { giai: Object.assign(gaPub(d), { minh: gaMinhDay(d, sid) }) } : { trong: 1 }, them || {}), 200], loi = (m, d, code) => { const r = xem(d); r[0].ok = false; r[0].code = code || 'khong'; r[0].message = m; return r; };
   if (op === 'xem') { const d = await gaXem(env); if (d && b.v && b.v === gaPub(d).ban) return [{ ok: true, now: Date.now(), nhu: 1 }, 200]; return xem(d); }
+  if (op === 'dd' || op === 'san') { const db = await gaDb(env), m = op === 'dd' ? await gaDiemDanh(env, db, sid) : await gaSanSang(env, db, sid, b), d = await gaDocMoi(env); return m ? loi(m, d) : xem(d); }
   if (!['dk', 'nhan', 'bo', 'rut'].includes(op)) return [{ ok: false, message: 'Sai lệnh.' }, 400];
   return gaKhoa(async () => {
     const db = await gaDb(env), g = db && await db.prepare('SELECT * FROM ga_g WHERE st < 9 ORDER BY id DESC LIMIT 1').first(); if (!g) return [{ ok: false, code: 'chua_mo', message: 'Giải đấu chưa mở.' }, 200];
@@ -9246,25 +9257,219 @@ async function gaApi(env, pl, b) {
     await db.batch([db.prepare("UPDATE ga_c SET b = '', tu = ? WHERE id = ?").bind(ra, cu.id), gaCapMoi(db, g.id, ra), gaTang(db, g.id)]); return sau();
   });
 }
-async function gaQl(env, a) { // app quản lý: { op: tt | muc | phut | luc | duoi | chot | molai | tao | huy }
+async function gaQl(env, a) { // app quản lý: { op: tt | muc | phut | luc | duoi | chot | molai | tao | huy | nghi | batdau | dd | loai | thang | lai }
   const op = String(a.op || 'tt'), db = await gaDb(env); if (!db) return [{ ok: false, message: 'Chưa có cơ sở dữ liệu.' }, 200]; const C = Object.assign({}, await gaCfg(env)), luu = async () => { await env.KV.put('giaicfg', JSON.stringify(C)); GAC = { at: Date.now(), v: C }; };
   const g = await db.prepare('SELECT * FROM ga_g WHERE st < 9 ORDER BY id DESC LIMIT 1').first(), xau = (m) => [{ ok: false, message: m }, 200];
   if (op === 'muc') { if (![0, 1, 2].includes(+a.v)) return xau('Số chưa đúng.'); C.muc = +a.v; await luu(); }
   else if (op === 'phut') { if (!(a.v >= 0 && a.v <= 6000)) return xau('Số chưa đúng.'); C.phut = Math.round(a.v); await luu(); }
+  else if (op === 'thu' || op === 'thudung') { const m = await gaDanhThu(env, g, a); if (m) return xau(m); } // đánh thử một trận, không dính gì tới giải
   else if (op === 'tao') { if (g) return xau('Đang có một giải rồi.'); await db.prepare('INSERT INTO ga_g (dong, so, trong, at) VALUES (?, ?, ?, ?)').bind(GA_LUC.dong, GA_LUC.so, GA_LUC.trong, Date.now()).run(); }
   else if (op !== 'tt') {
     if (!g) return xau('Chưa có giải nào.');
-    if (op === 'luc') { const k = String(a.k || ''), v = Number(a.v); if (!['dong', 'so', 'trong'].includes(k) || !(v > 1.7e12 && v < 2.2e12)) return xau('Giờ chưa đúng.'); const x = { dong: g.dong, so: g.so, trong: g.trong }; x[k] = v; if (x.dong > x.so || x.so > x.trong) return xau('Giờ phải theo thứ tự: đóng đăng ký, sơ loại, vòng trong.'); if (k === 'dong' && g.st) return xau('Đã chốt cặp rồi, không đổi giờ đóng đăng ký được nữa.'); await db.batch([db.prepare('UPDATE ga_g SET ' + k + ' = ? WHERE id = ?').bind(v, g.id), gaTang(db, g.id)]); }
+    if (op === 'luc') { const k = String(a.k || ''), v = Number(a.v); if (!['dong', 'so', 'trong'].includes(k) || !(v > 1.7e12 && v < 2.2e12)) return xau('Giờ chưa đúng.'); const x = { dong: g.dong, so: g.so, trong: g.trong }; x[k] = v; if ((!g.st && x.dong > x.so) || (g.st < 2 && x.so > x.trong)) return xau('Giờ phải theo thứ tự: đóng đăng ký, sơ loại, vòng trong.'); if (k === 'dong' && g.st) return xau('Đã chốt cặp rồi, không đổi giờ đóng đăng ký được nữa.'); if (k === 'so' && g.st > 1) return xau('Sơ loại đã bắt đầu rồi.'); if (k === 'trong' && g.st > 3) return xau('Vòng trong đã bắt đầu rồi.'); await db.batch([db.prepare('UPDATE ga_g SET ' + k + " = ?, kq = json_remove(kq, '$.thieu') WHERE id = ?").bind(v, g.id), gaTang(db, g.id)]); }
     else if (op === 'duoi') { if (g.st) return xau('Đã chốt cặp rồi.'); await gaKhoa(() => gaRa(db, g.id, String(a.sid || ''))); }
     else if (op === 'chot') { if (g.st) return xau('Đã chốt rồi.'); if (!(await gaKhoa(() => gaChot(db, g.id)))) return xau('Chưa có ai đăng ký.'); }
-    else if (op === 'molai') { if (!g.st) return xau('Đang mở đăng ký rồi.'); if (g.dong <= Date.now()) return xau('Đổi giờ đóng đăng ký sang sau bây giờ trước đã.'); const kq = JSON.parse(g.kq || '{}'); if (kq.l2 || kq.v) return xau('Đã có trận đánh rồi, không mở lại được.'); await db.batch([db.prepare('UPDATE ga_c SET so = 0, th = 0 WHERE gid = ?').bind(g.id), db.prepare("UPDATE ga_g SET st = 0, kq = '{}', ban = ban + 1 WHERE id = ?").bind(g.id)]); }
+    else if (['nghi', 'batdau', 'dd', 'loai', 'thang', 'lai'].includes(op)) { const m = await gaQlMay(env, db, g, a); if (m) return xau(m); }
+    else if (op === 'molai') { if (!g.st) return xau('Đang mở đăng ký rồi.'); if (g.st > 1) return xau('Sơ loại đã bắt đầu, không mở lại đăng ký được nữa.'); if (g.dong <= Date.now()) return xau('Đổi giờ đóng đăng ký sang sau bây giờ trước đã.'); const kq = JSON.parse(g.kq || '{}'); if (kq.l2 || kq.v) return xau('Đã có trận đánh rồi, không mở lại được.'); await db.batch([db.prepare('UPDATE ga_c SET so = 0, th = 0 WHERE gid = ?').bind(g.id), db.prepare("UPDATE ga_g SET st = 0, kq = '{}', ban = ban + 1 WHERE id = ?").bind(g.id)]); }
     else if (op === 'huy') await db.prepare('UPDATE ga_g SET st = 9, ban = ban + 1 WHERE id = ?').bind(g.id).run(); else return xau('Không có lệnh này.');
   }
-  const d = await gaDocMoi(env); return [{ ok: true, giai: { muc: C.muc, phut: C.phut, g: d ? { st: d.g.st, gd: gaGd(d), dong: d.g.dong, so: d.g.so, trong: d.g.trong, n: d.pub.n, p: d.pub.p, tong: d.pub.tong, L: d.L.map((c, i) => ({ i: d.pub.cap[i].i, a: gaQlNg(d, c.a), b: gaQlNg(d, c.b) })) } : null } }, 200];
+  const d = await gaDocMoi(env); return [{ ok: true, giai: { muc: C.muc, phut: C.phut, now: Date.now(), thu: await gaThuXem(env), g: d ? { st: d.g.st, gd: gaGd(d), dong: d.g.dong, so: d.g.so, trong: d.g.trong, n: d.pub.n, p: d.pub.p, tong: d.pub.tong, dk: d.ng.size, nghi: d.kq.nghi ? 1 : 0, thieu: d.kq.thieu ? 1 : 0, dd1: d.dd[1].size, dd2: d.dd[2].size, can2: d.g.st === 3 ? gaCoMat2(d).size : 0, tr: gaQlTran(d), vd: gaQlNg(d, d.kq.vd), nhi: gaQlNg(d, d.kq.nhi), ba: gaQlNg(d, d.kq.ba), may: { at: GAN.at, loi: GAN.loi, hong: GAN.hong, lau: GAN.lau, game: GAN.game || null }, L: d.L.map((c, i) => ({ i: d.pub.cap[i].i, a: gaQlNg(d, c.a), b: gaQlNg(d, c.b) })) } : null } }, 200];
 }
-const gaQlNg = (d, s) => { const x = s && d.ng.get(String(s)); return x ? { sid: String(x.sid), ten: x.ten, phut: x.phut, at: x.at } : null; };
+const gaQlNg = (d, s) => { const x = s && d.ng.get(String(s)); return x ? { sid: String(x.sid), ten: x.ten, phut: x.phut, at: x.at, dd: (d.dd[1].has(String(x.sid)) ? 1 : 0) + (d.dd[2].has(String(x.sid)) ? 2 : 0), coin: x.coin || 0, ...((d.kq.loai || []).includes(String(x.sid)) ? { loai: 1 } : {}) } : null; };
 async function gaKhach(env) { // khách chưa đăng nhập xem trên web: chỉ khi đã mở cho mọi người
   if (!(await gaThay(env, ''))) return { ok: false, code: 'chua_mo', message: 'Giải đấu chưa mở.' }; const d = await gaXem(env); return d ? { ok: true, now: Date.now(), giai: Object.assign(gaPub(d), { minh: null, khach: 1 }) } : { ok: true, now: Date.now(), trong: 1 };
+}
+// ===== MÁY ĐIỀU KHIỂN GIẢI (28/12 04:30): điểm danh, ghép lại người bị bỏ, gọi cặp, xếp sàn, nhận kết quả từ game, đưa người thắng vào ô kế tiếp =====
+// Chạy mỗi 2 giây (gaNhip, gọi từ mọi yêu cầu tới Trạm). Mọi thứ nằm trong D1 nên Trạm khởi động lại giữa giải vẫn chạy tiếp.
+// Kết quả một ô: 1 = người trên / bên a thắng · 2 = người dưới / bên b · 3 = không ai (cả hai vắng hoặc bị loại), đối thủ vòng sau đi tiếp.
+let GAN = { tran: null, at: 0, tu: 0, dang: false, thay: new Map(), song: new Map(), gui: new Map(), loi: '', hong: 0, n: 0, lau: 0 };
+function gaThuTu(t) { let o = [1]; while (o.length < t) { const m = o.length * 2 + 1, q = []; for (const x of o) q.push(x, m - x); o = q; } return o; }
+function gaCay(d) { // ai đứng ở ô nào. null = chưa biết, '' = không có ai
+  const P = d.L.length, t = gaVong(Math.max(1, P)), o = gaThuTu(t), l2 = d.kq.l2 || {}, v = d.kq.v || [];
+  const th = (i) => { const c = d.L[i - 1]; return !c || !c.th ? null : c.th === 1 ? String(c.a) : c.th === 2 ? String(c.b || '') : ''; }, thua = (i) => { const c = d.L[i - 1]; return !c || !c.th ? null : c.th === 1 ? String(c.b || '') : c.th === 2 ? String(c.a) : ''; };
+  const o0 = (j) => { const s = o[j], q = 2 * t + 1 - s; if (q > P) return th(s); const l = l2[s]; return !l ? null : l === 3 ? '' : th(l === 2 ? q : s); };
+  const ai = (c, j) => { if (!c) return o0(j); const x = v[c - 1] && v[c - 1][j]; return !x ? null : x === 3 ? '' : ai(c - 1, j * 2 + x - 1); };
+  const thuaO = (c, j) => { // người thua của trận đã đưa ai(c, j) lên
+    if (c) { const x = v[c - 1] && v[c - 1][j]; return !x ? null : x === 3 ? '' : ai(c - 1, j * 2 + (x === 1 ? 1 : 0)); }
+    const s = o[j], q = 2 * t + 1 - s; if (q > P) return thua(s); const l = l2[s]; return !l ? null : l === 3 ? '' : th(l === 1 ? q : s); };
+  return { P, t, o, C: Math.round(Math.log2(t)), th, o0, ai, thuaO };
+}
+function gaOTen(d, o) { // tên vòng của một ô: [tiếng Việt, tiếng Anh]
+  const P = d.L.length, t = gaVong(Math.max(1, P)); if (o === 'h') return ['Tranh hạng ba', 'Third place fight']; if (o[0] === 'a') return P === 1 ? ['Chung kết', 'Final'] : ['Vòng đầu', 'First round']; if (o[0] === 'b') return ['Vòng đầu, trận thứ hai', 'First round, second fight'];
+  const n = t >> Number(o.slice(1).split('.')[0]); return n === 2 ? ['Chung kết', 'Final'] : n === 4 ? ['Bán kết', 'Semi-final'] : n === 8 ? ['Tứ kết', 'Quarter-final'] : ['Vòng ' + n, 'Last ' + n];
+}
+const gaLaCk = (d, o) => (d.L.length === 1 ? o === 'a1' : o === 'v' + (Math.round(Math.log2(gaVong(d.L.length))) - 1) + '.0'); // chung kết: ai thắng 2 trận trước
+const gaChinh = (d, o) => gaLaCk(d, o) || o === 'h' || (o[0] === 'v' && (gaVong(d.L.length) >> Number(o.slice(1).split('.')[0])) <= 4); // đánh ở sàn 10
+function gaViec(d) { // ô nào tự đi tiếp (đối thủ không có), ô nào đã đủ hai người để gọi. het = xong ngày này
+  const y = gaCay(d), kq = d.kq, st = d.g.st, bo = new Set([...(kq.loai || []), ...(st === 4 ? kq.vang || [] : [])]), co = (s) => (s && !bo.has(String(s)) ? String(s) : ''), ghi = [], O = []; let con = 0;
+  const xet = (o, x, z, them) => { con++; if (x === null || z === null) return; const a = co(x), b = co(z); if (a && b) { if (!them) O.push([o, a, b]); } else ghi.push([o, a ? 1 : b ? 2 : 3, x, z]); };
+  if (st === 2) {
+    for (let i = 1; i <= y.P; i++) if (!d.L[i - 1].th) xet('a' + i, String(d.L[i - 1].a), String(d.L[i - 1].b || ''));
+    for (let s = Math.max(1, 2 * y.t + 1 - y.P); s <= y.t; s++) if (!(kq.l2 && kq.l2[s])) xet('b' + s, y.th(s), y.th(2 * y.t + 1 - s));
+  } else if (st === 4) {
+    const v = kq.v || [], C = y.C, ba = C >= 1 && !(kq.h && kq.h.th);
+    for (let c = 0; c < C; c++) for (let j = 0; j < y.t >> (c + 1); j++) if (!(v[c] && v[c][j])) xet('v' + c + '.' + j, y.ai(c, 2 * j), y.ai(c, 2 * j + 1), c === C - 1 && ba); // chung kết đợi trận tranh hạng ba xong
+    if (ba) xet('h', y.thuaO(C - 1, 0), y.thuaO(C - 1, 1));
+  }
+  return { y, ghi, O, het: !con };
+}
+function gaDatO(d, o, w, a, b) { // ghi kết quả vào bản trong bộ nhớ; ga_c thì ghi thêm ở gaLuu
+  const kq = d.kq; if (o[0] === 'a') { const c = d.L[Number(o.slice(1)) - 1]; c.th = w; c.doi = 1; } else if (o[0] === 'b') (kq.l2 = kq.l2 || {})[o.slice(1)] = w;
+  else if (o === 'h') { kq.h = { a: a || '', b: b || '', th: w }; kq.ba = w === 1 ? a : w === 2 ? b : ''; } else { const [c, j] = o.slice(1).split('.').map(Number); kq.v = kq.v || []; for (let k = 0; k <= c; k++) kq.v[k] = kq.v[k] || []; while (kq.v[c].length <= j) kq.v[c].push(0); kq.v[c][j] = w; }
+}
+const gaLuu = (db, d) => [...d.L.flatMap((c) => (c.doi ? [db.prepare('UPDATE ga_c SET th = ? WHERE id = ?').bind(c.th, c.id)] : [])), db.prepare('UPDATE ga_g SET kq = ?, st = ?, ban = ban + 1 WHERE id = ?').bind(JSON.stringify(d.kq), d.g.st, d.g.id)];
+const gaMoi = async (env, db, gid) => { const g = await db.prepare('SELECT ban FROM ga_g WHERE id = ?').bind(gid).first(); if (GAM.d && g && GAM.d.g.ban === g.ban) return GAM.d; return gaDocMoi(env); }; // bản mới nhất, không dùng bản nhớ cũ
+const gaSao = (d) => Object.assign({}, d, { g: Object.assign({}, d.g), L: d.L.map((c) => Object.assign({}, c)), kq: JSON.parse(JSON.stringify(d.kq)), T: new Map([...d.T].map(([k, t]) => [k, Object.assign({}, t)])) }); // sửa trên bản sao, ghi hỏng thì bản đang phát cho mọi người không bị lệch
+async function gaMoSo(db, d) { // tới giờ sơ loại: gạch người vắng, ghép lại những người bị bỏ, tính lại nhánh theo số người có mặt
+  const gid = d.g.id, C1 = d.dd[1], bo = new Set(d.kq.loai || []), co = (s) => (s && C1.has(String(s)) && !bo.has(String(s)) ? String(s) : ''), giu = [], le = [];
+  for (const c of d.L) { const a = co(c.a), b = co(c.b), so = Number(c.so) || 0; if (a && b) giu.push([a, b, so]); else if (a || b) le.push([a || b, so]); }
+  if (giu.length * 2 + le.length < 2) { if (!d.kq.thieu) { const kq = Object.assign({}, d.kq, { thieu: 1 }); await db.batch([db.prepare('UPDATE ga_g SET kq = ?, ban = ban + 1 WHERE id = ? AND st = 1').bind(JSON.stringify(kq), gid)]); } return 'thieu'; }
+  gaXao(le); const du = le.length % 2 ? le.pop() : null, P = giu.slice(); for (let i = 0; i < le.length; i += 2) P.push([le[i][0], le[i + 1][0], Math.min(le[i][1], le[i + 1][1])]); P.sort((x, z) => x[2] - z[2]);
+  if (du) { const p = P.length + 1, di = 2 * gaVong(p) - p, k = p - di; P.splice(k > 0 ? di + Number(crypto.getRandomValues(new Uint32Array(1))[0]) % k : P.length, 0, [du[0], '', 0]); } // lẻ một người: qua lượt đầu nhưng phải đánh trận thứ hai của vòng đầu mới vào vòng trong
+  const Q = [db.prepare('DELETE FROM ga_c WHERE gid = ?').bind(gid), db.prepare('DELETE FROM ga_t WHERE gid = ?').bind(gid)]; P.forEach((x, i) => Q.push(db.prepare('INSERT INTO ga_c (gid, a, b, at, so, th) VALUES (?, ?, ?, ?, ?, ?)').bind(gid, x[0], x[1], Date.now(), i + 1, x[1] ? 0 : 1)));
+  Q.push(db.prepare('UPDATE ga_g SET st = 2, kq = ?, ban = ban + 1 WHERE id = ? AND st = 1').bind(JSON.stringify({ boc: d.kq.boc || Date.now(), loai: d.kq.loai || [], bd: Date.now() }), gid)); await db.batch(Q); return '';
+}
+function gaCoMat2(d) { const y = gaCay(d), s = new Set(); for (let j = 0; j < y.t; j++) { const x = y.ai(0, j); if (x) s.add(x); } if (y.C === 1) for (const j of [0, 1]) { const x = y.thuaO(0, j); if (x) s.add(x); } for (const x of d.kq.loai || []) s.delete(String(x)); return s; } // ngày vòng trong cần những ai điểm danh
+async function gaMoTrong(db, d) { // tới giờ vòng trong: ai vắng thì đối thủ đi tiếp
+  const V = [...gaCoMat2(d)], C2 = d.dd[2], vang = V.filter((s) => !C2.has(s)); if (V.length - vang.length < 1) { if (!d.kq.thieu) await db.batch([db.prepare('UPDATE ga_g SET kq = ?, ban = ban + 1 WHERE id = ? AND st = 3').bind(JSON.stringify(Object.assign({}, d.kq, { thieu: 1 })), d.g.id)]); return 'thieu'; }
+  const kq = Object.assign({}, d.kq, { vang, bd2: Date.now() }); delete kq.thieu; await db.batch([db.prepare('UPDATE ga_g SET st = 4, kq = ?, ban = ban + 1 WHERE id = ? AND st = 3').bind(JSON.stringify(kq), d.g.id)]); return '';
+}
+async function gaHoiGame(env) { // plugin giaidau.lua: đang có trận nào, tới đâu
+  const r = await vuiGoi(env, KT_OWNER, 'gd', 'tt'); if (!r.ok) return { ok: 0, code: r.code }; const i = r.d.indexOf('^'), q = r.d.slice(0, i).split(';'), t = new Map();
+  for (const x of r.d.slice(i + 1).split(';')) { const a = x.split(':'); if (a.length >= 10) t.set(a[0], { st: a[1], san: Number(a[2]), con: Number(a[3]), hp: [Number(a[4]), Number(a[5])], kq: Number(a[6]) || 0, ly: a[7], lau: Number(a[8]) || 0, sach: a[9] === '1' }); }
+  return { ok: 1, khoa: q[1] === '1', san: Number(q[2]) || 0, dt: q[3] === '1', t };
+}
+const gaMa = (g, t) => g.id + '-' + t.id + '-' + t.lan; // mã trận gửi vào game: đổi mỗi lần đánh lại
+async function gaGanTat(env) { let m = 1e9, sau = 1e9; try { const r = await rsOnline(env), p = ((Date.now() + 7 * 3600e3) / 6e4) % 1440, L = r.t.length ? r.t : [0, 360, 720, 1080]; for (const x of L) { m = Math.min(m, (x - p + 1440) % 1440); sau = Math.min(sau, (p - x + 1440) % 1440); } } catch (e) {} return { m, sau }; } // còn mấy phút tới lần máy chủ khởi động lại, vừa khởi động xong mấy phút
+const GA_THAT = /^(chet|hetgio|rakhoisan|bo|rotmang)$/;
+async function gaXuLy(env, db, gid, S, tat) { // trong khoá. Trả về việc phải làm với game sau khi đã ghi xong
+  const d0 = await gaMoi(env, db, gid); if (!d0 || d0.g.id !== gid || (d0.g.st !== 2 && d0.g.st !== 4)) return null; const d = gaSao(d0), g = d.g, now = Date.now(), Q = [], lenh = [], coin = new Set(); let doi = 0;
+  const bo = new Set([...(d.kq.loai || []), ...(g.st === 4 ? d.kq.vang || [] : [])]);
+  const luuT = (t) => { doi = 1; Q.push(db.prepare('UPDATE ga_t SET st = ?, goi = ?, han = ?, sa = ?, sb = ?, la = ?, lb = ?, san = ?, lan = ?, va = ?, vb = ?, bd = ?, xg = ?, kq = ?, ly = ?, ct = ? WHERE id = ?').bind(t.st, t.goi, t.han, t.sa, t.sb, t.la, t.lb, t.san, t.lan, t.va, t.vb, t.bd, t.xg, t.kq, t.ly, t.ct, t.id)); };
+  const chamO = (t, w, ly, ct) => { t.st = 3; t.kq = w; t.ly = ly; t.xg = now; if (ct) t.ct = ct; gaDatO(d, t.o, w, t.a, t.b); luuT(t); lenh.push(['nhac', t.a], ['nhac', t.b]); };
+  const goiLai = (t, ly, ms, giuA, giuB) => { t.st = 1; t.lan++; t.ly = ly; t.san = 0; t.bd = 0; if (!giuA) t.sa = 0; if (!giuB) t.sb = 0; if (ly === 'vuong') t.han = Math.max(t.han, Math.min(now + ms, t.goi + 1200e3)); else { t.goi = now; t.han = now + ms; } luuT(t); lenh.push(['nhac', t.a], ['nhac', t.b]); };
+  // 1. trận đang trong game
+  for (const t of d.T.values()) if (t.st === 2 && S.ok) {
+    const ma = gaMa(g, t), x = S.t.get(ma); GAN.song.delete(t.o);
+    if (!x) { if (GAN.thay.has(ma) || now - t.bd > 45e3) goiLai(t, 'server', GA_GOI); else if (now - t.bd > 7e3 && (GAN.gui.get(ma) || 0) < 4) lenh.push(['tran', t]); continue; } // game khởi động lại giữa trận: đánh lại từ đầu
+    GAN.thay.set(ma, 1); if (x.st !== 'xong') { GAN.song.set(t.o, x); continue; }
+    lenh.push(['nhan', ma]); const ct = x.lau + '|' + x.hp.join('|'), that = x.kq && GA_THAT.test(x.ly); if (that) { coin.add(t.a); coin.add(t.b); }
+    if (x.kq === 1 || x.kq === 2) {
+      if (gaLaCk(d, t.o)) { if (x.kq === 1) t.va++; else t.vb++; if (Math.max(t.va, t.vb) < 2) { t.ct = ct; t.kq = x.kq; goiLai(t, 'tiep', 300e3); continue; } }
+      chamO(t, x.kq, x.ly, ct); continue;
+    }
+    const m = /^khongvao\.([^.]*)\.(.*)$/.exec(x.ly); // chưa ai bị đụng tới con cũ: ai vướng thì gỡ vướng rồi bấm lại
+    if (m) { const a = m[1] === 'ok', b = m[2] === 'ok'; t.ct = m[1] + '|' + m[2]; goiLai(t, 'vuong', 120e3, a, b); } else goiLai(t, /^cahai|^hoa|ca hai/.test(x.ly) ? 'hoa' : 'loi', 300e3);
+  }
+  // 2. quá 10 phút mà chưa sẵn sàng; người bị chủ server loại
+  for (const t of d.T.values()) if (t.st === 1) {
+    if (bo.has(t.a) || bo.has(t.b)) { const w = bo.has(t.a) && bo.has(t.b) ? 3 : bo.has(t.a) ? 2 : 1; chamO(t, w, 'loai'); continue; }
+    if (now < t.han || (t.sa && t.sb)) continue; if (t.sa) coin.add(t.a); if (t.sb) coin.add(t.b); chamO(t, t.sa ? 1 : t.sb ? 2 : 3, 'vang');
+  }
+  // 3. ô tự đi tiếp
+  let V = gaViec(d); for (let i = 0; i < 40 && V.ghi.length; i++) { for (const [o, w, a, b] of V.ghi) gaDatO(d, o, w, a, b); doi = 1; V = gaViec(d); }
+  // 4. xong ngày này chưa
+  if (V.het && ![...d.T.values()].some((t) => t.st < 3)) { g.st = g.st === 2 && V.y.C >= 1 ? 3 : 5; doi = 1; if (g.st === 5) { d.kq.xong = now; const y = gaCay(d); d.kq.vd = y.ai(y.C, 0) || ''; d.kq.nhi = y.C ? y.thuaO(y.C, 0) || '' : y.th(1) === String(d.L[0].a) ? String(d.L[0].b || '') : String(d.L[0].a); } lenh.push(['khoa', 0]); }
+  else if (S.ok && !S.khoa) lenh.push(['khoa', 1]);
+  // 5. gọi cặp mới + xếp sàn
+  if (g.st === 2 || g.st === 4) {
+    const L = [...d.T.values()], ban = new Set(), nguoi = new Set(), nghi = new Map(); for (const t of L) { if (t.st < 3) { nguoi.add(t.a); nguoi.add(t.b); } if (t.st === 2) { ban.add(t.san); if (GA_KE[t.san]) ban.add(GA_KE[t.san]); } if (t.st === 3) for (const s of [t.a, t.b]) nghi.set(s, Math.max(nghi.get(s) || 0, t.xg)); }
+    if (S.ok) for (const x of S.t.values()) if (!x.sach) { ban.add(x.san); if (GA_KE[x.san]) ban.add(GA_KE[x.san]); } // trận vừa xong, hai con chưa ra khỏi sàn
+    const sanCho = L.filter((t) => t.st === 1 && t.sa && t.sb).sort((x, z) => Math.max(x.sa, x.sb) - Math.max(z.sa, z.sb)), giu = tat.m < 8 || tat.sau < 3 || d.kq.nghi || !S.ok || !S.dt || now < (GAN.giu || 0), coChinh = L.some((t) => t.st < 3 && gaChinh(d, t.o)) || V.O.some((x) => gaChinh(d, x[0]));
+    if (!giu) for (const t of sanCho) { const san = gaChinh(d, t.o) ? (ban.has(GA_CHINH) ? 0 : GA_CHINH) : GA_THU_SAN.find((k) => !ban.has(k) && !(coChinh && k === GA_CHINH)); if (!san) continue; t.st = 2; t.san = san; t.bd = now; t.ly = ''; ban.add(san); if (GA_KE[san]) ban.add(GA_KE[san]); luuT(t); lenh.push(['tran', t], ['nhac', t.a], ['nhac', t.b]); }
+    if (!d.kq.nghi && tat.m >= 14 && tat.sau >= 3) { // gọi trước hai cặp ngoài số sàn đang trống
+      let slot = GA_THU_SAN.filter((k) => !ban.has(k) && !(GA_KE[k] && GA_KE[k] < k && !ban.has(GA_KE[k]))).length + 2 - L.filter((t) => t.st === 1).length;
+      for (const [o, a, b] of V.O) { if (slot <= 0) break; if (d.T.has(o) || nguoi.has(a) || nguoi.has(b) || now - Math.max(nghi.get(a) || 0, nghi.get(b) || 0) < GA_NGHI) continue; nguoi.add(a); nguoi.add(b); slot--; doi = 1;
+        Q.push(db.prepare('INSERT INTO ga_t (gid, o, a, b, st, goi, han) VALUES (?, ?, ?, ?, 1, ?, ?) ON CONFLICT (gid, o) DO NOTHING').bind(gid, o, a, b, now, now + GA_GOI)); lenh.push(['nhac', a], ['nhac', b]); }
+    }
+  }
+  for (const s of coin) { const x = d.ng.get(s); if (x && !x.coin) Q.push(db.prepare('UPDATE ga_n SET coin = -1 WHERE gid = ? AND sid = ? AND coin = 0').bind(gid, s)); }
+  if (doi || Q.length) { await db.batch([...Q, ...gaLuu(db, d)]); GAM.at = 0; } return lenh;
+}
+async function gaGuiTran(env, g, t) { // đưa một cặp vào sàn. Gửi lại cùng mã thì plugin coi như một
+  const ma = gaMa(g, t), x = (s) => { const i = s.indexOf('|'); return [i < 0 ? s : s.slice(0, i), i < 0 ? '' : s.slice(i + 1)]; }, [l1, m1] = x(t.la), [l2, m2] = x(t.lb); GAN.gui.set(ma, (GAN.gui.get(ma) || 0) + 1); if (GAN.gui.size > 900) { GAN.gui.clear(); GAN.thay.clear(); }
+  return vuiGoi(env, KT_OWNER, 'gd', 'tran', ma, t.san, GA_GIAY, GA_ROT, t.a, l1, m1, t.b, l2, m2);
+}
+async function gaLamLenh(env, db, gid, L) { // ngoài khoá: nói chuyện với game mất tới 5 giây mỗi lệnh
+  const d = await gaDoc(env), g = d && d.g, nhac = new Set(); if (!g) return;
+  for (const [k, x] of L) {
+    if (k === 'nhac') nhac.add(x); else if (k === 'nhan') await vuiGoi(env, KT_OWNER, 'gd', 'nhan', x); else if (k === 'huy') await vuiGoi(env, KT_OWNER, 'gd', 'huy', x); else if (k === 'khoa') await vuiGoi(env, KT_OWNER, 'gd', 'khoa', x);
+    else if (k === 'tran') { const r = await gaGuiTran(env, g, x); if (!r.ok && r.code !== 'timeout') await gaKhoa(async () => { const t = await db.prepare('SELECT * FROM ga_t WHERE id = ? AND st = 2 AND lan = ?').bind(x.id, x.lan).first(); if (!t) return; GAN.loi = 'tran ' + x.o + ' ' + r.code; if (r.code === 'tat' || r.code === 'khong_dau_truong' || r.code === 'sai') GAN.giu = Date.now() + 30e3; await db.batch([db.prepare('UPDATE ga_t SET st = 1, san = 0, bd = 0, lan = lan + 1, ly = ? WHERE id = ?').bind(r.code === 'sai' ? 'loi' : '', x.id), gaTang(db, gid)]); }); }
+  }
+  await Promise.all([...nhac].slice(0, 40).map((s) => vuiGoi(env, KT_OWNER, 'gd', 'gui', s, 'goi').catch(() => 0))); // app hỏi Trạm ngay, khỏi đợi lượt sau
+}
+async function gaTraCoin(env, db, gid) { // 100 Coin cho ai đã vào sàn (hoặc sẵn sàng mà đối thủ không tới). Mã chống trả hai lần
+  const L = (await db.prepare('SELECT sid FROM ga_n WHERE gid = ? AND coin = -1 LIMIT 6').bind(gid).all()).results || []; for (const x of L) if (await gGive(env, String(x.sid), GA_NGUOI, 'Tham gia giải solo 1v1', 'giai:' + gid + ':' + x.sid)) await db.prepare('UPDATE ga_n SET coin = ? WHERE gid = ? AND sid = ? AND coin = -1').bind(GA_NGUOI, gid, String(x.sid)).run();
+}
+async function gaNhipLam(env) {
+  let d = await gaXem(env); if (!d || !d.g.st) { GAN.at = Date.now() + 8e3; return; } const db = await gaDb(env), gid = d.g.id, now = Date.now(), st = d.g.st;
+  if (st === 5) { if (now - (d.kq.xong || 0) < 600e3) { await gaTraCoin(env, db, gid); if (now - (GAN.moLai || 0) > 60e3) { GAN.moLai = now; await vuiGoi(env, KT_OWNER, 'gd', 'khoa', 0); } } return; }
+  if (st === 1) { if (now >= d.g.so + 15e3 && !d.kq.nghi && !d.kq.thieu) await gaKhoa(async () => { const x = await gaMoi(env, db, gid); if (x.g.st === 1 && Date.now() >= x.g.so + 15e3) await gaMoSo(db, x); GAM.at = 0; }); return; }
+  if (st === 3) { await gaTraCoin(env, db, gid); if (now >= d.g.trong + 15e3 && !d.kq.nghi && !d.kq.thieu) await gaKhoa(async () => { const x = await gaMoi(env, db, gid); if (x.g.st === 3 && Date.now() >= x.g.trong + 15e3) await gaMoTrong(db, x); GAM.at = 0; }); return; }
+  if (st !== 2 && st !== 4) return; const tat = await gaGanTat(env), S = await gaHoiGame(env); GAN.game = S.ok ? { ok: 1, khoa: S.khoa, san: S.san, dt: S.dt } : S; const L = await gaKhoa(() => gaXuLy(env, db, gid, S, tat)); if (L && L.length) await gaLamLenh(env, db, gid, L); await gaTraCoin(env, db, gid);
+}
+async function gaNhip(env) { // tối đa 2 giây một lượt, không chạy chồng
+  const now = Date.now(); if (now - GAN.at < 2000 || (GAN.dang && now - GAN.tu < 40e3)) return; GAN.at = GAN.tu = now; GAN.dang = true; try { await gaNhipLam(env); GAN.n++; } catch (e) { GAN.hong++; GAN.loi = String((e && e.stack) || e).slice(0, 400); } finally { GAN.dang = false; GAN.lau = Date.now() - now; }
+}
+// ---- phần của người chơi: điểm danh, sẵn sàng, xem mình đang ở đâu ----
+function gaMinhDay(d, sid) { // trận của người này + điểm danh
+  const m = gaMinh(d, sid), g = d.g, now = Date.now(); if (!m) return null; const dm = gaDdMo(d), y = g.st > 1 ? gaCay(d) : null, r = Object.assign({}, m); if ((d.kq.loai || []).includes(sid)) r.loai = 1;
+  if (g.st < 2) { r.dd = { ng: 1, mo: dm === 1 ? 1 : 0, da: d.dd[1].has(sid) ? 1 : 0, tu: g.so - GA_DD, han: g.so }; return r; }
+  if (!m.cap) { r.vang = 1; return r; } // bị gạch lúc điểm danh
+  if (g.st === 3 && gaCoMat2(d).has(sid)) r.dd = { ng: 2, mo: dm === 2 ? 1 : 0, da: d.dd[2].has(sid) ? 1 : 0, tu: g.trong - GA_DD, han: g.trong };
+  const L = [...d.T.values()].filter((t) => t.a === sid || t.b === sid), t = L.find((x) => x.st < 3) || L[L.length - 1]; r.con = g.st === 5 ? 0 : 1;
+  if (t) { const b = t.a !== sid, o = d.ng.get(b ? t.a : t.b) || {}, [l, mu] = String(b ? t.lb : t.la).split('|'), S = GAN.song.get(t.o); r.tr = { id: t.id, o: t.o, vong: gaOTen(d, t.o), doi: { ten: o.ten || '', av: o.av || '' }, st: t.st, goi: t.goi, han: t.han, toi: (b ? t.sb : t.sa) ? 1 : 0, kia: (b ? t.sa : t.sb) ? 1 : 0, l: l || '', m: mu || '', lan: t.lan, san: t.san, ly: t.ly, ...(t.ly === 'vuong' ? { vuong: String(t.ct).split('|')[b ? 1 : 0] || '' } : {}), ...(gaLaCk(d, t.o) ? { ck: [b ? t.vb : t.va, b ? t.va : t.vb] } : {}), ...(t.st === 3 ? { thang: t.kq === (b ? 2 : 1) ? 1 : 0, xg: t.xg, ct: String(t.ct || '') } : {}), ...(S && t.st === 2 ? { vao: S.st } : {}) };
+    if (t.st === 3 && t.kq !== (b ? 2 : 1)) { const ba = t.o[0] === 'v' && y && !(d.kq.h && d.kq.h.th) && y.C >= 1 && [y.thuaO(y.C - 1, 0), y.thuaO(y.C - 1, 1)].includes(sid) || (y.C === 1 && g.st === 3 && gaCoMat2(d).has(sid)); r.con = ba ? 1 : 0; if (ba) r.hba = 1; } }
+  if (r.con && !(t && t.st < 3) && (g.st === 2 || g.st === 4)) { const V = gaViec(d), k = V.O.findIndex((x) => x[1] === sid || x[2] === sid); if (k >= 0) { const x = V.O[k], o = d.ng.get(x[1] === sid ? x[2] : x[1]); r.ke = { truoc: V.O.slice(0, k).filter((z) => !d.T.has(z[0])).length, ten: o ? o.ten : '', vong: gaOTen(d, x[0]) }; } }
+  if (g.st === 5) { r.hang = d.kq.vd === sid ? 1 : d.kq.nhi === sid ? 2 : d.kq.ba === sid ? 3 : 0; } return r;
+}
+function gaNhipHoi(d, m) { // app hỏi lại sau mấy giây
+  if (!d) return 300; const now = Date.now(), g = d.g; if (!m) return g.st ? 300 : 120; if (m.tr && m.tr.st < 3) return m.tr.st === 1 ? 4 : 6; if ((m.dd && m.dd.mo && !m.dd.da)) return 10; if (g.st === 2 || g.st === 4) return m.con ? 8 : 60;
+  const moc = [g.dong, g.so - GA_DD, g.so, g.trong - GA_DD, g.trong].filter((x) => x > now).map((x) => (x - now) / 1000); return Math.max(8, Math.min(120, Math.ceil(Math.min(...moc, 120)) + 1));
+}
+async function gaMinhApi(env, sid) { const d = await gaXem(env), m = d ? gaMinhDay(d, sid) : null; return [{ ok: true, now: Date.now(), nhip: gaNhipHoi(d, m), gd: d ? gaGd(d) : '', nghi: d && d.kq.nghi ? 1 : 0, m }, 200]; }
+async function gaDiemDanh(env, db, sid, chu) { // chu = chủ server điểm danh hộ, trước giờ cũng được
+  const d0 = await gaXem(env); if (!d0) return 'Chưa có giải nào.'; const d = await gaMoi(env, db, d0.g.id), ng = chu ? (d.g.st <= 1 ? 1 : d.g.st === 3 ? 2 : 0) : gaDdMo(d); if (!d.ng.has(sid)) return 'Bạn chưa đăng ký giải này.'; if ((d.kq.loai || []).includes(sid)) return 'Bạn đã bị loại khỏi giải.';
+  if (!ng) return d.g.st >= 2 && d.g.st !== 3 ? 'Đã hết giờ điểm danh.' : 'Chưa tới giờ điểm danh.'; if (ng === 2 && !gaCoMat2(d).has(sid)) return 'Bạn không còn trong giải.';
+  await db.batch([db.prepare('INSERT INTO ga_d (gid, sid, ng, at) VALUES (?, ?, ?, ?) ON CONFLICT (gid, sid, ng) DO NOTHING').bind(d.g.id, sid, ng, Date.now()), gaTang(db, d.g.id)]); GAM.at = 0; return '';
+}
+const gaLoaiOk = (l) => /^[A-Za-z]{3,30}$/.test(l), gaDbOk = (m) => m === '' || (m.length <= 130 && m.split(',').length <= 4 && m.split(',').every((x) => /^[A-Za-z][A-Za-z \-]{1,38}$/.test(x)));
+async function gaSanSang(env, db, sid, b) { // chọn loài + bấm Sẵn sàng (v = 0 là đổi ý)
+  const l = String(b.l || ''), mu = Array.isArray(b.m) ? b.m.map((x) => String(x || '').trim()).filter((x) => x && x !== 'None').join(',') : String(b.m || ''); if (b.v !== 0 && (!gaLoaiOk(l) || !gaDbOk(mu))) return 'Chọn loài trước đã.';
+  if (b.v !== 0) { const r = await vuiGoi(env, KT_OWNER, 'gd', 'ai', sid).catch(() => ({ ok: false })); if (r.ok && /^[01]{2}/.test(r.d) && r.d[0] === '0') return 'Bạn chưa ở trong server. Vào server, nhập vai một con rồi bấm lại.'; }
+  return gaKhoa(async () => { const t = await db.prepare('SELECT * FROM ga_t WHERE id = ? AND (a = ? OR b = ?)').bind(Number(b.t) || 0, sid, sid).first(); if (!t || t.st === 3) return 'Trận này đã xong.'; if (t.st === 2) return 'Đang đưa hai người vào sàn.'; const k = t.a === sid ? 'a' : 'b';
+    if (b.v === 0) await db.batch([db.prepare('UPDATE ga_t SET s' + k + ' = 0 WHERE id = ? AND st = 1').bind(t.id), gaTang(db, t.gid)]); else await db.batch([db.prepare('UPDATE ga_t SET s' + k + ' = ?, l' + k + ' = ? WHERE id = ? AND st = 1').bind(Date.now(), l + '|' + mu, t.id), gaTang(db, t.gid)]); GAM.at = 0; return ''; });
+}
+// ---- chủ server: đánh thử một trận giữa hai người đang ở trong server (28/12 06:40). Không ghi vào giải, không cộng Coin ----
+const GA_THU_LOI = { san_ban: 'Sàn này hoặc sàn sát bên đang có trận.', dang_danh: 'Một trong hai người chưa ra khỏi sàn, chờ vài giây rồi bấm lại.', khong_dau_truong: 'Đấu trường trên server game chưa phải bản mới.', tat: 'Plugin giải đấu đang tắt.', sai: 'Server game chưa cài plugin giải đấu, hoặc lệnh sai.', timeout: 'Server game chưa trả lời, thử lại.' };
+async function gaDanhThu(env, g, a) {
+  if (a.op === 'thudung') { const t = GAN.tran; if (!t || t.kq) return 'Không có trận thử nào.'; const r = await vuiGoi(env, KT_OWNER, 'gd', 'huy', t.id); return r.ok ? '' : GA_THU_LOI[r.code] || 'Chưa dừng được (' + r.code + ').'; }
+  if (g && (g.st === 2 || g.st === 4)) return 'Giải đang đánh, chờ xong rồi mới đánh thử được.'; if (GAN.tran && !GAN.tran.kq && Date.now() - GAN.tran.at < 900e3) return 'Đang có một trận thử rồi.';
+  const x = String(a.a || ''), y = String(a.b || ''), san = Math.round(Number(a.san)), giay = Math.round(Number(a.giay)); if (!/^7656119\d{10}$/.test(x) || !/^7656119\d{10}$/.test(y)) return 'Chọn đủ hai người.'; if (x === y) return 'Hai người phải khác nhau.'; if (!gaLoaiOk(String(a.la || '')) || !gaLoaiOk(String(a.lb || ''))) return 'Chọn loài trước đã.'; if (!(san >= 1 && san <= GA_THU_SAN.length)) return 'Chọn sàn.'; if (!(giay >= 30 && giay <= 600)) return 'Thời gian chưa đúng.';
+  const id = 'thu-' + Date.now().toString(36), r = await vuiGoi(env, KT_OWNER, 'gd', 'tran', id, san, giay, GA_ROT, x, a.la, '', y, a.lb, ''); if (!r.ok) return GA_THU_LOI[r.code] || 'Server game từ chối (' + r.code + ').'; GAN.tran = { id, a: x, b: y, la: a.la, lb: a.lb, san, at: Date.now(), kq: null }; return '';
+}
+async function gaThuXem(env) { // trận thử tới đâu rồi; xong thì giữ kết quả 10 phút cho chủ server xem
+  const t = GAN.tran; if (!t || Date.now() - t.at > 1500e3) { GAN.tran = null; return null; } const v = (o) => Object.assign({ san: t.san, a: t.a, b: t.b, la: t.la, lb: t.lb }, o); if (t.kq) return v(t.kq);
+  const S = await gaHoiGame(env); if (!S.ok) return v({ st: 'cho' }); const x = S.t.get(t.id); if (!x) { if (Date.now() - t.at < 8e3) return v({ st: 'cho' }); t.kq = { st: 'xong', kq: 0, ly: 'mat', lau: 0, hp: [0, 0] }; return v(t.kq); }
+  if (x.st === 'xong') { t.kq = { st: 'xong', kq: x.kq, ly: x.ly, lau: x.lau, hp: x.hp }; await vuiGoi(env, KT_OWNER, 'gd', 'nhan', t.id).catch(() => 0); return v(t.kq); } return v({ st: x.st, con: x.con, hp: x.hp });
+}
+// ---- chủ server: xem trận, sửa kết quả, đánh lại, loại người, tạm dừng ----
+function gaQlTran(d) { const N = (s) => { const x = d.ng.get(String(s)); return x ? { sid: String(x.sid), ten: x.ten } : { sid: String(s), ten: String(s).slice(-4) }; }; return [...d.T.values()].sort((x, z) => x.st % 3 - z.st % 3 || z.id - x.id).slice(0, 160).map((t) => ({ id: t.id, o: t.o, vong: gaOTen(d, t.o)[0], a: N(t.a), b: N(t.b), st: t.st, han: t.han, sa: t.sa ? 1 : 0, sb: t.sb ? 1 : 0, san: t.san, kq: t.kq, ly: t.ly, va: t.va, vb: t.vb, ct: t.ct, xg: t.xg, song: GAN.song.get(t.o) || null })); }
+async function gaQlMay(env, db, g, a) { // { op: nghi | dd | loai | thang | lai | batdau | bogio }
+  const op = String(a.op), sid = String(a.sid || ''), lenh = []; if (op === 'dd') return gaDiemDanh(env, db, sid, 1);
+  const r = await gaKhoa(async () => {
+    const d = gaSao(await gaMoi(env, db, g.id)), st = d.g.st, luu = async (Q) => { await db.batch([...(Q || []), ...gaLuu(db, d)]); GAM.at = 0; return ''; };
+    if (op === 'nghi') { d.kq.nghi = a.v ? 1 : 0; return luu(); }
+    if (op === 'loai') { if (!d.ng.has(sid)) return 'Người này không có trong giải.'; if (st === 0) return 'Đang nhận đăng ký, bấm Gỡ tên là được.'; const L = new Set(d.kq.loai || []); if (a.v === 0) L.delete(sid); else L.add(sid); d.kq.loai = [...L]; if (a.v !== 0) for (const t of d.T.values()) if (t.st === 2 && (t.a === sid || t.b === sid)) lenh.push(['huy', gaMa(d.g, t)]); return luu(); }
+    if (op === 'batdau') { if (st !== 1 && st !== 3) return st ? 'Đang chạy rồi.' : 'Chốt cặp trước đã.'; const k = st === 1 ? 'so' : 'trong', n = Date.now(); delete d.kq.thieu; d.g[k] = Math.min(d.g[k], n); await db.batch([db.prepare('UPDATE ga_g SET ' + k + ' = ? WHERE id = ?').bind(d.g[k], d.g.id), ...gaLuu(db, d)]); GAM.at = 0; const x = await gaMoi(env, db, d.g.id), y = st === 1 ? await gaMoSo(db, x) : await gaMoTrong(db, x); GAM.at = 0; return y === 'thieu' ? 'Chưa đủ người điểm danh.' : ''; }
+    const t = [...d.T.values()].find((x) => x.id === Number(a.t)); if (!t) return 'Không có trận này.'; if (st !== 2 && st !== 4) return 'Chỉ sửa được lúc giải đang chạy.';
+    const sauDo = [...d.T.values()].some((x) => x.id > t.id && x.o !== t.o && (x.st >= 2 || x.st === 1) && [t.a, t.b].some((s) => s === x.a || s === x.b)); if (sauDo) return 'Một trong hai người đã được gọi vào trận sau, không sửa trận này được nữa.';
+    if (op === 'thang') { const w = Number(a.w); if (![1, 2, 3].includes(w)) return 'Chưa chọn người thắng.'; if (t.st === 2) lenh.push(['huy', gaMa(d.g, t)]); t.st = 3; gaDatO(d, t.o, w, t.a, t.b); return luu([db.prepare("UPDATE ga_t SET st = 3, kq = ?, ly = 'chu', xg = ? WHERE id = ?").bind(w, Date.now(), t.id)]); }
+    if (op === 'lai') { if (t.st === 2) lenh.push(['huy', gaMa(d.g, t)]); if (t.st === 3) { const v = d.kq; if (t.o[0] === 'a') { const c = d.L[Number(t.o.slice(1)) - 1]; c.th = 0; c.doi = 1; } else if (t.o[0] === 'b') delete v.l2[t.o.slice(1)]; else if (t.o === 'h') { delete v.h; delete v.ba; } else { const [c, j] = t.o.slice(1).split('.').map(Number); v.v[c][j] = 0; } }
+      return luu([db.prepare("UPDATE ga_t SET st = 1, lan = lan + 1, goi = ?, han = ?, sa = 0, sb = 0, san = 0, bd = 0, kq = 0, va = 0, vb = 0, ly = 'lai' WHERE id = ?").bind(Date.now(), Date.now() + GA_GOI, t.id)]); }
+    return 'Không có lệnh này.';
+  });
+  if (lenh.length) await gaLamLenh(env, db, g.id, lenh); return r;
 }
 // ----- MỜI BẠN: bạn mới (lần đầu mở app trong 3 ngày) nhập mã, chơi đủ 3 giờ thật trong server thì cả hai có quà -----
 const MB_PHUT = 180, MB_MOI = 3 * 86400e3, MB_THANG = 20;
