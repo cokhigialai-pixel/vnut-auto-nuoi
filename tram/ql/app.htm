@@ -1118,7 +1118,7 @@ html.desk .c2{grid-template-columns:minmax(0,1fr)}.ph1 .bs .btx{padding:0 11px;f
     return row({ t: T, s: s + ti, a: 'gaT', v: t.id });
   }
   // đánh thử một trận: chọn hai người đang online, sàn, loài. Không dính tới giải
-  var GA_LOAI = ['Tyrannosaurus', 'Triceratops', 'Allosaurus', 'Carnotaurus', 'Ceratosaurus', 'Baryonyx', 'Deinosuchus', 'Omniraptor', 'Austroraptor', 'Herrerasaurus', 'Dilophosaurus', 'Troodon', 'Pteranodon', 'Stegosaurus', 'Diabloceratops', 'Kentrosaurus', 'Maiasaura', 'Tenontosaurus', 'Pachycephalosaurus', 'Dryosaurus', 'Hypsilophodon', 'Gallimimus', 'Beipiaosaurus', 'Oviraptor'];
+  var GA_LOAI = ['Tyrannosaurus', 'Triceratops'];
   var GA_THUA = { chet: 'hạ gục', hetgio: 'hết giờ, còn nhiều máu hơn', rakhoisan: 'đối thủ chạy ra khỏi sàn', bo: 'đối thủ bỏ cuộc', rotmang: 'đối thủ rớt mạng' }, GA_KHONG = { huy: 'bạn đã dừng trận', hoa: 'hoà', mat: 'server game khởi động lại hoặc mất trận' }, GA_VUONG = { khongcon: 'chưa nhập vai con nào', dachet: 'con vừa chết', bay: 'đang bay admin', ban: 'đang bay, đang rơi hoặc bị ghim', sukien: 'đang chơi sự kiện', danhnhau: 'đang trong combat', trong: 'đang ở trong đấu trường', loai: 'loài này không vào sàn được', sapnghi: 'server sắp khởi động lại' };
   function gaThuSec(t) {
     if (!t) return sec('Đánh thử', row({ t: '<span class="blue">Đánh thử một trận</span>', a: 'gaThu' }), 'Chọn hai người đang ở trong server, máy đưa cả hai vào sàn đánh một trận như thật rồi trả về con cũ. Không tính vào giải, không cộng Coin.');
