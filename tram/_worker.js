@@ -751,7 +751,7 @@ async function rcRedeem(env, pl, b) {
   if (!env.KV || !env.ISLEPILOT_API_KEY) return [{ ok: false, message: 'Code thưởng đang tạm đóng.' }, 503];
   if (b && (b.op === 'pend' || b.op === 'mut')) return rcdOp(env, String(pl.s), b); // 13/12: khủng long từ code chờ cộng đột biến
   const sid = String(pl.s), code = rcNorm(b && b.rc);
-  const w = throttle('rcode:' + sid, 3000); if (w) return [{ ok: false, message: 'Chờ ' + w + ' giây rồi nhập lại.' }, 429];
+  const w = throttle('rcode:' + (b && b.sp ? 'n:' : '') + sid, 3000); if (w) return [{ ok: false, message: 'Chờ ' + w + ' giây rồi nhập lại.' }, 429];
   if (!RC_RE.test(code)) return [{ ok: false, message: 'Code không đúng — kiểm tra lại chữ và số.' }, 400];
   const C = await env.KV.get('rc:' + code, 'json');
   if (!C || C.off || (C.exp && Date.now() > C.exp)) return [{ ok: false, message: 'Code không đúng hoặc đã hết hạn.' }, 404];
@@ -788,16 +788,29 @@ function rcdSlots(m, nm) { // N tên theo thứ tự ô → { active, parent, el
   }
   return out;
 }
+// 28/12 12:55 (chủ server): lúc tạo code chọn một trong hai: ĐẶT SẴN đột biến (rc.bo = bộ 16 ô), hoặc người chơi tự chọn như trước.
+// Bộ đặt sẵn có đột biến chỉ loài ăn thịt / ăn cỏ mang được → người chơi chỉ thấy những loài mang được hết bộ đó. Loại (đọc từ game 23/12): 0 ăn thịt · 1 ăn cỏ · 3 ăn thịt + ăn tạp · 4 ăn cỏ + ăn tạp · không ghi = mọi loài
+const RCD_LOAI = { 'Hemomania': 0, 'Accelerated Prey Drive': 0, 'Osteophagic': 0, 'Hematophagy': 0, 'Hypermetabolic Inanition': 3, 'Cannibalistic': 3, 'Augmented Tapetum': 3, 'Truculency': 1, 'Photosynthetic Regeneration': 1, 'Hypervigilance': 1, 'Xerocole Adaptation': 1, 'Barometric Sensitivity': 4 };
+const rcdAn = (sp) => { const k = String(sp || '').toLowerCase().replace(/[^a-z]/g, ''); return /^(triceratops|stegosaurus|diabloceratops|kentrosaurus|maiasaura|tenontosaurus|pachycephalosaurus|dryosaurus|hypsilophodon)/.test(k) ? 'h' : /^(gallimimus|beipiaosaurus|oviraptor)/.test(k) ? 'o' : 'c'; };
+const rcdTen = (S) => RCD_GRP.flatMap(([k]) => (S && S[k]) || []).filter((x) => x && !/^none$/i.test(x));
+function rcdMang(sp, S) { const a = rcdAn(sp), ok = { 0: 'c', 1: 'h', 3: 'co', 4: 'ho' }; return rcdTen(S).every((x) => { const t = RCD_LOAI[x]; return (t === undefined || ok[t].includes(a)) && !(x === 'Cannibalistic' && /^(deinosuchus|ceratosaurus)/i.test(String(sp || ''))); }); }
+function rcdBo(m) { // bộ chủ server gửi lên { active, parent, elderA, elderB } → { m: đủ 16 ô, n: số đột biến }; sai thì null
+  if (!m || typeof m !== 'object') return null; const out = {}; let n = 0;
+  for (const [k, c] of RCD_GRP) { const g = (Array.isArray(m[k]) ? m[k] : []).slice(0, c).map((x) => String(x || '').trim()).map((x) => (/^none$/i.test(x) ? '' : x)), d = g.filter(Boolean); if (new Set(d).size !== d.length || d.some((x) => !SHOP_MUTS.includes(x))) return null; while (g.length < c) g.push(''); n += d.length; out[k] = g.map((x) => x || 'None'); }
+  return n ? { m: out, n } : null;
+}
 const rcdView = (P) => P.map((x) => ({ sp: x.sp, name: x.name, n: x.n, code: x.code, at: x.at }));
 async function rcDino(env, sid, b, code, C, uk, un) {
   un = un || 0;
-  const nm = Math.max(4, Math.min(16, Math.round(Number(C.nm) || 4)));
-  const sh0 = await ipShopDinos(env), list = giftPick(sh0.list, true);
+  const san = C.bo ? rcdBo(Object.fromEntries(RCD_GRP.map(([k]) => [k, ((C.bo || {})[k] || []).map((x) => (SHOP_MUTS.includes(x) ? x : ''))]))) : null; // đột biến game đã gỡ sau lúc tạo code thì bỏ ra
+  const nm = san ? san.n : Math.max(4, Math.min(16, Math.round(Number(C.nm) || 4)));
+  const sh0 = await ipShopDinos(env), list = giftPick(sh0.list, true).filter((x) => !san || rcdMang(x.sp, san.m));
   if (!list.length) return [{ ok: false, message: 'Shop khủng long đang bận — thử lại sau ít phút.' }, 503];
+  if (!b.sp && san) return [{ ok: true, need: 'dino', code, nm: 0, n: nm, bo: san.m, pr: C.pr === 0 ? 0 : 1, list: list.map((x) => ({ id: x.id, sp: x.sp, name: x.name, growth: x.growth })), muts: [], message: 'Chọn loài. Con này có sẵn ' + nm + ' đột biến.' }, 200]; // app tới 9.51 thấy nm = 0 thì chỉ hỏi loài
   if (!b.sp) return [{ ok: true, need: 'dino', code, nm, list: list.map((x) => ({ id: x.id, sp: x.sp, name: x.name, growth: x.growth })), muts: SHOP_MUTS, message: 'Chọn loài và ' + nm + ' đột biến cho khủng long của bạn.' }, 200];
   const it = list.find((x) => x.id === String(b.sp)); if (!it) return [{ ok: false, message: 'Loài này không còn trong Shop — chọn loài khác.' }, 404];
-  { const go = mutGo(b.m); if (go) return [{ ok: false, message: go }, 400]; }
-  const S = rcdSlots(b.m, nm); if (!S) return [{ ok: false, message: 'Chọn đủ ' + nm + ' đột biến (trong mỗi nhóm ô không chọn trùng).' }, 400];
+  if (!san) { const go = mutGo(b.m); if (go) return [{ ok: false, message: go }, 400]; }
+  const S = san ? san.m : rcdSlots(b.m, nm); if (!S) return [{ ok: false, message: 'Chọn đủ ' + nm + ' đột biến (trong mỗi nhóm ô không chọn trùng).' }, 400];
   await env.KV.put(uk, String(un + 1), { expirationTtl: 400 * 86400 }); // giữ lượt trước — bấm 2 lần không nhận 2 con
   const oid = 'vnrcd:' + code + ':' + sid + (un ? ':' + (un + 1) : ''), undo = async () => { try { if (un) await env.KV.put(uk, String(un), { expirationTtl: 400 * 86400 }); else await env.KV.delete(uk); } catch (e) {} };
   let paid = false;
@@ -894,13 +907,14 @@ async function rcAdmin(env, cmd, a) {
   if (cmd === 'rcode_del') { await env.KV.delete('rc:' + code); return [{ ok: true }, 200]; }
   if (cmd === 'rcode_add') {
     const pts = Math.round(Number(a.pts)), max = Math.max(0, Math.round(Number(a.max) || 0)), days = Math.max(0, Number(a.days) || 0);
-    const dino = String(a.t || '') === 'dino', nm = Math.round(Number(a.nm)); // 13/12: code nhận khủng long 4–16 đột biến
-    if (dino) { if (!(nm >= 4 && nm <= 16)) return [{ ok: false, message: 'Số đột biến phải từ 4 đến 16.' }, 400]; }
+    const dino = String(a.t || '') === 'dino', bo = dino && a.bo ? rcdBo(a.bo) : null, nm = bo ? bo.n : Math.round(Number(a.nm)); // 13/12: code nhận khủng long 4–16 đột biến · 28/12: bo = đột biến đặt sẵn
+    if (dino && a.bo) { const go = mutGo(RCD_GRP.flatMap(([k]) => a.bo[k] || [])); if (go) return [{ ok: false, message: go }, 400]; if (!bo) return [{ ok: false, message: 'Bộ đột biến đặt sẵn chưa đúng. Trong mỗi nhóm ô không chọn trùng, và phải có ít nhất 1 đột biến.' }, 400]; if (!['Tyrannosaurus', 'Triceratops', 'Oviraptor'].some((x) => rcdMang(x, bo.m))) return [{ ok: false, message: 'Bộ này lẫn đột biến của loài ăn thịt và loài ăn cỏ, không loài nào mang được hết.' }, 400]; }
+    else if (dino) { if (!(nm >= 4 && nm <= 16)) return [{ ok: false, message: 'Số đột biến phải từ 4 đến 16.' }, 400]; }
     else if (!(pts >= 1 && pts <= 100000)) return [{ ok: false, message: 'Số COIN phải từ 1 đến 100.000.' }, 400];
     const per = dino ? Math.max(1, Math.min(100, Math.round(Number(a.per) || 1))) : 1;
     if (max > 100000 || days > 3650) return [{ ok: false, message: 'Số lượt hoặc số ngày quá lớn.' }, 400];
     if (await env.KV.get('rc:' + code)) return [{ ok: false, message: 'Code này đã có — chọn tên khác hoặc xoá code cũ.' }, 409];
-    const C = Object.assign(dino ? { t: 'dino', nm, per, pr: a.pr === false || a.pr === 0 || a.pr === '0' ? 0 : 1 } : { pts }, { max, used: 0, exp: days ? Date.now() + days * 86400e3 : 0, at: Date.now(), note: String(a.note || '').replace(/[\x00-\x1f<>]/g, '').slice(0, 60) });
+    const C = Object.assign(dino ? { t: 'dino', nm, ...(bo ? { bo: bo.m } : {}), per, pr: a.pr === false || a.pr === 0 || a.pr === '0' ? 0 : 1 } : { pts }, { max, used: 0, exp: days ? Date.now() + days * 86400e3 : 0, at: Date.now(), note: String(a.note || '').replace(/[\x00-\x1f<>]/g, '').slice(0, 60) });
     await env.KV.put('rc:' + code, JSON.stringify(C));
     return [{ ok: true, code, c: C }, 200];
   }
@@ -4111,7 +4125,7 @@ async function qlBack(env, sid, did) { if (!did) return; try { const k = 'qlrs:'
 async function qlGift(env, cmd, a) {
   if (!env.KV) return [{ ok: false, message: 'Trạm chưa có KV.' }, 503];
   if (cmd === 'codes') return rcAdmin(env, 'rcode_list', a);
-  if (cmd === 'codeadd') { const x = await rcAdmin(env, 'rcode_add', a); return [x[0], x[1] >= 500 ? x[1] : 200, x[0].ok ? 'tạo code ' + x[0].code + (a.t === 'dino' ? ' (khủng long ' + a.nm + ' đột biến)' : ' (' + a.pts + ' Coin)') : '']; }
+  if (cmd === 'codeadd') { const x = await rcAdmin(env, 'rcode_add', a); return [x[0], x[1] >= 500 ? x[1] : 200, x[0].ok ? 'tạo code ' + x[0].code + (a.t === 'dino' ? ' (khủng long ' + x[0].c.nm + ' đột biến' + (x[0].c.bo ? ' đặt sẵn' : '') + ')' : ' (' + a.pts + ' Coin)') : '']; }
   if (cmd === 'codedel') { const x = await rcAdmin(env, 'rcode_del', a); return [x[0], 200, x[0].ok ? 'xoá code ' + qlTxt(a.code, 24) : '']; }
   if (cmd === 'day' || cmd === 'dayset') {
     let lg = '';
@@ -7657,7 +7671,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 87, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 88, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
