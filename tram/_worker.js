@@ -6873,7 +6873,7 @@ async function steamRenew(env, req, origin) {
 // Trang venator.asia dùng đúng mã của app (tool.js). Tệp do web/build.py tạo: web/t.htm (vỏ) + w/* (mã, hình, tiếng; tên có mã băm nên lưu đệm mãi).
 // Địa chỉ thử khi tên miền chưa chạy: https://vnut-tram.pages.dev/web/
 const WEB_THU = /^vnut-tram\.pages\.dev$/i, webGoc = (u) => (LA_MOI.test(u.hostname) ? WEB_MOI : WEB_THU.test(u.hostname) ? TRAM_URL : ''), webVe = (u) => (LA_MOI.test(u.hostname) ? '/' : '/web/');
-const WEB_CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob:; connect-src 'self' https://islepilot.eu; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'self' https://steamcommunity.com; frame-ancestors 'none'";
+const WEB_CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob:; connect-src 'self'; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'self' https://steamcommunity.com; frame-ancestors 'none'";
 const WEB_DUOI = { js: 'text/javascript; charset=utf-8', webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', gif: 'image/gif', mp3: 'audio/mpeg', woff2: 'font/woff2' };
 async function webTep(env, url, p) {
   let r = await env.ASSETS.fetch(new Request(new URL(p, url.origin)));
@@ -7915,7 +7915,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 103, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 104, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
