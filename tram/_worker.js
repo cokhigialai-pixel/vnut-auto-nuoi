@@ -492,12 +492,12 @@ async function tdSo(env) {
   const { S } = await lnDangChoi(env), K = { nguoi: 0, o: 0, lech: {}, vd: {} }, lech = (k, a, b) => { K.lech[k] = (K.lech[k] || 0) + 1; if (!K.vd[k]) K.vd[k] = String(a).slice(0, 60) + ' | ' + String(b).slice(0, 60); };
   for (const sid of [...S].slice(0, 6)) {
     const [r, h] = await Promise.all([ipApi0(env, 'GET', '/players/' + sid), lnHoSo(env, sid)]), c = r.status === 200 && r.data ? r.data.player || r.data : null; if (!c || !h) { lech('ho so', c ? 'co' : 'khong', h ? 'co' : 'khong'); continue; } K.nguoi++;
-    const a = c.dino || null, b = h.dino || null, so = (k, x, y, sai) => { if (x == null || x === '') return; K.o++; if (typeof x === 'number' || sai ? !(Math.abs(Number(x) - Number(y)) <= sai) : String(x).toLowerCase() !== String(y).toLowerCase()) lech(k, x, y); }, pt = (d, k, m) => (d && Number(d[m]) > 0 ? Number(d[k]) / Number(d[m]) : null);
-    so('ten', c.name, h.name); if (!a !== !b) { lech('co con', a ? 'co' : 'khong', b ? 'co' : 'khong'); continue; } if (!a) continue;
-    so('loai', a.species, b.species); so('lon', Number(a.growth), b.growth, 0.03); so('cai', a.gender, b.gender); so('prime', a.isPrimeElder, b.isPrimeElder); so('mau', pt(a, 'health', 'maxHealth'), pt(b, 'health', 'maxHealth'), 0.12); so('bung', pt(a, 'hunger', 'maxHunger'), pt(b, 'hunger', 'maxHunger'), 0.08); so('nuoc', pt(a, 'thirst', 'maxThirst'), pt(b, 'thirst', 'maxThirst'), 0.08); so('dung lon', a.growthFrozen, b.growthFrozen); so('the luc toi da', a.maxStamina, b.maxStamina, Math.max(2, Number(a.maxStamina) * 0.03)); so('mau toi da', a.maxHealth, b.maxHealth, Math.max(2, Number(a.maxHealth) * 0.03));
-    if (a.mutationSlots && b.mutationSlots) for (const k of ['active', 'parent', 'elderA', 'elderB']) so('dot bien ' + k, (a.mutationSlots[k] || []).map((x) => (!x || x === 'None' ? '-' : x)).join(','), (b.mutationSlots[k] || []).map((x) => (!x || x === 'None' ? '-' : x)).join(','));
-    const q = a.primeQuest || a.primeQuests || c.primeQuest || null, Q = q && (Array.isArray(q) ? q : q.quests), W = b.primeQuest && b.primeQuest.quests; if (Array.isArray(Q) && W) for (const x of Q) { const m = IPPR_MAP.find((y) => y[1].test(String(x.key || x.id || x.name || ''))), y = m && W.find((z) => z.key === m[0]); if (!y) { lech('prime la', JSON.stringify(x).slice(0, 60), ''); continue; } K.o++; const dx = x.done === true || x.completed === true || x.met === true || /^(met|done|complete|completed)$/i.test(String(x.state || x.status || '')); if (dx !== y.done) lech('prime ' + m[0], dx, y.done); if (x.progress != null || x.goal != null) { K.dem = K.dem || {}; K.dem[m[0]] = String(x.progress) + '/' + x.goal + ' | ' + y.progress + '/' + y.goal; } }
-    K.o1 = Object.keys(a).slice(0, 40).join(',');
+    const a = qlDino(c), b = qlDino(h), so = (k, x, y, sai) => { if (x == null || x === '') return; K.o++; if (sai != null ? !(Math.abs(Number(x) - Number(y)) <= sai) : String(x).toLowerCase() !== String(y).toLowerCase()) lech(k, x, y); };
+    K.o1 = Object.keys(c).slice(0, 60).join(','); so('ten', qlTxt(ipPick(c, ['name', 'persona', 'displayName', 'playerName', 'lastName']), 40), h.name); if (!a !== !b) { lech('co con', a ? 'co' : 'khong', b ? 'co' : 'khong'); continue; } if (!a) continue;
+    so('loai', a.sp, b.sp); so('lon', a.g, b.g, 3); so('gioi', a.sex, b.sex); so('prime', a.prime, b.prime); so('dung lon', a.frozen, b.frozen); so('can', a.wt, b.wt, a.wt * 0.05); for (const k of Object.keys(a.st)) so('st ' + k, a.st[k], b.st[k], k === 'health' || k === 'stamina' ? 15 : 8);
+    if (a.m) for (const k of Object.keys(a.m)) so('dot bien ' + k, JSON.stringify(a.m[k]), JSON.stringify(b.m && b.m[k]));
+    let q = null; const di = (o, d) => { if (q || !o || typeof o !== 'object' || d > 5) return; for (const k of Object.keys(o)) { if (/prime|quest/i.test(k) && o[k] && typeof o[k] === 'object') { q = o[k]; return; } di(o[k], d + 1); } }; di(c, 0); const Q = q && (Array.isArray(q) ? q : q.quests || q.conditions || q.items), W = h.dino && h.dino.primeQuest && h.dino.primeQuest.quests;
+    if (Array.isArray(Q) && W) for (const x of Q) { const nm = String(x.key || x.id || x.name || ''), m = IPPR_MAP.find((y) => y[1].test(nm)), y = m && W.find((z) => z.key === m[0]); if (!y) { lech('prime la', nm, ''); continue; } K.o++; const dx = x.done === true || x.completed === true || x.met === true || /^(met|done|complete|completed)$/i.test(String(x.state || x.status || '')); if (dx !== y.done) lech('prime ' + m[0], dx, y.done); if (x.progress != null || x.goal != null) { K.dem = K.dem || {}; K.dem[m[0]] = String(x.progress) + '/' + x.goal + ' | ' + y.progress + '/' + y.goal; } }
   }
   return K;
 }
@@ -531,7 +531,7 @@ async function vhNhip(env) {
   try { const r = await viHet(env); if (!r.ok) { VHN.loi = r.message; return; } VHN.them += r.xong; VHN.con = r.con; VHN.loi = r.hong ? r.hong + ' người chưa đọc được' : ''; if (!r.con) VHN.xong = 1; else if (!r.xong && ++VHN.lan > 5) { VHN.xong = 2; } } catch (e) { VHN.loi = String((e && e.message) || e).slice(0, 120); } finally { VHN.ban = 0; }
 }
 async function tdNhip(env) {
-  if (TDM.ban || Date.now() - TDM.luc < 240e3 || !env.TRAM_LOCAL_HOST || !env.ISLEPILOT_API_KEY) return; TDM.ban = 1; TDM.luc = Date.now();
+  if (TDM.ban || Date.now() - TDM.luc < 150e3 || !env.TRAM_LOCAL_HOST || !env.ISLEPILOT_API_KEY) return; TDM.ban = 1; TDM.luc = Date.now();
   try { TDM.so = await tdSo(env); TDM.loi = ''; } catch (e) { TDM.loi = String((e && e.message) || e).slice(0, 120); } finally { TDM.ban = 0; }
 }
 // ---------- chặn trước khi ra ngoài. null = để bên cũ trả lời ----------
@@ -5740,6 +5740,28 @@ const DK = { luc: 0, xong: 0, lan: 0, loi: '' }; async function kDoi(env) { // 2
     const moi = kD(kT(c.name).replace(/ban[-\s_]*luan[-\s_]*chien[-\s_]*su/i, 'chat-vn')), p = await dcPost(env, '/channels/' + c.id, { name: moi }, 'PATCH'); if (!p.ok) { DK.loi = 'đổi tên ' + p.st; return; } await env.KV.put('kdoi:chatvn', '1'); DK.xong = 1; DK.loi = '';
   } catch (e) { DK.loi = String((e && e.message) || e).slice(0, 80); }
 }
+// ===== 29/12 05:13 (chủ server: "mấy bài đăng như vậy đổi hết thành bot Venator cho tao"; 05:15 "ok" cho xoá 4 bài cũ sau khi bot đăng bản mới) =====
+// luat-server, tai-overlay, thong-bao và announcements (giải solo). Bot đăng bản y nguyên trước, đọc lại thấy đủ chữ đủ hình rồi mới xoá bài cũ. Không tag ai. KV cbai { <bài cũ>: { m: bài mới, x: đã xoá } }
+const CB_DS = [['1587063667734741117', '1587066866948645004'], ['1587063077285928991', '1587067391420932126'], ['1570317830446911579', '1587054089727115274'], ['1584829209023610880', '1587054271894134855']], CB = { luc: 0, xong: 0, lan: 0, loi: '' };
+async function cbNhip(env) {
+  if (CB.xong || CB.lan > 8 || Date.now() - CB.luc < 45e3 || !env.DISCORD_BOT_TOKEN || !env.TRAM_LOCAL_HOST) return; CB.luc = Date.now(); CB.lan++; const L = [];
+  try {
+    const s = (await env.KV.get('cbai', 'json')) || {}, ghi = () => env.KV.put('cbai', JSON.stringify(s)); let con = 0;
+    for (const [ch, id] of CB_DS) {
+      const t = s[id] || (s[id] = {}); if (t.x) continue; con++;
+      const g = await dc(env, 'GET', '/channels/' + ch + '/messages/' + id); if (g.st === 404) { t.x = 1; await ghi(); con--; continue; } if (!g.ok || !g.j) { L.push('đọc ' + g.st); continue; }
+      const chu = String(g.j.content || '').replace(/^\s*@everyone\s*/, ''), H = g.j.attachments || []; if (!chu.trim() && !H.length) { L.push('bài rỗng'); continue; }
+      if (!t.m) {
+        const f = new FormData(), A = []; let hong = 0; for (const [i, a] of H.slice(0, 10).entries()) { const r = await fetch(a.url, { signal: AbortSignal.timeout(20e3) }), b = r.ok ? await r.arrayBuffer() : null; if (!b || b.byteLength !== Number(a.size)) { hong = 1; break; } f.append('files[' + i + ']', new Blob([b], { type: a.content_type || 'application/octet-stream' }), a.filename); A.push({ id: i, filename: a.filename, description: a.description || undefined }); }
+        if (hong) { L.push('tải hình'); continue; } f.append('payload_json', JSON.stringify({ content: chu, attachments: A, allowed_mentions: { parse: [] }, flags: Number(g.j.flags || 0) & 4 }));
+        const p = await fetch('https://discord.com/api/v10/channels/' + ch + '/messages', { method: 'POST', headers: { Authorization: 'Bot ' + env.DISCORD_BOT_TOKEN }, body: f, signal: AbortSignal.timeout(25e3) }), j = await p.json().catch(() => null); if (!p.ok || !j || !j.id) { L.push('đăng ' + p.status + ' ' + String((j && j.message) || '').slice(0, 40)); continue; } t.m = j.id; await ghi(); await new Promise((z) => setTimeout(z, 1200));
+      }
+      const k = await dc(env, 'GET', '/channels/' + ch + '/messages/' + t.m); if (!k.ok || !k.j || String(k.j.content || '').trim() !== chu.trim() || (k.j.attachments || []).length !== H.length) { L.push('bản mới chưa khớp ' + k.st); continue; }
+      const d = await dc(env, 'DELETE', '/channels/' + ch + '/messages/' + id); if (d.ok || d.st === 404) { t.x = 1; con--; await ghi(); } else L.push('xoá ' + d.st);
+    }
+    if (!con) CB.xong = 1; CB.loi = L.join(', ').slice(0, 160);
+  } catch (e) { CB.loi = String((e && e.message) || e).slice(0, 100); }
+}
 let BT = 0; async function botTen(env) { // tên hiện của bot trong server: tên cũ "VNUT" → Venator (một lần)
   if (BT || !env.DISCORD_BOT_TOKEN || !env.TRAM_LOCAL_HOST) return; BT = 1; try { if (await env.KV.get('botten')) return; const r = await dcPost(env, '/guilds/' + MEM_GUILD + '/members/@me', { nick: 'Venator' }, 'PATCH'); if (r.ok) await env.KV.put('botten', '1'); else DN.bot = 'đổi tên bot ' + r.st; } catch (e) { BT = 0; }
 }
@@ -5776,7 +5798,7 @@ export default {
     const url = new URL(req.url), origin = req.headers.get('Origin') || '';
     if (env.TRAM_LOCAL_HOST && RCON_HOST !== env.TRAM_LOCAL_HOST) { RCON_HOST = env.TRAM_LOCAL_HOST; RELAY_HOST = env.TRAM_LOCAL_HOST; } // 14/12: chỉ Trạm VPS
     try { nkNen(env, ctx); } catch (e) {} // 27/12: nhật ký thành viên vào / ra Discord
-    try { if (ctx && ctx.waitUntil && Date.now() - rbgAt >= 5e3) ctx.waitUntil(rbGuardTick(env).catch(() => {})); } catch (e) {} try { if (ctx && ctx.waitUntil && env.TRAM_LOCAL_HOST) { ctx.waitUntil(gaNhip(env)); ctx.waitUntil(mo956(env)); ctx.waitUntil(kPhong(env)); ctx.waitUntil(dnKenh(env)); ctx.waitUntil(svNhip(env)); ctx.waitUntil(botTen(env)); ctx.waitUntil(kDoi(env)); ctx.waitUntil(kdNhip(env)); ctx.waitUntil(vhNhip(env)); ctx.waitUntil(tdNhip(env)); ctx.waitUntil(tkNhip(env)); ctx.waitUntil(dpNhip(env)); skrBg(env, ctx); } } catch (e) {} // 21/12: giữ đúng % con Tự động trùng sinh vừa lấy khỏi kho
+    try { if (ctx && ctx.waitUntil && Date.now() - rbgAt >= 5e3) ctx.waitUntil(rbGuardTick(env).catch(() => {})); } catch (e) {} try { if (ctx && ctx.waitUntil && env.TRAM_LOCAL_HOST) { ctx.waitUntil(gaNhip(env)); ctx.waitUntil(mo956(env)); ctx.waitUntil(kPhong(env)); ctx.waitUntil(dnKenh(env)); ctx.waitUntil(svNhip(env)); ctx.waitUntil(botTen(env)); ctx.waitUntil(kDoi(env)); ctx.waitUntil(cbNhip(env)); ctx.waitUntil(kdNhip(env)); ctx.waitUntil(vhNhip(env)); ctx.waitUntil(tdNhip(env)); ctx.waitUntil(tkNhip(env)); ctx.waitUntil(dpNhip(env)); skrBg(env, ctx); } } catch (e) {} // 21/12: giữ đúng % con Tự động trùng sinh vừa lấy khỏi kho
     if (url.pathname === '/v1/_mig' && req.method === 'POST') return migApi(env, req); // 14/12: chuyển nhà sang Trạm VPS
     if (url.pathname === '/v1/_airun' && req.method === 'POST') return aiRelayApi(env, req); // 14/12: Trạm VPS nhờ chạy AI
     if (url.pathname === '/v1/_steam' && req.method === 'POST') return steamRelayApi(env, req); // 14/12: Trạm VPS nhờ hỏi Steam
@@ -8109,7 +8131,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 116, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 117, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
@@ -8126,7 +8148,7 @@ async function healthNow(env) {
   try { v.tach = Object.assign({}, await tachCfg(env), { chep: { xong: NGC.dang === 2 ? 1 : 0, nguoi: NGC.n, dc: NGC.dc, gio: NGC.gio, lan: CMN.lan, cach: CMN.b + '/' + CMN.c, vo: CMN.vo, loi: NGC.loi || undefined }, chet: XCN.n, xloi: XCN.loi || undefined, viec: LNS.n, viec_loi: LNS.loi, viec_cuoi: LNS.cuoi || undefined, dut: TDM.lan ? { lan: TDM.lan, dang: tdDut() ? 1 : 0 } : undefined, so: TDM.so || undefined, so_loi: TDM.loi || undefined, kho_cu: { doc: KDC.n, tong: KDC.tong, xong: KDC.xong, hong: KDC.hong || undefined, loi: KDC.loi || undefined, tk: KDC.tk || undefined }, vi_cu: { xong: VHN.xong, them: VHN.them, con: VHN.con, loi: VHN.loi || undefined }, xong: (await env.KV.get('cuxong', 'json')) || undefined }); } catch (e) {}
   try { const m = await bpMua(env); v.bp = { mua: m ? m.ten : 'ben cu', nguoi: BPN.n, ha: BPN.ha, loi: BPN.loi || undefined }; } catch (e) { v.bp = { loi: String(e && e.message || e).slice(0, 80) }; }
   v.tk = { nguoi: TKN.n, luot: TKN.lan, loi: TKN.loi || undefined }; v.phong = { ten: DP.ten || undefined, loi: DP.loi || undefined };
-  v.donate = { xong: DN.xong, lan: DN.lan, tra: DN.tra, pp: ppReady(env) ? 1 : 0, bot: DN.bot, loi: DN.loi || undefined }; v.status = { on: SV.on, dang: SV.n, tat: SV.tat || undefined, loi: SV.loi || undefined }; v.chatvn = { xong: DK.xong, loi: DK.loi || undefined };
+  v.donate = { xong: DN.xong, lan: DN.lan, tra: DN.tra, pp: ppReady(env) ? 1 : 0, bot: DN.bot, loi: DN.loi || undefined }; v.status = { on: SV.on, dang: SV.n, tat: SV.tat || undefined, loi: SV.loi || undefined }; v.chatvn = { xong: DK.xong, loi: DK.loi || undefined }; v.doi_bai = { xong: CB.xong, lan: CB.lan, loi: CB.loi || undefined };
   v.kenh_phong = { xong: KP.xong, doi: KP.n, xem: KP.da.size, loi: KP.loi || undefined };
   try { const c = await ttCfg(env); v.tanthu = { muc: c.muc, tv: TTM.tv, co_the: TTM.co, deo: TTM.deo, doc_giay: TTM.doc ? Math.round((Date.now() - TTM.doc) / 1000) : -1, chao: TTM.chao.size, tra: TTM.tra, loi: TTM.loi || undefined, moi_ban: (await vuiCfg(env)).mb }; } catch (e) { v.tanthu = { loi: String(e && e.message || e).slice(0, 80) }; }
   HL = { at: Date.now(), v };
