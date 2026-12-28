@@ -6815,7 +6815,7 @@ async function tkClose(env, it) {
   return dsEdit(it.application_id, it.token, { content: 'Ticket closed.' });
 }
 // 20/12 (chủ server chọn kiểu 1): bài giới thiệu trong #link-web-server — ảnh bìa + 3 nút (Website · Tải launcher · Mời bạn vào Discord), đăng 1 lần
-const LW_V = 'en3'; let lwAt = 0; // 22/12 (chủ server): bài link web chuyển sang tiếng Anh
+const LW_V = 'en4'; let lwAt = 0; // 22/12 (chủ server): bài link web chuyển sang tiếng Anh
 // 22/12 (chủ server duyệt): lời chào kênh english-chat — đăng 1 lần, không tag ai
 const EC_V = 'v2'; let ecAt = 0;
 async function ecPost(env) {
@@ -6848,8 +6848,7 @@ async function lwPost(env) {
       description: 'The official server website: dino storage, live map, proximity voice chat and your player dashboard.' }],
     components: [{ type: 1, components: [
       btn('Website', '🌐', 'https://venator.asia/'),
-      btn('Download launcher', '⬇️', tep),
-      btn('Join our Discord', '💬', 'https://discord.gg/venator'),
+      btn('Download overlay', '⬇️', tep), // 29/12 05:01 (chủ server): đổi tên nút, bỏ nút mời vào Discord
     ] }],
   };
   if (old && old.ch && old.id) { // đã có bài → sửa tại chỗ
@@ -8055,7 +8054,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 114, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 115, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
