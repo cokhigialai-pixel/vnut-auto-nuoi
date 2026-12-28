@@ -3033,7 +3033,7 @@ html:not(.desk) .cdg{margin-top:1.625rem}
   // 25/12 (chủ server 03:11): tượng cho tất cả các loài. Mã cũ trex / trike giữ nguyên (tượng đã đặt), loài khác dùng thẳng tên — phải khớp SaLoai của trạm chuyển tiếp v56 + LOAI của statueadm.lua v4
   var SA_THIT = ['trex', 'Allosaurus', 'Austroraptor', 'Carnotaurus', 'Ceratosaurus', 'Deinosuchus', 'Dilophosaurus', 'Herrerasaurus', 'Omniraptor', 'Pteranodon', 'Troodon'],
     SA_CO = ['trike', 'Diabloceratops', 'Dryosaurus', 'Hypsilophodon', 'Kentrosaurus', 'Maiasaura', 'Pachycephalosaurus', 'Stegosaurus', 'Tenontosaurus', 'Beipiaosaurus', 'Gallimimus', 'Oviraptor'];
-  function saKN(k) { return k === 'trike' ? 'Trike' : !k || k === 'trex' ? 'T-Rex' : k; }
+  function saKN(k) { return k === 'trike' ? 'Trice' : !k || k === 'trex' ? 'T-Rex' : k; }
   function saMatName(p) { // 21/12: tách tên bằng split (không dùng regex) — "…/Dinosaurs/<loài>/…/MI_<loài>_<phần>.MI_…" → "<loài> · <phần>"
     p = String(p || '').trim();
     if (!p || p === '-') return 'Xám bạc (mặc định)';
@@ -3134,7 +3134,8 @@ html:not(.desk) .cdg{margin-top:1.625rem}
   function loadChu() { return call('q.chu', {}).then(function (r) { if (r && r.ok) { S.chu = r; S.chErr = null; } else S.chErr = (r && r.message) || 'Không đọc được trạm chuyển tiếp'; if (S.tab === 'map' && S.mapMode === 'sa' && S.saTab === 4 && MV.cur) { MV.cur.draw(); if (!S.chKeo) mapBottom(A.querySelector('.pg'), true); } }); }
   function chuList() { return ((S.chu && S.chu.list) || []).map(function (t) { return t._m ? t : Object.assign(t, { _m: 1, mx: (t.x || 0) / 100, my: (t.y || 0) / 100, mc: (t.cao || 800) / 100, mn: (t.nang || 0) / 100 }); }); }
   function chuSel() { return S.chSel == null ? null : chuList().filter(function (t) { return t.id === S.chSel; })[0] || null; }
-  function chuD() { if (!S.chD) S.chD = { k: 'd', t: 'VENATOR.ASIA', cao: 8, yw: 90, nang: 0, st: 0, co: 100, truoc: 0, len: 0, ben: 2 }; return S.chD; }
+  function chuD() { if (!S.chD) S.chD = { k: 'd', t: 'VENATOR.ASIA', cao: 8, yw: 90, nang: 0, st: 0, co: 100, truoc: 0, len: 0, ben: 2, mau: 1 }; return S.chD; }
+  var CHM = ['Xám', 'Đen', 'Đỏ', 'Mẫu 4', 'Mẫu 5', 'Mẫu 6', 'Mẫu 7', 'Mẫu 8'];
   function chuCmd(o, t) { hud('Đang gửi lệnh…'); return call('q.chu', o).then(function (r) { if (r && r.ok) hud(t || 'Xong'); else hud((r && r.message) || 'Không làm được', true); return loadChu().then(function () { return r; }); }); }
   function chuHuong(d) { return ['Đông', 'Đông Nam', 'Nam', 'Tây Nam', 'Tây', 'Tây Bắc', 'Bắc', 'Đông Bắc'][Math.round((((d % 360) + 360) % 360) / 45) % 8]; }
   function chuVe(c, mv, x, y, t, cao, yw, mau, sel, id) {
@@ -3151,7 +3152,7 @@ html:not(.desk) .cdg{margin-top:1.625rem}
     var best = null, bd = 20; chuList().forEach(function (t) { if (t.k !== 'd') return; var q = MV.cur.xy(t.mx, t.my), d = Math.hypot(q[0] - sx, q[1] - sy); if (d < bd) { bd = d; best = t; } });
     if (best) chuChon(best); else { S.chPt = [Math.round(g[0]), Math.round(g[1])]; if (!chuSel()) chuD().k = 'd'; } chuPanel();
   }
-  function chuChon(t) { S.chSel = t.id; S.chPt = null; S.chD = { k: t.k, t: t.t, cao: Math.round(t.mc * 10) / 10, yw: Math.round(t.yw || 0) % 360, nang: Math.round(t.mn * 10) / 10, st: t.st || 0, co: t.co || 100, truoc: t.truoc || 0, len: t.len || 0, ben: t.ben || 2 }; }
+  function chuChon(t) { S.chSel = t.id; S.chPt = null; S.chD = { k: t.k, t: t.t, cao: Math.round(t.mc * 10) / 10, yw: Math.round(t.yw || 0) % 360, nang: Math.round(t.mn * 10) / 10, st: t.st || 0, co: t.co || 100, truoc: t.truoc || 0, len: t.len || 0, ben: t.ben || 2, mau: t.mau || 1 }; }
   function chuPanel() { if (MV.cur) MV.cur.draw(); mapBottom(A.querySelector('.pg'), true); }
   var CHS = { cao: ['Cao', 1, 40, 'm', .5], yw: ['Xoay', 0, 359, '°', 5], nang: ['Nâng lên, hạ xuống', -10, 60, 'm', .5], co: ['Cỡ chữ', 40, 150, '%', 5], truoc: ['Dịch ra trước, ra sau', -50, 50, '%', 2], len: ['Dịch lên, xuống', -100, 100, '%', 5] };
   function chuSo(k, v) { return (k === 'nang' && v > 0 ? '+' : '') + String(Math.round(v * 10) / 10).replace('.', ',') + (CHS[k][3] === 'm' ? ' m' : CHS[k][3]) + (k === 'yw' ? ', mặt chữ quay về hướng ' + chuHuong(v) : ''); }
@@ -3160,6 +3161,7 @@ html:not(.desk) .cdg{margin-top:1.625rem}
     var s = chuSel(), D = chuD(), T = saList(), L = chuList(), dat = D.k === 'd', h = S.chErr && !S.chu ? '<div class="sf red">' + esc(S.chErr) + '</div>' : '';
     if (S.chu && !S.chu.ready) h += '<div class="sf orange" style="padding:0 1.25rem 0.5rem">Phần chữ nổi chưa chạy trên server game.</div>';
     h += '<div class="grp" style="margin-bottom:0.625rem"><div class="chi"><input id="chT" maxlength="24" value="' + esc(D.t) + '" placeholder="Gõ chữ" autocomplete="off" spellcheck="false">' + (s ? '<button class="nbtn" data-a="chT">Đổi chữ</button>' : '') + '</div></div>';
+    if (S.chu && S.chu.pv >= 3) h += '<div class="sh">Màu chữ</div>' + saChips(CHM.map(function (n, i) { return saChip('chMau', i + 1, n, (D.mau || 1) === i + 1); }).join(''));
     if (!s) h += '<div class="sh">Đặt ở đâu</div>' + saChips(saChip('chK', 'd', 'Đứng trên mặt đất', dat) + saChip('chK', 't', 'Gắn lên hông tượng', !dat));
     if (dat) h += '<div class="grp" style="margin-bottom:0.625rem">' + chuThanh('cao') + chuThanh('yw') + chuThanh('nang') + '</div>';
     else h += (s ? '' : '<div class="sh">Tượng</div>' + (T.filter(function (t) { return t.k === 'trex' || t.k === 'trike' || t.k === 'Tyrannosaurus' || t.k === 'Triceratops'; }).length ? saChips(T.filter(function (t) { return /^(trex|trike|Tyrannosaurus|Triceratops)$/.test(t.k); }).map(function (t) { return saChip('chSt', t.id, 'Số ' + t.id + ', ' + (/^t[ry]/i.test(t.k) && t.k !== 'trex' && t.k !== 'Tyrannosaurus' ? 'Trice' : 'T-Rex') + ' ' + saFmt(t.s), D.st === t.id); }).join('')) : '<div class="sf" style="padding:0 1.25rem 0.5rem">Chưa có tượng T-Rex hay Trice nào. Đặt tượng trước rồi quay lại đây.</div>')) + '<div class="sh">Mặt nào</div>' + saChips([[2, 'Hai bên hông'], [1, 'Bên trái'], [-1, 'Bên phải']].map(function (x) { return saChip('chBen', x[0], x[1], D.ben === x[0]); }).join('')) + '<div class="grp" style="margin-bottom:0.625rem">' + chuThanh('co') + chuThanh('truoc') + chuThanh('len') + '</div>';
@@ -3180,11 +3182,12 @@ html:not(.desk) .cdg{margin-top:1.625rem}
   }
   function chuClick(a, v) {
     var D = chuD(), s = chuSel(), chu = String(D.t || '').trim();
-    var can = function () { if (chu) return true; hud('Gõ chữ trước đã', true); return false; }, moi = function (r) { if (r && r.ok) { var l = chuList().slice(-1)[0]; S.chPt = null; if (l) chuChon(l); chuPanel(); } };
+    var can = function () { if (chu) return true; hud('Gõ chữ trước đã', true); return false; }, moi = function (r) { if (r && r.ok) { var l = chuList().slice(-1)[0], m = D.mau || 1; S.chPt = null; if (l) chuChon(l); if (l && m > 1) { chuD().mau = m; chuGui('mau'); } chuPanel(); } };
     switch (a) {
       case 'chK': D.k = v; if (v === 't' && !S.sa) loadSa(); chuPanel(); return true;
       case 'chSt': D.st = +v; chuPanel(); return true;
       case 'chBen': D.ben = +v; chuPanel(); if (s) chuGui('ben'); return true;
+      case 'chMau': D.mau = +v; chuPanel(); if (s) chuGui('mau'); return true;
       case 'chBuoc': S.chBuoc = +v; chuPanel(); return true;
       case 'chN': { var p = v.split(','), q = CHS[p[0]], x = D[p[0]] + q[4] * +p[1]; D[p[0]] = p[0] === 'yw' ? ((x % 360) + 360) % 360 : Math.max(q[1], Math.min(q[2], x)); chuPanel(); chuGui(p[0]); return true; }
       case 'chT': if (s && can()) chuCmd({ op: 'doi', n: s.id, t: chu }, 'Đã đổi chữ'); return true;

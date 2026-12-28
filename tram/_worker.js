@@ -2761,6 +2761,8 @@ async function relayAdm(env, method, path, body, ms) {
   } finally { try { await w.close(); } catch (e) {} try { sock.close(); } catch (e) {} }
 }
 // lệnh của app quản lý (đã kiểm khoá thiết bị + đăng nhập Steam chủ server ở ktApi)
+// chữ nổi: bộ số đo thân + chất liệu gửi cho plugin (chuadm v3). Đổi số đo thì đổi tên bộ; rỗng = dùng số có sẵn trong plugin
+const CHU_BO = '0', CHU_CAU = [];
 async function qlApi(env, cmd, a, who) {
   const me = who && !who.own ? who.sid : KT_OWNER;
   const one = (v) => String(v == null ? '' : v).replace(/[\r\n]+/g, ' ').trim().slice(0, 300);
@@ -2826,11 +2828,11 @@ async function qlApi(env, cmd, a, who) {
     return R('POST', '/adm/sa', L.join('\n'), 10000);
   }
   if (cmd === 'chu') { // 29/12 (chủ server): chữ nổi trên tượng hoặc đứng trên mặt đất (chuadm.lua, trạm chuyển tiếp v70)
-    if (!a.op) return R('GET', '/adm/chu');
+    if (!a.op) { const g = await R('GET', '/adm/chu'); const j = g[0]; if (j && j.ok && j.ready && j.pv >= 3 && CHU_CAU.length && j.tv !== CHU_BO) { for (const l of CHU_CAU.concat(['bo|' + CHU_BO])) { const x = await R('POST', '/adm/chu', 'op=cau\nl=' + l, 10000); if (!(x[0] && x[0].ok)) break; } } return g; } // v109: bộ số đo thân mới hơn plugin thì gửi sang
     const op = one(a.op); if (!/^(here|dat|tuong|doi|del)$/.test(op)) return [{ ok: false, message: 'Không có lệnh này.' }, 400];
     const t = one(a.t || '').normalize('NFC').trim().slice(0, 24); if (t && !/^[\p{L}0-9 .-]+$/u.test(t)) return [{ ok: false, message: 'Chữ chỉ gồm chữ cái, số, dấu chấm và dấu gạch.' }, 200];
     const L = ['op=' + op]; if (op === 'here') L.push('sid=' + me); if (t) L.push('t=' + t);
-    ['n', 'x', 'y', 'yw', 'cao', 'nang', 'co', 'truoc', 'len', 'ben', 'st'].forEach((k) => { if (a[k] != null && a[k] !== '' && isFinite(Number(a[k]))) L.push(k + '=' + Number(a[k])); });
+    ['n', 'x', 'y', 'yw', 'cao', 'nang', 'co', 'truoc', 'len', 'ben', 'st', 'mau'].forEach((k) => { if (a[k] != null && a[k] !== '' && isFinite(Number(a[k]))) L.push(k + '=' + Number(a[k])); });
     const x = await R('POST', '/adm/chu', L.join('\n'), 10000); if (x[0] && x[0].code === 'no_plugin') x[0].message = 'Phần chữ nổi chưa chạy trên server game.'; if (x[0] && x[0].code === 'timeout') x[0].message = 'Server game chưa trả lời, thử lại.'; return x;
   }
   if (cmd === 'alcfg') {
@@ -7927,7 +7929,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 108, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 109, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
