@@ -7698,7 +7698,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 96, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 97, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
@@ -7711,6 +7711,7 @@ async function healthNow(env) {
   try { const u = await env.KV.get('altundo:1312', 'json'); if (u) v.huy_nh2 = { st: u.st, n: (u.done || []).filter((x) => x.ok).length, bo_qua: (u.done || []).filter((x) => !x.ok).length, ma: (u.done || []).map((x) => String(x.code).slice(-4) + (x.ok ? '' : '?')) }; } catch (e) {}
   try { v.chat = ctTinhTrang(env); } catch (e) {}
   try { v.nhatky = nkTinhTrang(env); } catch (e) {}
+  try { const gl = await gskActive(env); v.skr = { bang: new Set(gl.map((x) => x.gid)).size, bo: gl.length, soi: SKR.n, nhai: SKR.nhai, tra: SKR.tra, loi: SKR.loi || undefined, trung: gl.filter((x) => x.mat).map((x) => [x.tag, x.sp || '', gskDate(x.mua), gskDate(x.luc), x.mat.tag, gskDate(x.mat.mua), gskDate(x.mat.luc), Math.round(x.mat.p * 100)]) }; } catch (e) { v.skr = { loi: String(e && e.message || e).slice(0, 80) }; }
   try { const m = await bpMua(env); v.bp = { mua: m ? m.ten : 'ben cu', nguoi: BPN.n, ha: BPN.ha, loi: BPN.loi || undefined }; } catch (e) { v.bp = { loi: String(e && e.message || e).slice(0, 80) }; }
   v.tk = { nguoi: TKN.n, luot: TKN.lan, loi: TKN.loi || undefined }; v.phong = { ten: DP.ten || undefined, loi: DP.loi || undefined };
   HL = { at: Date.now(), v };
@@ -10377,17 +10378,37 @@ const gskSp = (s) => String(s || '').replace(/^BP_/, '').replace(/_C$/, '').toLo
 const gskDate = (t) => { const d = new Date((Number(t) + 7 * 3600) * 1000); return d.getUTCDate() + '/' + (d.getUTCMonth() + 1); };
 function gskCode() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = new Uint8Array(6); crypto.getRandomValues(r); return 'SKB-' + Array.from(r, (x) => A[x % A.length]).join(''); }
 const gskOk = (r) => r && r.status >= 200 && r.status < 300 && !(r.data && (r.data.error || r.data.ok === false));
+// ===== 28/12 20:42 (chủ server: "người ta đã chọn và mua trước rồi, sao bang hội khác người ta vẫn xài được"): HAI BANG CÓ SKIN GIỐNG NHAU TỪ TRƯỚC =====
+// Bản 94 chỉ chặn mua / lưu mới; hai bang đã lỡ giống nhau từ trước thì cả hai đều được coi là chủ. Nay: ai chốt màu trước thì giữ, bang sau bị khoá skin đó tới khi đổi màu khác (đổi miễn phí).
+// gd_skt = lúc chốt màu của từng bộ (sp trống = màu chung, có tên loài = màu riêng của loài đó). Lần đầu lấy từ nhật ký bang (giữ 21 ngày, có đủ từ ngày mở bán 13/12). Chỉnh nhẹ (vẫn giống bộ cũ) thì giữ nguyên giờ cũ.
+let gskT = { B: null };
+function gsktBang(db) { return gskT.B || (gskT.B = db.prepare("CREATE TABLE IF NOT EXISTS gd_skt (gid INTEGER NOT NULL, sp TEXT NOT NULL DEFAULT '', luc INTEGER NOT NULL, PRIMARY KEY (gid, sp))").run().catch((e) => { gskT.B = null; throw e; })); }
+async function gsktDoc(db, S) { // S: [{ gid, at, upd, d }] → Map 'gid:sp' → lúc chốt màu
+  await gsktBang(db); const M = new Map(); for (const x of (await db.prepare('SELECT gid, sp, luc FROM gd_skt').all()).results || []) M.set(x.gid + ':' + x.sp, Number(x.luc));
+  const thieu = S.filter((x) => !M.has(x.gid + ':') || Object.keys((x.d && x.d.sp) || {}).some((k) => !M.has(x.gid + ':' + k))); if (!thieu.length) return M;
+  const N = new Map(); for (const r of (await db.prepare("SELECT gid, at, t FROM gd_log WHERE k = 'skin' ORDER BY id").all()).results || []) { const t = String(r.t || ''); let k = null, m; if ((m = /lưu màu skin bang riêng cho (.+)$/.exec(t))) k = gskSp(gskSpName(m[1])); else if (/ đổi màu skin bang$/.test(t) || / mở (?:lại )?skin bang/.test(t)) k = ''; if (k != null) N.set(r.gid + ':' + k, Number(r.at)); }
+  const Q = []; for (const x of thieu) for (const k of [''].concat(Object.keys((x.d && x.d.sp) || {}))) { const id = x.gid + ':' + k; if (M.has(id)) continue; const luc = N.get(id) || Number(x.at) || 0; M.set(id, luc); Q.push(db.prepare('INSERT OR IGNORE INTO gd_skt (gid, sp, luc) VALUES (?, ?, ?)').bind(x.gid, k, luc)); }
+  if (Q.length) await db.batch(Q); return M;
+}
+async function gsktDat(db, gid, sp, luc) { await gsktBang(db); await db.prepare('INSERT INTO gd_skt (gid, sp, luc) VALUES (?1, ?2, ?3) ON CONFLICT (gid, sp) DO UPDATE SET luc = excluded.luc').bind(gid, sp || '', luc).run(); }
+const gskKe = (x, y) => (x.luc !== y.luc ? x.luc - y.luc : x.mua !== y.mua ? x.mua - y.mua : x.gid - y.gid); // âm = x trước
+function gskXep(L) { // đánh dấu bộ màu nào thua (mat = bang chốt trước)
+  for (const x of L) { x.mat = null; for (const y of L) { if (y.gid === x.gid || (x.sp && y.sp && x.sp !== y.sp) || gskKe(y, x) >= 0) continue; const p = skrGiong(skrLuu(x.d), skrLuu(y.d)); if (p >= SKR_MUC && (!x.mat || p > x.mat.p)) x.mat = { gid: y.gid, tag: y.tag, p, luc: y.luc, mua: y.mua }; } }
+  return L;
+}
 let gskMem = { at: 0, L: null };
 async function gskActive(env, db) { // skin bang còn độc quyền (nhớ 60 giây)
   if (gskMem.L && Date.now() - gskMem.at < 60e3) return gskMem.L;
   db = db || (await gdDb(env).catch(() => null)); if (!db) return [];
-  const r = await db.prepare('SELECT s.gid, s.sk, s.code, s.until, g.tag FROM gd_skin s JOIN gd_g g ON g.id = s.gid WHERE s.until > ? AND g.dead = 0').bind(gdNow()).all();
-  const L = [];
-  for (const x of r.results || []) {
-    let d = null; try { d = gskNormAll(JSON.parse(x.sk)); } catch (e) {} if (!d) continue;
-    L.push({ gid: x.gid, tag: x.tag, code: x.code, until: x.until, d });
-    if (d.sp) for (const k of Object.keys(d.sp)) L.push({ gid: x.gid, tag: x.tag, code: x.code, until: x.until, d: d.sp[k], sp: k }); // màu riêng từng loài cũng là màu độc quyền của bang
+  const r = await db.prepare('SELECT s.gid, s.sk, s.code, s.until, s.at, s.upd, g.tag FROM gd_skin s JOIN gd_g g ON g.id = s.gid WHERE s.until > ? AND g.dead = 0').bind(gdNow()).all();
+  const L = [], S = []; for (const x of r.results || []) { let d = null; try { d = gskNormAll(JSON.parse(x.sk)); } catch (e) {} if (d) S.push({ gid: x.gid, at: x.at, upd: x.upd, d, x }); }
+  let T = null; try { T = await gsktDoc(db, S); } catch (e) { SKR.loi = 'gskt ' + String(e && e.message || e).slice(0, 120); }
+  for (const { d, x } of S) {
+    const lc = (k) => (T && T.get(x.gid + ':' + k)) || Number(x.at) || 0;
+    L.push({ gid: x.gid, tag: x.tag, code: x.code, until: x.until, d, mua: Number(x.at) || 0, luc: lc('') });
+    if (d.sp) for (const k of Object.keys(d.sp)) L.push({ gid: x.gid, tag: x.tag, code: x.code, until: x.until, d: d.sp[k], sp: k, mua: Number(x.at) || 0, luc: lc(k) }); // màu riêng từng loài cũng là màu độc quyền của bang
   }
+  try { gskXep(L); } catch (e) { SKR.loi = 'xep ' + String(e && e.message || e).slice(0, 120); }
   gskMem = { at: Date.now(), L }; return L;
 }
 // ===== 28/12 15:00 (chủ server: "khi mà bang hội người ta đã chốt và mua cái skin đấy rồi, nhưng mà những người khác người ta vẫn có thể fake được cái màu như vậy"): SKIN RIÊNG =====
