@@ -5601,9 +5601,94 @@ async function nkLuot(env) {
   const E = ra.map((y) => ({ x: y, vao: 0, luc: M.has(y.uid) ? Math.min(gio, M.get(y.uid).luc - 1) : gio })).concat(vao.map((x) => ({ x, vao: 1, luc: Math.min(gio, x.luc || gio) }))).sort((a, b) => a.luc - b.luc), B = []; let tong = cu.size;
   for (const e of E) { tong += e.vao ? 1 : -1; B.push(env.DB.prepare('INSERT INTO nk_so (uid, ten, nick, vao, luc, o, vt, hinh, tong, ngay) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(e.x.uid, e.x.ten, e.x.nick, e.vao, e.luc, e.vao ? 0 : e.x.luc ? Math.max(1, e.luc - e.x.luc) : 0, e.vao ? '' : await nkVaiTro(env, e.x.vt), e.x.hinh, tong, nkNgay(e.luc))); }
   for (const y of ra) if (!M.has(y.uid)) B.push(env.DB.prepare('DELETE FROM nk_tv WHERE uid = ?').bind(y.uid)); for (const x of vao.concat(doi)) B.push(ghi(x));
-  if (B.length) await env.DB.batch(B); NK.M = M; NK.vao += vao.length; NK.ra += ra.length; NK.loi = ''; await nkHang(env); await nkVt(env, cu, M); // cả lượt ghi một lần: hoặc đủ hoặc không có gì
+  if (B.length) await env.DB.batch(B); NK.M = M; NK.vao += vao.length; NK.ra += ra.length; NK.loi = ''; await nkHang(env); await nkVt(env, cu, M); await lmLuot(env, vao).catch((e) => { LM.loi = String((e && e.message) || e).slice(0, 100); }); // cả lượt ghi một lần: hoặc đủ hoặc không có gì
 }
 async function nkVt(env, cu, M) { try { await vtQuet(env, cu, M); } catch (e) { VT.loi = String((e && e.message) || e).slice(0, 80); } }
+// ===== 29/12 05:26 → 05:30 (chủ server, theo mẫu KuroStore): KÊNH 🎁│giveaway — LINK MỜI RIÊNG, BẢNG XẾP HẠNG, TỰ CỘNG COIN. 05:30: "không cần làm kênh xác minh" =====
+// Mỗi người một link mời riêng (bot tạo). Mỗi lượt đọc danh sách thành viên (45 giây) thấy có người mới vào thì so số lượt dùng của các link để biết ai mời.
+// Hợp lệ = lần đầu vào server, nick Discord lập được LM_TUOI ngày, còn ở trong server. Ở lại đủ LM_O ngày thì tính vào phần thưởng. Rời đi là tự trừ (chỉ nhìn danh sách thành viên hiện tại, không cộng dồn sự kiện).
+// lm_ma: link của từng người, dung = số lượt đã tính · lm_ng: người được mời, hl 1 hợp lệ / 0 không, ly = lý do, tra = mã lượt trả · lm_tra: từng lượt trả Coin, ghi sổ TRƯỚC rồi mới cộng (mã chống trùng lm-<id>), hỏng thì trả lại sau.
+const LM_TUOI = 30, LM_O = 3, LM_THANG = 50, LM_C0 = { c: 50, m: 1 }, LM_V = 1; // c Coin cho mỗi m người (05:31 chủ server chọn B: 50 Coin một người). KV lmcfg đổi được
+const LM = { ch: '', loi: '', luc: 0, cho: new Map(), J: [], lan: 0, tra: 0, tat: 0, link: 0, quyen: '', sua: 0, cfg: null, cfgLuc: 0 };
+let LM_B = null; const lmBang = (env) => LM_B || (LM_B = env.DB.batch(['CREATE TABLE IF NOT EXISTS lm_ma (code TEXT PRIMARY KEY, uid TEXT NOT NULL UNIQUE, dung INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL)', "CREATE TABLE IF NOT EXISTS lm_ng (uid TEXT PRIMARY KEY, moi TEXT NOT NULL, code TEXT NOT NULL, ten TEXT NOT NULL, vao INTEGER NOT NULL, hl INTEGER NOT NULL, ly TEXT NOT NULL DEFAULT '', tra INTEGER NOT NULL DEFAULT 0)", 'CREATE INDEX IF NOT EXISTS lm_ng_m ON lm_ng (moi)', 'CREATE TABLE IF NOT EXISTS lm_tra (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT NOT NULL, sid TEXT NOT NULL, coin INTEGER NOT NULL, n INTEGER NOT NULL, thang TEXT NOT NULL, at INTEGER NOT NULL, st INTEGER NOT NULL DEFAULT 0)'].map((q) => env.DB.prepare(q))).catch((e) => { LM_B = null; throw e; }));
+async function lmCfg(env) { if (LM.cfg && Date.now() - LM.cfgLuc < 60e3) return LM.cfg; let v = null; try { v = await env.KV.get('lmcfg', 'json'); } catch (e) { if (LM.cfg) return LM.cfg; } const c = v && v.c >= 0 && v.m >= 1 ? { c: Math.floor(v.c), m: Math.floor(v.m) } : LM_C0; LM.cfg = c; LM.cfgLuc = Date.now(); return c; }
+async function lmLuotDung(env) { // code → số lượt dùng. null = Discord chưa trả lời
+  let r = await nkDc(env, 'GET', '/guilds/' + nkG(env) + '/invites'); if (r.status === 403) { const s = (await env.KV.get('lmst', 'json')) || {}; if (!s.toi) return null; r = await nkDc(env, 'GET', '/channels/' + s.toi + '/invites'); LM.quyen = 'kenh'; } else if (r.ok) LM.quyen = 'server';
+  if (!r.ok) { LM.loi = 'đọc link ' + r.status; return null; } const L = await r.json(); return Array.isArray(L) ? new Map(L.map((x) => [String(x.code), Number(x.uses) || 0])) : null;
+}
+// ai vừa vào → tìm link đã dùng. Lượt nào cũng đọc link, để lượt dùng của người vào rồi ra ngay không bị gán cho người vào sau. Người vào sau lúc đọc danh sách mà trước lúc đọc link thì lượt sau mới ghép được, nên giữ lại 3 lượt
+async function lmGhep(env, vao) {
+  const now = Date.now(); LM.J = LM.J.filter((x) => x.lan < 3 && NK.M.has(x.uid)); for (const x of LM.J) x.lan++; for (const x of vao) if (now - x.luc < 900e3 && !LM.J.some((y) => y.uid === x.uid)) LM.J.push({ uid: x.uid, ten: x.ten || x.nick, luc: x.luc, lan: 0 });
+  const R = (await env.DB.prepare('SELECT code, uid, dung FROM lm_ma').all()).results || []; if (!R.length) return; const D = await lmLuotDung(env); if (!D) return; const Q = [];
+  for (const r of R) {
+    const u = D.get(r.code); if (u == null || u <= r.dung) { LM.cho.delete(r.code); continue; } let con = u - r.dung, tinh = 0; LM.J.sort((a, b) => a.luc - b.luc);
+    while (con > 0 && LM.J.length) {
+      const x = LM.J.shift(); con--; tinh++; const da = await env.DB.prepare('SELECT 1 AS c FROM lm_ng WHERE uid = ?').bind(x.uid).first(); if (da) continue; // từng được mời rồi: giữ nguyên người mời đầu tiên
+      const cu = await env.DB.prepare('SELECT 1 AS c FROM nk_so WHERE uid = ? AND (vao = 0 OR luc < ?) LIMIT 1').bind(x.uid, x.luc - 5000).first(), ly = x.uid === r.uid || cu ? 'cu' : now - nkSinh(x.uid) < LM_TUOI * 86400e3 ? 'moi' : '';
+      Q.push(env.DB.prepare('INSERT OR IGNORE INTO lm_ng (uid, moi, code, ten, vao, hl, ly) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(x.uid, r.uid, r.code, String(x.ten || '').slice(0, 60), x.luc, ly ? 0 : 1, ly));
+    }
+    let bo = 0; if (con > 0) { const k = (LM.cho.get(r.code) || 0) + 1; if (k > 3) { bo = con; LM.cho.delete(r.code); } else LM.cho.set(r.code, k); } else LM.cho.delete(r.code); // lượt dùng không ghép được với ai sau 3 lượt đọc (vào rồi ra ngay): bỏ
+    if (tinh + bo) Q.push(env.DB.prepare('UPDATE lm_ma SET dung = dung + ? WHERE code = ?').bind(tinh + bo, r.code));
+  }
+  if (Q.length) await env.DB.batch(Q);
+}
+const lmDay = (x) => { const m = NK.M && NK.M.get(x.uid); return m ? { co: 1, du: Date.now() - (m.luc || x.vao) >= LM_O * 86400e3 } : { co: 0, du: false }; }, lmThang = (t) => new Date((t || Date.now()) + 7 * 3600e3).toISOString().slice(0, 7);
+async function lmTong(env) { // người mời → { n hợp lệ đang ở lại, du đủ ngày, ra đã rời, bo không tính, cho: những người đủ ngày mà chưa trả }
+  const T = new Map(); for (const x of (await env.DB.prepare('SELECT uid, moi, vao, hl, ly, tra FROM lm_ng ORDER BY vao').all()).results || []) { const t = T.get(x.moi) || { n: 0, du: 0, ra: 0, bo: 0, cho: [] }; T.set(x.moi, t); const d = lmDay(x); if (!x.hl) t.bo++; else if (!d.co) t.ra++; else { t.n++; if (d.du) { t.du++; if (!x.tra) t.cho.push(x.uid); } } } return T;
+}
+async function lmTra(env, T) { // đủ m người thì cộng c Coin. Chưa nối Steam thì để đó, nối xong là trả
+  const C = await lmCfg(env), th = lmThang(), dem = new Map(((await env.DB.prepare('SELECT uid, SUM(n) AS n FROM lm_tra WHERE thang = ? GROUP BY uid').bind(th).all()).results || []).map((x) => [x.uid, Number(x.n)]));
+  if (C.c > 0) for (const [uid, t] of T) {
+    let da = dem.get(uid) || 0; while (t.cho.length >= C.m && da + C.m <= LM_THANG) {
+      const sid = await dcSidOf(env, uid); if (!sid) break; const L = t.cho.splice(0, C.m), id = Date.now() * 100 + Math.floor(Math.random() * 100);
+      await env.DB.batch([env.DB.prepare('INSERT INTO lm_tra (id, uid, sid, coin, n, thang, at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(id, uid, sid, C.c, C.m, th, Date.now())].concat(L.map((x) => env.DB.prepare('UPDATE lm_ng SET tra = ? WHERE uid = ? AND tra = 0').bind(id, x)))); da += C.m; await new Promise((z) => setTimeout(z, 3));
+    }
+  }
+  for (const x of (await env.DB.prepare('SELECT * FROM lm_tra WHERE st = 0 ORDER BY id LIMIT 10').all()).results || []) if (await gGive(env, x.sid, x.coin, 'mời ' + x.n + ' bạn vào Discord', 'lm-' + x.id)) { await env.DB.prepare('UPDATE lm_tra SET st = 1 WHERE id = ?').bind(x.id).run(); LM.tra += x.coin; }
+}
+const LM_HC = ['🥇', '🥈', '🥉', '4️⃣', '5️⃣', '6️⃣', '7️⃣', '8️⃣', '9️⃣', '🔟'];
+function lmThe(T, C, hinh) {
+  const L = [...T].map(([uid, t]) => ({ uid, t, m: NK.M.get(uid) })).filter((x) => x.m && x.t.n > 0).sort((a, b) => b.t.n - a.t.n || b.t.du - a.t.du || (a.uid < b.uid ? -1 : 1)).slice(0, 10);
+  const D = ['-# INVITE LEADERBOARD', '', 'Mời bạn vào Discord Venator bằng **link riêng của bạn**. Bot tự đếm, bảng tự cập nhật.', '-# Invite friends with your own link. The bot counts and updates this board.', '', '### 🌟 Top 10'];
+  if (L.length) L.forEach((x, i) => D.push(LM_HC[i] + ' **' + (nkSach(x.m.ten, 32) || 'Không tên') + '** · **' + x.t.n + '** người' + (x.t.ra ? ' · đã rời ' + x.t.ra : ''))); else D.push('Chưa có ai. Bấm nút bên dưới để lấy link và đứng đầu bảng.', '-# Nobody yet. Get your link below and take first place.');
+  D.push('', '### 🎁 Phần thưởng / Rewards'); if (C.c > 0) D.push(C.m > 1 ? '• Mỗi **' + C.m + ' người** hợp lệ: **' + C.c + ' Coin**, tự vào ví.' : '• Mỗi người hợp lệ: **' + C.c + ' Coin**, tự vào ví.', C.m > 1 ? '-# Every ' + C.m + ' valid invites: ' + C.c + ' Coin, added to your wallet automatically.' : '-# Every valid invite: ' + C.c + ' Coin, added to your wallet automatically.');
+  D.push('• Bạn được mời chơi đủ **3 giờ** trong game: cả hai nhận thêm **20 Coin**. Nhập mã mời trong app, mục Nhiệm vụ.', '-# When your friend plays for 3 hours, you both get 20 more Coin. Enter the invite code in the app, Quests page.', '', '### 📌 Người thế nào thì được tính / What counts', '• Lần đầu vào server, nick Discord lập được ít nhất **' + LM_TUOI + ' ngày**.', '• Ở lại đủ **' + LM_O + ' ngày**. Rời đi thì trừ.' + (C.c > 0 ? ' Thưởng tối đa ' + LM_THANG + ' người mỗi tháng.' : ''), '-# First-time members with a Discord account at least ' + LM_TUOI + ' days old who stay for ' + LM_O + ' days.' + (C.c > 0 ? ' Up to ' + LM_THANG + ' rewarded invites a month.' : ''));
+  return { color: 0xf5b82e, title: '🏆 BẢNG XẾP HẠNG MỜI BẠN', description: D.join('\n'), thumbnail: hinh ? { url: hinh } : undefined };
+}
+const lmNut = () => [{ type: 1, components: [{ type: 2, style: 3, label: 'Link mời của tôi / My link', emoji: { name: '🔗' }, custom_id: 'lm:link' }, { type: 2, style: 1, label: 'Điểm của tôi / My score', emoji: { name: '📊' }, custom_id: 'lm:diem' }] }];
+async function lmBangXep(env, T) { // tạo kênh và bài lần đầu, sau đó chỉ sửa bài khi có gì đổi. Chủ server xoá kênh thì thôi
+  const s = (await env.KV.get('lmst', 'json')) || {}; if (s.tat) { LM.tat = 1; return; } const goc = JSON.stringify(s);
+  if (!s.ch) {
+    const r = await dc(env, 'GET', '/guilds/' + nkG(env) + '/channels'); if (!r.ok || !Array.isArray(r.j)) { LM.loi = 'đọc kênh ' + r.st; return; } const co = r.j.find((x) => x.type === 0 && /giveaway/i.test(kBo(x.name))), luat = r.j.find((x) => x.type === 0 && /luat[-\s]?server/i.test(kBo(x.name))); s.toi = luat ? luat.id : '';
+    if (co) s.ch = co.id; else { const t = await kTao(env, r.j, '🎁・giveaway', /server[-\s]?status/i, 'Mời bạn vào Discord, có thưởng / Invite friends and earn rewards'); if (!t.id) { LM.loi = t.loi; return; } s.ch = t.id; } if (!s.toi) s.toi = s.ch;
+  }
+  if (!LM.hinh) { const g = await dc(env, 'GET', '/guilds/' + nkG(env)); LM.hinh = g.ok && g.j && g.j.icon ? 'https://cdn.discordapp.com/icons/' + nkG(env) + '/' + g.j.icon + '.png?size=256' : ''; }
+  const E = lmThe(T, await lmCfg(env), LM.hinh), sig = LM_V + ':' + (await (async () => { const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(E)))); return [...h.slice(0, 8)].map((x) => x.toString(16).padStart(2, '0')).join(''); })());
+  if (s.id && s.sig === sig) { if (JSON.stringify(s) !== goc) await env.KV.put('lmst', JSON.stringify(s)); return; } if (s.id && Date.now() - LM.sua < 60e3) return; LM.sua = Date.now();
+  const B = { content: '', embeds: [E], components: lmNut(), allowed_mentions: { parse: [] } }; let p = await dcPost(env, '/channels/' + s.ch + '/messages' + (s.id ? '/' + s.id : ''), B, s.id ? 'PATCH' : 'POST');
+  if (p.st === 404 && s.id) { if (p.j && p.j.code === 10003) { s.tat = 1; LM.tat = 1; } else { s.id = ''; p = await dcPost(env, '/channels/' + s.ch + '/messages', B); } }
+  if (p.ok && p.j && p.j.id) { s.id = p.j.id; s.sig = sig; LM.loi = ''; } else if (!LM.tat) LM.loi = 'đăng ' + p.st; if (JSON.stringify(s) !== goc) await env.KV.put('lmst', JSON.stringify(s));
+}
+async function lmLuot(env, vao) { // gọi ở cuối mỗi lượt đọc danh sách thành viên
+  if (LM.tat || !NK.M || !env.TRAM_LOCAL_HOST) return; await lmBang(env); LM.lan++; await lmGhep(env, vao || []); const T = await lmTong(env); await lmTra(env, T); await lmBangXep(env, T); LM.link = Number(((await env.DB.prepare('SELECT COUNT(*) AS n FROM lm_ma').first()) || {}).n) || 0;
+}
+const LM_DANG = new Map();
+async function lmBam(env, it, viec) {
+  const app = it.application_id, tok = it.token, u = (it.member && it.member.user) || it.user || {}, uid = String(u.id || ''), vi = /^vi/i.test(String(it.locale || 'vi')), N = (a, b) => (vi ? a : b), tra = (o) => dsEdit(app, tok, Object.assign({ content: '', embeds: [], components: [] }, o)); if (!/^\d{15,21}$/.test(uid)) return; await lmBang(env); const C = await lmCfg(env);
+  if (viec === 'link') {
+    let r = await env.DB.prepare('SELECT code FROM lm_ma WHERE uid = ?').bind(uid).first(); let code = r && r.code;
+    if (code) { const k = await dc(env, 'GET', '/invites/' + code); if (k.st === 404) { await env.DB.prepare('DELETE FROM lm_ma WHERE code = ?').bind(code).run(); code = ''; } } // link bị xoá tay: tạo link khác, số người đã mời vẫn còn
+    if (!code) {
+      if (Date.now() - (LM_DANG.get(uid) || 0) < 8e3) return tra({ content: N('Đang tạo link, chờ vài giây rồi bấm lại.', 'Creating your link, try again in a few seconds.') }); if (LM_DANG.size > 500) LM_DANG.clear(); LM_DANG.set(uid, Date.now()); const s = (await env.KV.get('lmst', 'json')) || {};
+      const k = await dcPost(env, '/channels/' + (s.toi || s.ch || it.channel_id) + '/invites', { max_age: 0, max_uses: 0, temporary: false, unique: true }); if (!k.ok || !k.j || !k.j.code) { LM.loi = 'tạo link ' + k.st; return tra({ content: N('⚠️ Chưa tạo được link. Thử lại sau ít phút.', '⚠️ Could not create your link. Please try again in a few minutes.') }); }
+      code = String(k.j.code); try { await env.DB.prepare('INSERT INTO lm_ma (code, uid, dung, at) VALUES (?, ?, ?, ?)').bind(code, uid, Number(k.j.uses) || 0, Date.now()).run(); } catch (e) { r = await env.DB.prepare('SELECT code FROM lm_ma WHERE uid = ?').bind(uid).first(); if (r) code = r.code; }
+    }
+    return tra({ embeds: [{ color: 0x57c98a, title: N('🔗 Link mời của bạn', '🔗 Your invite link'), description: '**https://discord.gg/' + code + '**\n\n' + N('Gửi link này cho bạn bè. Ai vào bằng link này thì tính cho bạn, bot thấy sau khoảng 1 phút.\nLink dùng mãi, không hết hạn.', 'Send it to your friends. Everyone who joins with it counts for you, the bot sees it in about a minute.\nThe link never expires.') }] });
+  }
+  const t = (await lmTong(env)).get(uid) || { n: 0, du: 0, ra: 0, bo: 0, cho: [] }, k = await env.DB.prepare('SELECT COALESCE(SUM(coin), 0) AS c FROM lm_tra WHERE uid = ? AND st = 1').bind(uid).first(), sid = await dcSidOf(env, uid), F = [[N('Hợp lệ', 'Valid'), String(t.n)], [N('Đủ ' + LM_O + ' ngày', 'Stayed ' + LM_O + ' days'), String(t.du)], [N('Đã rời', 'Left'), String(t.ra)]]; if (t.bo) F.push([N('Không tính', 'Not counted'), String(t.bo)]); if (C.c > 0) F.push([N('Coin đã nhận', 'Coin received'), String((k && k.c) || 0)]);
+  const D = []; if (C.c > 0) { const con = C.m - (t.cho.length % C.m); D.push(N('Thêm **' + con + '** người ở đủ ' + LM_O + ' ngày nữa là được **' + C.c + ' Coin**.', '**' + con + '** more valid invites (' + LM_O + ' days in the server) to earn **' + C.c + ' Coin**.')); } if (t.bo) D.push(N('Không tính: nick dưới ' + LM_TUOI + ' ngày, hoặc người từng ở trong server.', 'Not counted: accounts younger than ' + LM_TUOI + ' days or people who were here before.')); if (!sid && C.c > 0) D.push(N('⚠️ Discord của bạn chưa nối với Steam. Nối xong thì Coin mới vào ví được.', '⚠️ Link your Discord to Steam so the Coin can reach your wallet.'));
+  return tra({ embeds: [{ color: 0x5865f2, title: N('📊 Điểm mời bạn', '📊 Your invites'), description: D.join('\n') || undefined, fields: F.map(([name, value]) => ({ name, value, inline: true })) }], components: !sid && C.c > 0 ? [{ type: 1, components: [{ type: 2, style: 5, label: N('Nối Discord với Steam', 'Link Discord to Steam'), url: DC_SHOP }] }] : [] });
+}
 function nkNen(env, ctx) { if (!ctOn(env) || NK.dang || Date.now() - NK.luc < 45e3) return; NK.luc = Date.now(); NK.dang = 1; const p = nkLuot(env).catch((e) => { NK.loi = String((e && e.message) || e).slice(0, 120); }).finally(() => { NK.dang = 0; }); try { ctx.waitUntil(p); } catch (e) {} }
 const nkTinhTrang = (env) => ({ bat: ctOn(env), kenh: !!NK.ch, thanh_vien: NK.n, vao: NK.vao, ra: NK.ra, luot: NK.luot, gan_lai_vai_tro: VT.tra, go_tay: VT.tay, loi: NK.loi || undefined, loi_vai_tro: VT.loi || undefined });
 
@@ -6844,6 +6929,7 @@ async function dsInteract(env, req, ctx) {
       if (ctx && ctx.waitUntil) ctx.waitUntil(job);
       return dsJson({ type: 5, data: { flags: 64 } });
     }
+    if (id === 'lm:link' || id === 'lm:diem') { const job = lmBam(env, it, id.slice(3)).catch((e) => dsEdit(it.application_id, it.token, { content: '⚠️ Lỗi: ' + String(e && e.message || e).slice(0, 120) })); if (ctx && ctx.waitUntil) ctx.waitUntil(job); return dsJson({ type: 5, data: { flags: 64 } }); } // 29/12: kênh mời bạn
     if (id === 'dn:qr' || id === 'dn:pp' || /^dnp:u\d+$/.test(id)) { const job = dnBam(env, it, id.startsWith('dnp:') ? id.slice(4) : id.slice(3)).catch((e) => dsEdit(it.application_id, it.token, { content: '⚠️ Lỗi: ' + String(e && e.message || e).slice(0, 120) })); if (ctx && ctx.waitUntil) ctx.waitUntil(job); return dsJson({ type: 5, data: { flags: 64 } }); } // 29/12: kênh donate
     if (id.startsWith('b:')) { const k = id.slice(2); const job = dsBuy(env, it, k).catch((e) => dsEdit(it.application_id, it.token, { content: '⚠️ Lỗi: ' + String(e && e.message || e).slice(0, 120) })); if (ctx && ctx.waitUntil) ctx.waitUntil(job); return dsJson({ type: 5, data: { flags: 64 } }); }
     if (id.startsWith('c:')) {
@@ -8147,7 +8233,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 118, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 119, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
@@ -8164,7 +8250,7 @@ async function healthNow(env) {
   try { v.tach = Object.assign({}, await tachCfg(env), { chep: { xong: NGC.dang === 2 ? 1 : 0, nguoi: NGC.n, dc: NGC.dc, gio: NGC.gio, lan: CMN.lan, cach: CMN.b + '/' + CMN.c, vo: CMN.vo, loi: NGC.loi || undefined }, chet: XCN.n, xloi: XCN.loi || undefined, viec: LNS.n, viec_loi: LNS.loi, viec_cuoi: LNS.cuoi || undefined, mo: { b: TMO.b, loi: TMO.loi || undefined }, dut: TDM.lan || TNK.lan ? { lan: TDM.lan, dang: tdDut() ? 1 : 0, so: TNK.lan } : undefined, so: TDM.so || undefined, so_loi: TDM.loi || undefined, kho_cu: { doc: KDC.n, tong: KDC.tong, xong: KDC.xong, hong: KDC.hong || undefined, loi: KDC.loi || undefined, tk: KDC.tk || undefined }, vi_cu: { xong: VHN.xong, them: VHN.them, con: VHN.con, loi: VHN.loi || undefined }, xong: (await env.KV.get('cuxong', 'json')) || undefined }); } catch (e) {}
   try { const m = await bpMua(env); v.bp = { mua: m ? m.ten : 'ben cu', nguoi: BPN.n, ha: BPN.ha, loi: BPN.loi || undefined }; } catch (e) { v.bp = { loi: String(e && e.message || e).slice(0, 80) }; }
   v.tk = { nguoi: TKN.n, luot: TKN.lan, loi: TKN.loi || undefined }; v.phong = { ten: DP.ten || undefined, loi: DP.loi || undefined };
-  v.donate = { xong: DN.xong, lan: DN.lan, tra: DN.tra, pp: ppReady(env) ? 1 : 0, bot: DN.bot, loi: DN.loi || undefined }; v.status = { on: SV.on, dang: SV.n, tat: SV.tat || undefined, loi: SV.loi || undefined }; v.chatvn = { xong: DK.xong, loi: DK.loi || undefined }; v.doi_bai = { xong: CB.xong, lan: CB.lan, loi: CB.loi || undefined };
+  v.donate = { xong: DN.xong, lan: DN.lan, tra: DN.tra, pp: ppReady(env) ? 1 : 0, bot: DN.bot, loi: DN.loi || undefined }; v.status = { on: SV.on, dang: SV.n, tat: SV.tat || undefined, loi: SV.loi || undefined }; v.chatvn = { xong: DK.xong, loi: DK.loi || undefined }; v.moi = { lan: LM.lan, link: LM.link, tra: LM.tra, quyen: LM.quyen || undefined, tat: LM.tat || undefined, loi: LM.loi || undefined }; v.doi_bai = { xong: CB.xong, lan: CB.lan, loi: CB.loi || undefined };
   v.kenh_phong = { xong: KP.xong, doi: KP.n, xem: KP.da.size, loi: KP.loi || undefined };
   try { const c = await ttCfg(env); v.tanthu = { muc: c.muc, tv: TTM.tv, co_the: TTM.co, deo: TTM.deo, doc_giay: TTM.doc ? Math.round((Date.now() - TTM.doc) / 1000) : -1, chao: TTM.chao.size, tra: TTM.tra, loi: TTM.loi || undefined, moi_ban: (await vuiCfg(env)).mb }; } catch (e) { v.tanthu = { loi: String(e && e.message || e).slice(0, 80) }; }
   HL = { at: Date.now(), v };
