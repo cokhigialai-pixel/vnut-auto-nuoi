@@ -337,10 +337,11 @@ async function relayGrow(env, sid, pct) {
 //   lenh   lệnh lên con đang chơi, quyền riêng, dịch chuyển, mã mời bạn    → plugin lenh.lua qua trạm chuyển tiếp v69 (/adm/lenh)
 //   nguoi  danh sách, hồ sơ, giờ chơi, cảnh cáo, con đã chết               → nguoi.txt, chet.txt của plugin + sổ ng, tk_n, cc, xc
 //   cam    danh sách cấm                                                    → cam.txt của trạm chuyển tiếp (/adm/cam)
-const TACH_P = ['lenh', 'nguoi', 'cam']; let TACH = { at: 0, v: null };
+const TACH_P = ['lenh', 'nguoi', 'cam'], TACH_MD = { lenh: 1, nguoi: 1, cam: 0 }; // chưa ai đặt công tắc: chủ server dùng trước
+ let TACH = { at: 0, v: null };
 async function tachCfg(env) {
   if (TACH.v && Date.now() - TACH.at < 10e3) return TACH.v; let j = null; try { j = await env.KV.get('tach', 'json'); } catch (e) { if (TACH.v) return TACH.v; }
-  const v = { cu: j && j.cu === 0 ? 0 : 1 }; for (const k of TACH_P) v[k] = j && [1, 2].includes(Number(j[k])) ? Number(j[k]) : 0; TACH = { at: Date.now(), v }; return v;
+  const v = { cu: j && j.cu === 0 ? 0 : 1 }; for (const k of TACH_P) v[k] = j && j[k] != null && [0, 1, 2].includes(Number(j[k])) ? Number(j[k]) : TACH_MD[k]; TACH = { at: Date.now(), v }; return v;
 }
 async function tachCo(env, k, sid) { const n = (await tachCfg(env))[k]; return n === 2 || (n === 1 && String(sid) === KT_OWNER); }
 const LN_LOI = { no_plugin: 'Máy chủ game chưa sẵn sàng. Thử lại sau ít phút.', timeout: 'Máy chủ game chưa trả lời. Thử lại sau vài giây.', io: 'Máy chủ game đang bận. Thử lại sau vài giây.', tat: 'Chức năng này đang tắt.', khong_thay: 'Chưa thấy khủng long đang sống. Vào game rồi thử lại.', da_chet: 'Khủng long đã chết.', dang_bay: 'Đang bay bằng quyền admin.', dau_truong: DT_MSG,
@@ -375,19 +376,20 @@ async function lnLenh(env, sid, B) { // thân lệnh giống hệt bên cũ { ac
   return lnBo('Lệnh này đã bỏ.');
 }
 // ---------- dịch chuyển ----------
+const TP_DAT = {"Spiky Isle":[[-258532,-355763,26287],[-259732,-355463,26076],[-257032,-355463,26183],[-258232,-356963,26567],[-260932,-355163,26017],[-261532,-358463,26223],[-256132,-354563,26331],[-257032,-352463,26116]],"Núi lửa":[[274707,-264636,65692],[273507,-264936,65557],[275907,-264336,65896],[271707,-263436,66078],[274407,-265836,65776],[273807,-262836,66623],[275607,-261636,67060],[273507,-260736,67180]],"Hồ phía Đông":[[484367,-135288,29504],[486167,-126888,28464],[486167,-128088,28327]],"Bờ Đông":[[513164,-47453,20594],[512264,-48953,20592],[515864,-41153,20641],[513464,-48653,20526],[515564,-39953,20602],[516764,-42353,20388],[511964,-50153,20601],[514364,-47753,20432]],"Bờ Đông Nam":[[514865,74510,22302],[513665,74210,22292],[516065,73910,22182],[517265,73610,22256],[512465,75110,22143],[515165,75710,22084],[513665,75410,22111],[514565,73310,22128]],"Sandbank Bay":[[387102,146961,24299],[386502,148161,24384],[387702,149361,23887],[387402,150561,23723],[385602,149061,24468],[386202,150561,24120],[387402,145761,24228],[387702,148161,24051]],"Đường hầm Đầm lầy":[[151661,129211,32763],[154661,129211,32522],[150461,128911,32964],[150461,130111,33076],[154661,128011,32070],[155861,128911,32363],[149261,129811,33348],[153761,127111,31818]],"Đầm lầy":[[13804,266831,20249],[12604,267431,20242],[13804,265631,20280],[10804,267431,20234],[9304,268331,20234],[20704,266231,20395],[15904,263231,20284],[14104,263231,20590]],"Bờ Nam":[[-210112,364526,21933],[-210112,363326,21937],[-210412,365726,21929],[-211312,364826,21936],[-211612,366026,21933],[-209512,366626,21946],[-209812,362126,21940],[-208912,363326,21932]],"The Pit":[[-394712,304206,22300],[-388712,305706,22300],[-391412,308106,22300],[-393212,308106,22300],[-391412,302706,22300],[-389912,302106,22300],[-389612,306906,22300],[-387512,305106,22300]],"Rail Beach":[[-363729,37776,20366],[-364929,37476,20364],[-360729,40776,20336],[-351129,34776,21279],[-359529,40176,20366],[-364929,38676,20340],[-355329,40476,20360],[-364329,30576,21045]],"West Rail":[[-320121,7818,33462],[-319221,9018,33028],[-320721,10518,32588],[-320421,9318,32951],[-322221,10218,32670],[-319521,10218,32620],[-321021,11718,32277],[-323121,11118,32452]],"Hồ Landslid":[[-224642,-60772,56014],[-227142,-60772,55821],[-229142,-60272,55159],[-226142,-64272,57792],[-228642,-64272,56614],[-231142,-61272,55005],[-230642,-65772,57725],[-228642,-62272,55873]],"Highland":[[-77475,-157732,40497],[-77175,-158932,40381],[-75975,-158932,40537],[-77475,-156532,40608],[-76575,-160132,40260],[-76275,-157732,40682],[-74775,-159832,40539],[-78375,-159532,40610]],"Water Access":[[114277,-205501,29864],[114577,-208801,29985],[115477,-205801,29740],[114277,-204301,29751],[116077,-207001,29714],[114277,-207601,29911],[116977,-209101,29708],[115777,-209101,29927]],"Delta":[[187975,-22139,22314],[189175,-22739,22320],[187975,-23339,22312],[190075,-23639,22335],[188875,-24239,22293],[186775,-22739,22302],[190075,-24839,22333],[187075,-21239,22251]]}; // 28/12: chỗ đất bằng, không vướng đá, không dưới nước quanh từng điểm, đo trên server thử lúc bản đồ đã nạp đủ
 const TPM_CHO = [[0, 0], [600, 0], [-600, 0], [0, 600], [0, -600], [850, 850], [-850, 850], [850, -850], [-850, -850], [1500, 0], [-1500, 0], [0, 1500], [0, -1500], [2100, 2100], [-2100, 2100], [2100, -2100], [-2100, -2100]], TPM_DANH = 60, TPM_MA = 1800, TPM_NGHI = 60;
 async function tpmDs(env) { let L = null; try { L = await env.KV.get('tpds', 'json'); } catch (e) {} return Array.isArray(L) && L.length ? L : Object.keys(TP_XY).map((n, i) => ({ id: 'd' + (i + 1), name: n, x: TP_XY[n][0], y: TP_XY[n][1], z: TP_XY[n][2] })); }
 async function tpmToi(env, sid, id, ql) {
   const L = await tpmDs(env); let z = L.find((o) => o.id === id); if (!z) { const cu = ((await ipTpLocs(env)) || []).find((o) => o.id === id); z = cu && L.find((o) => o.name === cu.name); } if (!z) return { status: 404, data: { error: 'Không còn điểm này.' } };
-  return lnTra(await lnGoi(env, sid, 'den', TPM_CHO.map(([a, b]) => Math.round(z.x + a) + ',' + Math.round(z.y + b) + ',' + Math.round(z.z)).join(';'), ql ? 0 : TPM_DANH));
+  return lnTra(await lnGoi(env, sid, 'den', (z.dat || TP_DAT[z.name] || TPM_CHO.map(([a, b]) => [z.x + a, z.y + b, z.z])).slice(0, 24).map((q) => q.map((v) => Math.round(v)).join(',')).join(';'), ql ? 0 : TPM_DANH));
 }
 async function tpmMa(env, sid) {
   if (!(await lnCon(env, sid))) return { status: 409, data: { error: LN_LOI.khong_thay } }; const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = crypto.getRandomValues(new Uint8Array(6)), ma = [...r].map((x) => A[x % A.length]).join('');
   const cu = await env.KV.get('tpmc:' + sid); if (cu) await env.KV.delete('tpma:' + cu); await env.KV.put('tpma:' + ma, sid, { expirationTtl: TPM_MA }); await env.KV.put('tpmc:' + sid, ma, { expirationTtl: TPM_MA }); return { status: 200, data: { code: ma, ttlSeconds: TPM_MA, expiresAt: new Date(Date.now() + TPM_MA * 1000).toISOString() } };
 }
-const TPM_DANG = new Set();
+const TPM_DANG = new Map();
 async function tpmNhap(env, sid, ma) {
-  ma = String(ma || '').toUpperCase(); if (!/^[A-Z0-9]{6}$/.test(ma) || TPM_DANG.has(ma)) return { status: 404, data: { error: 'invalid code' } }; TPM_DANG.add(ma);
+  ma = String(ma || '').toUpperCase(); if (!/^[A-Z0-9]{6}$/.test(ma) || Date.now() - (TPM_DANG.get(ma) || 0) < 15e3) return { status: 404, data: { error: 'invalid code' } }; if (TPM_DANG.size > 500) TPM_DANG.clear(); TPM_DANG.set(ma, Date.now());
   try {
     const chu = await env.KV.get('tpma:' + ma); if (!chu) return { status: 404, data: { error: 'invalid code' } }; if (chu === sid) return { status: 400, data: { error: 'own code' } };
     const w = await kvWait(env, 'tpmn:' + sid, TPM_NGHI * 1000); if (w) return { status: 429, data: { error: 'cooldown' } };
@@ -395,11 +397,12 @@ async function tpmNhap(env, sid, ma) {
   } finally { TPM_DANG.delete(ma); }
 }
 // ---------- người đang chơi ----------
-let LNN = { at: 0, v: null, fly: null };
+let LNN = { at: 0, v: null, ban: 0 };
 async function lnNguoi(env) { // Steam ID → { tt, t }: tt 0 chưa có con, 1 đang chơi, 2 trong đấu trường, 3 mượn thân sự kiện. null = plugin chưa chạy
-  if (Date.now() - LNN.at < 3e3) return LNN.v;
-  if (!LNN.fly) LNN.fly = (async () => { let j = null; try { const r = await relayAdm(env, 'GET', '/adm/nguoi', '', 6000); j = r && r.json; } catch (e) {} let v = null; if (j && j.ok && Number(j.tuoi) < 45) { v = new Map(); for (const l of String(j.txt || '').split('\n')) { const m = /^(7656119\d{10})\|(\d)\|(.*)$/.exec(l); if (m) v.set(m[1], { tt: Number(m[2]), t: m[3] }); } } LNN.at = Date.now(); LNN.v = v; return v; })().finally(() => { LNN.fly = null; });
-  return LNN.fly;
+  const t0 = Date.now(); if (t0 - LNN.at < 3e3) return LNN.v; if (t0 - LNN.ban < 5e3 && t0 - LNN.at < 20e3) return LNN.v; // yêu cầu khác đang hỏi: dùng bản vừa có, KHÔNG chờ chung promise (yêu cầu kia bị huỷ thì yêu cầu này treo)
+  LNN.ban = t0; let j = null; try { const r = await relayAdm(env, 'GET', '/adm/nguoi', '', 6000); j = r && r.json; } catch (e) {}
+  let v = null; if (j && j.ok && Number(j.tuoi) < 45) { v = new Map(); for (const l of String(j.txt || '').split('\n')) { const m = /^(7656119\d{10})\|(\d)\|(.*)$/.exec(l); if (m) v.set(m[1], { tt: Number(m[2]), t: m[3] }); } }
+  LNN.at = Date.now(); LNN.ban = 0; LNN.v = v; return v;
 }
 async function lnCon(env, sid) { const M = await lnNguoi(env), x = M && M.get(String(sid)); return !!(x && x.tt === 1); }
 const lnDoc = (t) => { const o = {}; for (const p of String(t || '').split(';')) { const i = p.indexOf('='); if (i > 0) o[p.slice(0, i)] = p.slice(i + 1); } return o; };
@@ -415,7 +418,7 @@ function lnRa(sid, p, x, them) { // một người đang chơi, dạng dòng nh�
   const d = x && x.tt > 0 ? lnDino(x.t) : null, o = Object.assign({ steamId: sid, name: (p && p.n) || (them && them.name) || sid, online: true, lastSeen: new Date().toISOString() }, them || {});
   const D = d || (p && p.sp && isFinite(p.g) ? { species: p.sp, growth: p.g } : null); if (D) { o.dino = D; o.species = D.species; o.growth = D.growth; } if (x) o.trangThai = x.tt; return o;
 }
-async function lnDangChoi(env) { const [P, M] = await Promise.all([lnPd(env), lnNguoi(env)]), S = new Set([...P.keys(), ...(M ? M.keys() : [])]); return { P, M, S }; }
+async function lnDangChoi(env) { const [P, M] = await Promise.all([lnPd(env), lnNguoi(env)]), S = new Set(P.size ? P.keys() : M ? M.keys() : []); return { P, M, S }; } // sổ của plugin có cả người chơi ảo, RCON thì không → lấy danh sách theo RCON
 async function lnDs(env) { const { P, M, S } = await lnDangChoi(env), T = await ngTen(env, [...S].filter((s) => !(P.get(s) || {}).n)); return [...S].map((s) => lnRa(s, P.get(s), M && M.get(s), P.get(s) && P.get(s).n ? null : { name: T[s] || s })); }
 async function lnMoi(env, tim) { // mọi người từng vào server
   await ngBang(env); const { S, P } = await lnDangChoi(env), R = (await env.DB.prepare('SELECT sid, ten, dau, cuoi FROM ng ORDER BY cuoi DESC LIMIT 6000').all()).results || [], co = new Set(), nf = (s) => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd'), k = tim ? nf(tim) : '', L = [];
@@ -428,7 +431,7 @@ async function lnSach(env, sid) {
   const v = await Promise.all([env.DB.prepare('SELECT ten, dau, cuoi FROM ng WHERE sid = ?').bind(sid).first(), env.DB.prepare('SELECT goc, giay FROM tk_n WHERE sid = ?').bind(sid).first(), dcLinked0(env, sid)]); if (LNH.size > 3000) LNH.clear(); LNH.set(sid, { at: Date.now(), v }); return v;
 }
 async function lnHoSo(env, sid) {
-  const [{ P, M }, [r, t, u]] = await Promise.all([lnDangChoi(env), lnSach(env, sid)]), on = P.has(sid) || !!(M && M.has(sid)); if (!on && !r) return null;
+  const [{ P, M }, [r, t, u]] = await Promise.all([lnDangChoi(env), lnSach(env, sid)]), on = P.has(sid) || (!P.size && !!(M && M.has(sid))); if (!on && !r) return null;
   const B = await camDs(env).catch(() => []), b = B.find((x) => x.steamId === sid), them = { name: (P.get(sid) || {}).n || (r && r.ten) || sid, playtimeSeconds: t ? (Number(t.goc) || 0) + (Number(t.giay) || 0) : 0, discord: u ? { id: u } : null, ban: b || null }; if (r) them.firstSeen = new Date(Number(r.dau)).toISOString();
   return on ? lnRa(sid, P.get(sid), M && M.get(sid), them) : Object.assign({ steamId: sid, online: false, lastSeen: new Date(Number(r.cuoi)).toISOString() }, them);
 }
@@ -450,7 +453,8 @@ async function xcNhip(env, now) {
   if (String(j.moi) !== String(vt)) await env.KV.put('xcvt', String(j.moi)); if (new Date(now).getUTCMinutes() === 7) await env.DB.prepare('DELETE FROM xc WHERE at < ?').bind(now - 14 * 86400e3).run();
 }
 async function xcDs(env, sid) {
-  await xcBang(env); const L = ((await env.DB.prepare('SELECT * FROM xc WHERE sid = ? ORDER BY at DESC LIMIT 30').bind(sid).all()).results || []).map((x) => { const d = lnDino(x.rec); if (!d) return null; return { id: x.id, species: d.species, growth: d.growth, gender: d.gender, isPrimeElder: d.isPrimeElder, generation: d.generation, mutationSlots: d.mutationSlots, diedAt: new Date(Number(x.at)).toISOString(), cause: x.ke ? 'Combat' : '', killer: x.ke ? { steamId: x.ke, name: x.ket, species: x.kel } : null, nguyen: 1 }; }).filter(Boolean);
+  await xcBang(env); const L = ((await env.DB.prepare('SELECT * FROM xc WHERE sid = ? ORDER BY at DESC LIMIT 60').bind(sid).all()).results || []).map((x) => { const d = lnDino(x.rec), q = lnDoc(x.rec); if (!d || (!x.ke && Number(q.lon) < 0.5 && Number(q.mau) > 0.95)) return null; // con nhỏ mất lúc máu đầy, không ai hạ: người chơi bỏ để lấy con khác
+     return { id: x.id, species: d.species, growth: d.growth, gender: d.gender, isPrimeElder: d.isPrimeElder, generation: d.generation, mutationSlots: d.mutationSlots, diedAt: new Date(Number(x.at)).toISOString(), cause: x.ke ? 'Combat' : '', killer: x.ke ? { steamId: x.ke, name: x.ket, species: x.kel } : null, nguyen: 1 }; }).filter(Boolean);
   if ((await tachCfg(env)).cu) { const r = await ipApi0(env, 'GET', '/players/' + sid + '/deaths').catch(() => null), gio = (x) => qlT(ipPick(x, ['diedAt', 'at', 'createdAt', 'time', 'timestamp', 'date'])); if (r && r.status === 200) for (const x of qlArr(r.data, ['deaths', 'data', 'items'])) { const t = gio(x); if (x && typeof x === 'object' && t && !L.some((y) => Math.abs(Date.parse(y.diedAt) - t) < 90e3)) L.push(x); } }
   return L;
 }
@@ -492,18 +496,38 @@ async function tachChan(env, method, path, body) {
   if (c.nguoi === 2 && (m = /^\/players(?:\?(.*))?$/.exec(path))) { const q = new URLSearchParams(m[1] || ''); return ok({ players: q.get('online') === 'false' ? await lnMoi(env, q.get('search') || '') : await lnDs(env) }); }
   return null;
 }
-// ---------- chép sổ người chơi của bên cũ (chỉ đọc): tên, lần vào, giờ chơi, Discord đã liên kết. Chạy nền một lần ----------
+// ---------- 28/12 21:43: máy chủ thuê chỉ trả 500 người mỗi lượt → tự tìm cách lật trang, không lật được thì tìm theo từng cặp số trong Steam ID. Chạy dần trong nhịp 1 phút, mỗi nhịp ≤ 20 giây ----------
+const CMN = { b: 0, n0: 0, c: -1, k: 1, M: new Map(), hong: 0, lan: 0, Q: null, at: 0 }, CMN_F = [(k, n) => '&limit=5000&offset=' + k * n, (k, n) => '&limit=' + n + '&offset=' + k * n, (k) => '&page=' + (k + 1), (k, n) => '&limit=' + n + '&page=' + (k + 1), (k, n) => '&skip=' + k * n];
+const cmNghi = (ms) => new Promise((z) => setTimeout(z, ms));
+async function cmHoi(env, q) { // null = hỏng
+  CMN.lan++; const r = await ipApi0(env, 'GET', '/players?online=false' + q), L = r.status === 200 && r.data ? (Array.isArray(r.data) ? r.data : r.data.players || r.data.data || r.data.items) : null; await cmNghi(700); if (!Array.isArray(L)) return null; let moi = 0;
+  for (const x of L) { const s = String((x && (x.steamId || x.steam_id || x.id)) || ''); if (/^7656119\d{10}$/.test(s) && !CMN.M.has(s)) { CMN.M.set(s, x); moi++; } } return { n: L.length, moi, vo: Array.isArray(r.data) ? '' : Object.keys(r.data).filter((k) => !Array.isArray(r.data[k])).slice(0, 12).map((k) => k + '=' + String(typeof r.data[k] === 'object' ? JSON.stringify(r.data[k]) : r.data[k]).slice(0, 40)).join(' ') };
+}
+async function cmLuot(env, het) { // true = đã đủ
+  if (CMN.b === 0) { const a = await cmHoi(env, ''); if (!a) throw new Error('chưa đọc được danh sách'); CMN.n0 = a.n; CMN.vo = a.vo; CMN.b = a.n >= 100 && a.n % 50 === 0 ? 1 : 9; }
+  while (CMN.b === 1 && Date.now() < het) { const c = CMN.c + 1; if (c >= CMN_F.length) { CMN.b = 3; CMN.Q = Array.from({ length: 100 }, (_, i) => String(i).padStart(2, '0')); break; } const a = await cmHoi(env, CMN_F[c](1, CMN.n0)); if (!a && ++CMN.hong > 8) { CMN.hong = 0; } CMN.c = c; if (a && a.moi) { CMN.b = 2; CMN.k = 2; } }
+  while (CMN.b === 2 && Date.now() < het) { const a = await cmHoi(env, CMN_F[CMN.c](CMN.k, CMN.n0)); if (!a) { if (++CMN.hong > 5) throw new Error('đọc trang ' + CMN.k + ' hỏng'); await cmNghi(3000); continue; } CMN.k++; if (!a.moi || CMN.k > 400) CMN.b = 9; }
+  while (CMN.b === 3 && Date.now() < het) { const q = CMN.Q.shift(); if (q == null) { CMN.b = 9; break; } const a = await cmHoi(env, '&search=' + q); if (!a) { CMN.Q.push(q); if (++CMN.hong > 30) throw new Error('tìm theo số hỏng'); await cmNghi(3000); continue; } if (a.n >= CMN.n0 && q.length < 4 && !'76561198 76561199'.includes(q)) for (let i = 0; i < 10; i++) CMN.Q.push(q + i); }
+  return CMN.b === 9;
+}
+async function cuMoi(env) { // danh sách Steam ID mọi người bên cũ từng thấy (cho việc chép kho, chuyển ví). null = chưa đọc xong
+  let L = null; try { L = await env.KV.get('cumoi', 'json'); } catch (e) {} return L && Array.isArray(L.L) && L.L.length ? L.L : null;
+}
+const CUMOI_CHO = 'Đang đọc danh sách người chơi cũ, mất vài phút. Lát nữa bấm lại.';
+// ---------- chép sổ người chơi của bên cũ (chỉ đọc): tên, lần vào, giờ chơi, Discord đã liên kết. Chạy nền một lần, mỗi phút một đoạn ----------
 const NGC = { dang: 0, n: 0, dc: 0, gio: 0, loi: '' };
 async function ngChep(env) {
-  if (NGC.dang || !env.ISLEPILOT_API_KEY || (await tachCfg(env)).cu === 0) return; let x = null; try { x = await env.KV.get('ngchep', 'json'); } catch (e) { return; } if (x && x.xong) { Object.assign(NGC, { n: x.n, dc: x.dc, gio: x.gio }); NGC.dang = 2; return; } NGC.dang = 1;
+  if (NGC.dang || !env.ISLEPILOT_API_KEY || (await tachCfg(env)).cu === 0) return; let x = null; try { x = await env.KV.get('ngchep2', 'json'); } catch (e) { return; } if (x && x.xong) { Object.assign(NGC, { n: x.n, dc: x.dc, gio: x.gio }); NGC.dang = 2; return; } NGC.dang = 1;
   try {
-    const r = await ipApi0(env, 'GET', '/players?online=false'), L = r.status === 200 && r.data ? (Array.isArray(r.data) ? r.data : r.data.players || r.data.data) : null; if (!Array.isArray(L)) throw new Error('danh sách ' + r.status); await ngBang(env); await tkBang(env); const Q = [], T = (v) => { const t = typeof v === 'number' ? (v < 1e12 ? v * 1000 : v) : Date.parse(v || ''); return isFinite(t) && t > 1.5e12 ? t : 0; }; let n = 0, dc = 0, gio = 0; const db = await dcDb(env);
-    for (const P of L) { const sid = String((P && (P.steamId || P.steam_id || P.id)) || ''); if (!/^7656119\d{10}$/.test(sid)) continue; n++; const ten = qlTxt(ipPick(P, ['name', 'persona', 'displayName', 'playerName', 'lastName']), 40), cuoi = T(ipPick(P, ['lastSeen', 'lastSeenAt', 'last_seen', 'lastOnline', 'lastOnlineAt', 'updatedAt'])) || Date.now(), dau = T(ipPick(P, ['firstSeen', 'firstSeenAt', 'first_seen', 'createdAt', 'joinedAt'])) || cuoi;
+    if (!(await cmLuot(env, Date.now() + 18e3))) { NGC.n = CMN.M.size; NGC.dang = 0; return; } const L = [...CMN.M.values()];
+    await ngBang(env); await tkBang(env); const Q = [], T = (v) => { const t = typeof v === 'number' ? (v < 1e12 ? v * 1000 : v) : Date.parse(v || ''); return isFinite(t) && t > 1.5e12 ? t : 0; }; let n = 0, dc = 0, gio = 0; const db = await dcDb(env);
+    for (const [sid, P] of CMN.M) { n++; const ten = qlTxt(ipPick(P, ['name', 'persona', 'displayName', 'playerName', 'lastName']), 40), cuoi = T(ipPick(P, ['lastSeen', 'lastSeenAt', 'last_seen', 'lastOnline', 'lastOnlineAt', 'updatedAt'])) || Date.now(), dau = T(ipPick(P, ['firstSeen', 'firstSeenAt', 'first_seen', 'createdAt', 'joinedAt'])) || cuoi;
       Q.push(env.DB.prepare('INSERT INTO ng (sid, ten, dau, cuoi) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (sid) DO UPDATE SET dau = MIN(dau, excluded.dau), ten = CASE WHEN ten = \'\' THEN excluded.ten ELSE ten END').bind(sid, ten, Math.min(dau, cuoi), cuoi));
       const pm = Number(ipPick(P, ['playtimeMinutes', 'playtimeMin', 'minutesPlayed'])), ps = Number(ipPick(P, ['totalPlaySec', 'playtimeSeconds', 'playtimeSec', 'playtime', 'playTime', 'totalPlaytime'])), g = pm > 0 ? Math.round(pm * 60) : ps > 0 ? Math.round(ps) : 0; if (g) { gio++; Q.push(env.DB.prepare('INSERT INTO tk_n (sid, goc, at) VALUES (?1, ?2, 0) ON CONFLICT (sid) DO UPDATE SET goc = CASE WHEN goc IS NULL THEN MAX(0, ?2 - giay) ELSE goc END').bind(sid, g)); }
       const D = qlDisc(P); if (D && db) { dc++; Q.push(db.prepare("INSERT OR IGNORE INTO dc_l (sid, uid, name, av, at) VALUES (?, ?, ?, '', ?)").bind(sid, D.id, String(D.name || ''), Math.floor(cuoi / 1000))); } }
-    for (let i = 0; i < Q.length; i += 80) await env.DB.batch(Q.slice(i, i + 80)); Object.assign(NGC, { n, dc, gio, loi: '', dang: 2 }); await env.KV.put('ngchep', JSON.stringify({ xong: 1, at: Date.now(), n, dc, gio, o: Object.keys(L[0] || {}).slice(0, 40).join(',') }));
-  } catch (e) { NGC.loi = String((e && e.message) || e).slice(0, 120); NGC.dang = 0; }
+    for (let i = 0; i < Q.length; i += 80) await env.DB.batch(Q.slice(i, i + 80));
+    await env.KV.put('cumoi', JSON.stringify({ at: Date.now(), L: [...CMN.M.keys()] })); Object.assign(NGC, { n, dc, gio, loi: '', dang: 2 }); await env.KV.put('ngchep2', JSON.stringify({ xong: 1, at: Date.now(), n, dc, gio, cach: CMN.c >= 0 && CMN.c < CMN_F.length ? CMN.c : CMN.Q ? 'so' : 'mot', lan: CMN.lan, vo: CMN.vo, o: Object.keys(L[0] || {}).slice(0, 40).join(',') })); CMN.M = new Map();
+  } catch (e) { NGC.loi = String((e && e.message) || e).slice(0, 120); NGC.dang = 0; CMN.b = 0; CMN.c = -1; CMN.k = 1; CMN.hong = 0; CMN.Q = null; }
 }
 const cuXong = async (env, k) => { try { const X = (await env.KV.get('cuxong', 'json')) || {}; if (!X[k]) { X[k] = Date.now(); await env.KV.put('cuxong', JSON.stringify(X)); } } catch (e) {} }; // đã chuyển hết ví / chép hết kho
 // ---------- trang quản lý: q.tach { op: 'xem' | 'dat', k, v } ----------
@@ -7529,7 +7553,7 @@ async function kcToi(env) { // chép thử kho của chủ server
 }
 async function kcHet(env) { // chép cả server. App quản lý gọi lại tới khi hết, mỗi lần chừng 15 giây
   const c = await khoCfg(env); if (c.muc !== 2) return { ok: false, message: 'Mở kho cho mọi người trước.' }; if (c.chep !== 2) await khoCfgSet(env, { chep: 2 }); await kcBang(env);
-  if (Date.now() - KC_DSN.at > 900e3) { const r = await ipApi0(env, 'GET', '/players?online=false'), L = r.status === 200 && r.data ? (Array.isArray(r.data) ? r.data : r.data.players) : null; if (!Array.isArray(L)) return { ok: false, message: 'Chưa đọc được danh sách người chơi.' }; KC_DSN = { at: Date.now(), L: [...new Set(L.map((x) => String((x && (x.steamId || x.steam_id)) || '')))].filter((s) => /^7656119\d{10}$/.test(s)) }; }
+  if (Date.now() - KC_DSN.at > 900e3) { const L = await cuMoi(env); if (!L) return { ok: false, message: CUMOI_CHO }; KC_DSN = { at: Date.now(), L }; }
   for (const x of (await env.DB.prepare('SELECT DISTINCT sid FROM kc_con WHERE st = 2 LIMIT 15').all()).results || []) await kcSot(env, x.sid).catch(() => 0); // con còn chờ server nạp loài
   const [a, b] = await env.DB.batch([env.DB.prepare('SELECT sid FROM kc_ng WHERE st = 2'), env.DB.prepare('SELECT sid FROM kc_ng WHERE st = 1')]), co = new Set((a.results || []).map((x) => x.sid)), nua = (b.results || []).map((x) => x.sid);
   const con = [...new Set(nua.concat(KC_DSN.L))].filter((s) => !co.has(s)).sort((x, y) => (KC_HONG.get(x) || 0) - (KC_HONG.get(y) || 0)); let xong = 0, hong = 0, them = 0, loi = ''; const het = Date.now() + 15e3;
@@ -7828,8 +7852,8 @@ async function viSo(env, sid, truoc) { // sổ của 1 người: 40 khoản gầ
 // chuyển nốt ví của những người chưa mở app (trước khi thôi dùng bên cũ): mỗi lần gọi tối đa 20 người, gọi tới khi con = 0
 async function viHet(env) {
   if ((await viCfg(env)).muc !== 2) return { ok: false, message: 'Mở ví cho mọi người trước.' };
-  await viBang(env); const r = await ipApi0(env, 'GET', '/players?online=false'), L = r.status === 200 && r.data ? (Array.isArray(r.data) ? r.data : r.data.players || []) : null; if (!L) return { ok: false, message: 'Chưa đọc được danh sách người chơi.' };
-  const co = new Set(((await env.DB.prepare('SELECT sid FROM ul_vi').all()).results || []).map((x) => x.sid)), con = [...new Set(L.map((x) => String(x.steamId || x.steam_id || '')))].filter((s) => /^7656119\d{10}$/.test(s) && !co.has(s)); let xong = 0, hong = 0;
+  await viBang(env); const L = await cuMoi(env); if (!L) return { ok: false, message: CUMOI_CHO };
+  const co = new Set(((await env.DB.prepare('SELECT sid FROM ul_vi').all()).results || []).map((x) => x.sid)), con = L.filter((s) => !co.has(s)); let xong = 0, hong = 0;
   for (const s of con.slice(0, 20)) { if (!(await khoMinh(env, s))) { hong++; continue; } if (await viDoi1(env, s).catch(() => false)) xong++; else hong++; await new Promise((z) => setTimeout(z, 600)); }
   if (con.length === xong) await cuXong(env, 'vi');
   return { ok: true, tong: L.length, xong, hong, con: con.length - xong };
@@ -7891,7 +7915,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 102, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 103, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
@@ -7905,7 +7929,7 @@ async function healthNow(env) {
   try { v.chat = ctTinhTrang(env); } catch (e) {}
   try { v.nhatky = nkTinhTrang(env); } catch (e) {}
   try { const gl = await gskActive(env); v.skr = { bang: new Set(gl.map((x) => x.gid)).size, bo: gl.length, soi: SKR.n, nhai: SKR.nhai, tra: SKR.tra, loi: SKR.loi || undefined, trung: gl.filter((x) => x.mat).length }; } catch (e) { v.skr = { loi: String(e && e.message || e).slice(0, 80) }; }
-  try { v.tach = Object.assign({}, await tachCfg(env), { chep: { nguoi: NGC.n, dc: NGC.dc, gio: NGC.gio, loi: NGC.loi || undefined }, chet: XCN.n, xloi: XCN.loi || undefined, viec: LNS.n, viec_loi: LNS.loi, viec_cuoi: LNS.cuoi || undefined, xong: (await env.KV.get('cuxong', 'json')) || undefined }); } catch (e) {}
+  try { v.tach = Object.assign({}, await tachCfg(env), { chep: { xong: NGC.dang === 2 ? 1 : 0, nguoi: NGC.n, dc: NGC.dc, gio: NGC.gio, lan: CMN.lan, cach: CMN.b + '/' + CMN.c, vo: CMN.vo, loi: NGC.loi || undefined }, chet: XCN.n, xloi: XCN.loi || undefined, viec: LNS.n, viec_loi: LNS.loi, viec_cuoi: LNS.cuoi || undefined, xong: (await env.KV.get('cuxong', 'json')) || undefined }); } catch (e) {}
   try { const m = await bpMua(env); v.bp = { mua: m ? m.ten : 'ben cu', nguoi: BPN.n, ha: BPN.ha, loi: BPN.loi || undefined }; } catch (e) { v.bp = { loi: String(e && e.message || e).slice(0, 80) }; }
   v.tk = { nguoi: TKN.n, luot: TKN.lan, loi: TKN.loi || undefined }; v.phong = { ten: DP.ten || undefined, loi: DP.loi || undefined };
   HL = { at: Date.now(), v };
