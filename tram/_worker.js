@@ -7698,7 +7698,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 100, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 101, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
@@ -7711,7 +7711,7 @@ async function healthNow(env) {
   try { const u = await env.KV.get('altundo:1312', 'json'); if (u) v.huy_nh2 = { st: u.st, n: (u.done || []).filter((x) => x.ok).length, bo_qua: (u.done || []).filter((x) => !x.ok).length, ma: (u.done || []).map((x) => String(x.code).slice(-4) + (x.ok ? '' : '?')) }; } catch (e) {}
   try { v.chat = ctTinhTrang(env); } catch (e) {}
   try { v.nhatky = nkTinhTrang(env); } catch (e) {}
-  try { const gl = await gskActive(env); v.skr = { bang: new Set(gl.map((x) => x.gid)).size, bo: gl.length, soi: SKR.n, nhai: SKR.nhai, tra: SKR.tra, loi: SKR.loi || undefined, trung: gl.filter((x) => x.mat).map((x) => [x.tag, x.sp || '', gskDate(x.mua), gskDate(x.luc), x.mat.tag, gskDate(x.mat.mua), gskDate(x.mat.luc), Math.round(x.mat.p * 100)]), cap: (() => { const o = []; for (let i = 0; i < gl.length; i++) for (let j = i + 1; j < gl.length; j++) if (gl[i].gid !== gl[j].gid) { const p = Math.max(skrGiong(skrLuu(gl[i].d), skrLuu(gl[j].d)), skrGiong(skrLuu(gl[j].d), skrLuu(gl[i].d))); if (p >= 0.3) o.push([gl[i].tag, gl[i].sp || '', gl[j].tag, gl[j].sp || '', Math.round(p * 100)]); } return o.sort((a, b) => b[4] - a[4]).slice(0, 14); })(), gan: [...((SKR.gan && SKR.gan.values()) || [])].filter((x) => Date.now() - x[6] < 600e3).sort((a, b) => b[3] - a[3]).slice(0, 24).map((x) => x.slice(0, 6)), so: [...new Set(gl.map((x) => x.tag))].map((t) => [t, gl.filter((x) => x.tag === t).length, gskDate(gl.find((x) => x.tag === t).mua)]), hai: skrHai(gl, 'BABY', 'BVMN'), mac: [...((SKR.hai && SKR.hai.values()) || [])].slice(-16).map((x) => x.slice(0, 6).concat([Math.round((Date.now() - x[6]) / 60e3)]).join(' | ')), log: await Promise.all((await skrLog(env)).slice(0, 12).map(async (x) => { let g = '', m = ''; try { const db = await gdDb(env), r = await db.prepare('SELECT g.tag AS tag FROM gd_m m JOIN gd_g g ON g.id = m.gid WHERE m.sid = ?').bind(x.sid).first(); g = r ? r.tag : 'khong bang'; const c = String(x.cu || '').split(';').slice(4, 14).map((z) => z.split(',').map(Number)); m = [0, 1, 2, 3, 4, 9].map((i) => skrTenMau(c[i])).join(' / '); } catch (e) {} return [x.tag, x.p, x.cls, x.tra, skrGioPhut(Math.floor(x.at / 1000)), g, m].join(' | '); })), nk: ((await (await gdDb(env)).prepare("SELECT l.at AS at, l.t AS t, g.tag AS tag FROM gd_log l JOIN gd_g g ON g.id = l.gid WHERE l.k = 'skin' AND g.tag IN ('BABY', 'BVMN') ORDER BY l.id DESC LIMIT 40").all()).results || []).map((x) => x.tag + ' ' + skrGioPhut(x.at) + ' ' + String(x.t).replace(/^.*?(?= (?:lưu|đổi|mở|gia hạn|xoá|mua))/, '').trim()) }; } catch (e) { v.skr = { loi: String(e && e.message || e).slice(0, 80) }; }
+  try { const gl = await gskActive(env); v.skr = { bang: new Set(gl.map((x) => x.gid)).size, bo: gl.length, soi: SKR.n, nhai: SKR.nhai, tra: SKR.tra, loi: SKR.loi || undefined, trung: gl.filter((x) => x.mat).length }; } catch (e) { v.skr = { loi: String(e && e.message || e).slice(0, 80) }; }
   try { const m = await bpMua(env); v.bp = { mua: m ? m.ten : 'ben cu', nguoi: BPN.n, ha: BPN.ha, loi: BPN.loi || undefined }; } catch (e) { v.bp = { loi: String(e && e.message || e).slice(0, 80) }; }
   v.tk = { nguoi: TKN.n, luot: TKN.lan, loi: TKN.loi || undefined }; v.phong = { ten: DP.ten || undefined, loi: DP.loi || undefined };
   HL = { at: Date.now(), v };
@@ -10452,14 +10452,6 @@ function skrBg(env, ctx) {
   if (!env.DB || !env.RCON_PASS || SKR.ban || Date.now() - SKR.at < 1200) return; SKR.at = Date.now();
   SKR.ban = skrSoi(env).catch((e) => { SKR.loi = String(e && e.message || e).slice(0, 160); }).finally(() => { SKR.ban = null; }); try { if (ctx && ctx.waitUntil) ctx.waitUntil(SKR.ban); } catch (e) {}
 }
-const SKR_TENM = [['đen', 0.12, 0.02, 0], ['xám đậm', 0.35, 0.01, 0], ['xám', 0.6, 0.01, 0], ['trắng', 1, 0.01, 0]];
-function skrTenMau(c) { const [L, a, b] = skrLab(c), C = Math.hypot(a, b); if (L < 0.16) return 'den'; if (C < 0.035) return L < 0.38 ? 'xam dam' : L < 0.72 ? 'xam' : L < 0.9 ? 'xam sang' : 'trang'; const h = (Math.atan2(b, a) * 180 / Math.PI + 360) % 360, t = h < 12 || h >= 345 ? 'hong' : h < 45 ? 'do' : h < 75 ? 'cam' : h < 115 ? 'vang' : h < 165 ? 'luc' : h < 215 ? 'ngoc' : h < 275 ? 'xanh duong' : h < 315 ? 'tim' : 'hong tim'; return t + (L < 0.35 ? ' toi' : L > 0.75 ? ' sang' : ''); }
-const skrGioPhut = (t) => { const d = new Date((Number(t) + 7 * 3600) * 1000), z = (n) => String(n).padStart(2, '0'); return z(d.getUTCHours()) + ':' + z(d.getUTCMinutes()) + ':' + z(d.getUTCSeconds()) + ' ' + d.getUTCDate() + '/' + (d.getUTCMonth() + 1); };
-function skrHai(L, A, B) { // hai bang: từng bộ tên màu + các cặp gần nhau nhất, lệch từng mảng (0 y hệt, 9 khác hẳn)
-  const V = (x) => SKR_K.map((k) => (x.d.x && x.d.x[k] ? x.d.x[k] : gskLin(x.d.c[k]).slice(0, 3))), a = L.filter((x) => x.tag === A), b = L.filter((x) => x.tag === B), o = [];
-  for (const x of a) for (const y of b) { const X = skrNhin(V(x)).slice(0, 6), Y = skrNhin(V(y)).slice(0, 6); o.push([x.sp || '(chung)', y.sp || '(chung)', Math.round(Math.max(skrGiong(skrLuu(x.d), skrLuu(y.d)), skrGiong(skrLuu(y.d), skrLuu(x.d))) * 100), X.map((q, i) => Math.min(9, Math.round(Math.hypot(q[0] - Y[i][0], q[1] - Y[i][1], q[2] - Y[i][2]) * 20))).join('')]); }
-  return { mau: a.concat(b).map((x) => [x.tag, x.sp || '(chung)', skrGioPhut(x.mua), skrGioPhut(x.luc)].concat(V(x).map(skrTenMau)).join(' | ')), cap: o.sort((p, q) => q[2] - p[2]).slice(0, 12).map((x) => x.join(' | ')) };
-}
 async function skrSoi(env) {
   if (!(await skrCfg(env)).on) return; if (!(await gskActive(env)).length && !(await daCapList(env)).length) return;
   const txt = String(await pdShared(env) || ''); if (!txt.trim()) return; const T = Date.now(), v = await dtNow(env).catch(() => null), co = new Set(); let q = null, qt = Infinity;
@@ -10470,7 +10462,6 @@ async function skrSoi(env) {
   }
   for (const k of SKR.ng.keys()) if (!co.has(k)) SKR.ng.delete(k); if (!q) return;
   const w = SKR.ng.get(q.sid) || {}; w.at = T; SKR.ng.set(q.sid, w); const j = await daGoi(env, q.sid, 'xem', ''), x = j.ok ? daDoc(j.da) : null; if (!x) { w.nghi = null; return; } SKR.n++;
-  try { const Lz = await gskActive(env), gz = await daGid(env, q.sid), Vz = skrNhin([0, 1, 2, 3, 4, 9].map((i) => x.c[i])); let bz = null; for (const y of Lz) { const p = skrGiong(Vz, skrLuu(y.d)); if (!bz || p > bz[0]) bz = [p, y.tag, y.sp || '', y.gid === gz ? 1 : 0]; } SKR.gan = SKR.gan || new Map(); if (bz) SKR.gan.set(q.sid, [bz[1], bz[2], kfClean(x.cls), Math.round(bz[0] * 100), bz[3], (Lz.find((y) => y.gid === gz) || {}).tag || (gz ? 'bang chua mua skin' : 'khong bang'), T]); const tg = (Lz.find((y) => y.gid === gz) || {}).tag; if (tg === 'BABY' || tg === 'BVMN') { let k = null; for (const y of Lz) if ((y.tag === 'BABY' || y.tag === 'BVMN') && y.tag !== tg) { const p = skrGiong(Vz, skrLuu(y.d)); if (!k || p > k[0]) k = [p, y.sp || '(chung)']; } SKR.hai = SKR.hai || new Map(); SKR.hai.set(q.sid + x.cls + Math.round((k ? k[0] : 0) * 20), [tg, kfClean(x.cls), k ? Math.round(k[0] * 100) : 0, k ? k[1] : '', bz[3] ? 'skin bang minh ' + Math.round(bz[0] * 100) : 'khong phai skin bang minh', [0, 1, 2, 3, 4, 9].map((i) => skrTenMau(x.c[i])).join(' / '), T]); } } catch (e) {}
   const V = [0, 1, 2, 3, 4, 9].map((i) => x.c[i]), r = await skrTim(env, q.sid, V, x.cls); if (!r.hit) { w.nghi = null; return; }
   if (!w.nghi || w.nghi.con !== x.con) { w.nghi = { at: T, con: x.con }; return; }
   w.nghi = null; const md = gskNorm({ c: GSK_DEF }); if (skrGiong(skrNhin(V), skrLuu(md)) >= 0.95) return; // đang ở màu mặc định thì không còn gì để trả
@@ -10489,7 +10480,7 @@ async function skrAdm(env, a, who) { // app quản lý: q.skr { op: 'list' | 'on
   else if (op === 'tralai') { const x = (await skrLog(env)).find((y) => y.at === Number(a.at)); if (!x || !x.cu) return [{ ok: false, message: 'Không còn nhớ màu cũ của người này.' }, 200]; const j = await daGoi(env, x.sid, 'goc', x.cu); if (!j.ok) return [{ ok: false, message: j.code === 'khac_con' || j.code === 'khong_con' ? 'Người này không còn chơi con đó.' : 'Máy chủ chưa trả lời. Thử lại.' }, 200]; x.tra = 2; const M = await skrMien(env); for (const k of Object.keys(M)) if (M[k] < Date.now()) delete M[k]; M[x.sid + ':' + x.loai + x.id] = Date.now() + SKR_MIEN; skrMienM = M; try { await env.KV.put('skrmien', JSON.stringify(M)); await env.KV.put('skrlog', JSON.stringify(SKR.log)); } catch (e) {} noi = 'trả lại màu cũ cho ' + (x.ten || x.sid); }
   else if (op !== 'list') return [{ ok: false, message: 'Sai lệnh.' }, 200];
   const L = await gskActive(env), g = [...new Set(L.map((x) => x.tag))], mau = []; for (let i = 0; i < DA_MAU.length; i++) for (const x of L) if (skrGiong(skrMau(i), skrLuu(x.d)) >= SKR_MUC) { mau.push({ i, tag: x.tag }); break; } // mẫu sẵn đang khoá với người khác vì giống skin bang này
-  return [{ ok: true, on: (await skrCfg(env)).on, bang: g, mau, n: SKR.n, chi: SKR.luc.filter((y) => Date.now() - y.at < 600e3).length > SKR_CHI ? 1 : 0, L: (await skrLog(env)).slice(0, 30).map((x) => ({ at: x.at, sid: x.sid, ten: x.ten, loai: x.loai, tag: x.tag, p: x.p, cls: x.cls, tra: x.tra })) }, 200, noi];
+  return [{ ok: true, on: (await skrCfg(env)).on, bo: L.map((x) => ({ gid: x.gid, tag: x.tag, sp: x.sp || '', mua: x.mua, luc: x.luc, mau: SKR_K.map((k) => x.d.c[k]), mat: x.mat ? { tag: x.mat.tag, p: Math.round(x.mat.p * 100), luc: x.mat.luc } : null })), bang: g, mau, n: SKR.n, chi: SKR.luc.filter((y) => Date.now() - y.at < 600e3).length > SKR_CHI ? 1 : 0, L: (await skrLog(env)).slice(0, 30).map((x) => ({ at: x.at, sid: x.sid, ten: x.ten, loai: x.loai, tag: x.tag, p: x.p, cls: x.cls, tra: x.tra })) }, 200, noi];
 }
 async function gskTaken(env, db, gid, d, sp) { // lưu / mua skin bang: không được giống skin riêng của bang khác. sp = khoá loài khi lưu màu riêng cho một loài
   const L = await gskActive(env, db), A = skrLuu(d); return L.find((x) => x.gid !== gid && !(sp && x.sp && x.sp !== sp) && skrGiong(A, skrLuu(x.d)) >= SKR_MUC) || null;
@@ -10552,7 +10543,7 @@ async function gskPaid(env, o, code, txid, amt) {
         if (!ok) throw new Error('Chưa tạo được mã skin bang');
         await gdLogQ(db, o.gid, '🎨 ' + (o.name || 'Trưởng bang') + ' mở skin bang · ' + (until >= GSK_FOREVER ? 'độc quyền vĩnh viễn' : 'độc quyền tới ' + gskDate(until)), 'skin').run();
       }
-      o.e = until; gskMem.at = 0;
+      o.e = until; if (o.sk) { try { const nw = gskNorm(JSON.parse(o.sk)); let cu = null; try { cu = row ? gskNormAll(JSON.parse(row.sk)) : null; } catch (e) {} if (nw && (!cu || skrGiong(skrLuu(nw), skrLuu(cu)) < SKR_MUC)) await gsktDat(db, o.gid, '', now); } catch (e) {} } gskMem.at = 0;
     } else {
       const m = await db.prepare('SELECT gid FROM gd_m WHERE sid = ?').bind(o.sid).first();
       if (!m || m.gid !== o.gid) throw new Error('Đã rời bang trước khi tiền về — báo chủ server để hoàn tiền');
@@ -10789,6 +10780,7 @@ async function gdApi(env, pl, b, ctx) {
         msg = 'Đã lưu màu skin bang — thành viên bấm ÁP SKIN BANG để lên màu mới.'; log = '🎨 ' + myName + ' đổi màu skin bang';
       }
       await db.batch([db.prepare('UPDATE gd_skin SET sk = ?, upd = ? WHERE gid = ?').bind(JSON.stringify(next), now, g.id), gdLogQ(db, g.id, log, 'skin')]);
+      { const kh = b.sp != null && b.sp !== '' ? spKey : '', cu = kh ? cur && cur.sp && cur.sp[kh] : cur; try { if (!cu || skrGiong(skrLuu(d), skrLuu(cu)) < SKR_MUC) await gsktDat(db, g.id, kh, now); } catch (e) {} } // 28/12
       gskMem.at = 0;
       return [Object.assign(await gskState(env, db, sid, me, g), { message: msg }), 200];
     }
@@ -10804,7 +10796,7 @@ async function gdApi(env, pl, b, ctx) {
     if (!e) return fail('Loài này chưa có màu riêng.');
     const sp = Object.assign({}, cur.sp); delete sp[k];
     const next = Object.assign({}, cur); if (Object.keys(sp).length) next.sp = sp; else delete next.sp;
-    await db.batch([db.prepare('UPDATE gd_skin SET sk = ?, upd = ? WHERE gid = ?').bind(JSON.stringify(next), now, g.id), gdLogQ(db, g.id, '🎨 ' + myName + ' xoá màu skin bang riêng của ' + e.n, 'skin')]);
+    await db.batch([db.prepare('UPDATE gd_skin SET sk = ?, upd = ? WHERE gid = ?').bind(JSON.stringify(next), now, g.id), gdLogQ(db, g.id, '🎨 ' + myName + ' xoá màu skin bang riêng của ' + e.n, 'skin')]); try { await gsktBang(db); await db.prepare('DELETE FROM gd_skt WHERE gid = ? AND sp = ?').bind(g.id, k).run(); } catch (x) {}
     gskMem.at = 0;
     return [Object.assign(await gskState(env, db, sid, me, g), { message: 'Đã xoá màu riêng của ' + e.n + ' — loài này dùng lại màu chung.' }), 200];
   }
