@@ -341,7 +341,7 @@ const TACH_P = ['lenh', 'nguoi', 'cam'], TACH_MD = { lenh: 1, nguoi: 1, cam: 0 }
  let TACH = { at: 0, v: null };
 async function tachCfg(env) {
   if (TACH.v && Date.now() - TACH.at < 10e3) return TACH.v; let j = null; try { j = await env.KV.get('tach', 'json'); } catch (e) { if (TACH.v) return TACH.v; }
-  const v = { cu: j && j.cu === 0 ? 0 : 1 }; for (const k of TACH_P) v[k] = j && j[k] != null && [0, 1, 2].includes(Number(j[k])) ? Number(j[k]) : TACH_MD[k]; if (v.lenh === 2 && v.cu && tdDut()) v.lenh = 1; TACH = { at: Date.now(), v }; return v;
+  const v = { cu: j && j.cu === 0 ? 0 : 1 }; for (const k of TACH_P) v[k] = j && j[k] != null && [0, 1, 2].includes(Number(j[k])) ? Number(j[k]) : TACH_MD[k]; if (v.lenh === 2 && v.cu && tdDut()) v.lenh = 1; if (v.nguoi === 2 && v.cu && tnDut()) { v.nguoi = 1; if (!TNK.bao) { TNK.bao = 1; TNK.lan++; } } else TNK.bao = 0; TACH = { at: Date.now(), v }; return v;
 }
 async function tachCo(env, k, sid) { const n = (await tachCfg(env))[k]; return n === 2 || (n === 1 && String(sid) === KT_OWNER); }
 const LN_LOI = { no_plugin: 'Máy chủ game chưa sẵn sàng. Thử lại sau ít phút.', timeout: 'Máy chủ game chưa trả lời. Thử lại sau vài giây.', io: 'Máy chủ game đang bận. Thử lại sau vài giây.', tat: 'Chức năng này đang tắt.', khong_thay: 'Chưa thấy khủng long đang sống. Vào game rồi thử lại.', da_chet: 'Khủng long đã chết.', dang_bay: 'Đang bay bằng quyền admin.', dau_truong: DT_MSG,
@@ -402,7 +402,7 @@ async function lnNguoi(env) { // Steam ID → { tt, t }: tt 0 chưa có con, 1 �
   const t0 = Date.now(); if (t0 - LNN.at < 3e3) return LNN.v; if (t0 - LNN.ban < 5e3 && t0 - LNN.at < 20e3) return LNN.v; // yêu cầu khác đang hỏi: dùng bản vừa có, KHÔNG chờ chung promise (yêu cầu kia bị huỷ thì yêu cầu này treo)
   LNN.ban = t0; let j = null; try { const r = await relayAdm(env, 'GET', '/adm/nguoi', '', 6000); j = r && r.json; } catch (e) {}
   let v = null; if (j && j.ok && Number(j.tuoi) < 45) { v = new Map(); for (const l of String(j.txt || '').split('\n')) { const m = /^(7656119\d{10})\|(\d)\|(.*)$/.exec(l); if (m) v.set(m[1], { tt: Number(m[2]), t: m[3] }); } }
-  LNN.at = Date.now(); LNN.ban = 0; LNN.v = v; return v;
+  LNN.at = Date.now(); LNN.ban = 0; LNN.v = v; tnGhi(v); return v;
 }
 async function lnCon(env, sid) { const M = await lnNguoi(env), x = M && M.get(String(sid)); return !!(x && x.tt === 1); }
 const lnDoc = (t) => { const o = {}; for (const p of String(t || '').split(';')) { const i = p.indexOf('='); if (i > 0) o[p.slice(0, i)] = p.slice(i + 1); } return o; };
@@ -534,6 +534,22 @@ async function tdNhip(env) {
   if (TDM.ban || Date.now() - TDM.luc < 150e3 || !env.TRAM_LOCAL_HOST || !env.ISLEPILOT_API_KEY) return; TDM.ban = 1; TDM.luc = Date.now();
   try { TDM.so = await tdSo(env); TDM.loi = ''; } catch (e) { TDM.loi = String((e && e.message) || e).slice(0, 120); } finally { TDM.ban = 0; }
 }
+// MỞ CHO MỌI NGƯỜI (29/12 04:17: "tự test đi, ổn định thì tí úp vào luôn"). KV tdmo { b, at }: 0 → danh sách người chơi khi số liệu hai bên khớp hết · 4 phút sau → lệnh và dịch chuyển · 40 phút chạy yên → danh sách cấm.
+// Chủ server tự chỉnh công tắc ở trang quản lý thì thôi, không đụng vào nữa.
+const TMO = { b: -1, loi: '', luc: 0, ban: 0 };
+async function tmNhip(env) {
+  if (TMO.ban || TMO.b >= 3 || Date.now() - TMO.luc < 30e3 || !env.TRAM_LOCAL_HOST || !env.KV) return; TMO.ban = 1; TMO.luc = Date.now();
+  try {
+    const s = (await env.KV.get('tdmo', 'json')) || { b: 0, at: Date.now() }, now = Date.now(), dat = async (k, b) => { const [r] = await tachQl(env, { op: 'dat', k, v: 2 }, { own: true, sid: KT_OWNER }); if (!r || !r.ok) { TMO.loi = k + ': ' + String((r && r.message) || '').slice(0, 90); return; } await env.KV.put('tdmo', JSON.stringify({ b, at: now })); TMO.b = b; TMO.loi = ''; };
+    TMO.b = s.b; const co = await env.KV.get('tach', 'json'); if (!s.b && co && (co.lenh != null || co.nguoi != null)) { await env.KV.put('tdmo', JSON.stringify({ b: 9, at: now })); TMO.b = 9; return; } // chủ server đã tự đặt
+    if (s.b === 0) { const q = TDM.so; if (!q || !(q.nguoi > 0) || Object.keys(q.lech).length) { TMO.loi = q ? 'chờ số liệu hai bên khớp' : 'chờ so khớp'; return; } await dat('nguoi', 1); }
+    else if (s.b === 1) { if (now - s.at > 240e3 && !TNK.hong) await dat('lenh', 2); }
+    else if (s.b === 2) { if (now - s.at > 2400e3 && !TDM.dut) await dat('cam', 3); }
+  } catch (e) { TMO.loi = String((e && e.message) || e).slice(0, 90); } finally { TMO.ban = 0; }
+}
+// CẦU CHÌ cho danh sách người chơi: sổ người đang chơi (nguoi.txt) quá 90 giây không đọc được → tạm hỏi bên cũ, đọc lại được là tự quay về
+const TNK = { hong: 0, lan: 0 }; function tnGhi(v) { if (v) { TNK.hong = 0; return; } if (!TNK.hong) TNK.hong = Date.now(); }
+const tnDut = () => TNK.hong && Date.now() - TNK.hong > 90e3;
 // ---------- chặn trước khi ra ngoài. null = để bên cũ trả lời ----------
 async function tachChan(env, method, path, body) {
   const c = await tachCfg(env); if (!c.lenh && !c.nguoi && !c.cam) return null; const B = body || {}; let m; const ok = (data) => ({ status: 200, data });
@@ -5798,7 +5814,7 @@ export default {
     const url = new URL(req.url), origin = req.headers.get('Origin') || '';
     if (env.TRAM_LOCAL_HOST && RCON_HOST !== env.TRAM_LOCAL_HOST) { RCON_HOST = env.TRAM_LOCAL_HOST; RELAY_HOST = env.TRAM_LOCAL_HOST; } // 14/12: chỉ Trạm VPS
     try { nkNen(env, ctx); } catch (e) {} // 27/12: nhật ký thành viên vào / ra Discord
-    try { if (ctx && ctx.waitUntil && Date.now() - rbgAt >= 5e3) ctx.waitUntil(rbGuardTick(env).catch(() => {})); } catch (e) {} try { if (ctx && ctx.waitUntil && env.TRAM_LOCAL_HOST) { ctx.waitUntil(gaNhip(env)); ctx.waitUntil(mo956(env)); ctx.waitUntil(kPhong(env)); ctx.waitUntil(dnKenh(env)); ctx.waitUntil(svNhip(env)); ctx.waitUntil(botTen(env)); ctx.waitUntil(kDoi(env)); ctx.waitUntil(cbNhip(env)); ctx.waitUntil(kdNhip(env)); ctx.waitUntil(vhNhip(env)); ctx.waitUntil(tdNhip(env)); ctx.waitUntil(tkNhip(env)); ctx.waitUntil(dpNhip(env)); skrBg(env, ctx); } } catch (e) {} // 21/12: giữ đúng % con Tự động trùng sinh vừa lấy khỏi kho
+    try { if (ctx && ctx.waitUntil && Date.now() - rbgAt >= 5e3) ctx.waitUntil(rbGuardTick(env).catch(() => {})); } catch (e) {} try { if (ctx && ctx.waitUntil && env.TRAM_LOCAL_HOST) { ctx.waitUntil(gaNhip(env)); ctx.waitUntil(mo956(env)); ctx.waitUntil(kPhong(env)); ctx.waitUntil(dnKenh(env)); ctx.waitUntil(svNhip(env)); ctx.waitUntil(botTen(env)); ctx.waitUntil(kDoi(env)); ctx.waitUntil(cbNhip(env)); ctx.waitUntil(kdNhip(env)); ctx.waitUntil(vhNhip(env)); ctx.waitUntil(tdNhip(env)); ctx.waitUntil(tmNhip(env)); ctx.waitUntil(tkNhip(env)); ctx.waitUntil(dpNhip(env)); skrBg(env, ctx); } } catch (e) {} // 21/12: giữ đúng % con Tự động trùng sinh vừa lấy khỏi kho
     if (url.pathname === '/v1/_mig' && req.method === 'POST') return migApi(env, req); // 14/12: chuyển nhà sang Trạm VPS
     if (url.pathname === '/v1/_airun' && req.method === 'POST') return aiRelayApi(env, req); // 14/12: Trạm VPS nhờ chạy AI
     if (url.pathname === '/v1/_steam' && req.method === 'POST') return steamRelayApi(env, req); // 14/12: Trạm VPS nhờ hỏi Steam
@@ -8131,7 +8147,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 117, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 118, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
@@ -8145,7 +8161,7 @@ async function healthNow(env) {
   try { v.chat = ctTinhTrang(env); } catch (e) {}
   try { v.nhatky = nkTinhTrang(env); } catch (e) {}
   try { const gl = await gskActive(env); v.skr = { bang: new Set(gl.map((x) => x.gid)).size, bo: gl.length, soi: SKR.n, nhai: SKR.nhai, tra: SKR.tra, loi: SKR.loi || undefined, trung: gl.filter((x) => x.mat).length }; } catch (e) { v.skr = { loi: String(e && e.message || e).slice(0, 80) }; }
-  try { v.tach = Object.assign({}, await tachCfg(env), { chep: { xong: NGC.dang === 2 ? 1 : 0, nguoi: NGC.n, dc: NGC.dc, gio: NGC.gio, lan: CMN.lan, cach: CMN.b + '/' + CMN.c, vo: CMN.vo, loi: NGC.loi || undefined }, chet: XCN.n, xloi: XCN.loi || undefined, viec: LNS.n, viec_loi: LNS.loi, viec_cuoi: LNS.cuoi || undefined, dut: TDM.lan ? { lan: TDM.lan, dang: tdDut() ? 1 : 0 } : undefined, so: TDM.so || undefined, so_loi: TDM.loi || undefined, kho_cu: { doc: KDC.n, tong: KDC.tong, xong: KDC.xong, hong: KDC.hong || undefined, loi: KDC.loi || undefined, tk: KDC.tk || undefined }, vi_cu: { xong: VHN.xong, them: VHN.them, con: VHN.con, loi: VHN.loi || undefined }, xong: (await env.KV.get('cuxong', 'json')) || undefined }); } catch (e) {}
+  try { v.tach = Object.assign({}, await tachCfg(env), { chep: { xong: NGC.dang === 2 ? 1 : 0, nguoi: NGC.n, dc: NGC.dc, gio: NGC.gio, lan: CMN.lan, cach: CMN.b + '/' + CMN.c, vo: CMN.vo, loi: NGC.loi || undefined }, chet: XCN.n, xloi: XCN.loi || undefined, viec: LNS.n, viec_loi: LNS.loi, viec_cuoi: LNS.cuoi || undefined, mo: { b: TMO.b, loi: TMO.loi || undefined }, dut: TDM.lan || TNK.lan ? { lan: TDM.lan, dang: tdDut() ? 1 : 0, so: TNK.lan } : undefined, so: TDM.so || undefined, so_loi: TDM.loi || undefined, kho_cu: { doc: KDC.n, tong: KDC.tong, xong: KDC.xong, hong: KDC.hong || undefined, loi: KDC.loi || undefined, tk: KDC.tk || undefined }, vi_cu: { xong: VHN.xong, them: VHN.them, con: VHN.con, loi: VHN.loi || undefined }, xong: (await env.KV.get('cuxong', 'json')) || undefined }); } catch (e) {}
   try { const m = await bpMua(env); v.bp = { mua: m ? m.ten : 'ben cu', nguoi: BPN.n, ha: BPN.ha, loi: BPN.loi || undefined }; } catch (e) { v.bp = { loi: String(e && e.message || e).slice(0, 80) }; }
   v.tk = { nguoi: TKN.n, luot: TKN.lan, loi: TKN.loi || undefined }; v.phong = { ten: DP.ten || undefined, loi: DP.loi || undefined };
   v.donate = { xong: DN.xong, lan: DN.lan, tra: DN.tra, pp: ppReady(env) ? 1 : 0, bot: DN.bot, loi: DN.loi || undefined }; v.status = { on: SV.on, dang: SV.n, tat: SV.tat || undefined, loi: SV.loi || undefined }; v.chatvn = { xong: DK.xong, loi: DK.loi || undefined }; v.doi_bai = { xong: CB.xong, lan: CB.lan, loi: CB.loi || undefined };
