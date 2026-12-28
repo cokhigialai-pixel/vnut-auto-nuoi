@@ -5333,12 +5333,39 @@ async function vtQuet(env, cu, M) { // cu = sổ lượt trước (null = lần 
   }
 }
 
+// ===== 28/12 17:40 (chủ server: "phải làm cái thời gian đếm ngược tới lúc giải diễn ra"): PHÒNG GIẢI ĐẤU TRÊN DISCORD TỰ ĐẾM NGƯỢC =====
+// Bot đổi tên phòng theo giải: ⏳ còn 5 ngày 2h → còn 23 giờ → còn 2h40 → còn 50 phút → 🔥 đang đấu → (xong sơ loại) ⏳ còn … tới vòng trong → 🏆 tên nhà vô địch.
+// Phòng = phòng sân khấu (13) hoặc phòng thoại (2) mà tên có chữ DP_K. Đổi tên bỏ chữ đó đi thì bot thôi không đụng tới nữa.
+// Discord chỉ cho đổi tên một kênh 2 lần / 10 phút: mốc dày nhất là 10 phút, hai lần đổi cách nhau ít nhất 5 phút, bị từ chối thì chờ đúng thời gian Discord bảo.
+const DP_K = '𝗦𝗢𝗟𝗢 𝟭𝗩𝟭', DP = { at: 0, ten: '', xem: 0, doi: 0, nghi: 0, loi: '', ban: false };
+function dpCon(ms) { // còn bao lâu → chữ. Từ 3 giờ trở lên làm tròn theo giờ, dưới 3 giờ theo 10 phút
+  const p = Math.ceil(ms / 6e4); if (p <= 0) return '';
+  if (p <= 175) { const q = Math.ceil(p / 10) * 10, h = Math.floor(q / 60), m = q % 60; return h ? (m ? h + 'h' + m : h + ' giờ') : m + ' phút'; }
+  const h = Math.round(p / 60); return h < 24 ? h + ' giờ' : Math.floor(h / 24) + ' ngày' + (h % 24 ? ' ' + (h % 24) + 'h' : '');
+}
+function dpTen(d, luc) { // d = gaDoc: tên phòng lúc này
+  if (!d) return '🏆・' + DP_K; const gd = gaGd(d); if (gd === 'so' || gd === 'trong') return '🔥・' + DP_K + ' đang đấu';
+  if (gd === 'xong') { const v = d.kq && d.kq.vd ? d.ng.get(String(d.kq.vd)) : null, t = v ? String(v.ten || '').replace(/\s+/g, ' ').trim().slice(0, 24) : ''; return '🏆・' + DP_K + (t ? ' · ' + t : ' đã xong'); }
+  const con = (gd === 'cho' ? d.g.trong : d.g.so) - luc, c = dpCon(con); if (!c && con > -180e3) return ''; return '⏳・' + DP_K + (c ? ' còn ' + c : ' sắp bắt đầu'); // vừa tới giờ: chờ 3 phút cho máy gọi trận, để dành lượt đổi tên
+}
+async function dpNhip(env) {
+  const T = Date.now(); if (DP.ban || T - DP.at < 15e3 || T < DP.nghi || !env.DISCORD_BOT_TOKEN || !env.TRAM_LOCAL_HOST) return; DP.at = T; DP.ban = true;
+  try {
+    if ((await gaCfg(env)).muc !== 2) return; const ten = dpTen(await gaDoc(env), T); if (!ten || DP.ten === ten && T - DP.xem < 1800e3) return; if (T - DP.doi < 300e3) return; // đúng tên rồi thì nửa tiếng xem lại một lần
+    const r = await dc(env, 'GET', '/guilds/' + MEM_GUILD + '/channels'); if (!r.ok || !Array.isArray(r.j)) { DP.loi = 'danh sách kênh ' + r.st; DP.nghi = T + 120e3; return; } DP.xem = T;
+    const c = r.j.filter((x) => (x.type === 13 || x.type === 2) && String(x.name || '').includes(DP_K)).sort((a, b) => b.type - a.type)[0]; if (!c) { DP.ten = ''; DP.loi = 'không thấy phòng'; DP.nghi = T + 600e3; return; }
+    DP.loi = ''; if (c.name === ten) { DP.ten = ten; return; }
+    const k = await dcPost(env, '/channels/' + c.id, { name: ten }, 'PATCH'); DP.doi = Date.now();
+    if (k.ok) DP.ten = ten; else if (k.st === 429) { DP.nghi = Date.now() + Math.min(3600, Number(k.j && k.j.retry_after) || 600) * 1000 + 2e3; DP.doi = 0; } else { DP.loi = 'đổi tên ' + k.st; DP.nghi = Date.now() + 600e3; } // 403 = bot chưa có quyền Quản lý kênh
+  } catch (e) { DP.loi = String(e && e.message || e).slice(0, 80); } finally { DP.ban = false; }
+}
+
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url), origin = req.headers.get('Origin') || '';
     if (env.TRAM_LOCAL_HOST && RCON_HOST !== env.TRAM_LOCAL_HOST) { RCON_HOST = env.TRAM_LOCAL_HOST; RELAY_HOST = env.TRAM_LOCAL_HOST; } // 14/12: chỉ Trạm VPS
     try { nkNen(env, ctx); } catch (e) {} // 27/12: nhật ký thành viên vào / ra Discord
-    try { if (ctx && ctx.waitUntil && Date.now() - rbgAt >= 5e3) ctx.waitUntil(rbGuardTick(env).catch(() => {})); } catch (e) {} try { if (ctx && ctx.waitUntil && env.TRAM_LOCAL_HOST) { ctx.waitUntil(gaNhip(env)); ctx.waitUntil(tkNhip(env)); } } catch (e) {} // 21/12: giữ đúng % con Tự động trùng sinh vừa lấy khỏi kho
+    try { if (ctx && ctx.waitUntil && Date.now() - rbgAt >= 5e3) ctx.waitUntil(rbGuardTick(env).catch(() => {})); } catch (e) {} try { if (ctx && ctx.waitUntil && env.TRAM_LOCAL_HOST) { ctx.waitUntil(gaNhip(env)); ctx.waitUntil(tkNhip(env)); ctx.waitUntil(dpNhip(env)); } } catch (e) {} // 21/12: giữ đúng % con Tự động trùng sinh vừa lấy khỏi kho
     if (url.pathname === '/v1/_mig' && req.method === 'POST') return migApi(env, req); // 14/12: chuyển nhà sang Trạm VPS
     if (url.pathname === '/v1/_airun' && req.method === 'POST') return aiRelayApi(env, req); // 14/12: Trạm VPS nhờ chạy AI
     if (url.pathname === '/v1/_steam' && req.method === 'POST') return steamRelayApi(env, req); // 14/12: Trạm VPS nhờ hỏi Steam
@@ -7664,7 +7691,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 92, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 93, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
@@ -7677,7 +7704,7 @@ async function healthNow(env) {
   try { const u = await env.KV.get('altundo:1312', 'json'); if (u) v.huy_nh2 = { st: u.st, n: (u.done || []).filter((x) => x.ok).length, bo_qua: (u.done || []).filter((x) => !x.ok).length, ma: (u.done || []).map((x) => String(x.code).slice(-4) + (x.ok ? '' : '?')) }; } catch (e) {}
   try { v.chat = ctTinhTrang(env); } catch (e) {}
   try { v.nhatky = nkTinhTrang(env); } catch (e) {}
-  v.tk = { nguoi: TKN.n, luot: TKN.lan, loi: TKN.loi || undefined };
+  v.tk = { nguoi: TKN.n, luot: TKN.lan, loi: TKN.loi || undefined }; v.phong = { ten: DP.ten || undefined, loi: DP.loi || undefined };
   HL = { at: Date.now(), v };
   return v;
 }
