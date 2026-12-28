@@ -3372,7 +3372,7 @@ const QST_CHEST = { // giá trị rương nằm trong trần 100 ULTRA / ngườ
 const QST_UP = { go: 'tim', tim: 'vang', vang: 'ht', ht: 'ht' };
 const QST_APEX = /tyranno|giga|spino|carcha|rex|deino|allo|tricera|stego|cama|anky|puerta|kentro|diablo/i;
 const QST_POOL = [
-  { id: 'apex', ic: '🦖', t: 'Săn đầu đàn', d: 'Hạ 1 khủng long cỡ lớn (Rex, Giga, Spino, Trike…) đang trên 75%', n: 1, c: 'tim' },
+  { id: 'apex', ic: '🦖', t: 'Săn đầu đàn', d: 'Hạ 1 khủng long cỡ lớn (Rex, Giga, Spino, Trice…) đang trên 75%', n: 1, c: 'tim' },
   { id: 'david', ic: '🐜', t: 'Kiến cắn voi', d: 'Hạ 1 khủng long đang lớn hơn bạn', n: 1, c: 'vang' },
   { id: 'blood', ic: '🩸', t: 'Mưa máu', d: 'Hạ 5 khủng long người chơi trong ngày', n: 5, c: 'tim' },
   { id: 'wild', ic: '🐗', t: 'Thợ săn hoang dã', d: 'Hạ 10 thú hoang trong ngày', n: 10, c: 'go', x: 2 },
@@ -7918,7 +7918,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 105, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 106, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
@@ -10079,7 +10079,7 @@ const GD_Q = [ // nhiệm vụ bang tuần: mỗi tuần 3 trong 4 loại; mục
   // 14/12: mục tiêu ×3 (per / min / max), phần thưởng giữ nguyên (qXp / qFund / qEach)
   { id: 'k', t: 'Săn mồi', d: 'Cả bang hạ {n} người chơi', f: 'k', per: 12, min: 30, max: 240 },
   { id: 'h', t: 'Chuyên cần', d: 'Cả bang chơi tổng {n} giờ', f: 'mins', per: 18, min: 45, max: 450, div: 60 },
-  { id: 'b', t: 'Săn đầu đàn', d: 'Hạ {n} khủng long cỡ lớn từ 75% (Rex, Giga, Spino, Trike…)', f: 'big', per: 3, min: 9, max: 75 },
+  { id: 'b', t: 'Săn đầu đàn', d: 'Hạ {n} khủng long cỡ lớn từ 75% (Rex, Giga, Spino, Trice…)', f: 'big', per: 3, min: 9, max: 75 },
   { id: 'o', t: 'Đối đầu', d: 'Hạ {n} người của bang khác', f: 'ok', per: 6, min: 15, max: 120 },
 ];
 const GD_RES = ['VNUT', 'ADM', 'ADMN', 'MOD', 'GM', 'VIP', 'BOT', 'OWNR', 'SV'];
