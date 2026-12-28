@@ -7672,7 +7672,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 89, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 90, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
@@ -9171,7 +9171,8 @@ async function vuiGate(env, sid, path, b) { const nen = DT_NEN.test(path), doi =
 // D1: ga_g (giải), ga_n (người đăng ký), ga_c (cặp vòng đầu). KV giaicfg { muc: 0 tắt · 1 chỉ chủ server · 2 mọi người, phut: phải chơi đủ bao nhiêu phút mới đăng ký được }.
 // Cặp số i đứng ở chỗ nào trong nhánh do app tự tính từ số cặp (39-giai.js, thuTu). Vòng trong có t chỗ = luỹ thừa của 2 lớn nhất không quá số cặp;
 // t - e cặp thắng là vào thẳng, các cặp còn lại ghép đôi đánh thêm một trận. Ai rơi vào chỗ nào do máy bốc thăm lúc chốt, không ưu tiên ai (04:00 chủ server bỏ luật ưu tiên người đăng ký sớm).
-const GA_G = { g1: { vnd: 1999000, vi: ['1.000.000đ tiền mặt', 'Gói Cao Cấp 999'], en: ['1,000,000 VND cash', 'Premium Package 999'] }, g2: { vnd: 1499000, vi: ['Gói Cao Cấp 999', '500 Coin'], en: ['Premium Package 999', '500 Coin'] }, g3: { vnd: 1500000, vi: ['Battle Pass', '1.000 Coin'], en: ['Battle Pass', '1,000 Coin'] } }, GA_NGUOI = 100, GA_COIN = 1000; // mỗi người tham gia 100 Coin, 1 Coin = 1.000đ
+// 28/12 14:42 (chủ server): thêm gói Tự động nuôi cho cả ba hạng. Gói 30 ngày giá 399.000đ (PAY_DEF); 15 ngày không bán riêng, tính bằng nửa gói 30 ngày
+const GA_G = { g1: { vnd: 2398000, vi: ['1.000.000đ tiền mặt', 'Gói Cao Cấp 999', 'Tự động nuôi 30 ngày'], en: ['1,000,000 VND cash', 'Premium Package 999', '30 days of Auto-grow'] }, g2: { vnd: 1898000, vi: ['Gói Cao Cấp 999', 'Tự động nuôi 30 ngày', '500 Coin'], en: ['Premium Package 999', '30 days of Auto-grow', '500 Coin'] }, g3: { vnd: 1699500, vi: ['Battle Pass', 'Tự động nuôi 15 ngày', '1.000 Coin'], en: ['Battle Pass', '15 days of Auto-grow', '1,000 Coin'] } }, GA_NGUOI = 100, GA_COIN = 1000; // mỗi người tham gia 100 Coin, 1 Coin = 1.000đ
 const GA_DD = 1800e3, GA_GOI = 600e3, GA_GIAY = 300, GA_ROT = 180, GA_NGHI = 90e3; // điểm danh trước 30 phút · gọi rồi 10 phút phải vào · một trận 5 phút · rớt mạng 3 phút · đánh xong nghỉ 1,5 phút mới bị gọi tiếp
 const GA_THU_SAN = [8, 1, 7, 3, 9, 6, 4, 10, 5, 2], GA_KE = { 1: 2, 2: 1, 4: 5, 5: 4 }, GA_CHINH = 10; // 10 sàn chủ server chọn 04:03 (giaidau.lua). Sàn sát nhau không đánh cùng lúc. Sàn 10 = bán kết, tranh hạng ba, chung kết
 const GA_LOAI = ['Tyrannosaurus', 'Triceratops'], GA_LOAI_LOI = 'Giải này chỉ dùng T-Rex hoặc Trike.'; // 28/12 12:39 (chủ server): chỉ hai loài này được vào giải. Trang và app đọc danh sách từ đây (lc), đổi ở đây là đổi hết
