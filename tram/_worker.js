@@ -5289,11 +5289,11 @@ async function ctKenh(env) {
   if (!CT.ch && Date.now() - CT.chAt < 15e3) return '';
   CT.chAt = Date.now();
   const r = await ctDc(env, 'GET', '/guilds/' + String(env.DISCORD_GUILD || MEM_GUILD) + '/channels'); if (!r.ok) { CT.err = 'ds kenh ' + r.status; return CT.ch; }
-  const L = await r.json(), ten = (c) => String(c.name || '').normalize('NFC').toLowerCase();
+  const L = await r.json(), ten = (c) => kT(c.name).toLowerCase();
   const c = (Array.isArray(L) ? L : []).filter((c) => (c.type === 0 || c.type === 5) && /chiến[-\s_]*sự/.test(ten(c))).sort((a, b) => (/bàn[-\s_]*luận/.test(ten(b)) ? 1 : 0) - (/bàn[-\s_]*luận/.test(ten(a)) ? 1 : 0) || a.name.length - b.name.length)[0];
   if (!c) { CT.err = 'khong thay kenh'; return CT.ch; }
   if (CT.ch && CT.ch !== c.id) { CT.last = ''; CT.wh = null; CT.whAt = 0; }
-  CT.ch = c.id; CT.ten = c.name; return CT.ch;
+  CT.ch = c.id; CT.ten = kT(c.name); return CT.ch;
 }
 async function ctTen(env, m) { // tên hiện: biệt danh trong server > tên hiển thị > tên đăng nhập (nhớ 15 phút)
   const a = m.author || {}, k = CT.nick.get(a.id); if (k && Date.now() - k.at < 900e3) return k.v;
@@ -5474,7 +5474,7 @@ async function nkDoc(env) { // cả danh sách, 1000 người một trang. null 
 async function nkKenh(env) {
   if (NK.ch && Date.now() - NK.chLuc < 600e3) return NK.ch; if (!NK.ch && Date.now() - NK.chLuc < 40e3) return ''; NK.chLuc = Date.now();
   const r = await nkDc(env, 'GET', '/guilds/' + nkG(env) + '/channels'); if (!r.ok) { NK.loi = 'doc kenh ' + r.status; return NK.ch; } const K = await r.json(); if (!Array.isArray(K)) return NK.ch;
-  const nho = String((await env.KV.get('nkkenh')) || ''); let c = K.find((x) => x.id === nho) || K.find((x) => x.type === 0 && String(x.name || '').normalize('NFC') === NK_TEN);
+  const nho = String((await env.KV.get('nkkenh')) || ''); let c = K.find((x) => x.id === nho) || K.find((x) => x.type === 0 && /nhật[-\s_]*ký[-\s_]*ra[-\s_]*vào/.test(kT(x.name)));
   if (!c && nho) { NK.ch = ''; NK.wh = null; NK.loi = 'kenh da bi xoa: dang tat'; return ''; }
   if (!c) { // chỉ quản trị viên thấy: @everyone không xem được, bot được xem, gửi, nhúng thẻ, đọc tin cũ, quản lý webhook
     if (!NK.me) { const q = await nkDc(env, 'GET', '/users/@me'); if (q.ok) NK.me = String((await q.json()).id || ''); if (!NK.me) { NK.loi = 'khong biet bot la ai'; return ''; } }
@@ -5565,17 +5565,39 @@ async function vtQuet(env, cu, M) { // cu = sổ lượt trước (null = lần 
   }
 }
 
+// ===== 29/12 04:33 (chủ server: "đổi hết các kênh thành cái phông chữ này", mẫu của Cydeva): TÊN KÊNH DISCORD KIỂU CHỮ ĐẬM CÓ CHÂN =====
+// Chữ kiểu này là ký tự toán học (U+1D400…), dấu tiếng Việt là dấu rời. Máy vẫn tìm kênh theo tên thường: kT(tên) đưa mọi kiểu chữ về chữ thường, "│" về "・".
+const kT = (s) => String(s || '').normalize('NFKD').replace(/\s*\u2502\s*/g, '\u30fb').normalize('NFC');
+const kD = (s) => [...kT(s).normalize('NFD')].map((c) => { const n = c.codePointAt(0); return n >= 65 && n <= 90 ? String.fromCodePoint(0x1D400 + n - 65) : n >= 97 && n <= 122 ? String.fromCodePoint(0x1D41A + n - 97) : n >= 48 && n <= 57 ? String.fromCodePoint(0x1D7CE + n - 48) : c; }).join('').replace(/\u30fb/g, '\u2502');
+const kBang = (a, b) => String(a || '').normalize('NFC') === String(b || '').normalize('NFC');
+function kTen(c) { let t = kT(c.name); if (c.type !== 4 && !t.includes('\u30fb')) t = t.replace(/^([^\p{L}\p{N}\s-]+)[\s-]+(?=[\p{L}\p{N}])/u, '$1\u30fb'); return kD(t); } // kênh: biểu tượng │ tên · nhóm kênh: biểu tượng rồi tên
+const KP = { luc: 0, xong: 0, n: 0, loi: '', da: new Set() };
+async function kPhong(env) { // chạy MỘT lần cho mọi kênh và nhóm kênh, xong thì ghi KV kphong (kèm tên cũ để đổi lại được)
+  if (KP.xong || Date.now() - KP.luc < 90e3 || !env.DISCORD_BOT_TOKEN || !env.TRAM_LOCAL_HOST) return; KP.luc = Date.now();
+  try {
+    if (await env.KV.get('kphong')) { KP.xong = 1; return; }
+    const r = await dc(env, 'GET', '/guilds/' + MEM_GUILD + '/channels'); if (!r.ok || !Array.isArray(r.j)) { KP.loi = 'danh sách kênh ' + r.st; return; }
+    const cu = (await env.KV.get('kphongcu', 'json')) || {}; for (const c of r.j) if (!cu[c.id]) cu[c.id] = c.name; await env.KV.put('kphongcu', JSON.stringify(cu)); let hong = 0;
+    for (const c of r.j) {
+      if (KP.da.has(c.id) || /SOLO 1V1/i.test(kT(c.name))) continue; const ten = kTen(c); if (kBang(ten, c.name) || !ten.trim()) { KP.da.add(c.id); continue; } // phòng giải đấu do dpNhip đổi tên
+      const k = await dcPost(env, '/channels/' + c.id, { name: ten }, 'PATCH'); if (k.ok) { KP.da.add(c.id); KP.n++; } else { hong++; KP.loi = 'đổi tên ' + k.st; if (k.st === 429) await new Promise((z) => setTimeout(z, Math.min(15e3, (Number(k.j && k.j.retry_after) || 5) * 1000))); }
+      await new Promise((z) => setTimeout(z, 600));
+    }
+    if (!hong) { KP.xong = 1; KP.loi = ''; await env.KV.put('kphong', String(Date.now())); CT.chAt = 0; }
+  } catch (e) { KP.loi = String((e && e.message) || e).slice(0, 80); }
+}
 // ===== 28/12 17:40 (chủ server: "phải làm cái thời gian đếm ngược tới lúc giải diễn ra"): PHÒNG GIẢI ĐẤU TRÊN DISCORD TỰ ĐẾM NGƯỢC =====
 // Bot đổi tên phòng theo giải: ⏳ còn 5 ngày 2h → còn 23 giờ → còn 2h40 → còn 50 phút → 🔥 đang đấu → (xong sơ loại) ⏳ còn … tới vòng trong → 🏆 tên nhà vô địch.
 // Phòng = phòng sân khấu (13) hoặc phòng thoại (2) mà tên có chữ DP_K. Đổi tên bỏ chữ đó đi thì bot thôi không đụng tới nữa.
 // Discord chỉ cho đổi tên một kênh 2 lần / 10 phút: mốc dày nhất là 10 phút, hai lần đổi cách nhau ít nhất 5 phút, bị từ chối thì chờ đúng thời gian Discord bảo.
-const DP_K = '𝗦𝗢𝗟𝗢 𝟭𝗩𝟭', DP = { at: 0, ten: '', xem: 0, doi: 0, nghi: 0, loi: '', ban: false };
+const DP_K = 'SOLO 1V1', DP = { at: 0, ten: '', xem: 0, doi: 0, nghi: 0, loi: '', ban: false };
 function dpCon(ms) { // còn bao lâu → chữ. Từ 3 giờ trở lên làm tròn theo giờ, dưới 3 giờ theo 10 phút
   const p = Math.ceil(ms / 6e4); if (p <= 0) return '';
   if (p <= 175) { const q = Math.ceil(p / 10) * 10, h = Math.floor(q / 60), m = q % 60; return h ? (m ? h + 'h' + m : h + ' giờ') : m + ' phút'; }
   const h = Math.round(p / 60); return h < 24 ? h + ' giờ' : Math.floor(h / 24) + ' ngày' + (h % 24 ? ' ' + (h % 24) + 'h' : '');
 }
-function dpTen(d, luc) { // d = gaDoc: tên phòng lúc này
+function dpTen(d, luc) { const t = dpTen0(d, luc); return t ? kD(t) : t; }
+function dpTen0(d, luc) { // d = gaDoc: tên phòng lúc này
   if (!d) return '🏆・' + DP_K; const gd = gaGd(d); if (gd === 'so' || gd === 'trong') return '🔥・' + DP_K + ' đang đấu';
   if (gd === 'xong') { const v = d.kq && d.kq.vd ? d.ng.get(String(d.kq.vd)) : null, t = v ? String(v.ten || '').replace(/\s+/g, ' ').trim().slice(0, 24) : ''; return '🏆・' + DP_K + (t ? ' · ' + t : ' đã xong'); }
   const con = (gd === 'cho' ? d.g.trong : d.g.so) - luc, c = dpCon(con); if (!c && con > -180e3) return ''; return '⏳・' + DP_K + (c ? ' còn ' + c : ' sắp bắt đầu'); // vừa tới giờ: chờ 3 phút cho máy gọi trận, để dành lượt đổi tên
@@ -5585,8 +5607,8 @@ async function dpNhip(env) {
   try {
     if ((await gaCfg(env)).muc !== 2) return; const ten = dpTen(await gaDoc(env), T); if (!ten || DP.ten === ten && T - DP.xem < 1800e3) return; if (T - DP.doi < 300e3) return; // đúng tên rồi thì nửa tiếng xem lại một lần
     const r = await dc(env, 'GET', '/guilds/' + MEM_GUILD + '/channels'); if (!r.ok || !Array.isArray(r.j)) { DP.loi = 'danh sách kênh ' + r.st; DP.nghi = T + 120e3; return; } DP.xem = T;
-    const c = r.j.filter((x) => (x.type === 13 || x.type === 2) && String(x.name || '').includes(DP_K)).sort((a, b) => b.type - a.type)[0]; if (!c) { DP.ten = ''; DP.loi = 'không thấy phòng'; DP.nghi = T + 600e3; return; }
-    DP.loi = ''; if (c.name === ten) { DP.ten = ten; return; }
+    const c = r.j.filter((x) => (x.type === 13 || x.type === 2) && kT(x.name).includes(DP_K)).sort((a, b) => b.type - a.type)[0]; if (!c) { DP.ten = ''; DP.loi = 'không thấy phòng'; DP.nghi = T + 600e3; return; }
+    DP.loi = ''; if (kBang(c.name, ten)) { DP.ten = ten; return; }
     const k = await dcPost(env, '/channels/' + c.id, { name: ten }, 'PATCH'); DP.doi = Date.now();
     if (k.ok) DP.ten = ten; else if (k.st === 429) { DP.nghi = Date.now() + Math.min(3600, Number(k.j && k.j.retry_after) || 600) * 1000 + 2e3; DP.doi = 0; } else { DP.loi = 'đổi tên ' + k.st; DP.nghi = Date.now() + 600e3; } // 403 = bot chưa có quyền Quản lý kênh
   } catch (e) { DP.loi = String(e && e.message || e).slice(0, 80); } finally { DP.ban = false; }
@@ -5597,7 +5619,7 @@ export default {
     const url = new URL(req.url), origin = req.headers.get('Origin') || '';
     if (env.TRAM_LOCAL_HOST && RCON_HOST !== env.TRAM_LOCAL_HOST) { RCON_HOST = env.TRAM_LOCAL_HOST; RELAY_HOST = env.TRAM_LOCAL_HOST; } // 14/12: chỉ Trạm VPS
     try { nkNen(env, ctx); } catch (e) {} // 27/12: nhật ký thành viên vào / ra Discord
-    try { if (ctx && ctx.waitUntil && Date.now() - rbgAt >= 5e3) ctx.waitUntil(rbGuardTick(env).catch(() => {})); } catch (e) {} try { if (ctx && ctx.waitUntil && env.TRAM_LOCAL_HOST) { ctx.waitUntil(gaNhip(env)); ctx.waitUntil(tkNhip(env)); ctx.waitUntil(dpNhip(env)); skrBg(env, ctx); } } catch (e) {} // 21/12: giữ đúng % con Tự động trùng sinh vừa lấy khỏi kho
+    try { if (ctx && ctx.waitUntil && Date.now() - rbgAt >= 5e3) ctx.waitUntil(rbGuardTick(env).catch(() => {})); } catch (e) {} try { if (ctx && ctx.waitUntil && env.TRAM_LOCAL_HOST) { ctx.waitUntil(gaNhip(env)); ctx.waitUntil(mo956(env)); ctx.waitUntil(kPhong(env)); ctx.waitUntil(tkNhip(env)); ctx.waitUntil(dpNhip(env)); skrBg(env, ctx); } } catch (e) {} // 21/12: giữ đúng % con Tự động trùng sinh vừa lấy khỏi kho
     if (url.pathname === '/v1/_mig' && req.method === 'POST') return migApi(env, req); // 14/12: chuyển nhà sang Trạm VPS
     if (url.pathname === '/v1/_airun' && req.method === 'POST') return aiRelayApi(env, req); // 14/12: Trạm VPS nhờ chạy AI
     if (url.pathname === '/v1/_steam' && req.method === 'POST') return steamRelayApi(env, req); // 14/12: Trạm VPS nhờ hỏi Steam
@@ -6279,14 +6301,14 @@ async function annHen(env) { // tình trạng các bài hẹn giờ mới (28/12
   return Promise.all(ANNS.filter((A) => A.soi).map(async (A) => { let kq = null; try { kq = env.KV ? await env.KV.get('ann:' + A.id) : null; } catch (e) {} let st = null; try { st = kq ? JSON.parse(kq).st || null : null; } catch (e) {}
     return Object.assign({ id: A.id, luc: new Date(A.at + 7 * 3600e3).toISOString().slice(0, 16), xong: !!kq, st }, env.DISCORD_BOT_TOKEN ? await annSoi(env, A) : { loi: 'chưa có bot' }); }));
 }
-function annKenh(L, A) { return (Array.isArray(L) ? L : []).filter((x) => A.ch ? x.id === A.ch : (x.type === 0 || x.type === 5) && String(x.name || '').includes(A.chName) && !/phụ/.test(x.name)).sort((a, b) => a.name.length - b.name.length)[0]; }
+function annKenh(L, A) { return (Array.isArray(L) ? L : []).filter((x) => A.ch ? x.id === A.ch : (x.type === 0 || x.type === 5) && kT(x.name).includes(A.chName) && !/phụ/.test(kT(x.name))).sort((a, b) => a.name.length - b.name.length)[0]; }
 let annChk = 0, annDone = false;
 async function annOne(env, A) {
   if (Date.now() < A.at || Date.now() - A.at > 6 * 3600e3) return Object.assign({ id: A.id, due: Date.now() >= A.at }, A.soi && Date.now() < A.at ? await annSoi(env, A) : {});
   const k = 'ann:' + A.id;
   if (!A.ch && A.chName) { // tìm kênh theo tên trong máy chủ (kênh chữ / kênh thông báo, bỏ 'phụ')
     try { const r = await fetch('https://discord.com/api/v10/guilds/' + MEM_GUILD + '/channels', { headers: { Authorization: 'Bot ' + env.DISCORD_BOT_TOKEN } }); const L = await r.json();
-      const c = (Array.isArray(L) ? L : []).filter(x => (x.type === 0 || x.type === 5) && String(x.name || '').includes(A.chName) && !/phụ/.test(x.name)).sort((a, b) => a.name.length - b.name.length)[0];
+      const c = (Array.isArray(L) ? L : []).filter(x => (x.type === 0 || x.type === 5) && kT(x.name).includes(A.chName) && !/phụ/.test(kT(x.name))).sort((a, b) => a.name.length - b.name.length)[0];
       if (c) A.ch = c.id; } catch (e) {}
     if (!A.ch) return { id: A.id, err: 'no_channel' };
   }
@@ -6319,7 +6341,7 @@ async function annDedupe(env, A) { // 8/12: bài X8 bị đăng trùng 2 lần �
   const H = { Authorization: 'Bot ' + env.DISCORD_BOT_TOKEN };
   try {
     let ch = A.ch;
-    if (!ch) { const L = await (await fetch('https://discord.com/api/v10/guilds/' + MEM_GUILD + '/channels', { headers: H })).json(); const c = (Array.isArray(L) ? L : []).filter(x => (x.type === 0 || x.type === 5) && String(x.name || '').includes(A.chName) && !/phụ/.test(x.name)).sort((a, b) => a.name.length - b.name.length)[0]; if (c) ch = c.id; }
+    if (!ch) { const L = await (await fetch('https://discord.com/api/v10/guilds/' + MEM_GUILD + '/channels', { headers: H })).json(); const c = (Array.isArray(L) ? L : []).filter(x => (x.type === 0 || x.type === 5) && kT(x.name).includes(A.chName) && !/phụ/.test(kT(x.name))).sort((a, b) => a.name.length - b.name.length)[0]; if (c) ch = c.id; }
     if (!ch) return;
     const me = await (await fetch('https://discord.com/api/v10/users/@me', { headers: H })).json();
     const M = await (await fetch('https://discord.com/api/v10/channels/' + ch + '/messages?limit=50', { headers: H })).json();
@@ -6356,7 +6378,7 @@ KIẾN THỨC VỀ APP:
   Dịch vụ cho người có gói là MIỄN PHÍ, không trừ COIN: tối đa 40 lần/ngày tính chung, mỗi lệnh cách nhau 10 phút; làm đầy dinh dưỡng không giới hạn lượt, cách nhau 1 phút; sửa % trưởng thành 1 lần/ngày.
   Dính đánh nhau với người chơi khác thì Tự động nuôi tạm khoá 15 phút (các tab khác vẫn dùng được). Đứng yên trong game khi app cất kho hoặc sửa %.
   Dịch chuyển tới khu vực trên bản đồ hiện đang BẢO TRÌ.
-- Tab NHIỆM VỤ: 3 nhiệm vụ trong ngày (đổi đề lúc 0h) + thưởng thêm khi xong 3 cái; Hành trình huyền thoại 6 chương làm 1 lần; điểm danh 7 ngày (bỏ 1 ngày là tính lại); đấu trường tuần (chốt 0h thứ Hai). Phần thưởng là rương Gỗ/Tím/Vàng/Huyền Thoại mở ra COIN vào ví; giờ vàng 20h–22h rương lên 1 bậc; mỗi người tối đa 100 COIN/ngày từ nhiệm vụ. Bấm nút "?" trên mỗi nhiệm vụ để xem cách làm.
+- Tab NHIỆM VỤ: 3 nhiệm vụ trong ngày (đổi đề lúc 0h) + thưởng thêm khi xong 3 cái; Hành trình 6 chương làm 1 lần. Phần thưởng là rương Gỗ/Tím/Vàng/Huyền Thoại mở ra COIN vào ví; giờ vàng 20h–22h rương lên 1 bậc; mỗi người tối đa 100 COIN/ngày từ nhiệm vụ. Bấm vào tên nhiệm vụ để xem cách làm. Người mới (14 ngày đầu kể từ lần đầu mở app) có thêm mục Tân thủ: nối Discord, vào Discord Venator, đeo thẻ tên của server, nhắn một câu trong kênh chat, boost server; mỗi việc nhận COIN một lần. Mục Mời bạn: đưa mã của mình cho bạn mới, bạn đó nhập mã trong 3 ngày đầu và chơi đủ 3 giờ trong server thì cả hai nhận COIN.
 - Tab BANG HỘI: lập bang miễn phí (tên, tag 2–4 ký tự, huy hiệu, màu) hoặc xin vào bang ở mục Tuyển quân; trưởng bang + tối đa 3 phó bang duyệt đơn. Rời bang xong vào bang khác được ngay. Điểm bang mỗi tuần: hạ người chơi từ 50% trưởng thành +10 (con nhỏ +2, cùng 1 người chỉ tính 2 lần/ngày), mỗi 10 phút chơi +1, hạ người cùng bang −20. Hết tuần (0h thứ Hai) 3 bang đứng đầu: thành viên ở bang từ 3 ngày và có ≥30 điểm tuần nhận 50/30/20 COIN. Nhiệm vụ bang tuần xong → XP bang + 100 COIN vào quỹ, người góp sức nhận thêm 10 COIN. Cấp bang 1–10 theo XP, mỗi cấp thêm 2 chỗ thành viên. Chiến tranh bang: trưởng/phó tuyên chiến (quỹ trả 100 COIN), bên kia chấp nhận trong 24 giờ, đánh 7 ngày, hạ người bên kia ×2 điểm, bên thắng +500 XP và 200 COIN vào quỹ. Quỹ bang chỉ góp vào và dùng cho việc chung của bang (mở thêm chỗ, đổi tên/huy hiệu, tuyên chiến), không rút về ví ai. Bang từ 3 người có vai trò riêng trên Discord. Tag bang hiện trên popup hạ gục.
 - Ô BUFF FULL ABY ở THÔNG TIN KHỦNG LONG: làm đầy cả 3 chỉ số dinh dưỡng (tinh bột, đạm, béo) ngay, 5 COIN mỗi lần.
 - XỔ SỐ (nhấn F3 khi đang chơi, không nằm trong app TAB): vé 10 COIN là 1 số có 3 chữ số 000–999, tự chọn hoặc chọn ngẫu nhiên, mỗi người tối đa 20 vé mỗi kỳ. 20:00 mỗi tối quay 3 số: giải nhất 1.000, giải nhì 500, giải ba 300 COIN; vé trùng số giải nào nhận đủ giải đó, tiền tự vào ví COIN; không ai trúng thì giải bỏ trống. Khoá sổ 19:59, vé mua sau đó tính cho kỳ hôm sau. Kết quả hiện popup trên màn hình game lúc 20:00; nhãn quảng cáo xổ số luôn hiện trên màn hình game.
@@ -6703,7 +6725,7 @@ async function ecPost(env) {
     if (e.st !== 404) { console.log('english chat sua', e.st, JSON.stringify(e.j || '').slice(0, 200)); return; }
   }
   const r = await dc(env, 'GET', '/guilds/' + MEM_GUILD + '/channels'); if (!r.ok || !Array.isArray(r.j)) return;
-  const c = r.j.find((x) => x.type === 0 && /english-chat/i.test(String(x.name || ''))); if (!c) return;
+  const c = r.j.find((x) => x.type === 0 && /english-chat/i.test(kT(x.name))); if (!c) return;
   const p = await dcPost(env, '/channels/' + c.id + '/messages', { content: noi, allowed_mentions: { parse: [] }, flags: 4 });
   if (p.ok && p.j && p.j.id) await env.KV.put('ec:post', JSON.stringify({ ch: c.id, id: p.j.id, v: EC_V }));
   else console.log('english chat', p.st, JSON.stringify(p.j || '').slice(0, 200));
@@ -6733,7 +6755,7 @@ async function lwPost(env) {
     if (e.st !== 404) { console.log('link web sua', e.st, JSON.stringify(e.j || '').slice(0, 200)); return; }
   }
   const r = await dc(env, 'GET', '/guilds/' + MEM_GUILD + '/channels'); if (!r.ok || !Array.isArray(r.j)) return;
-  const c = r.j.filter((x) => x.type === 0 && /link[-\s]?web/i.test(String(x.name || ''))).sort((a, b) => a.position - b.position)[0]; if (!c) return;
+  const c = r.j.filter((x) => x.type === 0 && /link[-\s]?web/i.test(kT(x.name))).sort((a, b) => a.position - b.position)[0]; if (!c) return;
   const p = await dcPost(env, '/channels/' + c.id + '/messages', body);
   if (p.ok && p.j && p.j.id) await env.KV.put('lw:post', JSON.stringify({ ch: c.id, id: p.j.id, v: lv }));
   else console.log('link web', p.st, JSON.stringify(p.j || '').slice(0, 200));
@@ -6756,7 +6778,7 @@ async function tkPanel(env) {
     if (e.st !== 404) { console.log('ticket panel sua', e.st, JSON.stringify(e.j || '').slice(0, 200)); return; }
   }
   const r = await dc(env, 'GET', '/guilds/' + MEM_GUILD + '/channels'); if (!r.ok || !Array.isArray(r.j)) return;
-  const c = r.j.filter((x) => x.type === 0 && /ticket/i.test(String(x.name || ''))).sort((a, b) => a.position - b.position)[0]; if (!c) return;
+  const c = r.j.filter((x) => x.type === 0 && /ticket/i.test(kT(x.name))).sort((a, b) => a.position - b.position)[0]; if (!c) return;
   const p = await dcPost(env, '/channels/' + c.id + '/messages', body);
   if (p.ok && p.j && p.j.id) await env.KV.put('tk:panel', JSON.stringify({ ch: c.id, id: p.j.id, v: TK_PANEL_V }));
   else console.log('ticket panel', p.st, JSON.stringify(p.j || '').slice(0, 200));
@@ -7930,7 +7952,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 111, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 112, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
@@ -7947,6 +7969,7 @@ async function healthNow(env) {
   try { v.tach = Object.assign({}, await tachCfg(env), { chep: { xong: NGC.dang === 2 ? 1 : 0, nguoi: NGC.n, dc: NGC.dc, gio: NGC.gio, lan: CMN.lan, cach: CMN.b + '/' + CMN.c, vo: CMN.vo, loi: NGC.loi || undefined }, chet: XCN.n, xloi: XCN.loi || undefined, viec: LNS.n, viec_loi: LNS.loi, viec_cuoi: LNS.cuoi || undefined, xong: (await env.KV.get('cuxong', 'json')) || undefined }); } catch (e) {}
   try { const m = await bpMua(env); v.bp = { mua: m ? m.ten : 'ben cu', nguoi: BPN.n, ha: BPN.ha, loi: BPN.loi || undefined }; } catch (e) { v.bp = { loi: String(e && e.message || e).slice(0, 80) }; }
   v.tk = { nguoi: TKN.n, luot: TKN.lan, loi: TKN.loi || undefined }; v.phong = { ten: DP.ten || undefined, loi: DP.loi || undefined };
+  v.kenh_phong = { xong: KP.xong, doi: KP.n, xem: KP.da.size, loi: KP.loi || undefined };
   try { const c = await ttCfg(env); v.tanthu = { muc: c.muc, tv: TTM.tv, co_the: TTM.co, deo: TTM.deo, doc_giay: TTM.doc ? Math.round((Date.now() - TTM.doc) / 1000) : -1, chao: TTM.chao.size, tra: TTM.tra, loi: TTM.loi || undefined, moi_ban: (await vuiCfg(env)).mb }; } catch (e) { v.tanthu = { loi: String(e && e.message || e).slice(0, 80) }; }
   HL = { at: Date.now(), v };
   return v;
@@ -8059,7 +8082,7 @@ const dcfEsc = (x) => String(x == null ? '' : x).replace(/([\\*_~`|>#\[\]()])/g,
 async function dcfChans(env) {
   if (DCF.ch && Date.now() - DCF.chAt < 600e3) return DCF.ch;
   const r = await dc(env, 'GET', '/guilds/' + MEM_GUILD + '/channels'); if (!r.ok || !Array.isArray(r.j)) return DCF.ch;
-  const kf = r.j.filter((x) => (x.type === 0 || x.type === 5) && /killfeed/i.test(String(x.name || ''))).sort((a, b) => a.position - b.position)[0];
+  const kf = r.j.filter((x) => (x.type === 0 || x.type === 5) && /killfeed/i.test(kT(x.name))).sort((a, b) => a.position - b.position)[0];
   DCF.ch = { kf: kf ? kf.id : '' }; DCF.chAt = Date.now();
   return DCF.ch;
 }
@@ -9888,6 +9911,17 @@ async function ttApi(env, pl, b) {
 }
 async function ttQl(env, a) { // trang quản lý: { op: 'tanthu', k: 'muc' | 'ngay' | việc, v }
   const C = JSON.parse(JSON.stringify(await ttCfg(env))), k = String(a.k || ''), v = Math.round(Number(a.v)); if (k === 'muc' && v >= 0 && v <= 3) C.muc = v; else if (k === 'ngay' && v >= 1 && v <= 365) C.ngay = v; else if (TT_K.includes(k) && v >= 0 && v <= 500) C.c[k] = v; else return 'Số chưa đúng.'; await env.KV.put('ttcfg', JSON.stringify(C)); TTC = { at: Date.now(), v: C }; return '';
+}
+// ===== 29/12 04:07 (chủ server: "up" bản 9.56): mở nhiệm vụ Tân thủ và Mời bạn cho mọi người. Chỉ làm MỘT lần, sau đó công tắc ở trang quản lý quyết định =====
+let MO956 = 0;
+async function mo956(env) {
+  if (MO956) return; MO956 = 1;
+  try {
+    if (await env.KV.get('mo:956')) return;
+    const t = (await env.KV.get('ttcfg', 'json')) || {}; if (t.muc == null || t.muc === 1) { t.muc = 2; await env.KV.put('ttcfg', JSON.stringify(t)); TTC.at = 0; }
+    const v = (await env.KV.get('vuicfg', 'json')) || {}; if (v.mb !== 1) { v.mb = 1; await env.KV.put('vuicfg', JSON.stringify(v)); VUC.at = 0; }
+    await env.KV.put('mo:956', String(Date.now()));
+  } catch (e) { MO956 = 0; }
 }
 // ----- MỜI BẠN: bạn mới (lần đầu mở app trong 3 ngày) nhập mã, chơi đủ 3 giờ thật trong server thì cả hai có quà -----
 const MB_PHUT = 180, MB_MOI = 3 * 86400e3, MB_THANG = 20;
