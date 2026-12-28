@@ -2825,6 +2825,14 @@ async function qlApi(env, cmd, a, who) {
     if (a.m != null && a.m !== '') L.push('m=' + one(a.m).slice(0, 220));
     return R('POST', '/adm/sa', L.join('\n'), 10000);
   }
+  if (cmd === 'chu') { // 29/12 (chủ server): chữ nổi trên tượng hoặc đứng trên mặt đất (chuadm.lua, trạm chuyển tiếp v70)
+    if (!a.op) return R('GET', '/adm/chu');
+    const op = one(a.op); if (!/^(here|dat|tuong|doi|del)$/.test(op)) return [{ ok: false, message: 'Không có lệnh này.' }, 400];
+    const t = one(a.t || '').normalize('NFC').trim().slice(0, 24); if (t && !/^[\p{L}0-9 .-]+$/u.test(t)) return [{ ok: false, message: 'Chữ chỉ gồm chữ cái, số, dấu chấm và dấu gạch.' }, 200];
+    const L = ['op=' + op]; if (op === 'here') L.push('sid=' + me); if (t) L.push('t=' + t);
+    ['n', 'x', 'y', 'yw', 'cao', 'nang', 'co', 'truoc', 'len', 'ben', 'st'].forEach((k) => { if (a[k] != null && a[k] !== '' && isFinite(Number(a[k]))) L.push(k + '=' + Number(a[k])); });
+    const x = await R('POST', '/adm/chu', L.join('\n'), 10000); if (x[0] && x[0].code === 'no_plugin') x[0].message = 'Phần chữ nổi chưa chạy trên server game.'; if (x[0] && x[0].code === 'timeout') x[0].message = 'Server game chưa trả lời, thử lại.'; return x;
+  }
   if (cmd === 'alcfg') {
     const L = ['sid=' + KT_OWNER]; if (a.on != null) L.push('on=' + (a.on ? 1 : 0)); if (a.z != null) L.push('z=' + one(a.z).slice(0, 8));
     return R('POST', '/adm/alcfg', L.join('\n'));
@@ -4082,6 +4090,7 @@ function qlSay(cmd, a) { // lệnh cũ (q.* / k.*) → câu ghi nhật ký; lệ
   if (cmd === 'q.dt') return a.on == null ? '' : Number(a.on) === 1 ? 'mở đấu trường cho mọi người' : Number(a.on) === 2 ? 'mở đấu trường cho riêng chủ server' : 'tắt đấu trường';
   if (cmd === 'q.zx') return a.set ? 'sửa vùng tăng trưởng (' + on(a.set.on) + ', x' + (Number(a.set.k) || '?') + ')' : '';
   if (cmd === 'q.pa') return op ? { here: 'trồng cây trước mặt', at: 'trồng cây trên bản đồ', scale: 'đổi cỡ cây', del: 'xoá cây đã trồng', cut: 'chặt cây có sẵn' }[op] || '' : '';
+  if (cmd === 'q.chu') return op ? { here: 'đặt chữ trước mặt', dat: 'đặt chữ trên bản đồ', tuong: 'gắn chữ lên tượng', doi: 'sửa chữ', del: 'xoá chữ' }[op] || '' : '';
   if (cmd === 'q.sa') return op && op !== 'mats' ? { here: 'đặt tượng trước mặt', at: 'đặt tượng trên bản đồ', scale: 'đổi cỡ tượng', rot: 'xoay tượng', move: 'dời tượng', light: 'đổi đèn tượng', mat: 'đổi màu tượng', del: 'xoá tượng' }[op] || '' : '';
   if (cmd === 'q.alcfg') return a.on != null ? on(a.on) + ' đèn đi theo' : 'đặt đèn F7 cao ' + String(Math.round((Number(a.z) || 0) / 10) / 10).replace('.', ',') + ' m';
   if (cmd === 'q.bvcfg') return 'chỉnh tiếng kêu người chơi ảo'; if (cmd === 'q.bvis') return 'chọn người chơi ảo được hiện';
@@ -7918,7 +7927,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 107, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 108, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
