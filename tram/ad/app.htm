@@ -1145,6 +1145,7 @@ html:not(.desk) .cdg{margin-top:1.625rem}
       ['srv', 'sk', 'Trò chơi', 'srv', { h: 'Sự kiện trong game', i: 'star', d: 'Bật tắt từng trò, giờ tự mở và tiền thưởng', w: 'su kien trung vang thien thach trum dem lay nhiem tron tim zombie' }],
       ['srv', 'skt', 'Tính năng vui', 'srv', { i: 'vui', d: 'Cưỡi lưng, xem lại, mộ phần và các thứ khác', w: 'cuoi lung xem lai 30 giay mo phan ke thu truyen kiep gia pha thach dau tuong vo dich' }],
       ['srv', 'skm', 'Mời bạn', 'srv', { i: 'them', d: 'Quà cho người mời và người mới', s: TT.skm, w: 'ma moi gioi thieu nguoi moi' }],
+      ['srv', 'skn', 'Nhiệm vụ tân thủ', 'srv', { i: 'them', d: 'Việc trên Discord cho người mới, mỗi việc mấy Coin', w: 'nhiem vu tan thu discord the ten boost loi chao coin nguoi moi' }],
       ['srv', 'skg', 'Giới hạn thưởng', 'srv', { i: 'coin', d: 'Mỗi ngày sự kiện cộng tối đa bao nhiêu Coin', w: 'tran thuong moi ngay' }]] },
     { k: 'qua', t: 'Quà và cửa hàng', i: 'gift', c: '#FF7EB6', P: [
       ['gift', 'gcode', 'Code quà', 'gift', { i: 've', d: 'Tạo code cho người chơi nhập lấy quà', w: 'ma code nhap thuong tao' }],
@@ -1393,7 +1394,7 @@ html:not(.desk) .cdg{margin-top:1.625rem}
       case 'find': return vFind();
       case 'srv': return vSrv(); case 'cd': return vCd(); case 'gio': return vGio(); case 'set': return vSet();
       case 'kho': return vMot('kho', 'Chép kho cũ', khoSec); case 'vi': return vMot('vi', 'Sổ ví Coin', viSec); case 'dt': return vMot('dt', 'Trong đấu trường', dtSec);
-      case 'cap': return navBar('Mẫu cấp riêng') + capSec(); case 'skr': return navBar('Chống nhái skin') + skrSec(); case 'skt': return vSkt(); case 'skm': return vSkm(); case 'skg': return vSkg(); case 'goicap': return vGoiCap(); case 'bpm': return vBp(); case 'tach': return vTach();
+      case 'cap': return navBar('Mẫu cấp riêng') + capSec(); case 'skr': return navBar('Chống nhái skin') + skrSec(); case 'skt': return vSkt(); case 'skm': return vSkm(); case 'skn': return vSkn(); case 'skg': return vSkg(); case 'goicap': return vGoiCap(); case 'bpm': return vBp(); case 'tach': return vTach();
       case 'perf': return vPerf();
       case 'pl': return vPl(); case 'pdet': return vPdet(p);
       case 'map': return vMap();
@@ -1609,6 +1610,12 @@ html:not(.desk) .cdg{margin-top:1.625rem}
   function vSkm() {
     var d = sT('vui'), h = navBar('Mời bạn') + skCho(); if (!d) return h;
     return h + sec('Cài đặt', row({ t: 'Cho nhập mã mời', right: swH(d.mb, 'skMb') }) + row({ t: 'Người mời nhận', s: (d.t.mbm || 0) + ' Coin', right: nutH('Sửa', 'skTh', 'mbm') }) + row({ t: 'Người mới nhận', s: (d.t.mbn || 0) + ' Coin', right: nutH('Sửa', 'skTh', 'mbn') }), 'Người mới phải chơi đủ 3 giờ thật trong server thì hai bên mới có quà.');
+  }
+  var TTN = [['noi', 'Nối Discord với app'], ['vao', 'Vào Discord Venator'], ['the', 'Đeo thẻ tên của server'], ['chao', 'Gửi một tin trong kênh chat'], ['boost', 'Boost Discord Venator']], TTAI = ['Đang tắt', 'Chỉ mình bạn, để thử', 'Người mới', 'Mọi người'];
+  function vSkn() {
+    var d = sT('vui'), h = navBar('Nhiệm vụ tân thủ') + skCho(); if (!d) return h; var c = d.tt; if (!c) return h + sec('', row({ t: 'Trạm chưa có mục này' }));
+    return h + sec('Ai được làm', row({ t: TTAI[c.muc] || '', s: c.muc === 2 ? 'Trong ' + c.ngay + ' ngày đầu từ lúc mở app lần đầu' : '', right: nutH('Đổi', 'skTtAi') }) + (c.muc === 2 ? row({ t: 'Còn là người mới trong', s: c.ngay + ' ngày', right: nutH('Sửa', 'skTt', 'ngay') }) : '')) +
+      sec('Mỗi việc mấy Coin', TTN.map(function (x) { return row({ t: x[1], s: c.c[x[0]] ? n0(c.c[x[0]]) + ' Coin' : 'Không dùng', right: nutH('Sửa', 'skTt', x[0]) }); }).join(''), 'Máy tự xem Discord rồi cộng, không cần duyệt. Mỗi Steam và mỗi Discord chỉ nhận một lần. Đặt 0 là bỏ việc đó.');
   }
   function vSkg() {
     var d = sT('vui'), h = navBar('Giới hạn thưởng') + skCho(); if (!d) return h;
@@ -4111,6 +4118,8 @@ html:not(.desk) .cdg{margin-top:1.625rem}
       case 'gaNg': { var gc = S.ga.g.L.filter(function (c) { return c.i === +v; })[0]; if (!gc) return; var gs = S.ga.g.st, gb = gs === 3 ? 2 : 1, gn = [gc.a, gc.b].filter(Boolean); if (S.ga.g.gd !== 'mo') { var gi = []; if (gs < 2 || gs === 3) gn.forEach(function (x) { if (!x.loai && !(x.dd & gb)) gi.push({ t: 'Điểm danh hộ ' + x.ten, fn: function () { gaGui({ op: 'dd', sid: x.sid }, 'Đã điểm danh hộ'); } }); }); gn.forEach(function (x) { gi.push(x.loai ? { t: 'Cho ' + x.ten + ' vào lại giải', fn: function () { gaGui({ op: 'loai', sid: x.sid, v: 0 }, 'Đã cho vào lại'); } } : { t: 'Loại ' + x.ten + ' khỏi giải', dz: 1, fn: function () { alertBox('Loại ' + x.ten + '?', 'Đối thủ của người này được đi tiếp.', [{ t: 'Không' }, { t: 'Loại', style: 'dz', fn: function () { gaGui({ op: 'loai', sid: x.sid, v: 1 }, 'Đã loại ' + x.ten); } }]); } }); }); return actionSheet('Cặp ' + gc.i, gn.map(function (x) { return x.ten; }).join(' gặp '), gi); }
         return actionSheet('Cặp ' + gc.i, 'Gỡ ai ra khỏi giải thì người còn lại vẫn giữ chỗ và chờ đối thủ mới.', gn.map(function (x) { return { t: 'Gỡ ' + x.ten, dz: 1, fn: function () { gaGui({ op: 'duoi', sid: x.sid }, 'Đã gỡ ' + x.ten); } }; })); }
       case 'skBat': { var sk1 = !b.classList.contains('on'); return skGui({ op: 'bat', k: v, v: sk1 ? 1 : 0 }, (sk1 ? 'Đã bật ' : 'Đã tắt ') + skTen(v)); }
+      case 'skTtAi': return actionSheet('Ai được làm nhiệm vụ tân thủ', '', TTAI.map(function (x, i) { return { t: x, fn: function () { skGui({ op: 'tanthu', k: 'muc', v: i }, 'Đã đổi'); } }; }));
+      case 'skTt': { var tt0 = (S.st && S.st.vui && S.st.vui.tt) || { c: {} }, ttng = v === 'ngay', ttt = ttng ? 'Còn là người mới trong' : (TTN.filter(function (x) { return x[0] === v; })[0] || ['', ''])[1]; return skNhap(ttt, ttng ? 'Ngày' : 'Coin', String(ttng ? tt0.ngay : tt0.c[v] || 0), ttng ? 'Tính từ lần đầu mở app.' : 'Tối đa 500. Đặt 0 là bỏ việc này.', function (x) { if (!/^\d{1,3}$/.test(x) || (ttng && !(+x > 0)) || +x > (ttng ? 365 : 500)) return hud('Số chưa đúng', true); closeSheet(); skGui({ op: 'tanthu', k: v, v: +x }, 'Đã đổi'); }); }
       case 'skMb': { var sk2 = !b.classList.contains('on'); return skGui({ op: 'mb', v: sk2 ? 1 : 0 }, sk2 ? 'Đã bật mời bạn' : 'Đã tắt mời bạn'); }
       case 'skChay': return actionSheet(skTen(v), v === 'ln' || v === 'tr' ? 'Mở đăng ký ngay bây giờ. Ai đang mở app cũng được hỏi.' : 'Bắt đầu ngay bây giờ.', [{ t: v === 'tm' ? 'Cho chạy' : 'Chỗ ngẫu nhiên trên đảo', fn: function () { skGui({ op: 'chay', k: v }, 'Đã cho chạy ' + skTen(v)); } }].concat(v === 'tm' ? [] : [{ t: 'Ngay chỗ tôi đang đứng', fn: function () { skGui({ op: 'chay', k: v, v: 'day' }, 'Đã cho chạy ' + skTen(v)); } }]));
       case 'skDung': return alertBox('Dừng ' + skTen(v) + '?', 'Lượt đang chạy kết thúc ngay, không ai có thưởng. Người đang ở trong trò được trả lại con thật.', [{ t: 'Huỷ' }, { t: 'Dừng', style: 'b', fn: function () { skGui({ op: 'dung', k: v }, 'Đã dừng ' + skTen(v)); } }]);

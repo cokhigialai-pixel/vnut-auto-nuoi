@@ -3466,7 +3466,7 @@ async function qstBoard(env, wk, sid, name, S, P, write) { // bảng xếp hạn
   return { k: top('k'), l: top('l'), km: top('km'), wk };
 }
 async function qstFinal(env, now) { // chốt tuần trước (chạy 1 lần): top1 hạ = Huyền thoại, top2-3 = Vàng; sống lâu nhất = Vàng; đi xa nhất = Tím
-  const prev = qstWeek(now - 7 * 86400e3), fk = 'qbf:' + prev; if (await env.KV.get(fk)) return; await env.KV.put(fk, '1', { expirationTtl: 60 * 86400 });
+  const prev = qstWeek(now - 7 * 86400e3), fk = 'qbf:' + prev; if (prev >= '2027-01-04') return; if (await env.KV.get(fk)) return; await env.KV.put(fk, '1', { expirationTtl: 60 * 86400 });
   const B = (await env.KV.get('qb:' + prev, 'json')) || {}, rk = (f, min) => Object.keys(B).filter((s) => (B[s][f] || 0) >= min).sort((a, b) => B[b][f] - B[a][f]);
   const award = [];
   rk('k', 5).slice(0, 3).forEach((s, i) => award.push([s, i ? 'vang' : 'ht', 'Đấu trường tuần · Sát thủ hạng ' + (i + 1)]));
@@ -5317,6 +5317,7 @@ async function ctNhan(env, m) {
   if (ours) { if (at > CT.boot) return; const ten = String(m.author && m.author.username || ''), goc = String(m.content || ''), dc = goc.endsWith(CT_DCM), t = ctChe(ctSach(ctTra(dc ? goc.slice(0, -1) : goc), 300)); if (t) ctPush({ id: m.id, at, k: dc ? 'd' : 'g', nm: ctSach(ten.endsWith(CT_DUOI) ? ten.slice(0, -CT_DUOI.length) : ten, 48), t }); return; } // tin Trạm đăng trước lúc khởi động lại
   CT.cuoi = { who: 'x' + m.id, at }; // có tin khác chen vào → tin game kế tiếp có lại dòng chú thích
   if (m.webhook_id || (m.author && m.author.bot) || (m.type !== 0 && m.type !== 19)) return;
+  if (m.author) await ttChao(env, String(m.author.id || ''), at); // 29/12: nhiệm vụ tân thủ "gửi lời chào"
   const t0 = ctChu(m), t = ctChe(t0); if (!t) { if (!(m.embeds || []).length) CT.rong++; return; } // rỗng = bot chưa được bật quyền đọc nội dung tin
   CT.dc++; ctPush({ id: m.id, at, k: 'd', nm: ctSach(await ctTen(env, m), 48), t });
   if (t !== t0 || ctChe(m.content) !== String(m.content || '')) { CT.che++; if (at > CT.boot && Date.now() - at < 120e3) await ctDangLai(env, m); }
@@ -5461,12 +5462,12 @@ function nkThe(x) { // mẫu 2
 function nkBang(env) { return NK.bang || (NK.bang = env.DB.batch(['CREATE TABLE IF NOT EXISTS nk_tv (uid TEXT PRIMARY KEY, ten TEXT NOT NULL, nick TEXT NOT NULL, luc INTEGER NOT NULL, vt TEXT NOT NULL, hinh TEXT NOT NULL)', 'CREATE TABLE IF NOT EXISTS nk_so (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT NOT NULL, ten TEXT NOT NULL, nick TEXT NOT NULL, vao INTEGER NOT NULL, luc INTEGER NOT NULL, o INTEGER NOT NULL, vt TEXT NOT NULL, hinh TEXT NOT NULL, tong INTEGER NOT NULL, ngay TEXT NOT NULL, gui INTEGER NOT NULL DEFAULT 0)', 'CREATE TABLE IF NOT EXISTS nk_tin (ngay TEXT NOT NULL, phan INTEGER NOT NULL, mid TEXT NOT NULL, PRIMARY KEY (ngay, phan))'].map((s) => env.DB.prepare(s))).catch((e) => { NK.bang = null; throw e; })); }
 async function nkDc(env, method, path, body) { for (let i = 0; ; i++) { const r = await ctDc(env, method, path, body); if (r.status !== 429 || i > 1) return r; let s = 1; try { s = Number((await r.json()).retry_after) || 1; } catch (e) {} if (s > 8) return r; await ctNgu(s * 1000 + 50); } }
 async function nkDoc(env) { // cả danh sách, 1000 người một trang. null = đọc dở
-  const M = new Map(); let sau = '0';
+  const M = new Map(); let sau = '0', co = 0, deo = 0;
   for (let i = 0; i < 60; i++) {
     const r = await nkDc(env, 'GET', '/guilds/' + nkG(env) + '/members?limit=1000&after=' + sau); if (!r.ok) { NK.loi = r.status === 403 ? 'chua bat Server Members Intent (403)' : 'doc thanh vien ' + r.status; return null; }
     const L = await r.json(); if (!Array.isArray(L)) { NK.loi = 'doc thanh vien: tra loi la'; return null; }
-    for (const m of L) { const u = m && m.user; if (!u || !u.id) continue; M.set(u.id, { uid: u.id, ten: String(m.nick || u.global_name || u.username || ''), nick: String(u.username || ''), luc: Date.parse(m.joined_at) || 0, vt: (m.roles || []).join(','), hinh: String(u.avatar || '') }); if (ctLon(u.id, sau) > 0) sau = u.id; }
-    if (L.length < 1000) return M;
+    for (const m of L) { const u = m && m.user; if (!u || !u.id) continue; M.set(u.id, { uid: u.id, ten: String(m.nick || u.global_name || u.username || ''), nick: String(u.username || ''), luc: Date.parse(m.joined_at) || 0, vt: (m.roles || []).join(','), hinh: String(u.avatar || '') }); if ('primary_guild' in u) co++; deo += ttThe(env, u); if (ctLon(u.id, sau) > 0) sau = u.id; }
+    if (L.length < 1000) { TTM.tv = M.size; TTM.co = co; TTM.deo = deo; TTM.doc = Date.now(); return M; }
   }
   NK.loi = 'qua dong'; return null;
 }
@@ -7929,7 +7930,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 110, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 111, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
@@ -7946,6 +7947,7 @@ async function healthNow(env) {
   try { v.tach = Object.assign({}, await tachCfg(env), { chep: { xong: NGC.dang === 2 ? 1 : 0, nguoi: NGC.n, dc: NGC.dc, gio: NGC.gio, lan: CMN.lan, cach: CMN.b + '/' + CMN.c, vo: CMN.vo, loi: NGC.loi || undefined }, chet: XCN.n, xloi: XCN.loi || undefined, viec: LNS.n, viec_loi: LNS.loi, viec_cuoi: LNS.cuoi || undefined, xong: (await env.KV.get('cuxong', 'json')) || undefined }); } catch (e) {}
   try { const m = await bpMua(env); v.bp = { mua: m ? m.ten : 'ben cu', nguoi: BPN.n, ha: BPN.ha, loi: BPN.loi || undefined }; } catch (e) { v.bp = { loi: String(e && e.message || e).slice(0, 80) }; }
   v.tk = { nguoi: TKN.n, luot: TKN.lan, loi: TKN.loi || undefined }; v.phong = { ten: DP.ten || undefined, loi: DP.loi || undefined };
+  try { const c = await ttCfg(env); v.tanthu = { muc: c.muc, tv: TTM.tv, co_the: TTM.co, deo: TTM.deo, doc_giay: TTM.doc ? Math.round((Date.now() - TTM.doc) / 1000) : -1, chao: TTM.chao.size, tra: TTM.tra, loi: TTM.loi || undefined, moi_ban: (await vuiCfg(env)).mb }; } catch (e) { v.tanthu = { loi: String(e && e.message || e).slice(0, 80) }; }
   HL = { at: Date.now(), v };
   return v;
 }
@@ -9495,6 +9497,8 @@ async function vuiApi(env, pl, b) {
   const sid = String(pl.s), op = String((b && b.op) || 'tom'), C = await vuiCfg(env), w = throttle('vui:' + op + ':' + sid, { tom: 2500, cw: 700, sa: 900 }[op] || 600); if (w) return [{ ok: false, code: 'too_soon', retry_in: w, message: 'Chậm lại một chút.' }, 429];
   const so = (x) => { const q = String(x || '').split(',').map(Number); return q.length === 2 && q.every(isFinite) ? q : null; };
   if (op === 'mb' || op === 'mbnhap') return mbApi(env, pl, b, C);
+  if (op === 'ttnhan') return ttApi(env, pl, b);
+  if (op === 'nv') { const [tt] = await ttApi(env, pl, {}), [mb] = await mbApi(env, pl, { op: 'mb' }, C); return [{ ok: true, tt, mb }, 200]; } // tab Nhiệm vụ hỏi một lần
   if (op === 'tom') {
     const r = await vuiGoi(env, sid, 'tom'); if (!r.ok) return [{ ok: true, co: 0, xem: r.code === 'chi_xem' ? 1 : 0, code: r.code, mb: C.mb, t: C.t }, 200]; const q = r.d.split('^'), k = (s, d) => Object.fromEntries(String(s || '').split(d).filter(Boolean).map((x) => { const i = x.indexOf('='); return [x.slice(0, i), x.slice(i + 1)]; }));
     const L = vuiCon(q[3], ['id', 'm', 'h', 't']), tra = L.length ? await vuiTra(env, sid, L) : []; return [{ ok: true, co: 1, bat: k(q[0], ','), dang: k(q[1], ','), gio: k(q[2], ';'), tra, cuoi: q[4] === '1' ? 1 : 0, ho: q[5] || '', mb: C.mb, t: C.t }, 200]; }
@@ -9850,22 +9854,57 @@ async function gaQlMay(env, db, g, a) { // { op: nghi | dd | loai | thang | lai 
   });
   if (lenh.length) await gaLamLenh(env, db, g.id, lenh); return r;
 }
+// ===== 29/12 03:11 (chủ server): NHIỆM VỤ TÂN THỦ liên quan Discord. Mỗi việc một lần, máy tự xem Discord rồi cộng Coin thẳng vào ví =====
+// KV ttcfg { muc: 0 tắt | 1 chỉ chủ server | 2 người mới | 3 mọi người, ngay: còn là người mới trong mấy ngày kể từ lần đầu mở app, c: Coin từng việc (0 = bỏ việc đó) }
+// KV tt:<Steam> { n: { việc: giờ nhận } } · tt2:<Discord> { n: { việc: Steam đã nhận } } → một Discord chỉ nhận một lần dù có nhiều Steam · ttchao:<Discord> = đã nhắn trong kênh chat
+const TT_K = ['noi', 'vao', 'the', 'chao', 'boost'], TT_C0 = { noi: 10, vao: 10, the: 50, chao: 10, boost: 100 };
+const TT_TEN = { noi: 'nối Discord', vao: 'vào Discord Venator', the: 'đeo thẻ tên của server', chao: 'gửi lời chào trên Discord', boost: 'boost Discord Venator' };
+const TT_THIEU = { noi: 'Chưa thấy Discord nào nối với tài khoản này.', vao: 'Chưa thấy bạn trong Discord Venator. Vào rồi bấm đồng ý luật, xong thử lại.', the: 'Chưa thấy bạn đeo thẻ tên của Venator. Đeo xong chờ vài giây rồi bấm lại.', chao: 'Chưa thấy tin nhắn của bạn trong kênh chat. Gửi một tin rồi bấm lại.', boost: 'Chưa thấy bạn boost Discord Venator.' };
+let TTC = { at: 0, v: null }; const TTM = { m: new Map(), chao: new Set(), dang: new Set(), tv: 0, co: 0, deo: 0, doc: 0, tra: 0, loi: '' };
+async function ttCfg(env) { if (TTC.v && Date.now() - TTC.at < 30e3) return TTC.v; let v = null; try { v = await env.KV.get('ttcfg', 'json'); } catch (e) { if (TTC.v) return TTC.v; } v = v || {}; const c = {}; for (const k of TT_K) c[k] = v.c && v.c[k] >= 0 ? Math.round(v.c[k]) : TT_C0[k]; TTC = { at: Date.now(), v: { muc: [0, 1, 2, 3].includes(v.muc) ? v.muc : 1, ngay: v.ngay >= 1 && v.ngay <= 365 ? Math.round(v.ngay) : 14, c } }; return TTC.v; }
+const ttThe = (env, u) => { const p = u && u.primary_guild; return p && p.identity_enabled && String(p.identity_guild_id || '') === nkG(env) ? 1 : 0; };
+async function ttTv(env, uid, moi) { // thành viên Discord: đã vào chưa, đang đeo thẻ của server mình không, có boost không. null = Discord chưa trả lời
+  const c = TTM.m.get(uid); if (c && Date.now() - c.at < (moi ? 2500 : 20e3)) return c.v; let v = null;
+  try { const r = await nkDc(env, 'GET', '/guilds/' + nkG(env) + '/members/' + uid); if (r.ok) { const j = await r.json(); v = { tv: j.pending ? 0 : 1, the: ttThe(env, j.user), boost: j.premium_since ? 1 : 0 }; } else if (r.status === 404) v = { tv: 0, the: 0, boost: 0 }; else TTM.loi = 'thành viên ' + r.status; } catch (e) { TTM.loi = String(e && e.message || e).slice(0, 60); }
+  if (v) { if (TTM.m.size > 2000) TTM.m.clear(); TTM.m.set(uid, { at: Date.now(), v }); } return v;
+}
+async function ttChao(env, uid, at) { if (!/^\d{15,21}$/.test(String(uid || '')) || TTM.chao.has(uid)) return; TTM.chao.add(uid); try { if (!(await env.KV.get('ttchao:' + uid))) await env.KV.put('ttchao:' + uid, String(at || Date.now())); } catch (e) { TTM.chao.delete(uid); } }
+const nmMoc = async (env, sid) => (Number(await env.KV.get('fs:' + sid)) || 0) * 1000; // fs: ghi bằng GIÂY
+async function ttApi(env, pl, b) {
+  const sid = String(pl.s), C = await ttCfg(env), now = Date.now(), k = b && b.op === 'ttnhan' ? String(b.k || '') : '', moc = await nmMoc(env, sid), het = moc ? moc + C.ngay * 86400e3 : 0;
+  if (!(C.muc === 3 || (C.muc > 0 && sid === KT_OWNER) || (C.muc === 2 && het > now))) return [{ ok: !k, co: 0, message: k ? 'Nhiệm vụ tân thủ dành cho người mới vào server.' : undefined }, 200];
+  let uid = String((await dcLinked(env, sid)) || ''); if (!uid) { uid = String((await ipDiscordOf(env, sid)) || ''); const ai = uid ? await dcSidOf(env, uid) : ''; if (ai && ai !== sid) uid = ''; } if (!/^\d{15,21}$/.test(uid)) uid = '';
+  const P = (await env.KV.get('tt:' + sid, 'json')) || { n: {} }, U = uid ? (await env.KV.get('tt2:' + uid, 'json')) || { n: {} } : { n: {} }, M = uid ? await ttTv(env, uid, !!k) : null, cho = uid && !M ? -1 : 0;
+  const dat = { noi: uid ? 1 : 0, vao: M ? M.tv : cho, the: M ? M.the : cho, boost: M ? M.boost : cho, chao: uid && (TTM.chao.has(uid) || (await env.KV.get('ttchao:' + uid))) ? 1 : 0 }; let loi = '', bao = '';
+  if (k) {
+    if (!TT_K.includes(k) || !(C.c[k] > 0)) loi = 'Không có nhiệm vụ này.'; else if (P.n[k]) loi = 'Nhiệm vụ này bạn nhận rồi.'; else if (U.n[k] && U.n[k] !== sid) loi = 'Tài khoản Discord này đã nhận quà ở một tài khoản Steam khác.';
+    else if (!uid) loi = TT_THIEU.noi; else if (dat[k] < 0) loi = 'Discord chưa trả lời. Thử lại sau ít giây.'; else if (!dat[k]) loi = TT_THIEU[k]; else if (TTM.dang.has(sid) || TTM.dang.has(uid)) loi = 'Đang cộng Coin, chờ một chút.';
+    else { TTM.dang.add(sid); TTM.dang.add(uid); try {
+      if (await gGive(env, sid, C.c[k], 'nhiệm vụ tân thủ: ' + TT_TEN[k], 'tanthu-' + k + '-' + sid)) { P.n[k] = now; U.n[k] = sid; await env.KV.put('tt:' + sid, JSON.stringify(P)); await env.KV.put('tt2:' + uid, JSON.stringify(U)); TTM.tra++; bao = 'Đã cộng ' + C.c[k] + ' Coin vào ví.'; try { await payLog(env, { k: 'tanthu', sid, pts: C.c[k], src: k + ' ' + uid.slice(-6) }); } catch (e) {} } else loi = 'Chưa cộng được Coin. Thử lại sau ít phút.';
+    } finally { TTM.dang.delete(sid); TTM.dang.delete(uid); } }
+  }
+  const q = TT_K.filter((x) => C.c[x] > 0).map((x) => ({ k: x, c: C.c[x], st: P.n[x] || (U.n[x] && U.n[x] !== sid) ? 2 : dat[x] > 0 ? 1 : dat[x] < 0 ? 3 : 0 }));
+  return [{ ok: !loi, code: loi ? 'tt' : undefined, message: loi || bao || undefined, co: 1, q, xong: q.every((x) => x.st === 2) ? 1 : 0, het: C.muc === 2 && het > now ? het : 0 }, 200];
+}
+async function ttQl(env, a) { // trang quản lý: { op: 'tanthu', k: 'muc' | 'ngay' | việc, v }
+  const C = JSON.parse(JSON.stringify(await ttCfg(env))), k = String(a.k || ''), v = Math.round(Number(a.v)); if (k === 'muc' && v >= 0 && v <= 3) C.muc = v; else if (k === 'ngay' && v >= 1 && v <= 365) C.ngay = v; else if (TT_K.includes(k) && v >= 0 && v <= 500) C.c[k] = v; else return 'Số chưa đúng.'; await env.KV.put('ttcfg', JSON.stringify(C)); TTC = { at: Date.now(), v: C }; return '';
+}
 // ----- MỜI BẠN: bạn mới (lần đầu mở app trong 3 ngày) nhập mã, chơi đủ 3 giờ thật trong server thì cả hai có quà -----
 const MB_PHUT = 180, MB_MOI = 3 * 86400e3, MB_THANG = 20;
 const mbMa = (sid) => { let h = 2166136261; for (const c of 'vnut-mb-' + sid) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } let s = ''; const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let v = h * 31 + Number(sid.slice(-5)); for (let i = 0; i < 6; i++) { s += A[v % 31]; v = Math.floor(v / 31); } return s; };
 async function mbApi(env, pl, b, C) {
-  const sid = String(pl.s), ma = mbMa(sid), now = Date.now(); if (!C.mb) return [{ ok: false, code: 'tat', message: 'Mời bạn đang tắt.' }, 200];
+  const sid = String(pl.s), ma = mbMa(sid), now = Date.now(); if (!C.mb && sid !== KT_OWNER) return [{ ok: false, code: 'tat', message: 'Mời bạn đang tắt.' }, 200];
   if (!(await env.KV.get('mbma:' + ma))) await env.KV.put('mbma:' + ma, sid);
   if (b.op === 'mbnhap') {
     const m = String(b.ma || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8), ai = m.length === 6 ? await env.KV.get('mbma:' + m) : null; const fail = (t, c) => [{ ok: false, code: c || 'sai', message: t }, 200];
     if (!ai) return fail('Không có mã này. Xem lại 6 chữ trong mã.'); if (ai === sid) return fail('Đây là mã của chính bạn.'); if (await env.KV.get('mb:' + sid)) return fail('Bạn đã nhập mã mời rồi.', 'da_nhap');
-    const fs = Number(await env.KV.get('fs:' + sid)) || 0; if (sid !== KT_OWNER && (!fs || now - fs > MB_MOI)) return fail('Mã mời chỉ dành cho người mới vào server trong 3 ngày đầu.', 'cu'); const kia = await env.KV.get('mb:' + ai, 'json'); if (kia && kia.by === sid) return fail('Hai người không mời qua mời lại được.');
+    const fs = await nmMoc(env, sid); if (sid !== KT_OWNER && (!fs || now - fs > MB_MOI)) return fail('Mã mời chỉ dành cho người mới vào server trong 3 ngày đầu.', 'cu'); const kia = await env.KV.get('mb:' + ai, 'json'); if (kia && kia.by === sid) return fail('Hai người không mời qua mời lại được.');
     const th = 'mbn:' + ai + ':' + new Date(now + 7 * 3600e3).toISOString().slice(0, 7), n = Number(await env.KV.get(th)) || 0; if (n >= MB_THANG) return fail('Người này đã mời đủ ' + MB_THANG + ' bạn trong tháng.');
     await env.KV.put('mb:' + sid, JSON.stringify({ by: ai, at: now, phut: 0, ten: String(pl.n || '').slice(0, 32) })); await env.KV.put(th, String(n + 1), { expirationTtl: 40 * 86400 });
     const P = (await env.KV.get('mbcho', 'json')) || []; if (!P.includes(sid)) { P.push(sid); await env.KV.put('mbcho', JSON.stringify(P.slice(-400))); } const L = (await env.KV.get('mbl:' + ai, 'json')) || []; L.push(sid); await env.KV.put('mbl:' + ai, JSON.stringify(L.slice(-60)));
   }
   const me = await env.KV.get('mb:' + sid, 'json'), L = (await env.KV.get('mbl:' + sid, 'json')) || [], ban = []; for (const s of L.slice(-20).reverse()) { const x = await env.KV.get('mb:' + s, 'json'); if (x) ban.push({ ten: x.ten || 'Người chơi ' + s.slice(-4), phut: Math.min(MB_PHUT, x.phut || 0), xong: x.xong ? 1 : 0 }); }
-  const fs = Number(await env.KV.get('fs:' + sid)) || 0; return [{ ok: true, ma, can: MB_PHUT, ban, minh: me ? { phut: Math.min(MB_PHUT, me.phut || 0), xong: me.xong ? 1 : 0 } : null, nhapDuoc: !me && (sid === KT_OWNER || (fs && now - fs <= MB_MOI)) ? 1 : 0, tm: C.t.mbm, tn: C.t.mbn, message: b.op === 'mbnhap' ? 'Đã nhận mã. Chơi đủ 3 giờ trong server là cả hai có quà.' : undefined }, 200];
+  const fs = await nmMoc(env, sid); return [{ ok: true, ma, can: MB_PHUT, ban, minh: me ? { phut: Math.min(MB_PHUT, me.phut || 0), xong: me.xong ? 1 : 0 } : null, nhapDuoc: !me && (sid === KT_OWNER || (fs && now - fs <= MB_MOI)) ? 1 : 0, tm: C.t.mbm, tn: C.t.mbn, message: b.op === 'mbnhap' ? 'Đã nhận mã. Chơi đủ 3 giờ trong server là cả hai có quà.' : undefined }, 200];
 }
 async function mbTick(env, L) { // 10 phút / lần, cùng nhịp tính giờ của bang: ai đang ở trong server thì cộng 10 phút
   const P = (await env.KV.get('mbcho', 'json')) || []; if (!P.length) return; const on = new Map(L.map((p) => [String((p && (p.steamId || p.steam_id || p.id)) || ''), String((p && p.name) || '').replace(/[\x00-\x1f<>]/g, '').slice(0, 32)])), C = await vuiCfg(env), bo = [];
@@ -9877,11 +9916,12 @@ async function mbTick(env, L) { // 10 phút / lần, cùng nhịp tính giờ c�
   if (bo.length) await env.KV.put('mbcho', JSON.stringify(P.filter((s) => !bo.includes(s))));
 }
 const VUI_ST = { at: 0, v: null };
-async function vuiSt(env) { if (Date.now() - VUI_ST.at < 15e3) return VUI_ST.v; const r = await vuiGoi(env, KT_OWNER, 'ql', 'tt'), C = await vuiCfg(env); VUI_ST.at = Date.now(); const q = r.ok ? r.d.split('^') : [], k = (s, d) => Object.fromEntries(String(s || '').split(d).filter(Boolean).map((x) => { const i = x.indexOf('='); return [x.slice(0, i), x.slice(i + 1)]; })); VUI_ST.v = { ready: r.ok ? 1 : 0, code: r.ok ? '' : r.code, bat: k(q[0], ','), dang: k(q[1], ','), gio: k(q[2], ';'), t: C.t, ngay: C.ngay, sv: C.sv, mb: C.mb }; return VUI_ST.v; }
+async function vuiSt(env) { if (Date.now() - VUI_ST.at < 15e3) return VUI_ST.v; const r = await vuiGoi(env, KT_OWNER, 'ql', 'tt'), C = await vuiCfg(env); VUI_ST.at = Date.now(); const q = r.ok ? r.d.split('^') : [], k = (s, d) => Object.fromEntries(String(s || '').split(d).filter(Boolean).map((x) => { const i = x.indexOf('='); return [x.slice(0, i), x.slice(i + 1)]; })); VUI_ST.v = { ready: r.ok ? 1 : 0, code: r.ok ? '' : r.code, bat: k(q[0], ','), dang: k(q[1], ','), gio: k(q[2], ';'), t: C.t, ngay: C.ngay, sv: C.sv, mb: C.mb, tt: await ttCfg(env) }; return VUI_ST.v; }
 async function vuiQl(env, a) { // app quản lý: { op: tt | bat | chay | dung | gio | thuong | mb, k, v }
   const op = String(a.op || 'tt'), k = String(a.k || ''); let r = { ok: true };
   if (op === 'bat') r = await vuiGoi(env, KT_OWNER, 'ql', 'bat', k, a.v ? 1 : 0); else if (op === 'chay') r = await vuiGoi(env, KT_OWNER, 'ql', 'chay', k, a.v === 'day' ? 'day' : ''); else if (op === 'dung') r = await vuiGoi(env, KT_OWNER, 'ql', 'dung', k); else if (op === 'gio') r = await vuiGoi(env, KT_OWNER, 'ql', 'gio', k, String(a.v || '').replace(/:/g, '.').replace(/\s/g, '')); else if (op === 'tuong') r = await vuiGoi(env, KT_OWNER, 'tg', 'cho');
   else if (op === 'thuong' || op === 'mb') { const C = Object.assign({}, await vuiCfg(env)); C.t = Object.assign({}, C.t); if (op === 'mb') C.mb = a.v ? 1 : 0; else if (k in VUI_T0 && a.v >= 0 && a.v <= 500) C.t[k] = Math.round(a.v); else if ((k === 'ngay' || k === 'sv') && a.v >= 0 && a.v <= 20000) C[k] = Math.round(a.v); else return [{ ok: false, message: 'Số chưa đúng.' }, 200]; await env.KV.put('vuicfg', JSON.stringify(C)); VUC = { at: Date.now(), v: C }; }
+  else if (op === 'tanthu') { const l = await ttQl(env, a); if (l) return [{ ok: false, message: l }, 200]; }
   if (!r.ok) return vuiLoi(r.code); VUI_ST.at = 0; return [{ ok: true, vui: await vuiSt(env) }, 200];
 }
 const RELAY_URL = 'http://103.110.32.184:7790/hits';
