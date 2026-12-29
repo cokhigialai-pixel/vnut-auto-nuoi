@@ -1265,6 +1265,7 @@ html:not(.desk) .fbd{grid-template-columns:minmax(0,1fr) auto;padding:0.625rem 0
       ['srv', 'skm', 'Mời bạn', 'srv', { i: 'them', d: 'Quà cho người mời và người mới', s: TT.skm, w: 'ma moi gioi thieu nguoi moi' }],
       ['srv', 'skn', 'Nhiệm vụ tân thủ', 'srv', { i: 'them', d: 'Việc trên Discord cho người mới, mỗi việc mấy Coin', w: 'nhiem vu tan thu discord the ten boost loi chao coin nguoi moi' }],
       ['srv', 'skg', 'Giới hạn thưởng', 'srv', { i: 'coin', d: 'Mỗi ngày sự kiện cộng tối đa bao nhiêu Coin', w: 'tran thuong moi ngay' }]] },
+    { k: 'tc', t: 'Thú cưng', i: 'thu', c: '#F28FB1', P: [['srv', 'tcg', 'Thú cưng', 'own', { i: 'thu', d: 'Giá từng loài, giá cho ăn, nuôi bao lâu thì lớn', w: 'thu cung pet nuoi gia ban coin cho an heo nai de ga tho rua ech khung long con' }]] },
     { k: 'dt', t: 'Đấu trường', i: 'kiem', P: [['srv', 'dt', 'Đấu trường', 'srv', { i: 'kiem', s: TT.dt, w: 'arena pvp mo tat ai dang o trong con bien mat' }]] },
     { k: 'tg', t: 'Thế giới game', i: 'cay', c: '#8FD16A', P: [
       ['srv', 'luCs', 'Chỉ số từng loài', 'own', { h: 'Khủng long', i: 'gauge', d: 'Máu, đòn đánh, thời gian lớn, hồi sức', w: 'chi so loai mau can nang sat thuong toc do lon len chay mau gay xuong t-rex trice' }],
@@ -1734,7 +1735,7 @@ html:not(.desk) .fbd{grid-template-columns:minmax(0,1fr) auto;padding:0.625rem 0
       case 'find': return vFind();
       case 'srv': return vSrv(); case 'gio': return vGio(); case 'cs': return vCs(); case 'ini': return vIni(); case 'cgoi': return vGoi(); case 'voi': return vVoi(); case 'gap': return vMot('gap', 'Gắp khủng long', function (g) { return sec('', rGap(g)); }); case 'set': return vSet();
       case 'kho': return vMot('kho', 'Kho', function (d) { return sec('', rKho(d)) + khoSec(d); }); case 'vi': return vMot('vi', 'Ví Coin', function (d) { return sec('', rVi(d)) + viSec(d); }); case 'dt': return vMot('dt', 'Đấu trường', function (d) { return sec('', rDt(d)) + dtSec(d); });
-      case 'cap': return navBar('Mẫu cấp riêng') + capSec(); case 'skr': return navBar('Chống nhái skin') + skrSec(); case 'skt': return vSkt(); case 'skm': return vSkm(); case 'skn': return vSkn(); case 'skg': return vSkg(); case 'goicap': return vGoiCap(); case 'bpm': return vBp(); case 'tach': return vTach(); case 'luCs': return vLuCs(); case 'luNd': return vLuNd(); case 'luTg': return vLuTg(); case 'luTh': return vLuTh(); case 'luCa': return vLuCa(); case 'gabu': return vBu(); case 'hv': return vHv(); case 'snx': return vSnx(); case 'snch': return vSnch(); case 'snba': return vSnba(); case 'snto': return vSnto(); case 'snde': return vSnde(); case 'bhtq': return vBhTq(); case 'bhds': return vBhDs(); case 'bhcd': return vBhCd(); case 'bhpt': return vBhPt(); case 'bhvu': return vBhVu(); case 'bhnk': return vBhNk();
+      case 'cap': return navBar('Mẫu cấp riêng') + capSec(); case 'skr': return navBar('Chống nhái skin') + skrSec(); case 'skt': return vSkt(); case 'skm': return vSkm(); case 'skn': return vSkn(); case 'skg': return vSkg(); case 'goicap': return vGoiCap(); case 'bpm': return vBp(); case 'tach': return vTach(); case 'luCs': return vLuCs(); case 'luNd': return vLuNd(); case 'luTg': return vLuTg(); case 'luTh': return vLuTh(); case 'luCa': return vLuCa(); case 'gabu': return vBu(); case 'hv': return vHv(); case 'snx': return vSnx(); case 'snch': return vSnch(); case 'tcg': return vTcg(); case 'snba': return vSnba(); case 'snto': return vSnto(); case 'snde': return vSnde(); case 'bhtq': return vBhTq(); case 'bhds': return vBhDs(); case 'bhcd': return vBhCd(); case 'bhpt': return vBhPt(); case 'bhvu': return vBhVu(); case 'bhnk': return vBhNk();
       case 'perf': return vPerf();
       case 'pl': return vPl(); case 'pdet': return vPdet(p);
       case 'map': return vMap();
@@ -4271,7 +4272,7 @@ html:not(.desk) .fbd{grid-template-columns:minmax(0,1fr) auto;padding:0.625rem 0
     if (z.k === 'va' && (v[1] === '' || v[2] === '')) return hud('Chưa chọn chỗ đặt vùng', true); d[z.k + z.i] = v.join('|'); luGui(d, 'Đã lưu', function () { S.luZ = null; });
   }
   function luGo(k, v) { // gõ vào ô số
-    if (k.slice(0, 3) === 'bh:') return bhGo(k.slice(3), v); if (k.slice(0, 3) === 'hv:') return hvGo(k.slice(3), v); if (k.slice(0, 3) === 'sn:') return snGo(k.slice(3), v); var m = /^b:x(x|yw|y)$/.exec(k); if (m) { S.buX = S.buX || {}; S.buX[m[1]] = v; return; } m = /^b:([lt])(\d)$/.exec(k); if (m) { if (S.buF && S.buF[+m[2]]) S.buF[+m[2]][m[1]] = v; return; }
+    if (k.slice(0, 3) === 'bh:') return bhGo(k.slice(3), v); if (k.slice(0, 3) === 'hv:') return hvGo(k.slice(3), v); if (k.slice(0, 3) === 'sn:') return snGo(k.slice(3), v); if (k.slice(0, 3) === 'pt:') return petGo(k.slice(3), v); var m = /^b:x(x|yw|y)$/.exec(k); if (m) { S.buX = S.buX || {}; S.buX[m[1]] = v; return; } m = /^b:([lt])(\d)$/.exec(k); if (m) { if (S.buF && S.buF[+m[2]]) S.buF[+m[2]][m[1]] = v; return; }
     m = /^([nsz]):(.+)$/.exec(k); if (!m) { if (S.luS) S.luS.f[k] = v; return; } if (m[1] === 'n') { S.luNd = S.luNd || {}; S.luNd[m[2]] = v; return; } if (m[1] === 's') { S.luF2 = S.luF2 || {}; S.luF2[m[2]] = v; return; }
     if (S.luZ) { if (/^[xyr]$/.test(m[2])) { S.luZ[m[2]] = v; S.luZ.doi = 1; } else S.luZ.v[+m[2]] = v; }
   }
@@ -4435,6 +4436,25 @@ html:not(.desk) .fbd{grid-template-columns:minmax(0,1fr) auto;padding:0.625rem 0
     return h + sec('Đổi skin gần đây', d.nk.length ? d.nk.map(function (x) { return row({ t: esc(x.ten || nmOf(x.sid) || x.sid), s: esc(cap(x.w)) + (x.cls ? ', ' + esc(luL(x.cls)) : ''), right: soH(ago(x.at)) }); }).join('') : row({ t: '<span class="gray">Chưa có ai đổi</span>' }));
   }
   // ----- cửa hàng skin -----
+  // ---------- 30/12: THÚ CƯNG. S.pet = trả lời của q.thu; S.petF = số đang gõ, bấm Lưu mới gửi ----------
+  var PET_T = { Boar: 'Heo rừng', Deer: 'Nai', Goat: 'Dê', Rabbit: 'Thỏ', Chicken: 'Gà', Seaturtle: 'Rùa', Bullfrog: 'Ếch' };
+  function petTai() { if (S.petDang) return; S.petDang = 1; call('q.thu', { op: 'xem' }).then(function (r) { S.petDang = 0; petNhan(r); }); }
+  function petNhan(r) { S.petAt = Date.now(); if (r && r.ok) { S.pet = r; S.petLoi = ''; } else S.petLoi = (r && r.message) || 'Chưa đọc được.'; if (curPage() === 'tcg' && !petSua()) refresh(); return !!(r && r.ok); }
+  function petSua() { return S.petF && Object.keys(S.petF).length > 0; }
+  function petGui(a, ok) { if (S.petBan) return; S.petBan = 1; refresh(); call('q.thu', a).then(function (r) { S.petBan = 0; if (r && r.ok) { if (a.op === 'luu') S.petF = {}; petNhan(r); refresh(); hud(ok); } else { refresh(); hud((r && r.message) || 'Chưa làm được', true); } }); }
+  function petO(k, v, g) { var f = S.petF || {}; return '<input class="fld rt" inputmode="decimal" data-k2="pt:' + k + '" data-a="luF" data-v="pt:' + k + '" value="' + esc(f[k] != null ? f[k] : v == null ? '' : v) + '"' + (g ? ' placeholder="' + esc(g) + '"' : '') + ' style="flex:0 1 9rem">'; }
+  function petGo(k, v) { (S.petF = S.petF || {})[k] = v; }
+  function vTcg() {
+    if (!S.petAt || Date.now() - S.petAt > 20000) setTimeout(petTai, 0); var d = S.pet, luu = '<button class="btx sm pri" data-a="petLuu"' + (S.petBan ? ' disabled' : '') + '>' + (S.petBan ? 'Đang lưu' : 'Lưu') + '</button>', h = navBar('Thú cưng', d ? { right: luu } : undefined); if (!d) return h + (S.petLoi ? gErr(S.petLoi) : wait_()); if (S.petLoi) h += gErr(S.petLoi);
+    if (!d.sv) h += gErr('Server game chưa có phần thú cưng, hoặc chưa trả lời.'); var L = d.L, ban = L.filter(function (x) { return x.g != null; }).length, nhom = function (t, thu, s) { return sec(t, L.filter(function (x) { return !!x.thu === thu; }).map(function (x) { return bpDong(PET_T[x.l] || esc(luL(x.l)), x.ban ? 'Đã bán ' + n0(x.ban) + ', thu ' + n0(x.tien) + ' Coin' : x.g == null ? 'Không bán' : x.g === 0 ? 'Tặng' : 'Đang bán', petO('gia:' + x.l, x.g, 'Không bán')); }).join(''), s); };
+    h += sec('', row({ t: 'Mở cho người chơi', s: d.mo ? 'Mọi người thấy mục Thú cưng. ' + n0(d.nguoi) + ' người đang nuôi ' + n0(d.tong) + ' con, ' + n0(d.di) + ' con đang đi cùng chủ' : 'Đang đóng, chỉ mình bạn thấy và mua được', right: swH(d.mo, 'petMo', d.mo ? 0 : 1) }));
+    h += nhom('Giá thú nhỏ, tính bằng Coin', true) + nhom('Giá khủng long con, tính bằng Coin', false, 'Để trống là không bán. Số 0 là tặng. Đang bán ' + ban + ' loài.');
+    return h + sec('Cách nuôi', bpDong('Giá một lần cho ăn', 'Coin, 0 là miễn phí', petO('an', d.an)) + bpDong('Mỗi người nuôi tối đa', 'Mấy con, mỗi lúc chỉ một con đi cùng', petO('max', d.max)) + bpDong('Lớn hết cỡ sau', 'Giờ chơi, lúc nó vui và không bị bỏ đói', petO('g', d.g)) + bpDong('Từ no tới đói lả', 'Giờ chơi. Còn dưới 30% là nó bắt đầu đòi ăn', petO('d', d.d)) + bpDong('Cùng lúc trên server', 'Tối đa mấy con ra ngoài, đông quá thì con sau phải đợi', petO('n', d.n)) + '<div class="goix"><p></p><button class="btx lg pri" data-a="petLuu"' + (S.petBan ? ' disabled' : '') + '>Lưu</button></div>', 'Chỉ tính giờ lúc chủ đang chơi trong đảo và con đó đang đi cùng. Con ở nhà thì ngủ: không đói, không lớn.');
+  }
+  function petBam(a, v) {
+    if (a === 'petMo') { if (+v && !S.pet.L.some(function (x) { return x.g != null; })) return hud('Đặt giá ít nhất một loài rồi hãy mở', true); return petGui({ op: 'mo', v: +v }, +v ? 'Đã mở cho mọi người' : 'Chỉ còn mình bạn thấy'); }
+    var f = S.petF || {}, q = { op: 'luu', gia: {} }; if (!Object.keys(f).length) return hud('Chưa đổi gì'); Object.keys(f).forEach(function (k) { if (k.slice(0, 4) === 'gia:') q.gia[k.slice(4)] = f[k]; else q[k] = f[k]; }); petGui(q, 'Đã lưu');
+  }
   function vSnch() {
     if (S.snF) return vSnF(); var h = snDau('Cửa hàng skin'), d = S.sn; if (!d) return h; var c = d.cfg, g = S.snG || {}, ban = d.kho.filter(function (x) { return x.ban; }).length;
     h += sec('', row({ t: 'Mở cửa hàng cho người chơi', s: c.ch ? ban + ' skin đang bán' : 'Đang đóng, chỉ mình bạn thấy trong bảng màu', right: swH(c.ch, 'snB', 'ch:' + (c.ch ? 0 : 1)) }));
@@ -4889,6 +4909,7 @@ html:not(.desk) .fbd{grid-template-columns:minmax(0,1fr) auto;padding:0.625rem 0
       case 'luCs': case 'luMo': case 'luVe': case 'luLuu': case 'luGoc': case 'luNdL': case 'luOn': case 'luB': case 'luTr': case 'luSoL': case 'luZt': case 'luZs': case 'luZx': case 'luZh': case 'luZl': case 'luZc': return luBam(a, v);
       case 'buOn': case 'buTu': case 'buKq': case 'buCho': case 'buDi': case 'buDa': case 'buChu': case 'buLuu': case 'buToi': case 'buXY': return buBam(a, v);
       case 'hvDat': case 'hvMat': case 'hvGo': case 'hvPr': case 'hvXa': case 'hvKt': case 'hvKtL': return hvBam(a, v);
+      case 'petMo': case 'petLuu': return petBam(a, v);
       case 'snB': case 'snCv': case 'snOn': case 'snMg': case 'snSua': case 'snVe': case 'snBan': case 'snLay': case 'snLuu': case 'snXoa': case 'snMac': case 'snGoc': case 'snZs': case 'snZx': case 'snZc': case 'snZl': return snBam(a, v);
       case 'bhNb': case 'bhMo': case 'bhVe': case 'bhTen': case 'bhQuy': case 'bhXp': case 'bhCho': case 'bhNhan': case 'bhTr': case 'bhPh': case 'bhRa': case 'bhXoa': case 'bhLuuC': case 'bhVg': case 'bhVgL': case 'bhVs': case 'bhVh': case 'bhVl': case 'bhVc': case 'bhVb': case 'bhVt': case 'bhVx': return bhBam(a, v);
       case 'tcCu': case 'tc_lenh': case 'tc_nguoi': case 'tc_cam': return tcBam(a, v);
