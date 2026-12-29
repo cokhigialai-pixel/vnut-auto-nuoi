@@ -409,7 +409,7 @@ const lnDoc = (t) => { const o = {}; for (const p of String(t || '').split(';'))
 const LN_PR = ['sanctuary', 'nest_parent', 'nutrients', 'mass_migration', 'migration', 'patrol', 'fertility', 'no_spasms', 'raise_young', 'species_bonus']; // đúng thứ tự 10 điều kiện của game
 function lnDino(t) { // dòng chữ của plugin → bản ghi con vật, tên ô như bên cũ
   const o = lnDoc(t), n = (k) => { const x = Number(o[k]); return isFinite(x) ? x : 0; }; if (!o.loai) return null; const db = String(o.db || '').split(',').map((x) => x.trim() || 'None'); while (db.length < 16) db.push('None'); const dk = String(o.dk || '');
-  const d = { species: o.loai, growth: n('lon'), gender: n('cai') ? 'Female' : 'Male', isPrimeElder: n('prime') === 1 || dk[10] === '1', health: n('mau') * n('maux'), maxHealth: n('maux'), stamina: n('luc') * n('lucx'), maxStamina: n('lucx'), hunger: n('doi') * n('doix'), maxHunger: n('doix'), thirst: n('khat') * n('khatx'), maxThirst: n('khatx'), oxygen: n('oxy') * n('oxyx'), maxOxygen: n('oxyx'), blood: n('huyet') * n('huyetx'), maxBlood: n('huyetx'),
+  const d = { species: o.loai, growth: n('lon'), gender: n('cai') ? 'Female' : 'Male', isPrimeElder: n('prime') === 1, health: n('mau') * n('maux'), maxHealth: n('maux'), stamina: n('luc') * n('lucx'), maxStamina: n('lucx'), hunger: n('doi') * n('doix'), maxHunger: n('doix'), thirst: n('khat') * n('khatx'), maxThirst: n('khatx'), oxygen: n('oxy') * n('oxyx'), maxOxygen: n('oxyx'), blood: n('huyet') * n('huyetx'), maxBlood: n('huyetx'),
     carb: n('carb'), protein: n('pro'), lipid: n('lip'), generation: n('sd'), growthFrozen: n('dung') === 1, godmode: n('god') === 1, mutationSlots: { active: db.slice(0, 4), parent: db.slice(4, 8), elderA: db.slice(8, 12), elderB: db.slice(12, 16) } };
   if (n('can') > 0) d.weight = n('can'); if (dk.length === 11) d.primeQuest = { quests: LN_PR.map((k, i) => Object.assign({ key: k, done: dk[i] === '1' }, k === 'migration' && o.c5 != null ? { progress: n('c5'), goal: 2 } : k === 'patrol' && o.c6 != null ? { progress: n('c6'), goal: 4 } : {})) }; return d;
 }
@@ -624,6 +624,162 @@ async function tachQl(env, a, who) {
   else if (op !== 'xem') return [{ ok: false, message: 'Sai lệnh.' }, 200];
   let st = null; try { const r = await relayAdm(env, 'GET', '/adm/st', '', 6000); st = r && r.json; } catch (e) {} const M = await lnNguoi(env).catch(() => null);
   return [{ ok: true, cfg: await tachCfg(env), rl: st ? st.v : '', lenh: (st && st.lenh) || null, luat: (st && st.luat) || null, dang: M ? M.size : -1, chep: { n: NGC.n, dc: NGC.dc, gio: NGC.gio, loi: NGC.loi }, chet: XCN, cam: CMC, xong: (await env.KV.get('cuxong', 'json')) || {}, ln: LNS, cu: { calls: IPSTAT.calls, since: IPSTAT.since } }, 200, noi];
+}
+// ===== 29/12 05:59 (chủ server, 6 hình): CHỈ SỐ TỪNG LOÀI, NHÌN ĐÊM, LUẬT TRONG GAME. q.luat { op: 'xem' | 'dat' | 'cho', d: { khoá: giá trị } } =====
+// Trạm chuyển tiếp ghi vào luat.cfg, plugin chiso.lua / luat.lua / buc.lua trong game đọc lại 5 giây một lần. Chỉ chủ server (qlNeed trả 'own').
+const LU_LOAI = ['Allosaurus', 'Austroraptor', 'Baryonyx', 'Beipiaosaurus', 'Carnotaurus', 'Ceratosaurus', 'Deinosuchus', 'Diabloceratops', 'Dilophosaurus', 'Dryosaurus', 'Gallimimus', 'Herrerasaurus', 'Hypsilophodon', 'Kentrosaurus', 'Maiasaura', 'Omniraptor', 'Oviraptor', 'Pachycephalosaurus', 'Pteranodon', 'Stegosaurus', 'Tenontosaurus', 'Triceratops', 'Troodon', 'Tyrannosaurus'];
+const LU_THU = ['Boar', 'Deer', 'Goat', 'Rabbit', 'Chicken', 'Crab'];
+const LU_SO = { on: [0, 1], cs: [0, 1], troi: [0, 1], ngay: [0, 1], cay: [0, 1], vc: [0, 1], thu: [0, 1], va: [0, 1], xac: [0, 1], prime: [0, 1], chat: [0, 1], ket: [0, 1], nd: [0.1, 10], troi_chuyen: [1, 600], ngay_dai: [1, 2000], dem_dai: [1, 2000], xac_doi: [5, 95], xac_nghi: [0, 240], chat_xa: [5, 500] };
+const LU_CS = { gio: [1, 20000], w25: [1, 100000], w50: [1, 100000], w75: [1, 100000], w88: [1, 100000], w100: [1, 100000], p88: [1, 100000], p100: [1, 100000], tl: [0.1, 10], sd: [0.1, 10], th: [0.1, 10], nd: [0.1, 10], cm: [0, 10], gx: [0, 10], ac: [0.05, 60], sc: [0.05, 60], sk: [0.05, 600], sr: [0.05, 600], td: [0.3, 1.045] };
+const LU_TROI = ['Clear_Skies', 'Partly_Cloudy_Island', 'Cloudy_Island', 'Overcast_Island', 'Foggy_Island', 'Rain_Light_Island', 'Rain_Island', 'Thunderstorm_Island'];
+const luSo = (v, g) => { const s = String(v).trim(); if (!/^-?\d{1,7}(\.\d{1,6})?$/.test(s)) return null; const n = Number(s); return n >= g[0] && n <= g[1] ? String(n) : null; };
+function luKiem(k, v) { // trả về chữ đã sạch, hoặc null nếu sai
+  v = String(v == null ? '' : v).trim(); let m;
+  if (LU_SO[k]) return luSo(v, LU_SO[k]);
+  if (k === 'troi_ten') return /^[A-Za-z0-9_]{1,40}$/.test(v) ? v : null;
+  if ((m = /^cs_([a-z]+)$/.exec(k))) { if (!LU_LOAI.some((l) => l.toLowerCase() === m[1])) return null; const o = []; for (const x of v.split(';')) { if (!x) continue; const q = /^(b\.[A-Za-z0-9.]{2,40}|[a-z]+\d*):(-?[\d.]+)$/.exec(x); if (!q) return null; const n = luSo(q[2], LU_CS[q[1]] || (q[1].startsWith('b.') ? [-100000, 100000] : [1, 0])); if (n == null) return null; o.push(q[1] + ':' + n); } const s = o.join(';') + (o.length ? ';' : ''); return s.length <= 880 ? s : null; }
+  if (/^vc[1-9]$/.test(k)) { if (!v) return ''; const p = v.split('|'); if (p.length !== 6) return null; if (luSo(p[1], [1, 400]) == null || luSo(p[2], [10, 7200]) == null || luSo(p[3], [30, 1000]) == null || !/^[A-Za-z0-9_,]{3,300}$/.test(p[4])) return null; const D = p[5].split(','); if (D.length < 3 || D.length > 24 || !D.every((x) => /^-?\d{1,5}(\.\d+)? -?\d{1,5}(\.\d+)?$/.test(x))) return null; return [p[0].replace(/[^A-Za-z0-9 _-]+/g, '').slice(0, 30), ...p.slice(1)].join('|'); }
+  if (/^tq[1-6]$/.test(k)) { if (!v) return ''; const p = v.split('|'); if (p.length !== 4 || ![...LU_THU, ...LU_LOAI].includes(p[0]) || luSo(p[1], [1, 10]) == null || luSo(p[2], [20, 7200]) == null || luSo(p[3], [1, 60]) == null) return null; return p.join('|'); }
+  if (/^va[1-9]$/.test(k)) { if (!v) return ''; const p = v.split('|'); if (p.length !== 9 || ![...LU_THU, ...LU_LOAI].includes(p[0])) return null; const G = [[-9000, 9000], [-9000, 9000], [5, 3000], [1, 20], [1, 100], [20, 7200], [30, 7200], [30, 1000]]; return G.every((g, i) => luSo(p[i + 1], g) != null) ? p.join('|') : null; }
+  return null;
+}
+async function luatQl(env, a, who) {
+  const op = String((a && a.op) || 'xem'); if (!who || !who.own) return [{ ok: false, message: 'Chỉ chủ server đổi được mục này.' }, 200];
+  if (op === 'cho') { const r = await relayAdm(env, 'GET', '/adm/pl', '', 5000).catch(() => null), sid = String(a.sid || who.sid || KT_OWNER), p = ((r && r.json && r.json.p) || []).find((x) => String(x.s) === sid && isFinite(x.x) && isFinite(x.y) && (x.x || x.y)); return [p ? { ok: true, x: Math.round(p.x / 100), y: Math.round(p.y / 100) } : { ok: false, message: 'Bạn chưa ở trong game. Vào game, đứng đúng chỗ muốn chọn rồi bấm lại.' }, 200]; }
+  let noi, r;
+  if (op === 'dat') {
+    const d = a.d && typeof a.d === 'object' ? a.d : {}, L = Object.keys(d).slice(0, 60), D = []; if (!L.length) return [{ ok: false, message: 'Chưa đổi gì.' }, 200];
+    for (const k of L) { const v = luKiem(k, d[k]); if (v == null) return [{ ok: false, message: 'Số không hợp lệ ở mục ' + k + '.', k }, 200]; D.push(k + '=' + v); }
+    r = await relayAdm(env, 'POST', '/adm/luat', D.join('\n'), 8000).catch(() => null); noi = 'luật trong game: ' + L.join(', ').slice(0, 160);
+  } else if (op === 'xem') r = await relayAdm(env, 'GET', '/adm/luat', '', 6000).catch(() => null);
+  else return [{ ok: false, message: 'Sai lệnh.' }, 200];
+  const j = r && r.json; if (!j || !j.ok) return [{ ok: false, message: j && j.code === 'sai' ? 'Server game không nhận số này.' : 'Server game chưa trả lời. Thử lại sau ít giây.' }, 200];
+  const st = String(j.st || ''), cs = (/\|chiso:([^|]*)/.exec(st) || [])[1] || '', bu = (/\|buc:([^|]*)/.exec(st) || [])[1] || ''; let cu = 1; try { cu = (await tachCfg(env)).goplugin ? 0 : 1; } catch (e) {}
+  return [{ ok: true, ready: j.ready ? 1 : 0, cfg: j.cfg || {}, st: st.split('|').slice(0, 9).join('|'), cs, bu, cu }, 200, noi];
+}
+// ===== 29/12 02:13 + 06:09 (chủ server chọn mẫu 3): BỤC TRAO GIẢI trong game. q.buc { op: 'xem' | 'dat' | 'dich' | 'cho' | 'kq' | 'tu' }. Chữ và chỗ đặt nằm trong luat.cfg (khoá buc, buc1..3, buc_chu), plugin buc.lua dựng =====
+const BUC_BD = { A: 'ÀÁẢÃẠĂẰẮẲẴẶÂẦẤẨẪẬ', D: 'Đ', E: 'ÈÉẺẼẸÊỀẾỂỄỆ', I: 'ÌÍỈĨỊ', O: 'ÒÓỎÕỌÔỒỐỔỖỘƠỜỚỞỠỢ', U: 'ÙÚỦŨỤƯỪỨỬỮỰ', Y: 'ỲÝỶỸỴ' };
+const bucChu = (s, n) => String(s || '').normalize('NFC').toUpperCase().replace(/[^\x00-\x7f]/g, (c) => { for (const k in BUC_BD) if (BUC_BD[k].includes(c)) return k; const d = c.normalize('NFKD').replace(/[^A-Z0-9]/g, ''); return d; }).replace(/[^A-Z0-9 .-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n || 18).trim();
+const bucDoc = (c) => { const p = String(c.buc || '').split('|'), h = [1, 2, 3].map((i) => { const q = String(c['buc' + i] || '').split('|'); return { l: q[0] || '', t: q[1] || '' }; }), n = (i, d) => { const v = Number(p[i]); return p[i] !== undefined && p[i] !== '' && isFinite(v) ? v : d; }; return { on: p[0] === '1' ? 1 : 0, x: n(1, null), y: n(2, null), yw: n(3, 0), co: n(4, 100), da: n(5, 0), nang: n(6, 0), chu: c.buc_chu == null ? 'VENATOR.ASIA' : String(c.buc_chu), h }; };
+const bucViet = (b) => 'buc=' + [b.on ? 1 : 0, Math.round(b.x * 10) / 10, Math.round(b.y * 10) / 10, Math.round(((b.yw % 360) + 360) % 360), Math.round(Math.max(60, Math.min(150, b.co))), b.da ? 1 : 0, Math.round(Math.max(-20, Math.min(60, b.nang)) * 10) / 10].join('|');
+async function bucCfg(env) { const r = await relayAdm(env, 'GET', '/adm/luat', '', 6000).catch(() => null), j = r && r.json; if (!j || !j.ok) return null; const st = (/\|buc:([^|]*)/.exec(String(j.st || '')) || [])[1] || ''; return { b: bucDoc(j.cfg || {}), st }; }
+async function bucGui(env, L) { const r = await relayAdm(env, 'POST', '/adm/luat', L.join('\n'), 8000).catch(() => null), j = r && r.json; return !!(j && j.ok); }
+async function bucKq(env) { // ba người đứng đầu của giải gần nhất đã đánh xong: loài lấy ở trận cuối của từng người
+  const d = await gaDoc(env).catch(() => null); if (!d || d.g.st !== 5 || !d.kq.vd) return null; const T = [...d.T.values()].filter((t) => t.st === 3).sort((a, b) => b.id - a.id);
+  return { gid: d.g.id, h: [d.kq.vd, d.kq.nhi, d.kq.ba].map((s) => { const t = s && T.find((x) => String(x.a) === String(s) || String(x.b) === String(s)), l = t ? String(String(t.a) === String(s) ? t.la : t.lb).split('|')[0] : ''; const n = s && d.ng.get(String(s)); return { l: LU_LOAI.includes(l) ? l : s ? 'Tyrannosaurus' : '', t: n ? bucChu(n.ten) : '' }; }) };
+}
+const bucHang = (H) => H.map((q, i) => 'buc' + (i + 1) + '=' + (LU_LOAI.includes(q.l) ? q.l : '') + '|' + bucChu(q.t));
+async function bucQl(env, a, who) {
+  const op = String((a && a.op) || 'xem'); if (!who || !who.own) return [{ ok: false, message: 'Chỉ chủ server đổi được mục này.' }, 200]; let noi;
+  const c = await bucCfg(env); if (!c) return [{ ok: false, message: 'Server game chưa trả lời. Thử lại sau ít giây.' }, 200]; const b = c.b, L = [];
+  if (op === 'cho') { // chỗ chủ server đang đứng trong game: đặt bục cách trước mặt một quãng, mặt bục quay về phía người đứng
+    const r = await relayAdm(env, 'GET', '/adm/pl', '', 5000).catch(() => null), p = ((r && r.json && r.json.p) || []).find((x) => String(x.s) === String(who.sid || KT_OWNER) && isFinite(x.x) && isFinite(x.y) && (x.x || x.y)); if (!p) return [{ ok: false, message: 'Bạn chưa ở trong game. Vào game, đứng đúng chỗ muốn đặt rồi bấm lại.' }, 200];
+    b.x = p.x / 100; b.y = p.y / 100; b.on = 1; L.push(bucViet(b)); noi = 'đặt bục trao giải ở chỗ đang đứng'; }
+  else if (op === 'dat') { if (a.on != null) b.on = +a.on ? 1 : 0; for (const k of ['x', 'y', 'yw', 'co', 'da', 'nang']) if (a[k] != null && a[k] !== '') { const v = Number(a[k]); if (!isFinite(v) || Math.abs(v) > 9000) return [{ ok: false, message: 'Số không hợp lệ.' }, 200]; b[k] = v; } if (b.on && (b.x == null || b.y == null)) return [{ ok: false, message: 'Chưa chọn chỗ đặt bục.' }, 200]; if (b.x != null && b.y != null) L.push(bucViet(b)); if (a.chu != null) L.push('buc_chu=' + bucChu(a.chu, 24)); if (Array.isArray(a.h)) L.push(...bucHang([0, 1, 2].map((i) => a.h[i] || { l: '', t: '' }))); noi = a.on != null ? (b.on ? 'hiện bục trao giải' : 'gỡ bục trao giải') : 'sửa bục trao giải'; }
+  else if (op === 'dich') { if (b.x == null || b.y == null) return [{ ok: false, message: 'Chưa chọn chỗ đặt bục.' }, 200]; const g = b.yw * Math.PI / 180, ra = Number(a.ra) || 0, ph = Number(a.ph) || 0; b.x += Math.cos(g) * ra + Math.sin(g) * ph; b.y += Math.sin(g) * ra - Math.cos(g) * ph; b.yw += Number(a.xoay) || 0; b.nang += Number(a.len) || 0; b.co += Number(a.to) || 0; L.push(bucViet(b)); }
+  else if (op === 'kq') { const k = await bucKq(env); if (!k) return [{ ok: false, message: 'Chưa có giải nào đánh xong.' }, 200]; L.push(...bucHang(k.h)); await env.KV.put('buc', JSON.stringify(Object.assign({ tu: 1 }, (await env.KV.get('buc', 'json')) || {}, { gid: k.gid }))); noi = 'đưa kết quả giải lên bục'; }
+  else if (op === 'tu') { await env.KV.put('buc', JSON.stringify(Object.assign({}, (await env.KV.get('buc', 'json')) || {}, { tu: +a.v ? 1 : 0 }))); noi = (+a.v ? 'bật' : 'tắt') + ' tự đưa kết quả giải lên bục'; }
+  else if (op !== 'xem') return [{ ok: false, message: 'Sai lệnh.' }, 200];
+  if (L.length && !(await bucGui(env, L))) return [{ ok: false, message: 'Server game không nhận. Thử lại sau ít giây.' }, 200];
+  const m = L.length ? (await bucCfg(env)) || c : c, kv = (await env.KV.get('buc', 'json')) || {}; return [{ ok: true, b: m.b, st: m.st, tu: kv.tu === 0 ? 0 : 1, kq: await bucKq(env).catch(() => null) }, 200, noi];
+}
+const BUCN = { luc: 0, ban: 0 };
+async function bucNhip(env) { // giải vừa xong: tự đưa ba người đứng đầu lên bục, mỗi giải một lần. Chủ server tắt được ở trang quản lý
+  if (BUCN.ban || Date.now() - BUCN.luc < 60e3 || !env.TRAM_LOCAL_HOST || !env.KV) return; BUCN.ban = 1; BUCN.luc = Date.now();
+  try { const kv = (await env.KV.get('buc', 'json')) || {}; if (kv.tu === 0) return; const k = await bucKq(env); if (!k || kv.gid === k.gid || !(await bucCfg(env))) return; if (await bucGui(env, bucHang(k.h))) await env.KV.put('buc', JSON.stringify(Object.assign({ tu: 1 }, kv, { gid: k.gid }))); } catch (e) {} finally { BUCN.ban = 0; }
+}
+// ===== 29/12 05:59 (chủ server, hình trang Bang hội): QUẢN LÝ BANG HỘI. q.bang { op }. Chỉ chủ server (qlNeed trả 'own'). Người chơi thấy trong nhật ký bang là "quản lý server" làm =====
+// Cài đặt đổi ở trang quản lý nằm ở KV guildcfg, chồng lên GD_DEF. Vùng bang: bảng gd_vung, mỗi phút đếm người của từng bang đứng trong vùng.
+const GD_SUA = { fee: [0, 100000], cd: [0, 30 * 86400], base: [1, 200], perLv: [0, 50], slotAdd: [1, 50], slotCost: [0, 100000], slotMax: [0, 50], rename: [0, 100000], restyle: [0, 100000], vices: [0, 20], giveMin: [1, 100000], giveMax: [1, 1000000], kill: [0, 1000], killSmall: [0, 1000], war: [1, 10], tk: [-1000, 0], pairMax: [1, 50], minsPt: [1, 600],
+  prizeMin: [0, 10000], qXp: [0, 100000], qFund: [0, 100000], qEach: [0, 10000], qMin: [0, 10000], warFee: [0, 100000], warDur: [3600, 30 * 86400], warWinXp: [0, 100000], warWinFund: [0, 100000], warMinK: [1, 100], warMinN: [1, 100] };
+const GD_SUAL = { prize: [3, 0, 100000], topXp: [3, 0, 100000], lv: [10, 0, 10000000] };
+const GD_VG = { on: 0, nguoi: 2, phut: 5, xp: 20, quy: 0 };
+let GDCO = { at: 0, v: null };
+async function gdNapCfg(env) { if (Date.now() - GDCO.at < 30e3 || !env.KV) return; GDCO.at = Date.now(); try { const v = await env.KV.get('guildcfg', 'json'); GDCO.v = v && typeof v === 'object' ? v : null; } catch (e) {} }
+const gdVg = () => Object.assign({}, GD_VG, (GDCO.v && GDCO.v.vg) || {});
+function gdKiemCfg(d) { // trả về { v } các số đã kiểm, hoặc { loi }
+  const v = {}; for (const k of Object.keys(d || {})) {
+    if (GD_SUA[k]) { const n = Math.round(Number(d[k])); if (!isFinite(n) || n < GD_SUA[k][0] || n > GD_SUA[k][1]) return { loi: k }; v[k] = n; }
+    else if (GD_SUAL[k]) { const g = GD_SUAL[k], L = (Array.isArray(d[k]) ? d[k] : []).map((x) => Math.round(Number(x))); if (L.length !== g[0] || !L.every((x) => isFinite(x) && x >= g[1] && x <= g[2]) || (k === 'lv' && (L[0] !== 0 || L.some((x, i) => i && x <= L[i - 1])))) return { loi: k }; v[k] = L; }
+    else if (k === 'vg') { const o = {}, G = { on: [0, 1], nguoi: [1, 20], phut: [1, 120], xp: [0, 10000], quy: [0, 10000] }; for (const q of Object.keys(d.vg || {})) { const n = Math.round(Number(d.vg[q])); if (!G[q] || !isFinite(n) || n < G[q][0] || n > G[q][1]) return { loi: q }; o[q] = n; } v.vg = o; }
+    else return { loi: k }; }
+  if (v.giveMin && v.giveMax && v.giveMin > v.giveMax) return { loi: 'giveMax' }; return { v };
+}
+let gdVungSan = false;
+async function gdVungDb(db) { if (gdVungSan) return; await db.prepare("CREATE TABLE IF NOT EXISTS gd_vung (id INTEGER PRIMARY KEY AUTOINCREMENT, ten TEXT NOT NULL, x REAL NOT NULL, y REAL NOT NULL, r REAL NOT NULL, bat INTEGER NOT NULL DEFAULT 1, gid INTEGER NOT NULL DEFAULT 0, tu INTEGER NOT NULL DEFAULT 0, dg INTEGER NOT NULL DEFAULT 0, dn INTEGER NOT NULL DEFAULT 0, gio INTEGER NOT NULL DEFAULT 0)").run(); gdVungSan = true; }
+async function gdVungViTri(env) { // người đang sống ở đâu (mét): [{ sid, x, y }]
+  const r = await relayAdm(env, 'GET', '/adm/pl', '', 5000).catch(() => null); return ((r && r.json && r.json.ok && r.json.p) || []).filter((p) => p && p.c && isFinite(p.x) && isFinite(p.y) && (p.x || p.y) && !p.dt).map((p) => ({ sid: String(p.s), x: p.x / 100, y: p.y / 100 }));
+}
+function gdVungTinh(V, P, M, C) { // một phút: bang đông người nhất trong vùng (đủ người, không bằng bang khác) giữ liền C.phut phút thì chiếm được
+  const n = new Map(); for (const p of P) { const m = M.get(p.sid); if (m && Math.hypot(p.x - V.x, p.y - V.y) <= V.r) n.set(m.gid, (n.get(m.gid) || 0) + 1); }
+  const L = [...n.entries()].sort((a, b) => b[1] - a[1]), dau = L[0] && L[0][1] >= C.nguoi && (!L[1] || L[1][1] < L[0][1]) ? L[0][0] : 0, o = { dg: 0, dn: 0, doi: 0, dem: L };
+  if (dau && dau !== V.gid && !(V.gid && (n.get(V.gid) || 0) >= L[0][1])) { o.dg = dau; o.dn = V.dg === dau ? V.dn + 1 : 1; if (o.dn >= C.phut) { o.doi = dau; o.dg = 0; o.dn = 0; } } return o;
+}
+async function gdVungNhip(env, db) {
+  const C = gdVg(), now = gdNow(); if (!C.on || !env.TRAM_LOCAL_HOST) return; await gdVungDb(db); if (!(await gdCas(db, 'vung', Math.floor(now / 60)))) return;
+  const VL = (await db.prepare('SELECT * FROM gd_vung WHERE bat = 1').all()).results || []; if (!VL.length) return; const P = await gdVungViTri(env), M = await gdMap(db), Q = [], ten = async (g) => { const x = g && await db.prepare('SELECT tag, name FROM gd_g WHERE id = ? AND dead = 0').bind(g).first(); return x ? '[' + x.tag + '] ' + x.name : ''; };
+  for (const V of VL) {
+    const o = gdVungTinh(V, P, M, C); if (V.gid && !(await ten(V.gid))) { Q.push(db.prepare('UPDATE gd_vung SET gid = 0, tu = ?, gio = 0 WHERE id = ?').bind(now, V.id)); V.gid = 0; }
+    if (o.doi) { const m = await ten(o.doi); Q.push(db.prepare('UPDATE gd_vung SET gid = ?, tu = ?, dg = 0, dn = 0, gio = 0 WHERE id = ?').bind(o.doi, now, V.id), gdLogQ(db, o.doi, '🚩 Bang chiếm được vùng ' + V.ten, 'vung')); if (V.gid) Q.push(gdLogQ(db, V.gid, '🚩 Mất vùng ' + V.ten + ' vào tay ' + m, 'vung')); continue; }
+    const gio = V.gid ? V.gio + 1 : 0; Q.push(db.prepare('UPDATE gd_vung SET dg = ?, dn = ?, gio = ? WHERE id = ?').bind(o.dg, o.dn, gio >= 60 ? 0 : gio, V.id));
+    if (V.gid && gio >= 60 && (C.xp || C.quy)) Q.push(db.prepare('UPDATE gd_g SET xp = xp + ?, fund = fund + ? WHERE id = ? AND dead = 0').bind(C.xp, C.quy, V.gid), gdLogQ(db, V.gid, '🚩 Giữ vùng ' + V.ten + ' thêm một giờ' + (C.xp ? ' · +' + C.xp + ' XP' : '') + (C.quy ? ' · +' + C.quy + ' COIN vào quỹ' : ''), 'vung'));
+  }
+  if (Q.length) await db.batch(Q);
+}
+async function bangQl(env, a, who) {
+  const op = String((a && a.op) || 'tq'); if (!who || !who.own) return [{ ok: false, message: 'Chỉ chủ server xem được mục này.' }, 200]; const db = await gdDb(env).catch(() => null); if (!db) return [{ ok: false, message: 'Chưa đọc được dữ liệu bang hội.' }, 200];
+  GDCO.at = 0; await gdNapCfg(env); await gdVungDb(db); const C = gdCfg(env), now = gdNow(), id = Math.floor(Number(a.id)) || 0, fail = (m) => [{ ok: false, message: m }, 200], BY = 'quản lý server'; let noi = '';
+  const lay = async () => db.prepare('SELECT * FROM gd_g WHERE id = ? AND dead = 0').bind(id).first();
+  const chiTiet = async () => { const g = await lay(); if (!g) return null; const [M, W, K, N, R, L] = await Promise.all([db.prepare('SELECT sid, name, rk, at, give, pts FROM gd_m WHERE gid = ? ORDER BY rk DESC, pts DESC').bind(id).all(), db.prepare('SELECT sid, pts, k, mins FROM gd_wm WHERE wk = ? AND gid = ?').bind(gWeek(0), id).all(), db.prepare('SELECT until, at FROM gd_skin WHERE gid = ?').bind(id).first(), gdOnline(env), db.prepare('SELECT COUNT(*) AS c FROM gd_r WHERE gid = ? AND at > ?').bind(id, now - C.reqTtl).first(), db.prepare('SELECT at, t FROM gd_log WHERE gid = ? ORDER BY id DESC LIMIT 25').bind(id).all()]), w = new Map((W.results || []).map((x) => [String(x.sid), x]));
+    return { id: g.id, ten: g.name, tag: g.tag, col: g.col, mau: (GD_COL[g.col] || GD_COL[2])[1], lead: String(g.lead), at: g.at, xp: g.xp, lv: gdLv(C, g.xp), fund: g.fund, slots: g.slots, cho: gdCap(C, g), open: g.open, n: g.n, won: g.won, skin: K ? K.until : -1, xin: (R && R.c) || 0, tv: (M.results || []).map((m) => { const x = w.get(String(m.sid)) || {}; return { sid: String(m.sid), ten: m.name, rk: m.rk, at: m.at, gop: m.give, pts: m.pts, tw: x.pts || 0, tk: x.k || 0, tm: x.mins || 0, on: N.has(String(m.sid)) ? 1 : 0 }; }), log: L.results || [] }; };
+  const luu = async (r, m, log) => { if (!(r && r.meta && r.meta.changes === 1)) return fail('Chưa đổi được. Thử lại.'); gdDrop(); noi = log; const g = await chiTiet(); return [{ ok: true, message: m, g }, 200, noi]; };
+  if (op === 'tq') {
+    const [G, N, V, W, T, F] = await Promise.all([db.prepare('SELECT id, name, tag, col, n, fund, xp FROM gd_g WHERE dead = 0 ORDER BY n DESC, xp DESC').all(), gdOnline(env), db.prepare('SELECT v.ten, g.tag, g.name FROM gd_vung v JOIN gd_g g ON g.id = v.gid WHERE v.bat = 1 AND g.dead = 0').all(), db.prepare('SELECT COUNT(*) AS c FROM gd_war WHERE st = 1').first(), db.prepare('SELECT w.gid, w.pts, w.k, g.tag, g.name, g.col FROM gd_w w JOIN gd_g g ON g.id = w.gid WHERE w.wk = ? AND g.dead = 0 AND w.pts > 0 ORDER BY w.pts DESC, w.k DESC LIMIT 5').bind(gWeek(0)).all(), db.prepare("SELECT COUNT(*) AS c, COALESCE(SUM(until > ? OR until = 0), 0) AS s FROM gd_skin").bind(now).first()]);
+    const g = G.results || [], M = await gdMap(db, true); let on = 0; for (const s of N) if (M.has(s)) on++; return [{ ok: true, bang: g.length, nguoi: M.size, on, lon: g[0] ? { ten: g[0].name, tag: g[0].tag, n: g[0].n } : null, quy: g.reduce((x, y) => x + (Number(y.fund) || 0), 0), tran: (W && W.c) || 0, skin: (F && F.s) || 0, vung: (V.results || []).map((x) => ({ ten: x.ten, tag: x.tag, bang: x.name })), vgon: gdVg().on, tuan: (T.results || []).map((x) => ({ id: x.gid, tag: x.tag, ten: x.name, pts: x.pts, k: x.k, mau: (GD_COL[x.col] || GD_COL[2])[1] })), prize: C.prize }, 200]; }
+  if (op === 'ds') { const [G, W, N] = await Promise.all([db.prepare('SELECT * FROM gd_g WHERE dead = 0 ORDER BY xp DESC, n DESC').all(), db.prepare('SELECT gid, pts FROM gd_w WHERE wk = ?').bind(gWeek(0)).all(), db.prepare('SELECT sid, name FROM gd_m WHERE rk = 2').all()]), w = new Map((W.results || []).map((x) => [x.gid, x.pts])), n = new Map((N.results || []).map((x) => [String(x.sid), x.name])); return [{ ok: true, L: (G.results || []).map((g) => ({ id: g.id, ten: g.name, tag: g.tag, mau: (GD_COL[g.col] || GD_COL[2])[1], n: g.n, cho: gdCap(C, g), lv: gdLv(C, g.xp), xp: g.xp, fund: g.fund, tw: w.get(g.id) || 0, lead: n.get(String(g.lead)) || '' })) }, 200]; }
+  if (op === 'xem') { const g = await chiTiet(); return g ? [{ ok: true, g }, 200] : fail('Bang này không còn.'); }
+  if (op === 'nk') { const L = (await db.prepare('SELECT l.at, l.t, l.k, g.tag, g.name, g.dead FROM gd_log l LEFT JOIN gd_g g ON g.id = l.gid ' + (id ? 'WHERE l.gid = ?' : 'WHERE ? = 0') + ' ORDER BY l.id DESC LIMIT 200').bind(id).all()).results || []; return [{ ok: true, L: L.map((x) => ({ at: x.at, t: x.t, k: x.k, bang: x.name ? (x.dead ? x.name + ' (đã giải tán)' : '[' + x.tag + '] ' + x.name) : '' })) }, 200]; }
+  if (op === 'cfg') return [{ ok: true, v: Object.fromEntries([...Object.keys(GD_SUA), ...Object.keys(GD_SUAL)].map((k) => [k, C[k]]).concat([['vg', gdVg()]])), goc: Object.fromEntries([...Object.keys(GD_SUA), ...Object.keys(GD_SUAL)].map((k) => [k, GD_DEF[k]]).concat([['vg', GD_VG]])) }, 200];
+  if (op === 'luucfg') { const k = gdKiemCfg(a.d); if (k.loi || !Object.keys(k.v).length) return fail('Số ở mục ' + (k.loi || '') + ' không hợp lệ.'); const cu = (await env.KV.get('guildcfg', 'json')) || {}; if (k.v.vg) k.v.vg = Object.assign({}, cu.vg || {}, k.v.vg); const m = Object.assign({}, cu, k.v); await env.KV.put('guildcfg', JSON.stringify(m)); GDCO = { at: Date.now(), v: m }; gdDrop(); noi = 'cài đặt bang hội: ' + Object.keys(k.v).join(', '); const [r] = await bangQl(env, { op: 'cfg' }, who); return [Object.assign(r, { message: 'Đã lưu.' }), 200, noi]; }
+  if (op === 'vung') { const L = (await db.prepare('SELECT v.*, g.tag, g.name FROM gd_vung v LEFT JOIN gd_g g ON g.id = v.gid AND g.dead = 0 ORDER BY v.id').all()).results || []; let P = [], M = null; if (L.length && gdVg().on) { P = await gdVungViTri(env); M = await gdMap(db); } return [{ ok: true, vg: gdVg(), L: L.map((v) => ({ id: v.id, ten: v.ten, x: v.x, y: v.y, r: v.r, bat: v.bat, giu: v.tag ? '[' + v.tag + '] ' + v.name : '', tu: v.tu, trong: M ? P.filter((p) => M.has(p.sid) && Math.hypot(p.x - v.x, p.y - v.y) <= v.r).length : 0 })) }, 200]; }
+  if (op === 'vungluu') { const ten = gdTxt(a.ten, 30), x = Number(a.x), y = Number(a.y), r = Number(a.r); if (!ten) return fail('Chưa đặt tên vùng.'); if (!isFinite(x) || !isFinite(y) || a.x === '' || a.y === '' || a.x == null || a.y == null || Math.abs(x) > 9000 || Math.abs(y) > 9000) return fail('Chưa chọn chỗ đặt vùng.'); if (!(r >= 20 && r <= 2000)) return fail('Bán kính từ 20 tới 2000 mét.');
+    if (id) await db.prepare('UPDATE gd_vung SET ten = ?, x = ?, y = ?, r = ? WHERE id = ?').bind(ten, x, y, r, id).run(); else { const n = await db.prepare('SELECT COUNT(*) AS c FROM gd_vung').first(); if (n && n.c >= 20) return fail('Tối đa 20 vùng.'); await db.prepare('INSERT INTO gd_vung (ten, x, y, r, tu) VALUES (?, ?, ?, ?, ?)').bind(ten, x, y, r, now).run(); } const [q] = await bangQl(env, { op: 'vung' }, who); return [Object.assign(q, { message: 'Đã lưu vùng.' }), 200, (id ? 'sửa' : 'thêm') + ' vùng bang ' + ten]; }
+  if (op === 'vungbat' || op === 'vungxoa' || op === 'vungtra') { if (op === 'vungxoa') await db.prepare('DELETE FROM gd_vung WHERE id = ?').bind(id).run(); else if (op === 'vungtra') await db.prepare('UPDATE gd_vung SET gid = 0, tu = ?, dg = 0, dn = 0, gio = 0 WHERE id = ?').bind(now, id).run(); else await db.prepare('UPDATE gd_vung SET bat = ? WHERE id = ?').bind(+a.v ? 1 : 0, id).run(); const [q] = await bangQl(env, { op: 'vung' }, who); return [Object.assign(q, { message: 'Đã xong.' }), 200, { vungbat: +a.v ? 'bật một vùng bang' : 'tắt một vùng bang', vungxoa: 'xoá một vùng bang', vungtra: 'lấy lại một vùng bang' }[op]]; }
+  const g = await lay(); if (!g) return fail('Bang này không còn.'); const T = '[' + g.tag + '] ' + g.name, tv = async () => db.prepare('SELECT * FROM gd_m WHERE sid = ? AND gid = ?').bind(String(a.sid || ''), id).first(), so = (v, lo, hi) => { const n = Math.floor(Number(v)); return isFinite(n) && n >= lo && n <= hi ? n : null; };
+  if (op === 'ten') { const name = gdNameIn(a.ten), tag = gdTagIn(a.tag), e = gdNameErr(name) || (tag !== g.tag ? gdTagErr(tag) : ''); if (e) return fail(e); if (name === g.name && tag === g.tag) return fail('Chưa đổi gì.'); const d = await db.prepare('SELECT tkey FROM gd_g WHERE (nkey = ? OR tkey = ?) AND id <> ?').bind(gdKey(name), tag, id).first(); if (d) return fail(d.tkey === tag ? 'Tag [' + tag + '] đã có bang dùng.' : 'Tên này đã có bang dùng.');
+    let r; try { r = await db.prepare('UPDATE gd_g SET name = ?, nkey = ?, tag = ?, tkey = ? WHERE id = ?').bind(name, gdKey(name), tag, tag, id).run(); } catch (e2) { return fail('Tên hoặc tag vừa có bang khác dùng.'); } await gdLogQ(db, id, '✎ ' + BY + ' đổi tên bang thành [' + tag + '] ' + name, 'set').run(); return luu(r, 'Đã đổi tên bang.', 'đổi tên bang ' + T + ' thành [' + tag + '] ' + name); }
+  if (op === 'quy') { const v = so(a.v, -1000000, 1000000); if (!v) return fail('Nhập số Coin muốn cộng hoặc trừ.'); const r = await db.prepare('UPDATE gd_g SET fund = fund + ? WHERE id = ? AND fund + ? >= 0').bind(v, id, v).run(); if (!(r.meta && r.meta.changes === 1)) return fail('Quỹ bang không đủ để trừ.'); await gdLogQ(db, id, '💰 ' + BY + (v > 0 ? ' cộng ' : ' trừ ') + Math.abs(v).toLocaleString('vi-VN') + ' COIN ' + (v > 0 ? 'vào' : 'khỏi') + ' quỹ bang', 'give').run(); return luu(r, 'Đã đổi quỹ bang.', (v > 0 ? 'cộng ' : 'trừ ') + Math.abs(v) + ' Coin quỹ bang ' + T); }
+  if (op === 'xp') { const v = so(a.v, 0, 10000000); if (v == null) return fail('XP không hợp lệ.'); const r = await db.prepare('UPDATE gd_g SET xp = ? WHERE id = ?').bind(v, id).run(); await gdLogQ(db, id, '✦ ' + BY + ' đặt XP bang thành ' + v.toLocaleString('vi-VN'), 'set').run(); return luu(r, 'Đã đổi XP.', 'đặt XP bang ' + T + ' = ' + v); }
+  if (op === 'cho') { const v = so(a.v, 0, 50); if (v == null) return fail('Số không hợp lệ.'); return luu(await db.prepare('UPDATE gd_g SET slots = ? WHERE id = ?').bind(v, id).run(), 'Đã đổi số chỗ.', 'đặt số lần thêm chỗ của bang ' + T + ' = ' + v); }
+  if (op === 'mo') { const v = so(a.v, 0, 2); if (v == null) return fail('Số không hợp lệ.'); return luu(await db.prepare('UPDATE gd_g SET open = ? WHERE id = ?').bind(v, id).run(), 'Đã đổi cách nhận người.', 'đổi cách nhận người của bang ' + T); }
+  if (op === 'truong') { const t = await tv(); if (!t) return fail('Người này không còn trong bang.'); if (t.rk === 2) return fail('Người này đang là trưởng bang.'); await db.batch([db.prepare('UPDATE gd_m SET rk = 1 WHERE gid = ? AND rk = 2').bind(id), db.prepare('UPDATE gd_m SET rk = 2 WHERE sid = ? AND gid = ?').bind(t.sid, id), gdLogQ(db, id, '👑 ' + BY + ' giao chức trưởng bang cho ' + t.name, 'rank')]); return luu(await db.prepare('UPDATE gd_g SET lead = ? WHERE id = ?').bind(t.sid, id).run(), 'Đã giao chức trưởng bang.', 'giao chức trưởng bang ' + T + ' cho ' + t.name); }
+  if (op === 'pho') { const t = await tv(); if (!t || t.rk === 2) return fail('Không đổi được người này.'); const v = t.rk ? 0 : 1; await gdLogQ(db, id, (v ? '◆ ' : '◇ ') + t.name + (v ? ' được phong phó bang' : ' thôi làm phó bang') + ' (bởi ' + BY + ')', 'rank').run(); return luu(await db.prepare('UPDATE gd_m SET rk = ? WHERE sid = ? AND gid = ?').bind(v, t.sid, id).run(), v ? 'Đã phong phó bang.' : 'Đã thôi phó bang.', (v ? 'phong ' : 'thôi chức ') + t.name + ' phó bang ' + T); }
+  if (op === 'moira') { const t = await tv(); if (!t) return fail('Người này không còn trong bang.'); if (t.rk === 2) return fail('Trưởng bang thì giao chức cho người khác trước.'); const r = await db.prepare('DELETE FROM gd_m WHERE sid = ? AND gid = ?').bind(t.sid, id).run(); await db.batch([db.prepare('UPDATE gd_g SET n = MAX(0, n - 1) WHERE id = ?').bind(id), gdLogQ(db, id, '🚪 ' + t.name + ' bị mời ra khỏi bang (bởi ' + BY + ')', 'kick')].concat(g.role && t.rs === 1 && /^\d{15,21}$/.test(String(t.uid || '')) ? [db.prepare("INSERT INTO gd_rq (op, uid, role, at) VALUES ('rm', ?, ?, ?)").bind(String(t.uid), g.role, now)] : [])); await gskOut(env, db, String(t.sid), id); return luu(r, 'Đã mời ' + t.name + ' ra khỏi bang.', 'mời ' + t.name + ' ra khỏi bang ' + T); }
+  if (op === 'giaitan') { if (a.sure !== true) return fail('Cần xác nhận.'); const [q] = await gdDisband(env, db, Object.assign({}, C, { cd: 0 }), g, { sid: String(g.lead) }, BY, now, async (m) => { gdDrop(); return [{ ok: true, message: m }, 200]; }); return [q, 200, 'giải tán bang ' + T]; }
+  return fail('Sai lệnh.');
+}
+// ===== 29/12 05:59 (chủ server, hình trang Hành động vui): HIỆU ỨNG THEO TỪNG NGƯỜI. q.hv { op: 'xem' | 'dat' | 'go' | 'tat' }. Kích thước, máu me, zombie: khoá vn<SteamID> trong luat.cfg, plugin vuic.lua. Mắt sáng, cầu vồng: da.lua. Thượng đế: lenh.lua =====
+const HV_SO = { co: [0.3, 3], gore: [0, 1], mieng: [0, 1], zom: [0, 1] };
+async function hvDs(env) { const v = (await env.KV.get('hv', 'json')) || {}; return v && typeof v === 'object' ? v : {}; }
+const hvDong = (x) => ['co', 'gore', 'mieng', 'zom'].filter((k) => x[k] != null && !(k === 'co' ? x[k] === 1 : x[k] === 0)).map((k) => k + ':' + x[k]).join(';');
+async function hvQl(env, a, who) {
+  const op = String((a && a.op) || 'xem'); if (!who || !who.own) return [{ ok: false, message: 'Chỉ chủ server dùng được mục này.' }, 200]; const D = await hvDs(env), sid = String(a.sid || ''); let noi, loi = '';
+  const P = ((await relayAdm(env, 'GET', '/adm/pl', '', 5000).catch(() => null)) || {}).json, pl = ((P && P.p) || []).filter((p) => p && QL_SID.test(String(p.s))).map((p) => ({ sid: String(p.s), ten: String(p.n || '').slice(0, 32), loai: String(p.c || '').replace(/^BP_|_C$/g, '') }));
+  const cfgGui = async (L) => { const r = await relayAdm(env, 'POST', '/adm/luat', L.join('\n'), 8000).catch(() => null); return !!(r && r.json && r.json.ok); }, LOI = { no_plugin: 'Server game chưa có phần này.', khong_con: 'Người này chưa có khủng long đang sống.', khong_thay: 'Người này không ở trong server.', tat: 'Phần đổi màu đang tắt.', chua_mo: 'Phần đổi màu chưa mở cho người này.', day: 'Đã quá nhiều người dùng cầu vồng cùng lúc.' };
+  if (op === 'dat' || op === 'go') {
+    if (!QL_SID.test(sid)) return [{ ok: false, message: 'Chưa chọn người chơi.' }, 200]; const q = pl.find((p) => p.sid === sid), x = Object.assign({}, D[sid] || {}, { ten: (q && q.ten) || (D[sid] && D[sid].ten) || sid.slice(-4), at: Date.now() }), k = String(a.k || ''), v = a.v;
+    const tatMat = async () => { if (x.mat && x.matgoc) { const r = await daGoi(env, sid, 'xem', ''), c = String((r && r.d) || '').split(';'); if (r && r.ok && c[16] === x.matcon) await daGoi(env, sid, 'dat', '-;-;-;-;-;-;-;-;-;' + x.matgoc + ';-;-;-;-;;;' + x.matcon); } delete x.mat; delete x.matgoc; delete x.matcon; };
+    if (op === 'go') { const L = ['vn' + sid + '=']; if (x.cv) await daGoi(env, sid, 'phai', 'tat'); await tatMat(); if (x.god) await lnGoi(env, sid, 'quyen', 'god=0;luc=0').catch(() => null); if (!(await cfgGui(L))) return [{ ok: false, message: 'Server game chưa trả lời. Thử lại.' }, 200]; delete D[sid]; await env.KV.put('hv', JSON.stringify(D)); noi = 'gỡ hết hiệu ứng vui của ' + x.ten; }
+    else {
+      if (HV_SO[k]) { const n = Math.round(Number(v) * 100) / 100; if (!isFinite(n) || n < HV_SO[k][0] || n > HV_SO[k][1]) return [{ ok: false, message: k === 'co' ? 'Kích thước từ 0.3 tới 3 lần.' : 'Số không hợp lệ.' }, 200]; x[k] = n; if (!(await cfgGui(['vn=1', 'vn' + sid + '=' + hvDong(x)]))) return [{ ok: false, message: 'Server game chưa trả lời. Thử lại.' }, 200]; noi = { co: 'đổi kích thước ', gore: 'đổi vết máu trên thân ', mieng: 'đổi máu ở miệng ', zom: 'đổi dạng zombie ' }[k] + x.ten + ' = ' + n; }
+      else if (k === 'mat') { if (!v) { await tatMat(); noi = 'tắt mắt sáng của ' + x.ten; } else { const m = /^(\d(?:\.\d+)?),(\d(?:\.\d+)?),(\d(?:\.\d+)?)$/.exec(String(v)); if (!m) return [{ ok: false, message: 'Màu không hợp lệ.' }, 200]; const r = await daGoi(env, sid, 'xem', ''), c = String((r && r.d) || '').split(';'); if (!r || !r.ok || c.length < 17) return [{ ok: false, message: LOI[r && r.code] || 'Chưa đọc được màu mắt cũ.' }, 200]; if (!x.mat || x.matcon !== c[16]) { x.matgoc = c[9]; x.matcon = c[16]; } const d = await daGoi(env, sid, 'dat', '-;-;-;-;-;-;-;-;-;' + m[0] + ';-;-;-;-;;;' + c[16]); if (!d || !d.ok) return [{ ok: false, message: LOI[d && d.code] || 'Chưa đổi được màu mắt.' }, 200]; x.mat = m[0]; noi = 'bật mắt sáng cho ' + x.ten; } }
+      else if (k === 'cv') { const n = Math.round(Number(v) || 0), r = await daGoi(env, sid, 'phai', n ? 'cv;' + Math.max(1500, Math.min(60000, n)) : 'tat'); if (!r || !r.ok) { if (n) return [{ ok: false, message: LOI[r && r.code] || 'Chưa bật được cầu vồng.' }, 200]; } if (n) x.cv = n; else delete x.cv; noi = (n ? 'bật' : 'tắt') + ' da cầu vồng của ' + x.ten; }
+      else if (k === 'god') { const n = +v ? 1 : 0, r = await lnGoi(env, sid, 'quyen', 'god=' + n + ';luc=' + n).catch(() => null); if (!r || !r.ok) return [{ ok: false, message: (r && r.message) || LOI[r && r.code] || 'Chưa đổi được.' }, 200]; if (n) x.god = 1; else delete x.god; noi = (n ? 'bật' : 'tắt') + ' thượng đế cho ' + x.ten; }
+      else return [{ ok: false, message: 'Sai lệnh.' }, 200];
+      if (hvDong(x) || x.mat || x.cv || x.god) D[sid] = x; else delete D[sid]; await env.KV.put('hv', JSON.stringify(D)); }
+  } else if (op !== 'xem') return [{ ok: false, message: 'Sai lệnh.' }, 200];
+  const l = ((await relayAdm(env, 'GET', '/adm/luat', '', 5000).catch(() => null)) || {}).json, st = (/\|vuic:([^|]*)/.exec(String((l && l.st) || '')) || [])[1] || '', on = new Map(pl.map((p) => [p.sid, p]));
+  return [{ ok: true, co: st ? 1 : 0, pl, ds: Object.keys(D).map((s) => { const x = D[s]; return { sid: s, ten: (on.get(s) && on.get(s).ten) || x.ten, on: on.has(s) ? 1 : 0, loai: on.get(s) ? on.get(s).loai : '', co: x.co, gore: x.gore, mieng: x.mieng, zom: x.zom, mat: x.mat, cv: x.cv, god: x.god }; }) }, 200, noi];
 }
 async function ipAct(env, sid, action, body) {
   body = body || {};
@@ -2935,7 +3091,7 @@ async function qlApi(env, cmd, a, who) {
     }
     return R('GET', '/adm/dt?ngan=1');
   }
-  if (cmd === 'vui') return vuiQl(env, a); if (cmd === 'giai') return gaQl(env, a); if (cmd === 'bp') return bpQl(env, a); if (cmd === 'tach') return tachQl(env, a, who || { own: true });
+  if (cmd === 'vui') return vuiQl(env, a); if (cmd === 'giai') return gaQl(env, a); if (cmd === 'bp') return bpQl(env, a); if (cmd === 'tach') return tachQl(env, a, who || { own: true }); if (cmd === 'luat') return luatQl(env, a, who || { own: true }); if (cmd === 'buc') return bucQl(env, a, who || { own: true }); if (cmd === 'bang') return bangQl(env, a, who || { own: true }); if (cmd === 'hv') return hvQl(env, a, who || { own: true });
   if (cmd === 'voicecfg') {
     const v = [0, 1, 2].includes(+a.muc) ? +a.muc : -1; if (v >= 0) { const c = Object.assign({}, await voCfg(env), { muc: v }); await env.KV.put('voicecfg', JSON.stringify(c)); VOC = { at: Date.now(), v: c }; }
     return [{ ok: true, voice: await voCfg(env) }, 200];
@@ -5932,7 +6088,7 @@ export default {
     const url = new URL(req.url), origin = req.headers.get('Origin') || '';
     if (env.TRAM_LOCAL_HOST && RCON_HOST !== env.TRAM_LOCAL_HOST) { RCON_HOST = env.TRAM_LOCAL_HOST; RELAY_HOST = env.TRAM_LOCAL_HOST; } // 14/12: chỉ Trạm VPS
     try { nkNen(env, ctx); } catch (e) {} // 27/12: nhật ký thành viên vào / ra Discord
-    try { if (ctx && ctx.waitUntil && Date.now() - rbgAt >= 5e3) ctx.waitUntil(rbGuardTick(env).catch(() => {})); } catch (e) {} try { if (ctx && ctx.waitUntil && env.TRAM_LOCAL_HOST) { ctx.waitUntil(gaNhip(env)); ctx.waitUntil(mo956(env)); ctx.waitUntil(mo50(env)); ctx.waitUntil(kPhong(env)); ctx.waitUntil(dnKenh(env)); ctx.waitUntil(svNhip(env)); ctx.waitUntil(botTen(env)); ctx.waitUntil(kDoi(env)); ctx.waitUntil(cbNhip(env)); ctx.waitUntil(kdNhip(env)); ctx.waitUntil(kcNhip(env)); ctx.waitUntil(vhNhip(env)); ctx.waitUntil(tdNhip(env)); ctx.waitUntil(tmNhip(env)); ctx.waitUntil(tkNhip(env)); ctx.waitUntil(dpNhip(env)); skrBg(env, ctx); } } catch (e) {} // 21/12: giữ đúng % con Tự động trùng sinh vừa lấy khỏi kho
+    try { if (ctx && ctx.waitUntil && Date.now() - rbgAt >= 5e3) ctx.waitUntil(rbGuardTick(env).catch(() => {})); } catch (e) {} try { if (ctx && ctx.waitUntil && env.TRAM_LOCAL_HOST) { ctx.waitUntil(gaNhip(env)); ctx.waitUntil(mo956(env)); ctx.waitUntil(mo50(env)); ctx.waitUntil(kPhong(env)); ctx.waitUntil(dnKenh(env)); ctx.waitUntil(svNhip(env)); ctx.waitUntil(botTen(env)); ctx.waitUntil(kDoi(env)); ctx.waitUntil(cbNhip(env)); ctx.waitUntil(kdNhip(env)); ctx.waitUntil(kcNhip(env)); ctx.waitUntil(bucNhip(env)); ctx.waitUntil(vhNhip(env)); ctx.waitUntil(tdNhip(env)); ctx.waitUntil(tmNhip(env)); ctx.waitUntil(tkNhip(env)); ctx.waitUntil(dpNhip(env)); skrBg(env, ctx); } } catch (e) {} // 21/12: giữ đúng % con Tự động trùng sinh vừa lấy khỏi kho
     if (url.pathname === '/v1/_mig' && req.method === 'POST') return migApi(env, req); // 14/12: chuyển nhà sang Trạm VPS
     if (url.pathname === '/v1/_airun' && req.method === 'POST') return aiRelayApi(env, req); // 14/12: Trạm VPS nhờ chạy AI
     if (url.pathname === '/v1/_steam' && req.method === 'POST') return steamRelayApi(env, req); // 14/12: Trạm VPS nhờ hỏi Steam
@@ -8266,7 +8422,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 120, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 121, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
@@ -10477,7 +10633,7 @@ const GD_DEF = {
   warDur: 7 * 86400, warAsk: 86400, warFee: 100, warWinXp: 500, warWinFund: 200, warMinK: 3, warCd: 86400, warMinN: 3,
   roleMin: 3, giveMin: 10, giveMax: 5000,
 };
-function gdCfg(env) { let o = {}; try { o = env.GUILD_JSON ? JSON.parse(env.GUILD_JSON) : {}; } catch (e) {} return Object.assign({}, GD_DEF, o); }
+function gdCfg(env) { let o = {}; try { o = env.GUILD_JSON ? JSON.parse(env.GUILD_JSON) : {}; } catch (e) {} const m = Object.assign({}, GD_DEF, o, GDCO.v || {}); delete m.vg; return m; }
 const GD_COL = [['Đỏ son', '#e0503f'], ['Cam lửa', '#f08c3c'], ['Vàng kim', '#e8b54e'], ['Lục bảo', '#3fbf8c'], ['Ngọc lam', '#43bcc8'], ['Xanh trời', '#4f97e8'], ['Chàm', '#7377ea'], ['Tím', '#a865e6'], ['Hồng', '#e866a6'], ['Bạc', '#c3ccd3'],
   ['Đỏ máu', '#b3202f'], ['Nâu đồng', '#a8693a'], ['Vàng chanh', '#c9d64a'], ['Xanh rêu', '#6e8b3d'], ['Xanh lục', '#2e9e55'], ['Xanh thẫm', '#2f55b8'], ['Xanh băng', '#8fd8ea'], ['Tím than', '#5a3c9c'], ['Hồng đào', '#f2967c'], ['Đen tuyền', '#33383d']]; // 13/12: 20 màu (app z128)
 const GD_EMB = 32; // 13/12: 32 huy hiệu (app z128)
@@ -10688,11 +10844,12 @@ function gdBg(env, ctx) {
   try { if (ctx && ctx.waitUntil) ctx.waitUntil(GDJ.busy); } catch (e) {}
 }
 async function gdJobs(env) {
-  const db = await gdDb(env), C = gdCfg(env), now = gdNow();
+  await gdNapCfg(env); const db = await gdDb(env), C = gdCfg(env), now = gdNow();
   const run = async (n, f) => { try { await f(); } catch (e) { GDJ.err = n + ': ' + String(e && e.message || e).slice(0, 160); } };
   await run('tick', () => gdTick(env, db, C));
   await run('fin', () => gdWeekFin(env, db, C));
   await run('war', () => gdWarJobs(db, C, now));
+  await run('vung', () => gdVungNhip(env, db)); // 29/12: tranh vùng của bang, tắt sẵn
   await run('lv', () => gdLvJobs(db, C));
   await run('xs', () => xsJobs(env)); // 12/12 tối: quay xổ số 20:00 (trả thưởng qua hàng đợi ngay dưới)
   await run('pay', () => gdPayJobs(env, db));
@@ -11290,7 +11447,7 @@ async function gskAutoApply(env, db, sid, gid, s, cls, fem, conf) {
 async function gdApi(env, pl, b, ctx) {
   const db = await gdDb(env).catch(() => null);
   if (!db) return [{ ok: false, message: 'Bang hội đang bảo trì — thử lại sau.' }, 503];
-  gdBg(env, ctx);
+  gdBg(env, ctx); await gdNapCfg(env);
   const C = gdCfg(env), sid = String(pl.s), op = String((b && b.op) || 'state'), now = gdNow();
   const S = await getSec(env), owner = (S.owners || []).includes(sid) || sid === OWNER_SID_PROBE;
   const RD = { state: 1200, list: 1500, rank: 1500, wars: 1500, view: 1200, bal: 3000, skin: 1500 };
