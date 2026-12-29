@@ -844,6 +844,7 @@ html:not(.desk) .cdg{margin-top:1.625rem}
 
 .snh{display:block;width:3.75rem;height:2.25rem}.snv{display:grid;grid-template-columns:repeat(auto-fill,minmax(10.5rem,1fr));gap:.25rem 1rem;padding:.625rem .875rem .875rem}.snv label{display:flex;align-items:center;gap:.75rem;min-height:3.25rem;cursor:pointer}.snv input{width:2.75rem;height:2.25rem;border:0;padding:0;background:none;cursor:pointer;flex:none}.snv span{font-weight:600}.snv em{display:block;font-style:normal;font-weight:400;font-size:.8125rem;color:var(--lab2,#8FA3AC)}
 .sngr{display:grid;grid-template-columns:repeat(auto-fill,minmax(11rem,1fr));gap:.5rem}.sno{display:block;text-align:left;border:0;background:var(--cell);color:var(--lab);padding:.75rem;font:inherit;cursor:pointer}.sno:hover{background:var(--cell2,#1C272D)}.sno:disabled{opacity:.4;cursor:default}.sno .snh{width:100%;height:4.5rem;margin-bottom:.625rem}.sno b{display:block;font-weight:600}.sno span{font-size:.875rem;color:var(--lab2,#8FA3AC)}
+#side .it svg{color:#fff}#side .it.on svg{color:var(--acct)}html.light #side .it svg{color:#10171B}
 </style>
 </head>
 <body>
@@ -1182,7 +1183,6 @@ html:not(.desk) .cdg{margin-top:1.625rem}
     { k: 'qua', t: 'Quà và cửa hàng', i: 'gift', c: '#FF7EB6', P: [
       ['gift', 'gcode', 'Code quà', 'gift', { i: 've', d: 'Tạo code cho người chơi nhập lấy quà', w: 'ma code nhap thuong tao' }],
       ['gift', 'gday', 'Khủng long miễn phí', 'gift', { i: 'trung', d: 'Mỗi người được nhận mấy con một ngày', s: TT.gday, w: 'khung long mien phi moi ngay luot nhan' }],
-      ['gift', 'gchest', 'Duyệt rương', 'gift', { i: 'ruong', d: 'Rương Coin lớn chờ bạn đồng ý', w: 'ruong tuan cho duyet' }],
       ['gift', 'gshop', 'Bán khủng long', 'gift', { i: 'don', d: 'Con nào đang bán, giá bao nhiêu Coin', w: 'cua hang khung long gia ban' }],
       ['gift', 'bpm', 'Battle Pass', 'srv', { i: 'cup', d: 'Mùa, XP và phần thưởng từng cấp', w: 'battle pass mua season xp cap thuong premium the 88' }],
       ['gift', 'ktds', 'Cửa hàng Discord', 'gift', { i: 'tin', d: 'Đăng bảng nút mua hàng vào kênh Discord', w: 'dang discord kenh nut mua' }]] },
@@ -1284,7 +1284,7 @@ html:not(.desk) .cdg{margin-top:1.625rem}
     ftAll().forEach(function (F) { if (L.indexOf(F) < 0 && fBadge(F)) rb = 1; });
     return '<nav class="tb">' + L.map(function (F) { var b = fBadge(F); return '<button data-a="ft" data-v="' + F.k + '" class="' + (c === F.k ? 'on' : '') + '">' + mi(F.i) + esc(fName(F)) + (b ? '<span class="bdg">' + b + '</span>' : '') + '</button>'; }).join('') + '<button data-a="ft" data-v="more" class="' + (co ? '' : 'on') + '">' + mi('menu') + 'Menu' + (rb ? '<span class="bdg">!</span>' : '') + '</button></nav>';
   }
-  function mnRow(F, on) { var b = fBadge(F); return '<button class="it' + (on ? ' on' : '') + '" data-a="ft" data-v="' + F.k + '">' + mi(F.i, F.c) + '<span>' + esc(fName(F)) + '</span>' + (b ? '<b class="n2">' + b + '</b>' : '') + '</button>'; }
+  function mnRow(F, on) { var b = fBadge(F); return '<button class="it' + (on ? ' on' : '') + '" data-a="ft" data-v="' + F.k + '">' + mi(F.i) + '<span>' + esc(fName(F)) + '</span>' + (b ? '<b class="n2">' + b + '</b>' : '') + '</button>'; }
   function mnH(cur) { return MN.filter(fCo).map(function (F) { return mnRow(F, F === cur); }).join(''); }
   function moreSheet() { openSheet({ title: 'Menu', left: 'Đóng', body: '<div class="mnl">' + mnH(ftCur()) + mnRow(TK) + '</div>' }); }
   var RQ = window.matchMedia ? window.matchMedia('(min-width:1240px)') : { matches: false };
@@ -1352,7 +1352,7 @@ html:not(.desk) .cdg{margin-top:1.625rem}
     var R = gsFind(q), k = nfd(q).trim(), h = ''; S.gsL = R.P.concat(R.F);
     if (R.P.length) h += '<div class="h">Người chơi</div>' + R.P.map(function (p, i) { return '<button data-a="gsGo" data-v="' + i + '">' + di(p.c, p.n, 'width:46px;height:34px') + '<span class="a">' + esc(p.n) + (tagOf(p.s) ? ' <span class="blue">[' + esc(tagOf(p.s)) + ']</span>' : '') + '<i>' + (p.c ? esc(sp(p.c)) + (p.gr != null ? ' ' + Math.round(p.gr * 100) + '%' : '') : esc(p.s)) + '</i></span><span class="gr">' + (p.on ? 'đang chơi' : p.at ? esc(ago(p.at)) : '') + '</span></button>'; }).join('');
     if (k && can('pl') && k.length >= 2 && !R.P.length) h += '<div class="e">' + (S.gsBusy ? 'Đang tìm trong những người đã từng vào server…' : 'Không có người chơi nào tên như vậy.') + '</div>';
-    if (R.F.length) h += '<div class="h">' + (k ? 'Mục và lệnh' : 'Tất cả các mục') + '</div>' + R.F.map(function (f, j) { return '<button data-a="gsGo" data-v="' + (R.P.length + j) + '">' + (f.k === 'g' ? mi(f.i, f.c) : I[f.i] || I.gear) + '<span class="a">' + esc(f.t) + '</span><span class="gr">' + esc(f.s || '') + '</span></button>'; }).join('');
+    if (R.F.length) h += '<div class="h">' + (k ? 'Mục và lệnh' : 'Tất cả các mục') + '</div>' + R.F.map(function (f, j) { return '<button data-a="gsGo" data-v="' + (R.P.length + j) + '">' + (f.k === 'g' ? mi(f.i) : I[f.i] || I.gear) + '<span class="a">' + esc(f.t) + '</span><span class="gr">' + esc(f.s || '') + '</span></button>'; }).join('');
     return h || '<div class="e">Không tìm thấy gì.</div>';
   }
   var gsT = 0;
@@ -1474,7 +1474,6 @@ html:not(.desk) .cdg{margin-top:1.625rem}
     var V = [], viec = function (n, tx, v, s) { if (n) V.push(row({ t: tx, s: s, right: '<b class="n2">' + n + '</b>', a: 'nav', v: v })); };
     if (can('xr')) { viec(S.mhBadge, 'Bằng chứng gian lận chưa xem', 'cg|cgb'); if (S.xrTx) viec(S.xrBadge, xT(1) + ', bản ghi chưa xem', 'cg|xr'); }
     if (can('watch')) viec(S.lmBadge, 'Báo cáo liên minh chưa xem', 'lm|lm');
-    if (can('gift')) viec((S.chest || []).length, 'Rương chờ bạn duyệt', 'gift|gchest');
     if (can('money')) viec(((S.ktAlt && S.ktAlt.pend) || []).length, 'Đơn ngân hàng 2 chờ bạn duyệt', 'kt|ktnh2');
     if (can('sys') && cfRed()) viec('!', 'Cloudflare gần hết hạn mức', 'sys|ktcf');
     if (q) {
@@ -4214,7 +4213,6 @@ html:not(.desk) .cdg{margin-top:1.625rem}
     if ((t === 'cg' || t === 'lm') && (!S.pl || (p === 'cgrep' && pollN % 3 === 0))) ps.push(loadPl());
     if (can('money')) { if (t === 'kt' && now_ && (!S.kt || now() - S.ktAt > 60e3)) ps.push(loadKt()); if (t === 'kt' && !now_ && pollN % 6 === 0) ps.push(loadAlt()); if (t !== 'kt' && pollN % 24 === 2) ps.push(loadAlt()); }
     if (can('sys') && pollN % 24 === 2) ps.push(loadCf(false));
-    if (can('gift') && (pollN % 40 === 4 || !S.chest && pollN > 1 && !S.chestErr)) ps.push(loadChest()); // số rương chờ duyệt
     if (p === 'ktdev' && pollN % 6 === 0) ps.push(loadDev());
     var again = function () { clearTimeout(pollT); pollT = setTimeout(poll, xrPg && xrRun ? 2000 : plv ? 3000 : 5000); };
     Promise.all(ps).then(again, function () { clearTimeout(pollT); pollT = setTimeout(poll, 6000); });
