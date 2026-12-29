@@ -6642,7 +6642,7 @@ async function tcMoiNhat(env, db, sid) { // danh sách của một người, s�
   return { L, song, sv };
 }
 const TC_LY = { tat: 'Thú cưng đang tắt.', chua_choi: 'Vào đảo với khủng long đang sống thì nó sẽ ra.', dau_truong: 'Bạn đang ở đấu trường, nó đợi ở ngoài.', su_kien: 'Bạn đang chơi sự kiện, nó đợi ở ngoài.', kho: 'Bạn đang cất hoặc lấy khủng long, nó đợi một chút.', dong_qua: 'Server đang có nhiều thú cưng quá, nó đợi tới lượt.', duoi_nuoc: 'Bạn đang ở dưới nước, lên bờ nó sẽ ra.', dang_bay: 'Bạn đang bay, đáp xuống nó sẽ ra.', cho_dat: 'Chỗ này chật quá, đi thêm vài bước nó sẽ ra.', sap_ra: 'Nó sắp ra tới.', khong_co_loai: 'Loài này chưa ra được trong game.', loi: 'Nó chưa ra được, đang thử lại.', bi_thuong: 'Nó vừa bị cắn, về nhà nghỉ một phút rồi ra lại.', chu_nho: 'Khủng long của bạn còn nhỏ, chưa cõng nổi nên nó đi theo sau.' };
-const tcHien = (r, song, sv) => { const c = daThu(r.da), o = { id: r.id, l: r.loai, t: r.ten, lon: r.lon, no: r.no, vui: r.vui, doi: r.doi, k: r.di ? r.k : 'n', mau: c && c.c[0] ? c.c[0] : null }; if (r.di) { o.tt = song && song.id === r.id ? song.tt : 0; o.ly = !sv ? 'Server game chưa trả lời.' : song && song.id === r.id ? TC_LY[song.ly] || '' : ''; } return o; };
+const tcHien = (r, song, sv) => { const c = daThu(r.da), o = { id: r.id, l: r.loai, t: r.ten, lon: r.lon, no: r.no, vui: r.vui, doi: r.doi, k: r.di ? r.k : 'n', mau: c && c.c[0] ? c.c[0] : null, ms: c && c.c.slice(0, 4).some(Boolean) ? c.c.slice(0, 4) : undefined }; if (r.di) { o.tt = song && song.id === r.id ? song.tt : 0; o.ly = !sv ? 'Server game chưa trả lời.' : song && song.id === r.id ? TC_LY[song.ly] || '' : ''; } return o; };
 function daThu(s) { const a = String(s || '-').split(';'); if (a.length !== 13) return null; return { v: a[0], p: a[1], t: a[2], c: a.slice(3).map((x) => { const q = x.split(',').map(Number); return q.length === 3 && q.every(isFinite) ? q : null; }), a }; }
 async function tcTra(env, db, sid, C, them) { const x = await tcMoiNhat(env, db, sid); let du = null; try { du = await ipBal(env, sid); } catch (e) {} return Object.assign({ ok: true, co: 1, mo: C.mo ? 1 : 0, du, L: x.L.map((r) => tcHien(r, x.song, x.sv)), ban: TC_LOAI.filter((l) => C.gia[l] > 0 || C.gia[l] === 0).map((l) => ({ l, g: C.gia[l] })).sort((p, q) => p.g - q.g), an: C.an, max: C.max, g: C.g, d: C.d }, them || {}); }
 const TC_LOI = { khong_di_cung: 'Con này đang ở nhà.', chua_lon: 'Chưa lớn hết cỡ, chưa trùng sinh được.', het_doi: 'Đã tới đời F3, không trùng sinh nữa.', tat: 'Thú cưng đang tắt.', khong_vui: 'Server game chưa có phần thú cưng.', sai: 'Server game chưa có phần thú cưng.', chua_mo: 'Thú cưng chưa mở.' }, tcSai = (c) => ({ ok: false, code: c, message: TC_LOI[c] || 'Server game chưa trả lời. Thử lại.' });
@@ -9057,7 +9057,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 141, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 142, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
