@@ -629,7 +629,7 @@ async function tachQl(env, a, who) {
 // Trạm chuyển tiếp ghi vào luat.cfg, plugin chiso.lua / luat.lua / buc.lua trong game đọc lại 5 giây một lần. Chỉ chủ server (qlNeed trả 'own').
 const LU_LOAI = ['Allosaurus', 'Austroraptor', 'Baryonyx', 'Beipiaosaurus', 'Carnotaurus', 'Ceratosaurus', 'Deinosuchus', 'Diabloceratops', 'Dilophosaurus', 'Dryosaurus', 'Gallimimus', 'Herrerasaurus', 'Hypsilophodon', 'Kentrosaurus', 'Maiasaura', 'Omniraptor', 'Oviraptor', 'Pachycephalosaurus', 'Pteranodon', 'Stegosaurus', 'Tenontosaurus', 'Triceratops', 'Troodon', 'Tyrannosaurus'];
 const LU_THU = ['Boar', 'Deer', 'Goat', 'Rabbit', 'Chicken', 'Crab'];
-const LU_SO = { nb: [0, 1], vn: [0, 1], vnp: [0.5, 2], vnx: [0, 1], on: [0, 1], cs: [0, 1], troi: [0, 1], ngay: [0, 1], cay: [0, 1], vc: [0, 1], thu: [0, 1], va: [0, 1], xac: [0, 1], prime: [0, 1], chat: [0, 1], ket: [0, 1], nd: [0.1, 10], troi_chuyen: [1, 600], ngay_dai: [1, 2000], dem_dai: [1, 2000], xac_doi: [5, 95], xac_nghi: [0, 240], chat_xa: [5, 500] };
+const LU_SO = { nb: [0, 1], pb: [0, 1], vn: [0, 1], vnp: [0.5, 2], vnx: [0, 1], on: [0, 1], cs: [0, 1], troi: [0, 1], ngay: [0, 1], cay: [0, 1], vc: [0, 1], thu: [0, 1], va: [0, 1], xac: [0, 1], prime: [0, 1], chat: [0, 1], ket: [0, 1], nd: [0.1, 10], troi_chuyen: [1, 600], ngay_dai: [1, 2000], dem_dai: [1, 2000], xac_doi: [5, 95], xac_nghi: [0, 240], chat_xa: [5, 500] };
 const LU_CS = { gio: [1, 20000], w25: [1, 100000], w50: [1, 100000], w75: [1, 100000], w88: [1, 100000], w100: [1, 100000], p88: [1, 100000], p100: [1, 100000], tl: [0.1, 10], sd: [0.1, 10], th: [0.1, 10], nd: [0.1, 10], cm: [0, 10], gx: [0, 10], ac: [0.05, 60], sc: [0.05, 60], sk: [0.05, 600], sr: [0.05, 600], td: [0.3, 1.045] };
 const LU_TROI = ['Clear_Skies', 'Partly_Cloudy_Island', 'Cloudy_Island', 'Overcast_Island', 'Foggy_Island', 'Rain_Light_Island', 'Rain_Island', 'Thunderstorm_Island'];
 const luSo = (v, g) => { const s = String(v).trim(); if (!/^-?\d{1,7}(\.\d{1,6})?$/.test(s)) return null; const n = Number(s); return n >= g[0] && n <= g[1] ? String(n) : null; };
@@ -645,7 +645,7 @@ function luKiem(k, v) { // trả về chữ đã sạch, hoặc null nếu sai
 }
 async function luatQl(env, a, who) {
   const op = String((a && a.op) || 'xem'); if (!who || !who.own) return [{ ok: false, message: 'Chỉ chủ server đổi được mục này.' }, 200];
-  if (op === 'cho') { const r = await relayAdm(env, 'GET', '/adm/pl', '', 5000).catch(() => null), sid = String(a.sid || who.sid || KT_OWNER), p = ((r && r.json && r.json.p) || []).find((x) => String(x.s) === sid && isFinite(x.x) && isFinite(x.y) && (x.x || x.y)); return [p ? { ok: true, x: Math.round(p.x / 100), y: Math.round(p.y / 100) } : { ok: false, message: 'Bạn chưa ở trong game. Vào game, đứng đúng chỗ muốn chọn rồi bấm lại.' }, 200]; }
+  if (op === 'cho') { const r = await relayAdm(env, 'GET', '/adm/pl', '', 5000).catch(() => null), sid = String(a.sid || who.sid || KT_OWNER), p = ((r && r.json && r.json.p) || []).find((x) => String(x.s) === sid && isFinite(x.x) && isFinite(x.y) && (x.x || x.y)); return [p ? { ok: true, x: Math.round(p.x), y: Math.round(p.y) } : { ok: false, message: 'Bạn chưa ở trong game. Vào game, đứng đúng chỗ muốn chọn rồi bấm lại.' }, 200]; }
   let noi, r;
   if (op === 'dat') {
     const d = a.d && typeof a.d === 'object' ? a.d : {}, L = Object.keys(d).slice(0, 60), D = []; if (!L.length) return [{ ok: false, message: 'Chưa đổi gì.' }, 200];
@@ -654,8 +654,8 @@ async function luatQl(env, a, who) {
   } else if (op === 'xem') r = await relayAdm(env, 'GET', '/adm/luat', '', 6000).catch(() => null);
   else return [{ ok: false, message: 'Sai lệnh.' }, 200];
   const j = r && r.json; if (!j || !j.ok) return [{ ok: false, message: j && j.code === 'sai' ? 'Server game không nhận số này.' : 'Server game chưa trả lời. Thử lại sau ít giây.' }, 200];
-  const st = String(j.st || ''), cs = (/\|chiso:([^|]*)/.exec(st) || [])[1] || '', bu = (/\|buc:([^|]*)/.exec(st) || [])[1] || '', nb = (/\|nhombang:([^|]*)/.exec(st) || [])[1] || ''; let cu = 1; try { cu = (await tachCfg(env)).goplugin ? 0 : 1; } catch (e) {}
-  return [{ ok: true, ready: j.ready ? 1 : 0, cfg: j.cfg || {}, st: st.split('|').slice(0, 9).join('|'), cs, bu, nb, cu }, 200, noi];
+  const st = String(j.st || ''), cs = (/\|chiso:([^|]*)/.exec(st) || [])[1] || '', bu = (/\|buc:([^|]*)/.exec(st) || [])[1] || '', nb = (/\|nhombang:([^|]*)/.exec(st) || [])[1] || '', pb = (/\|primebao:([^|]*)/.exec(st) || [])[1] || ''; let cu = 1; try { cu = (await tachCfg(env)).goplugin ? 0 : 1; } catch (e) {}
+  return [{ ok: true, ready: j.ready ? 1 : 0, cfg: j.cfg || {}, st: st.split('|').slice(0, 9).join('|'), cs, bu, nb, pb, cu }, 200, noi];
 }
 // ===== 29/12 02:13 + 06:09 (chủ server chọn mẫu 3): BỤC TRAO GIẢI trong game. q.buc { op: 'xem' | 'dat' | 'dich' | 'cho' | 'kq' | 'tu' }. Chữ và chỗ đặt nằm trong luat.cfg (khoá buc, buc1..3, buc_chu), plugin buc.lua dựng =====
 const BUC_BD = { A: 'ÀÁẢÃẠĂẰẮẲẴẶÂẦẤẨẪẬ', D: 'Đ', E: 'ÈÉẺẼẸÊỀẾỂỄỆ', I: 'ÌÍỈĨỊ', O: 'ÒÓỎÕỌÔỒỐỔỖỘƠỜỚỞỠỢ', U: 'ÙÚỦŨỤƯỪỨỬỮỰ', Y: 'ỲÝỶỸỴ' };
@@ -674,7 +674,7 @@ async function bucQl(env, a, who) {
   const c = await bucCfg(env); if (!c) return [{ ok: false, message: 'Server game chưa trả lời. Thử lại sau ít giây.' }, 200]; const b = c.b, L = [];
   if (op === 'cho') { // chỗ chủ server đang đứng trong game: đặt bục cách trước mặt một quãng, mặt bục quay về phía người đứng
     const r = await relayAdm(env, 'GET', '/adm/pl', '', 5000).catch(() => null), p = ((r && r.json && r.json.p) || []).find((x) => String(x.s) === String(who.sid || KT_OWNER) && isFinite(x.x) && isFinite(x.y) && (x.x || x.y)); if (!p) return [{ ok: false, message: 'Bạn chưa ở trong game. Vào game, đứng đúng chỗ muốn đặt rồi bấm lại.' }, 200];
-    b.x = p.x / 100; b.y = p.y / 100; b.on = 1; L.push(bucViet(b)); noi = 'đặt bục trao giải ở chỗ đang đứng'; }
+    b.x = p.x; b.y = p.y; b.on = 1; L.push(bucViet(b)); noi = 'đặt bục trao giải ở chỗ đang đứng'; }
   else if (op === 'dat') { if (a.on != null) b.on = +a.on ? 1 : 0; for (const k of ['x', 'y', 'yw', 'co', 'da', 'nang']) if (a[k] != null && a[k] !== '') { const v = Number(a[k]); if (!isFinite(v) || Math.abs(v) > 9000) return [{ ok: false, message: 'Số không hợp lệ.' }, 200]; b[k] = v; } if (b.on && (b.x == null || b.y == null)) return [{ ok: false, message: 'Chưa chọn chỗ đặt bục.' }, 200]; if (b.x != null && b.y != null) L.push(bucViet(b)); if (a.chu != null) L.push('buc_chu=' + bucChu(a.chu, 24)); if (Array.isArray(a.h)) L.push(...bucHang([0, 1, 2].map((i) => a.h[i] || { l: '', t: '' }))); noi = a.on != null ? (b.on ? 'hiện bục trao giải' : 'gỡ bục trao giải') : 'sửa bục trao giải'; }
   else if (op === 'dich') { if (b.x == null || b.y == null) return [{ ok: false, message: 'Chưa chọn chỗ đặt bục.' }, 200]; const g = b.yw * Math.PI / 180, ra = Number(a.ra) || 0, ph = Number(a.ph) || 0; b.x += Math.cos(g) * ra + Math.sin(g) * ph; b.y += Math.sin(g) * ra - Math.cos(g) * ph; b.yw += Number(a.xoay) || 0; b.nang += Number(a.len) || 0; b.co += Number(a.to) || 0; L.push(bucViet(b)); }
   else if (op === 'kq') { const k = await bucKq(env); if (!k) return [{ ok: false, message: 'Chưa có giải nào đánh xong.' }, 200]; L.push(...bucHang(k.h)); await env.KV.put('buc', JSON.stringify(Object.assign({ tu: 1 }, (await env.KV.get('buc', 'json')) || {}, { gid: k.gid }))); noi = 'đưa kết quả giải lên bục'; }
@@ -711,7 +711,7 @@ function gdKiemCfg(d) { // trả về { v } các số đã kiểm, hoặc { loi 
 let gdVungSan = false;
 async function gdVungDb(db) { if (gdVungSan) return; await db.prepare("CREATE TABLE IF NOT EXISTS gd_vung (id INTEGER PRIMARY KEY AUTOINCREMENT, ten TEXT NOT NULL, x REAL NOT NULL, y REAL NOT NULL, r REAL NOT NULL, bat INTEGER NOT NULL DEFAULT 1, gid INTEGER NOT NULL DEFAULT 0, tu INTEGER NOT NULL DEFAULT 0, dg INTEGER NOT NULL DEFAULT 0, dn INTEGER NOT NULL DEFAULT 0, gio INTEGER NOT NULL DEFAULT 0)").run(); gdVungSan = true; }
 async function gdVungViTri(env) { // người đang sống ở đâu (mét): [{ sid, x, y }]
-  const r = await relayAdm(env, 'GET', '/adm/pl', '', 5000).catch(() => null); return ((r && r.json && r.json.ok && r.json.p) || []).filter((p) => p && p.c && isFinite(p.x) && isFinite(p.y) && (p.x || p.y) && !p.dt).map((p) => ({ sid: String(p.s), x: p.x / 100, y: p.y / 100 }));
+  const r = await relayAdm(env, 'GET', '/adm/pl', '', 5000).catch(() => null); return ((r && r.json && r.json.ok && r.json.p) || []).filter((p) => p && p.c && isFinite(p.x) && isFinite(p.y) && (p.x || p.y) && !p.dt).map((p) => ({ sid: String(p.s), x: p.x, y: p.y }));
 }
 function gdVungTinh(V, P, M, C) { // một phút: bang đông người nhất trong vùng (đủ người, không bằng bang khác) giữ liền C.phut phút thì chiếm được
   const n = new Map(); for (const p of P) { const m = M.get(p.sid); if (m && Math.hypot(p.x - V.x, p.y - V.y) <= V.r) n.set(m.gid, (n.get(m.gid) || 0) + 1); }
@@ -8565,7 +8565,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 125, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 126, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }

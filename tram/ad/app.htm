@@ -3784,6 +3784,8 @@ html:not(.desk) .cdg{margin-top:1.625rem}
   function luNutL() { return '<div class="goix"><p></p><button class="btx lg pri" data-a="luSoL"' + (S.luGui ? ' disabled' : '') + '>' + (S.luGui ? 'Đang lưu' : 'Lưu các số') + '</button></div>'; }
   function vLuTg() {
     var h = luDau('Luật trong game'), d = S.lu; if (!d) return h; var c = d.cfg;
+    var pb = String(d.pb || '').split(','), pbC = pb.length > 6; // câu báo Prime (plugin primebao.lua): v,bat,dang theo,du dieu kien,len Prime,khong gui duoc,loi,ms,gio. Chạy riêng, không theo công tắc chính
+    h += sec('Câu báo trong game', luBat('pb', 'Báo khi đủ điều kiện Prime và khi lên Prime', 'Chỉ người chơi con đó thấy, có tiếng Việt và tiếng Anh. Không cần công tắc chính ở dưới.'), !pbC ? 'Phần này chưa cài trong game nên chưa có tác dụng.' : c.pb === '1' ? 'Đang chạy. Từ lúc server bật: ' + n0(+pb[3]) + ' lần báo đủ điều kiện, ' + n0(+pb[4]) + ' lần báo lên Prime.' : 'Đang tắt.');
     h += luCho() + luChinh();
     h += sec('Thời tiết', luBat('troi', 'Giữ một kiểu trời', 'Tắt là trời tự đổi như game') + '<div class="qamt luq">' + LU_TROI.map(function (x) { return '<button data-a="luTr" data-v="' + x[0] + '" class="' + ((c.troi_ten || 'Clear_Skies') === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>');
     h += sec('Ngày đêm', luBat('ngay', 'Tự đặt độ dài ngày và đêm', '') + luSoD('ngay_dai', 'Ban ngày', 'phút thật', '225') + luSoD('dem_dai', 'Ban đêm', 'phút thật', '10'));
