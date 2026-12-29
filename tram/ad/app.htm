@@ -880,6 +880,34 @@ html.desk .pg.tc .cards.c4 .card{flex:1}html.desk .pg.tc .cards.c4 .card:last-ch
 @media (max-width:1360px){.hc3{grid-template-columns:repeat(2,minmax(0,1fr))}.mo{padding:0 1.25rem}.mo .n{white-space:normal}}
 html:not(.desk) .mh{display:grid;grid-template-columns:1fr 1fr;gap:1.125rem 1rem;margin-top:1.375rem}html:not(.desk) .mo{padding:0;border:0}html:not(.desk) .mo b{font-size:1.4375rem;line-height:1.9375rem}html:not(.desk) .mo .n{white-space:normal}
 html:not(.desk) .hc3,html:not(.desk) .hc3.h2,html:not(.desk) .ini{grid-template-columns:minmax(0,1fr)}html:not(.desk) .csl>div{grid-template-columns:4rem minmax(0,1fr);gap:0 0.625rem}html:not(.desk) .csl em{grid-column:2}html:not(.desk) .csl span{grid-column:2;white-space:normal!important;margin-top:-0.3125rem}html:not(.desk) .csl{height:20rem}html:not(.desk) .cs.to .csl{height:calc(100vh - 21rem)}html:not(.desk) .ini textarea{height:50vh}html:not(.desk) .inr{margin-top:1.5rem}
+/* 29/12 18:40: hàng Discord trong hồ sơ người chơi + khung nhắn qua bot */
+.dcr{display:flex;align-items:center;gap:0.875rem;margin-top:0.75rem;padding:0.625rem 0;border-top:1px solid var(--sep);flex-wrap:wrap}
+.dcr img{width:2.375rem;height:2.375rem;border-radius:50%;flex:none;background:var(--cell)}
+.dcr .x{flex:1 1 15rem;min-width:0;font:600 0.9688rem/1.375rem var(--f);color:var(--lab2)}.dcr .x b{color:var(--lab);font-weight:700}.dcr .x i{font-style:normal;color:var(--lab3)}.dcr .x small{display:block;font:500 0.875rem/1.3125rem var(--f)}.dcr .x em{font-style:normal}.dcr .x .green{color:var(--green)}.dcr .x .orange{color:var(--orange)}
+.dcr .cp{border:0;background:none;color:var(--acc);padding:0 0.375rem;cursor:pointer;vertical-align:-2px}.dcr .cp svg{width:0.9375rem;height:0.9375rem}
+.dcr .nn{display:flex;gap:0.5rem;flex:none}
+.dch{height:min(24rem,42vh);overflow-y:auto;margin:0.5rem 1.5rem 0;display:flex;flex-direction:column;gap:0.625rem;scrollbar-width:thin;scrollbar-color:#2B3C45 transparent}.dch>:first-child{margin-top:auto}
+.dch .e{color:var(--lab2);font:500 0.9375rem/1.375rem var(--f);text-align:center;margin-bottom:auto}
+.dch .b,.dch .n{max-width:78%}.dch .b{align-self:flex-end;text-align:right}.dch .n{align-self:flex-start}
+.dch p{margin:0;padding:0.5625rem 0.875rem;font:500 0.9688rem/1.4375rem var(--f);overflow-wrap:anywhere;text-align:left;display:inline-block}.dch .b p{background:#1D4A54;color:#E9FBFE}.dch .n p{background:var(--cell);color:var(--lab)}.dch p i{color:var(--lab2)}
+.dch small{display:block;color:var(--lab3);font:500 0.8125rem/1.25rem var(--f);margin-top:0.1875rem}
+.dcg{display:flex;gap:0.625rem;margin:0.875rem 1.5rem 0;align-items:stretch}.dcg textarea.fld{flex:1;min-height:4.75rem;height:4.75rem}.dcg .btx{height:auto;min-width:5.5rem}
+html:not(.desk) .dcr .nn{width:100%}html:not(.desk) .dcr .nn .btx{flex:1}html:not(.desk) .dch,html:not(.desk) .dcg{margin-left:1rem;margin-right:1rem}
+/* 29/12 19:05 (chủ server): Trang chính nằm gọn trong một màn hình, không phải lăn chuột. Console co giãn theo chỗ trống */
+html.desk .pg.tc{display:flex;flex-direction:column;padding-bottom:1.125rem}
+html.desk .pg.tc>*{flex:none}
+html.desk .pg.tc .mh{margin-top:1.625rem}
+html.desk .pg.tc>.cs{flex:1 1 0;min-height:11.5rem;display:flex;flex-direction:column;margin-top:1.625rem}
+html.desk .pg.tc .csh{flex:none}html.desk .pg.tc .csg{flex:none}
+html.desk .pg.tc .csb{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:flex-end}
+html.desk .pg.tc .csl{flex:0 1 100%;height:auto;min-height:0}
+html.desk .pg.tc .hc3>.sec{margin-top:1.5rem;min-width:0;display:flex;flex-direction:column}
+html.desk .pg.tc .hc3 .grp{height:calc(10.875rem + 3px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:#2B3C45 transparent}
+html.desk .pg.tc .hc3 .row,html.desk .pg.tc .hc3 .row>.bd{min-height:3.625rem}html.desk .pg.tc .hc3 .row>.bd{padding:0.3125rem 0}
+html.desk .pg.tc .hc3 .tx{min-width:0}html.desk .pg.tc .hc3 .t1,html.desk .pg.tc .hc3 .t2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:1360px){html.desk .hc3{grid-template-columns:repeat(3,minmax(0,1fr));column-gap:2rem}}
+@media (max-height:790px){html.desk .pg.tc .hc3 .t2{display:none}html.desk .pg.tc .hc3 .row,html.desk .pg.tc .hc3 .row>.bd{min-height:2.625rem}html.desk .pg.tc .hc3 .grp{height:calc(7.875rem + 3px)}html.desk .pg.tc .hc3 .btx.sm{height:2rem}html.desk .pg.tc .mo svg{height:1.875rem;margin-top:0.375rem}html.desk .pg.tc .mh,html.desk .pg.tc>.cs,html.desk .pg.tc .hc3>.sec{margin-top:1.125rem}}
+@media (max-height:700px){html.desk .pg.tc .mo svg{display:none}html.desk .pg.tc .mh,html.desk .pg.tc>.cs,html.desk .pg.tc .hc3>.sec{margin-top:0.875rem}}
 </style>
 </head>
 <body>
@@ -1527,15 +1555,21 @@ html:not(.desk) .hc3,html:not(.desk) .hc3.h2,html:not(.desk) .ini{grid-template-
   function csGio(t) { var d = new Date(t + 7 * 3600e3), z = function (n) { return (n < 10 ? '0' : '') + n; }; return z(d.getUTCHours()) + ':' + z(d.getUTCMinutes()) + ':' + z(d.getUTCSeconds()); }
   function csToi(n) { return n === (ME.own ? 'Chủ server' : ME.name) ? 'Bạn' : n; }
   function csDong(x) { return '<div' + (x[2] ? ' class="v' + x[2] + '"' : '') + '><time>' + csGio(x[1]) + '</time><em>' + esc(csToi(x[3])) + '</em><span title="' + esc(x[4]) + '">' + esc(x[4]) + '</span></div>'; }
+  function csCao() { // Trang chính: khung chữ lấy vừa tròn số dòng trong chỗ trống còn lại
+    var e = document.getElementById('csl'), h = e && e.closest('.pg.tc'); if (!e) return; if (!h || !desk()) { e.style.maxHeight = ''; return; } var f = e.querySelector('div'), b = e.parentNode, c = getComputedStyle(b), lh = f ? f.getBoundingClientRect().height : 0; if (!lh) return;
+    var pb = parseFloat(getComputedStyle(e).paddingBottom) || 0, cao = b.clientHeight - (parseFloat(c.paddingTop) || 0), n = Math.max(1, Math.floor((cao - pb) / lh + 0.02)), d = e.__day !== false, v = (n * lh + pb).toFixed(2) + 'px'; if (e.style.maxHeight !== v) e.style.maxHeight = v; if (d && !csDay(e)) e.scrollTop = e.scrollHeight;
+  }
+  window.addEventListener('resize', function () { setTimeout(csCao, 60); });
   function csDay(e) { return e.scrollHeight - e.scrollTop - e.clientHeight < 48; }
   function csNoi(M) {
     var e = document.getElementById('csl'); if (!e) return; var d = csDay(e), t = e.querySelector('.tr'); if (t) t.remove(); e.insertAdjacentHTML('beforeend', M.map(csDong).join(''));
-    while (e.childElementCount > 1500) e.firstElementChild.remove(); if (d) e.scrollTop = e.scrollHeight; else { var b = document.querySelector('.csx'); if (b) b.hidden = false; }
+    while (e.childElementCount > 1500) e.firstElementChild.remove(); if (d || e.__day !== false) { e.scrollTop = e.scrollHeight; e.__day = true; } else { var b = document.querySelector('.csx'); if (b) b.hidden = false; }
   }
   function csVe(pg, ep) { // vẽ lại cả khung (lúc mở trang, đổi tab)
     var e = (pg || document).querySelector('#csl'); if (!e || (e.__v && !ep)) return; e.__v = 1; var L = S.cs[S.cs.k]; e.className = 'csl' + (S.cs.k === 'goc' ? ' goc' : '');
-    e.innerHTML = L.length ? L.map(csDong).join('') : '<div class="tr">' + (S.cs.p ? 'Chưa có dòng nào.' : S.mayX === 'cu' ? 'Console chờ cài bản mới trên VPS.' : 'Đang đọc…') + '</div>'; e.scrollTop = e.scrollHeight; var b = document.querySelector('.csx'); if (b) b.hidden = true;
-    if (!e.__cu) { e.__cu = 1; e.addEventListener('scroll', function () { if (csDay(e)) { var x = document.querySelector('.csx'); if (x) x.hidden = true; } }, { passive: true }); }
+    e.innerHTML = L.length ? L.map(csDong).join('') : '<div class="tr">' + (S.cs.p ? 'Chưa có dòng nào.' : S.mayX === 'cu' ? 'Console chờ cài bản mới trên VPS.' : 'Đang đọc…') + '</div>'; e.__day = true; csCao(); e.scrollTop = e.scrollHeight; var b = document.querySelector('.csx'); if (b) b.hidden = true;
+    if (!e.__cu) { e.__cu = 1; ['wheel', 'touchmove', 'keydown'].forEach(function (x) { e.addEventListener(x, function () { e.__tay = Date.now(); }, { passive: true }); }); e.addEventListener('mousedown', function () { e.__tay = Date.now() + 1e8; }); window.addEventListener('mouseup', function () { if (e.__tay > Date.now()) e.__tay = Date.now(); }); // chỉ khi người dùng tự kéo lên thì mới thôi bám dòng mới nhất
+      e.addEventListener('scroll', function () { if (csDay(e)) e.__day = true; else if (Date.now() - (e.__tay || 0) < 1500) e.__day = false; if (e.__day) { var x = document.querySelector('.csx'); if (x) x.hidden = true; } }, { passive: true }); }
     var i = document.getElementById('csi'); if (i && !i.__cu) { i.__cu = 1; i.value = S.cnT || ''; i.addEventListener('input', function () { S.cnT = i.value; }); i.addEventListener('keydown', function (ev) { var H = S.cnH; if (ev.key === 'Enter') { ev.preventDefault(); cnGo(); } else if ((ev.key === 'ArrowUp' || ev.key === 'ArrowDown') && H.length) { ev.preventDefault(); S.cnHi = Math.max(0, Math.min(H.length, S.cnHi + (ev.key === 'ArrowUp' ? -1 : 1))); i.value = S.cnT = H[S.cnHi] || ''; } }); }
   }
   function csH(to) {
@@ -1602,11 +1636,11 @@ html:not(.desk) .hc3,html:not(.desk) .hc3.h2,html:not(.desk) .ini{grid-template-
   }
   function tcVe(pg) { // số mới thì chỉ thay chỗ đổi, để không mất chữ đang gõ và chỗ đang đọc trong console
     var t = S.st, da = function (id, h) { var e = pg.querySelector('#' + id); if (e && e.__h !== h) { e.innerHTML = h; e.__h = h; } }; if (!t || !pg.querySelector('#tct') || !!pg.querySelector('#csb') !== can('tc') || pg.__own !== !!ME.own) return false;
-    da('tcl', stLoi()); da('tct', tcThe(t)); da('tcm', tcMay()); da('tcd', tcDuoi(t)); csVe(pg); if (ME.own && (!S.goiAt || Date.now() - S.goiAt > 5 * 60e3)) loadGoi(); return true;
+    da('tcl', stLoi()); da('tct', tcThe(t)); da('tcm', tcMay()); da('tcd', tcDuoi(t)); csVe(pg); csCao(); if (ME.own && (!S.goiAt || Date.now() - S.goiAt > 5 * 60e3)) loadGoi(); return true;
   }
   function vCs() { var h = navBar('Console'); if (!S.st) return h + stCho(); return h + csH(1); }
   // ---- Game.ini ----
-  var INIV = { ServerName: 'tên server hiện trong danh sách', MaxPlayerCount: 'số người chơi tối đa', bEnableHumans: 'cho chơi người', MapName: 'bản đồ', QueuePort: 'cổng hàng chờ', bQueueEnabled: 'bật hàng chờ khi server đầy', bServerPassword: 'server có đòi mật khẩu không', ServerPassword: 'mật khẩu vào server', bRconEnabled: 'đường gửi lệnh, không sửa ở đây', RconPassword: 'mật khẩu đường gửi lệnh, không sửa ở đây', RconPort: 'cổng đường gửi lệnh, không sửa ở đây', bServerDynamicWeather: 'thời tiết tự đổi', MinWeatherVariationInterval: 'ít nhất bao nhiêu giây thì đổi thời tiết', MaxWeatherVariationInterval: 'nhiều nhất bao nhiêu giây thì đổi thời tiết', ServerDayLengthMinutes: 'ban ngày dài bao nhiêu phút', ServerNightLengthMinutes: 'ban đêm dài bao nhiêu phút', bServerWhitelist: 'chỉ người trong danh sách mới vào được', bEnableGlobalChat: 'chat chung cả server', bSpawnPlants: 'cây ăn mọc trên bản đồ', PlantSpawnMultiplier: 'cây ăn mọc nhiều hay ít, 1 là như game', bSpawnAI: 'thú tự sinh ra', AISpawnInterval: 'bao nhiêu giây thú sinh ra một lần', AIDensity: 'thú nhiều hay ít, 1 là như game', bEnableMigration: 'vùng di cư', MaxMigrationTime: 'mỗi vùng di cư kéo dài tối đa bao nhiêu giây', SpeciesMigrationTime: 'thời gian di cư của từng loài, tính bằng giây', bEnableMassMigration: 'đại di cư', MassMigrationTime: 'đại di cư kéo dài bao nhiêu giây', MassMigrationDisableTime: 'nghỉ bao nhiêu giây giữa hai lần đại di cư', bEnablePatrolZones: 'vùng tuần tra', bEnableDiets: 'chế độ dinh dưỡng', GrowthMultiplier: 'lớn nhanh gấp mấy lần', bAllowRecordingReplay: 'cho quay lại trận', bUseRegionSpawning: 'cho chọn vùng ra đảo', bUseRegionSpawnCooldown: 'phải chờ mới chọn lại vùng ra đảo', RegionSpawnCooldownTimeSeconds: 'chờ bao nhiêu giây mới chọn lại vùng', CorpseDecayMultiplier: 'xác phân huỷ nhanh hay chậm', bEnableMutations: 'đột biến', Discord: 'mã mời Discord', DisallowedAIClasses: 'loài thú không cho sinh ra', AdminsSteamIDs: 'Steam ID của admin trong game, mỗi người một dòng', WhitelistIDs: 'Steam ID được vào khi bật danh sách', VIPs: 'Steam ID được ưu tiên vào', AllowedClasses: 'loài cho người chơi chọn, mỗi loài một dòng' }, INIV2 = {}; Object.keys(INIV).forEach(function (k) { INIV2[k.toLowerCase()] = INIV[k]; });
+  var INIV = { ServerName: 'tên server hiện trong danh sách', MaxPlayerCount: 'số người chơi tối đa', bEnableHumans: 'cho chơi người', MapName: 'bản đồ', QueuePort: 'cổng hàng chờ', bQueueEnabled: 'bật hàng chờ khi server đầy', bServerPassword: 'server có đòi mật khẩu không', ServerPassword: 'mật khẩu vào server', bRconEnabled: 'đường gửi lệnh, không sửa ở đây', RconPassword: 'mật khẩu đường gửi lệnh, không sửa ở đây', RconPort: 'cổng đường gửi lệnh, không sửa ở đây', bServerDynamicWeather: 'thời tiết tự đổi', MinWeatherVariationInterval: 'ít nhất bao nhiêu giây thì đổi thời tiết', MaxWeatherVariationInterval: 'nhiều nhất bao nhiêu giây thì đổi thời tiết', ServerDayLengthMinutes: 'ban ngày dài bao nhiêu phút', ServerNightLengthMinutes: 'ban đêm dài bao nhiêu phút', bServerWhitelist: 'chỉ người trong danh sách mới vào được', bEnableGlobalChat: 'chat chung cả server', bSpawnPlants: 'cây ăn mọc trên bản đồ', PlantSpawnMultiplier: 'cây ăn mọc nhiều hay ít, 1 là như game', bSpawnAI: 'thú tự sinh ra', AISpawnInterval: 'bao nhiêu giây thú sinh ra một lần', AIDensity: 'thú nhiều hay ít, 1 là như game', bEnableMigration: 'vùng di cư', MaxMigrationTime: 'mỗi vùng di cư kéo dài tối đa bao nhiêu giây', SpeciesMigrationTime: 'thời gian di cư của từng loài, tính bằng giây', bEnableMassMigration: 'đại di cư', MassMigrationTime: 'đại di cư kéo dài bao nhiêu giây', MassMigrationDisableTime: 'nghỉ bao nhiêu giây giữa hai lần đại di cư', bEnablePatrolZones: 'vùng tuần tra', bEnableDiets: 'chế độ dinh dưỡng', GrowthMultiplier: 'lớn nhanh gấp mấy lần', bAllowRecordingReplay: 'cho quay lại trận', bAllowReplay: 'cho xem lại trận đã quay', bServerFallDamage: 'rơi từ trên cao xuống có mất máu không', bUseRegionSpawning: 'cho chọn vùng ra đảo', bUseRegionSpawnCooldown: 'phải chờ mới chọn lại vùng ra đảo', RegionSpawnCooldownTimeSeconds: 'chờ bao nhiêu giây mới chọn lại vùng', CorpseDecayMultiplier: 'xác phân huỷ nhanh hay chậm', bEnableMutations: 'đột biến', Discord: 'mã mời Discord', DisallowedAIClasses: 'loài thú không cho sinh ra', AdminsSteamIDs: 'Steam ID của admin trong game, mỗi người một dòng', WhitelistIDs: 'Steam ID được vào khi bật danh sách', VIPs: 'Steam ID được ưu tiên vào', AllowedClasses: 'loài cho người chơi chọn, mỗi loài một dòng' }, INIV2 = {}; Object.keys(INIV).forEach(function (k) { INIV2[k.toLowerCase()] = INIV[k]; });
   function loadIni() { return call('q.ini', {}).then(function (r) { if (r && r.ok) { S.ini = r; S.iniErr = ''; if (S.iniT === r.t) S.iniT = null; } else S.iniErr = r && r.code === 'not_found' ? 'Phần sửa Game.ini chờ cài bản mới trên VPS.' : (r && r.message) || 'Chưa đọc được Game.ini'; if (top().p === 'ini') refresh(); }); }
   function iniDoi() { // so bản đang sửa với bản trên VPS: [chữ, kiểu]
     var a = String((S.ini && S.ini.t) || '').split('\n'), b = String(S.iniT == null ? (S.ini && S.ini.t) || '' : S.iniT).replace(/\r/g, '').split('\n'), D = {}, bo = [], them = [], kh = function (l) { var i = l.indexOf('='); return i > 0 ? l.slice(0, i).trim() : ''; };
@@ -2069,7 +2103,7 @@ html:not(.desk) .hc3,html:not(.desk) .hc3.h2,html:not(.desk) .ini{grid-template-
   function ppOpen(sid) { var o = S.pp[sid]; if (!(o && o.r && now() - o.at < 8e3)) ppLoad(sid); pTabLoad(sid); setTimeout(function () { if (curSid() === sid) { garLoad(sid); dieLoad(sid); } }, 500); }
   function ppLoad(sid) {
     var o = S.pp[sid] || (S.pp[sid] = {}); if (o.busy) return o.busy;
-    return (o.busy = call('p.get', { sid: sid }).then(function (r) { o.busy = 0; o.at = o.lat = now(); if (r && r.ok) { o.r = r; o.err = ''; o.code = ''; if (r.name) PN[sid] = r.name; } else { o.err = (r && r.message) || 'Chưa đọc được hồ sơ'; o.code = (r && r.code) || ''; } plUpd(); return r; }));
+    return (o.busy = call('p.get', { sid: sid }).then(function (r) { o.busy = 0; o.at = o.lat = now(); if (r && r.ok) { o.r = r; o.err = ''; o.code = ''; if (r.name) PN[sid] = r.name; if (!r.disc) o.dc = null; else if (!o.dc || o.dc.uid !== r.disc.id || now() - (o.dcAt || 0) > 5 * 60e3) dcLoad(sid); } else { o.err = (r && r.message) || 'Chưa đọc được hồ sơ'; o.code = (r && r.code) || ''; } plUpd(); return r; }));
   }
   function ppLive(sid) { // số liệu con đang chơi (danh sách chung của Trạm, không tốn thêm lượt hỏi)
     var o = S.pp[sid]; if (!o || !o.r || o.lb) return Promise.resolve(); o.lb = 1; o.lat = now();
@@ -2101,6 +2135,27 @@ html:not(.desk) .hc3,html:not(.desk) .hc3.h2,html:not(.desk) .ini{grid-template-
   }
   function pw(sid) { var o = S.pp[sid], w = Object.assign({}, (o && o.r && o.r.pow) || {}), H = S.hold[sid]; if (H) Object.keys(H).forEach(function (k) { if (k.slice(0, 4) === 'pow.' && H[k].u >= now()) w[k.slice(4)] = H[k].v; }); return w; }
 
+  // ===== 29/12 18:40, 18:41, 18:43 (chủ server): Discord của người chơi — tên, có ở trong Discord của mình không, nhắn qua bot, huỷ liên kết =====
+  function dcLoad(sid, moi) { var o = S.pp[sid]; if (!o || o.dcB) return; o.dcB = 1; o.dcAt = now(); return call('p.dc', moi ? { sid: sid, moi: 1 } : { sid: sid }).then(function (r) { o.dcB = 0; if (r && r.ok) o.dc = r.uid ? r : null; else o.dcE = 1; plUpd(); }, function () { o.dcB = 0; }); }
+  function dcRow(sid, r) { // hàng Discord dưới tên người chơi
+    if (!r || !r.disc) return ''; var o = S.pp[sid] || {}, d = o.dc, nm = (d && d.name) || r.disc.name || 'đã liên kết', st;
+    if (!d) st = o.dcE ? 'Chưa kiểm tra được' : 'Đang kiểm tra…'; else if (d.mb === 1) { var v = d.vao ? new Date(d.vao + 7 * 3600e3) : null; st = '<em class="green">Đang ở trong Discord của mình</em>' + (d.nick && d.nick !== d.name ? ', tên trong đó là ' + esc(d.nick) : '') + (v ? ', vào từ ' + v.getUTCDate() + '/' + (v.getUTCMonth() + 1) + '/' + v.getUTCFullYear() : ''); }
+    else if (d.mb === 0) st = '<em class="orange">' + (d.mat ? 'Tài khoản Discord này không còn nữa' : 'Không ở trong Discord của mình') + '</em>'; else st = 'Chưa kiểm tra được có ở trong Discord của mình không';
+    return '<div class="dcr">' + (d && d.av ? '<img src="' + esc(d.av) + '" alt="" loading="lazy">' : '') + '<div class="x"><span>Discord <b>' + esc(nm) + '</b>' + (d && d.un && d.un !== nm ? ' <i>@' + esc(d.un) + '</i>' : '') + (d ? '<button class="cp" data-a="copy" data-v="' + esc(d.un || d.uid) + '" aria-label="Chép tên Discord">' + I.copy + '</button>' : '') + '</span><small>' + st + '</small></div>' + (ME.own ? '<div class="nn">' + nutH('Nhắn qua bot', 'dcNhan', sid) + nutH('Huỷ liên kết', 'dcHuy', sid) + '</div>' : '') + '</div>';
+  }
+  function dcSheet(sid) { // khung chat riêng giữa bot và người này
+    var o = S.pp[sid] || {}, d = o.dc, nm = (d && d.name) || (o.r && o.r.disc && o.r.disc.name) || nmOf(sid), gui = 0, cu = '', T = 0;
+    var s = openSheet({ title: 'Nhắn Discord cho ' + nm, left: 'Đóng', body: '<div class="dch"><div class="e">Đang mở…</div></div><div class="dcg"><textarea class="fld" data-f="m" rows="3" maxlength="1800" placeholder="Nhập nội dung. Enter là gửi, Shift + Enter là xuống dòng" aria-label="Nội dung"></textarea><button class="btx pri" data-f="g">Gửi</button></div>' }), hop = s.querySelector('.dch'), t = s.querySelector('textarea'), g = s.querySelector('[data-f=g]');
+    var con = function () { return s.parentNode && s.classList.contains('sheet'); };
+    var ve = function (L) { var h = L.length ? L.map(function (m) { return '<div class="' + (m.b ? 'b' : 'n') + '"><p>' + (m.x ? esc(m.x).replace(/\n/g, '<br>') : '') + (m.k ? (m.x ? '<br>' : '') + '<i>(có ảnh, tệp hoặc khung đính kèm)</i>' : '') + '</p><small>' + (m.b ? 'Bot' : esc(nm)) + ', ' + hm(m.t) + ' ' + new Date(m.t + 7 * 3600e3).getUTCDate() + '/' + (new Date(m.t + 7 * 3600e3).getUTCMonth() + 1) + '</small></div>'; }).join('') : '<div class="e">Bot chưa nhắn gì cho người này.</div>'; if (h === cu) return; cu = h; hop.innerHTML = h; hop.scrollTop = hop.scrollHeight; };
+    var doc = function () { if (!con()) return; call('p.dc', { sid: sid, op: 'doc' }).then(function (r) { if (!con()) return; if (r && r.ok) ve(r.L); else if (!cu) { hop.innerHTML = '<div class="e">' + esc((r && r.message) || 'Chưa đọc được') + '</div>'; } clearTimeout(T); T = setTimeout(doc, 6000); }); };
+    var di = function () { var m = t.value.trim(); if (!m || gui) return; gui = 1; g.disabled = true; g.textContent = 'Đang gửi'; call('p.dc', { sid: sid, op: 'nhan', msg: m, nm: nmOf(sid) }).then(function (r) { gui = 0; g.disabled = false; g.textContent = 'Gửi'; if (r && r.ok) { t.value = ''; if (r.L) ve(r.L); hud('Bot đã gửi'); } else hud((r && r.message) || 'Chưa gửi được', true); t.focus(); }, function () { gui = 0; g.disabled = false; g.textContent = 'Gửi'; hud('Mất mạng, chưa gửi được', true); }); };
+    g.onclick = di; t.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); e.stopPropagation(); di(); } }); setTimeout(function () { t.focus(); }, 380); doc();
+  }
+  function dcHuyHoi(sid) {
+    var o = S.pp[sid] || {}, nm = (o.dc && o.dc.name) || (o.r && o.r.disc && o.r.disc.name) || 'này';
+    alertBox('Huỷ liên kết Discord ' + nm + '?', nmOf(sid) + ' sẽ thành chưa liên kết. Vai trò của gói và của bang trên Discord này bị gỡ. Gói, Coin và kho trong game còn nguyên, và người này tự liên kết lại được.', [{ t: 'Không' }, { t: 'Huỷ liên kết', style: 'dz b', fn: function () { hud('Đang huỷ…'); call('p.dc', { sid: sid, op: 'huy', nm: nmOf(sid) }).then(function (r) { if (r && r.ok) { o.dc = null; if (o.r) o.r.disc = null; hud('Đã huỷ liên kết Discord'); plUpd(); ppLoad(sid); } else hud((r && r.message) || 'Chưa huỷ được', true); }, function () { hud('Mất mạng, chưa huỷ được', true); }); } }]);
+  }
   // ---- đầu hồ sơ ----
   function pHead(sid) {
     var o = S.pp[sid] || {}, r = o.r, on = isOnl(sid), t = tagOf(sid), nm = nmOf(sid), bn = r && r.ban, F = [], dis = on ? '' : ' disabled';
@@ -2108,12 +2163,12 @@ html:not(.desk) .hc3,html:not(.desk) .hc3.h2,html:not(.desk) .ini{grid-template-
     if (!on && r) F.push('<span class="orange">Thoát ' + (r.at ? esc(ago(r.at)) : 'không rõ lúc nào') + '</span>');
     F.push('<span>Steam <b class="mono" style="font-size:0.9563rem">' + esc(sid) + '</b><button data-a="copy" data-v="' + sid + '" aria-label="Chép Steam ID">' + I.copy + '</button></span>');
     if (r) {
-      F.push('<span>Discord ' + (r.disc ? '<b class="green">' + esc(r.disc.name || 'đã liên kết') + '</b>' : '<b class="orange">chưa liên kết</b>') + '</span>');
+      if (!r.disc) F.push('<span>Discord <b class="orange">chưa liên kết</b></span>');
       var M = (r.mem || []).map(function (m) { return { t: PKS[m.k] || m.name, e: m.e, v: m.k === 'vip' ? 0 : 1 }; }).sort(function (x, y) { return x.v - y.v; }); if (r.auto) M.push({ t: 'Tự Động Nuôi', e: r.auto });
       F.push(M.length ? '<span title="' + esc(M.map(function (m) { return m.t + ' ' + left(m.e); }).join(', ')) + '">' + esc(M[0].t) + ' <b>' + left(M[0].e) + '</b>' + (M.length > 1 ? ' +' + (M.length - 1) + ' gói' : '') + '</span>' : '<span>Chưa có gói</span>');
       if (r.bal != null) F.push('<span><b style="color:var(--orange)">' + n0(r.bal) + '</b> Coin</span>');
     }
-    return '<div class="a"><h2' + (desk() ? '' : ' style="display:none"') + '>' + (on ? '<span class="dot" style="background:var(--green);width:0.875rem;height:0.875rem;margin-right:0.75rem;vertical-align:0.25rem" title="Đang chơi"></span>' : '') + esc(nm) + (t ? ' <em>[' + esc(t) + ']</em>' : '') + '</h2><div class="bs">' + B + '</div></div><div class="f">' + F.join('') + '</div>' +
+    return '<div class="a"><h2' + (desk() ? '' : ' style="display:none"') + '>' + (on ? '<span class="dot" style="background:var(--green);width:0.875rem;height:0.875rem;margin-right:0.75rem;vertical-align:0.25rem" title="Đang chơi"></span>' : '') + esc(nm) + (t ? ' <em>[' + esc(t) + ']</em>' : '') + '</h2><div class="bs">' + B + '</div></div><div class="f">' + F.join('') + '</div>' + dcRow(sid, r) +
       (bn ? '<div class="ntc b" style="margin:0.625rem 0 0">Đang bị cấm ' + (bn.until ? 'tới ' + esc(tm(bn.until)) : 'vĩnh viễn') + (bn.why ? ', lý do: ' + esc(bn.why) : '') + '</div>' : '') + (o.err && r ? '<div class="ntc w" style="margin:0.625rem 0 0">' + esc(o.err) + '</div>' : '') + '<div style="height:0.75rem"></div>';
   }
   var PKS = { vip: 'Gói Cao Cấp', bp: 'Battle Pass', g17: 'Garage 17', g7: 'Garage 7', g2: 'Garage 2', skin: 'Skin Nâng Cao' };
@@ -4659,6 +4714,7 @@ html:not(.desk) .hc3,html:not(.desk) .hc3.h2,html:not(.desk) .ini{grid-template-
       case 'rtAdd': { var tv = tget(A, 'rt'); if (tv === '24:00') tv = '00:00'; if (!/^\d{2}:\d{2}$/.test(tv || '')) return hud('Chọn giờ trước', true); var L2 = ((S.st.rs.times || '').split(',')).filter(Boolean); if (L2.indexOf(tv) >= 0) return hud('Đã có giờ này', true); L2.push(tv); return rsSave({ times: L2.join(',') }, 'Đã thêm ' + tv); }
       case 'rwTog': { var W = ((S.st.rs.warn || '').split(',')).filter(Boolean), i = W.indexOf(v); if (i >= 0) { if (W.length === 1) return hud('Cần ít nhất 1 mốc', true); W.splice(i, 1); } else W.push(v); return rsSave({ warn: W.join(',') }); }
       case 'ann': return annSheet();
+      case 'dcNhan': return dcSheet(v); case 'dcHuy': return dcHuyHoi(v);
       case 'csK': return csChon(v); case 'csHt': S.cs.ht = S.cs.ht ? 0 : 1; S.cs.goc = []; S.cs.igoc = 0; refresh(); return poll(true);
       case 'csCuoi': { var cl = document.getElementById('csl'); if (cl) cl.scrollTop = cl.scrollHeight; b.hidden = true; return; } case 'cnGo': return cnGo();
       case 'iniLuu': return iniLuu(); case 'iniBo': { S.iniT = null; var ie = document.getElementById('ini'); if (ie) ie.value = S.ini.t; return iniVe(); } case 'iniVe': return iniLuu(v);

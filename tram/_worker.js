@@ -608,7 +608,7 @@ async function ngChep(env) {
     for (const [sid, P] of CMN.M) { n++; const ten = qlTxt(ipPick(P, ['name', 'persona', 'displayName', 'playerName', 'lastName']), 40), cuoi = T(ipPick(P, ['lastSeen', 'lastSeenAt', 'last_seen', 'lastOnline', 'lastOnlineAt', 'updatedAt'])) || Date.now(), dau = T(ipPick(P, ['firstSeen', 'firstSeenAt', 'first_seen', 'createdAt', 'joinedAt'])) || cuoi;
       Q.push(env.DB.prepare('INSERT INTO ng (sid, ten, dau, cuoi) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (sid) DO UPDATE SET dau = MIN(dau, excluded.dau), ten = CASE WHEN ten = \'\' THEN excluded.ten ELSE ten END').bind(sid, ten, Math.min(dau, cuoi), cuoi));
       const pm = Number(ipPick(P, ['playtimeMinutes', 'playtimeMin', 'minutesPlayed'])), ps = Number(ipPick(P, ['totalPlaySec', 'playtimeSeconds', 'playtimeSec', 'playtime', 'playTime', 'totalPlaytime'])), g = pm > 0 ? Math.round(pm * 60) : ps > 0 ? Math.round(ps) : 0; if (g) { gio++; Q.push(env.DB.prepare('INSERT INTO tk_n (sid, goc, at) VALUES (?1, ?2, 0) ON CONFLICT (sid) DO UPDATE SET goc = CASE WHEN goc IS NULL THEN MAX(0, ?2 - giay) ELSE goc END').bind(sid, g)); }
-      const D = qlDisc(P); if (D && db) { dc++; Q.push(db.prepare("INSERT OR IGNORE INTO dc_l (sid, uid, name, av, at) VALUES (?, ?, ?, '', ?)").bind(sid, D.id, String(D.name || ''), Math.floor(cuoi / 1000))); } }
+      const D = qlDisc(P); if (D && db && !(await dcDaHuy(env, sid, D.id))) { dc++; Q.push(db.prepare("INSERT OR IGNORE INTO dc_l (sid, uid, name, av, at) VALUES (?, ?, ?, '', ?)").bind(sid, D.id, String(D.name || ''), Math.floor(cuoi / 1000))); } }
     for (let i = 0; i < Q.length; i += 80) await env.DB.batch(Q.slice(i, i + 80));
     await env.KV.put('cumoi', JSON.stringify({ at: Date.now(), L: [...CMN.M.keys()] })); Object.assign(NGC, { n, dc, gio, loi: '', dang: 2 }); await env.KV.put('ngchep2', JSON.stringify({ xong: 1, at: Date.now(), n, dc, gio, cach: CMN.c >= 0 && CMN.c < CMN_F.length ? CMN.c : CMN.Q ? 'so' : 'mot', lan: CMN.lan, vo: CMN.vo, o: Object.keys(L[0] || {}).slice(0, 40).join(',') })); CMN.M = new Map();
   } catch (e) { NGC.loi = String((e && e.message) || e).slice(0, 120); NGC.dang = 0; CMN.b = 0; CMN.c = -1; CMN.k = 1; CMN.hong = 0; CMN.Q = null; }
@@ -2113,7 +2113,14 @@ async function dcChu(env) { // Discord của chủ server, nhớ 10 phút; hỏi
   let u = ''; try { u = await ktOwnerDc(env); } catch (e) {}
   if (u) DC_CHU.id = u; DC_CHU.at = Date.now() - (u ? 0 : 540e3); return DC_CHU.id;
 }
-async function dcCuaAi(env, sid, u) { return u && String(sid) !== KT_OWNER && String(u) === (await dcChu(env)) ? '' : u; }
+async function dcCuaAi(env, sid, u) { if (!u) return u; if (String(sid) !== KT_OWNER && String(u) === (await dcChu(env))) return ''; return (await dcDaHuy(env, sid, u)) ? '' : u; }
+// 29/12 18:43 (chủ server): huỷ liên kết Discord của một người. Sổ dc_h nhớ "người này đã bị huỷ Discord nào" để không tự nhặt lại từ sổ gói cũ hay bên kho cũ. Tự bấm liên kết lại thì xoá khỏi sổ
+const DC_HUY = { at: 0, M: new Map() };
+async function dcDaHuy(env, sid, u) {
+  if (Date.now() - DC_HUY.at > 60e3) { DC_HUY.at = Date.now(); try { const db = await dcDb(env); if (db) DC_HUY.M = new Map(((await db.prepare('SELECT sid, uid FROM dc_h').all()).results || []).map((x) => [String(x.sid), String(x.uid)])); } catch (e) { DC_HUY.at = Date.now() - 50e3; } }
+  return DC_HUY.M.get(String(sid)) === String(u);
+}
+const dcHuyBo = (db, sid) => { DC_HUY.M.delete(String(sid)); return db.prepare('DELETE FROM dc_h WHERE sid = ?').bind(String(sid)); };
 async function dcOf(env, sid, hint) { return dcCuaAi(env, sid, await dcOf0(env, sid, hint)); }
 async function dcOf0(env, sid, hint) {
   { const ln = await dcLinked(env, sid); if (ln) return ln; } // 12/12: người chơi tự liên kết qua Trạm (bấm Ủy quyền trên Discord) — tin trước hết
@@ -4064,6 +4071,7 @@ async function memSweep(env) {
   for (const m of L) {
     if (m.e > now || m.off) continue;
     if (L.some((x) => x !== m && x.uid === m.uid && x.rid === m.rid && x.e > now)) { m.off = now; ch = true; continue; } // còn gói khác cùng vai trò
+    if (!m.uid) { m.off = now; ch = true; continue; } // đã huỷ liên kết Discord: vai trò gỡ từ lúc huỷ rồi
     const r = await memRole(env, m.uid, m.rid, false);
     if (r.ok || r.st === 404) { m.off = now; ch = true; await payLog(env, { k: 'mem_off', sid: m.sid, pk: m.k }); }
   }
@@ -4452,6 +4460,7 @@ function qlNeed(cmd, a) { // '' = ai vào được app cũng xem được · 'ow
     if (c === 'hist' || c === 'ord' || c === 'exp' || c === 'alt') return 'money';
     return 'own'; // k.dev (duyệt máy) và lệnh lạ
   }
+  if (g === 'p.' && c === 'dc') return op ? 'own' : 'pl'; // 29/12: xem tên Discord thì admin xem được; nhắn qua bot, đọc trả lời, huỷ liên kết thì chỉ chủ server
   if (g === 'p.') return QL_PP[c] || 'own';
   if (g === 'g.') return 'gift';
   return 'own'; // a.* (admin, nhật ký)
@@ -4548,6 +4557,48 @@ function qlPRow(P) { // 1 dòng trong danh sách tìm / vừa thoát
   const sid = String((P && (P.steamId || P.steam_id || P.steamID || P.id)) || ''); if (!QL_SID.test(sid)) return null;
   const D = qlDino(P); return { s: sid, n: qlTxt(ipPick(P, ['name', 'persona', 'displayName', 'playerName', 'lastName']), 40) || sid, on: qlYes(P.online), at: qlT(ipPick(P, ['lastSeen', 'lastSeenAt', 'last_seen', 'lastOnline', 'lastOnlineAt', 'lastJoin', 'updatedAt'])), sp: D ? D.sp : '', g: D ? D.g : null };
 }
+// ===== 29/12 18:40, 18:41, 18:43 (chủ server): DISCORD TRONG HỒ SƠ NGƯỜI CHƠI — p.dc { sid, op } =====
+// op '' = tên, tên đăng nhập, ảnh, có đang ở trong Discord của mình không · 'doc' = đoạn chat riêng giữa bot và người này · 'nhan' = bot nhắn riêng (msg) · 'huy' = huỷ liên kết
+const HSD = new Map(), dcTenSach = (v) => String(v || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40);
+async function hsDcTen(env, sid, D) { // hồ sơ mở ra là có tên ngay nếu Trạm đã biết tên
+  if (!D || D.name) return D; try { const db = await dcDb(env), r = db && (await db.prepare('SELECT name FROM dc_l WHERE sid = ? AND uid = ?').bind(sid, String(D.id)).first()); if (r && r.name) D.name = String(r.name); } catch (e) {} return D;
+}
+async function hsDc(env, sid, a) {
+  const op = String((a && a.op) || ''), no = (m) => [{ ok: false, message: m }, 200], db = await dcDb(env).catch(() => null); if (!db || !env.DISCORD_BOT_TOKEN) return no('Trạm chưa nối Discord.');
+  const uid = String((await dcOf(env, sid)) || (await ipDiscordOf(env, sid)) || ''); if (!/^\d{15,21}$/.test(uid)) return op ? no('Người này chưa liên kết Discord.') : [{ ok: true, uid: '' }, 200]; const M = memCfg(env);
+  if (!op) {
+    const c = HSD.get(uid); if (c && Date.now() - c.at < 30e3 && !a.moi) return [c.v, 200];
+    const r = await dc(env, 'GET', '/guilds/' + M.guild + '/members/' + uid), L = await db.prepare('SELECT name, at FROM dc_l WHERE sid = ? AND uid = ?').bind(sid, uid).first(); let u = r.ok && r.j ? r.j.user : null;
+    if (!u) { const q = await dc(env, 'GET', '/users/' + uid); if (q.ok) u = q.j; else if (q.st === 404) return [{ ok: true, uid, name: (L && String(L.name)) || uid, un: '', mb: 0, mat: 1 }, 200]; }
+    const v = { ok: true, uid, name: dcTenSach(u && (u.global_name || u.username)) || (L && String(L.name)) || uid, un: dcTenSach(u && u.username), nick: r.ok && r.j ? dcTenSach(r.j.nick) : '', av: u && /^(a_)?[a-f0-9]{32}$/i.test(String(u.avatar || '')) ? 'https://cdn.discordapp.com/avatars/' + uid + '/' + u.avatar + '.png?size=64' : '',
+      mb: r.ok ? 1 : r.st === 404 ? 0 : -1, vao: r.ok && r.j && Date.parse(r.j.joined_at || '') || 0, lk: L ? Number(L.at) * 1000 : 0 }; // mb: 1 đang ở trong Discord của mình · 0 không có · -1 chưa hỏi được
+    if (L && v.name !== uid && String(L.name) !== v.name) try { await db.prepare('UPDATE dc_l SET name = ? WHERE sid = ? AND uid = ?').bind(v.name, sid, uid).run(); } catch (e) {}
+    if (HSD.size > 2000) HSD.clear(); HSD.set(uid, { at: Date.now(), v }); return [v, 200];
+  }
+  if (op === 'huy') return hsDcHuy(env, db, sid, uid);
+  const ch = await dcPost(env, '/users/@me/channels', { recipient_id: uid }); if (!ch.ok || !ch.j || !ch.j.id) return no('Bot chưa mở được khung chat riêng với người này.');
+  const doc = async () => { const r = await dc(env, 'GET', '/channels/' + ch.j.id + '/messages?limit=30'); return r.ok && Array.isArray(r.j) ? r.j.map((m) => ({ i: String(m.id), t: Date.parse(m.timestamp) || 0, b: m.author && String(m.author.id) === uid ? 0 : 1, x: String(m.content || '').slice(0, 1500), k: (m.attachments || []).length + (m.embeds || []).length + (m.sticker_items || []).length })).reverse() : null; };
+  if (op === 'doc') return [{ ok: true, L: (await doc()) || [] }, 200];
+  if (op === 'nhan') {
+    const msg = String(a.msg || '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').trim(); if (!msg) return no('Chưa nhập nội dung.'); if (msg.length > 1800) return no('Tin dài quá, tối đa 1.800 chữ.');
+    const r = await dcPost(env, '/channels/' + ch.j.id + '/messages', { content: msg, allowed_mentions: { parse: [] } });
+    if (!r.ok) return no(r.j && Number(r.j.code) === 50007 ? 'Không gửi được: người này chặn tin nhắn riêng, hoặc không ở trong Discord của mình.' : r.st === 429 ? 'Discord bắt chờ một chút, thử lại sau vài giây.' : 'Discord không nhận tin này (mã ' + r.st + ').');
+    return [{ ok: true, L: (await doc()) || undefined, message: 'Bot đã gửi' }, 200, 'nhắn Discord qua bot: ' + msg.replace(/\s+/g, ' ').slice(0, 200)];
+  }
+  return no('Không có lệnh này.');
+}
+async function hsDcHuy(env, db, sid, uid) { // gỡ liên kết + vai trò của gói và của bang trên Discord đó. Gói, Coin, kho theo Steam nên còn nguyên; liên kết lại thì vai trò gắn theo Discord mới
+  const t = gdNow(), L0 = await db.prepare('SELECT name FROM dc_l WHERE sid = ?').bind(sid).first(), nho = HSD.get(uid), ten = (nho && nho.v && nho.v.name) || (L0 && String(L0.name)) || uid;
+  await db.batch([db.prepare('DELETE FROM dc_l WHERE sid = ?').bind(sid), db.prepare('INSERT INTO dc_h (sid, uid, at) VALUES (?, ?, ?) ON CONFLICT(sid) DO UPDATE SET uid = excluded.uid, at = excluded.at').bind(sid, uid, t)]); DC_HUY.M.set(sid, uid);
+  try { await env.KV.put('dcid:' + sid, '-', { expirationTtl: 1800 }); await env.KV.delete('dsid:' + uid); } catch (e) {}
+  const L = await memListGet(env), can = new Set(); let doi = 0, n = 0; for (const x of L) if (x && String(x.sid) === sid && String(x.uid) === uid) { if (!x.off && /^\d{15,21}$/.test(String(x.rid || ''))) { can.add(String(x.rid)); if (x.e <= t) x.off = t; } x.uid = ''; doi = 1; }
+  if (doi) await env.KV.put('memlist', JSON.stringify(L));
+  for (const rid of can) if (!L.some((x) => x && !x.off && x.e > t && String(x.uid) === uid && String(x.rid) === rid)) { try { const r = await memRole(env, uid, rid, false); if (r.ok) n++; } catch (e) {} }
+  try { const g = await env.DB.prepare("SELECT g.role FROM gd_m m JOIN gd_g g ON g.id = m.gid WHERE m.sid = ? AND g.dead = 0 AND g.role <> ''").bind(sid).first(); if (g && g.role) { await env.DB.prepare("INSERT INTO gd_rq (op, uid, role, at) VALUES ('rm', ?, ?, ?)").bind(uid, String(g.role), t).run(); n++; } } catch (e) {}
+  try { await env.DB.prepare("UPDATE gd_m SET uid = '', rs = 0 WHERE sid = ?").bind(sid).run(); } catch (e) {}
+  GAR_ROLE.delete(sid); IPD_F.delete(sid); LNH.delete(sid); HSD.delete(uid); await payLog(env, { k: 'dc_huy', sid, cu: uid, vt: n });
+  return [{ ok: true, vt: n, message: 'Đã huỷ liên kết Discord' }, 200, 'huỷ liên kết Discord ' + ten];
+}
 let qlPowMem = null;
 async function qlPow(env, sid) { // công tắc đang bật của người này (bất tử, thể lực vô hạn, da cầu vồng, khoá tăng trưởng) — cả server đọc chung, nhớ 12 giây
   if (!qlPowMem || Date.now() - qlPowMem.at > 12e3) {
@@ -4620,6 +4671,7 @@ async function plyApi(env, cmd, a, who) {
   if (cmd === 'tps') { const L = await ipTpLocs(env); return L ? [{ ok: true, L: L.map((x) => ({ id: x.id, n: x.name })) }, 200] : bad('Chưa đọc được các điểm dịch chuyển.'); }
   if (cmd === 'species') { let L = []; try { const [r] = await spList(env); L = (r && r.species) || []; } catch (e) {} const sh = await ipShopDinos(env); return [{ ok: true, L, tpl: [...new Set((sh.list || []).map((x) => x.sp))], muts: SHOP_MUTS }, 200]; }
   const sid = String(a.sid || '').trim(); if (!QL_SID.test(sid)) return bad('Steam ID không đúng (17 số, bắt đầu 7656119).');
+  if (cmd === 'dc') return hsDc(env, sid, a);
   const C = (body) => ipApi(env, 'POST', '/commands', Object.assign({ steamId: sid }, body));
   const say = (r, okText, log) => (qlOk(r) ? [{ ok: true, message: okText }, 200, log] : bad('Chưa làm được — ' + ipErr(r)));
   if (cmd === 'get') {
@@ -4630,7 +4682,7 @@ async function plyApi(env, cmd, a, who) {
     const [bal, mem, auto, dl, pow] = await Promise.all([ipBal(env, sid), memListGet(env), env.KV.get('lice:' + sid).catch(() => 0), dc0 ? Promise.resolve('') : dcLinked(env, sid), dino ? qlPow(env, sid) : Promise.resolve(null)]);
     const pt = Number(ipPick(P, ['totalPlaySec', 'playtimeSeconds', 'playtimeSec', 'playtime', 'playTime', 'totalPlaytime'])), pm = Number(ipPick(P, ['playtimeMinutes', 'playtimeMin', 'minutesPlayed']));
     return [{ ok: true, sid, name: qlTxt(ipPick(P, ['name', 'persona', 'displayName', 'playerName', 'lastName']), 40) || sid, on: qlYes(P.online) || (P.online == null && !!dino), at: qlT(ipPick(P, ['lastSeen', 'lastSeenAt', 'last_seen', 'lastOnline', 'lastOnlineAt', 'updatedAt'])),
-      play: isFinite(pm) && pm > 0 ? Math.round(pm) : isFinite(pt) && pt > 0 ? Math.round(pt / 60) : 0, disc: dc0 || (dl ? { id: dl, name: '', app: 1 } : null), bal, ban: qlBan(P), dino, pow,
+      play: isFinite(pm) && pm > 0 ? Math.round(pm) : isFinite(pt) && pt > 0 ? Math.round(pt / 60) : 0, disc: await hsDcTen(env, sid, (dc0 && !(await dcDaHuy(env, sid, dc0.id)) && dc0) || (dl ? { id: dl, name: '', app: 1 } : null)), bal, ban: qlBan(P), dino, pow,
       mem: (mem || []).filter((x) => x && !x.off && x.sid === sid && x.e > t).map((x) => ({ k: x.k, name: (M.pkgs.find((p) => p.k === x.k) || {}).name || qlPkg(x.k), e: x.e, man: x.man ? 1 : 0 })), auto: Number(auto) > t ? Number(auto) : 0, raw: dbg(r), powSt: own && a.dbg && qlPowMem ? qlPowMem.st : undefined, tl: (await tachCfg(env)).lenh === 2 ? 1 : undefined }, 200];
   }
   if (cmd === 'live') { const L = await ipPlayers(env), P = ipFind(L, sid); return [{ ok: true, on: !!P, dino: P ? qlDino(P) : null }, 200]; } // danh sách online chung (≤ 15 giây cũ) → không tốn lượt hỏi
@@ -8581,7 +8633,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 132, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 133, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
@@ -12084,6 +12136,7 @@ async function dcDb(env) {
       'CREATE INDEX IF NOT EXISTS dc_t_at ON dc_t (at)',
       'CREATE TABLE IF NOT EXISTS dc_d (id INTEGER PRIMARY KEY AUTOINCREMENT, sid TEXT NOT NULL, cu TEXT NOT NULL, moi TEXT NOT NULL, at INTEGER NOT NULL)', // 28/12: sổ các lần đổi Discord
       'CREATE INDEX IF NOT EXISTS dc_d_sid ON dc_d (sid, at)',
+      'CREATE TABLE IF NOT EXISTS dc_h (sid TEXT PRIMARY KEY, uid TEXT NOT NULL, at INTEGER NOT NULL)', // 29/12 18:43: Discord chủ server đã huỷ
     ].map((q) => env.DB.prepare(q)));
     for (const c of ["av TEXT NOT NULL DEFAULT ''", 'xn INTEGER NOT NULL DEFAULT 0']) { try { await env.DB.prepare('ALTER TABLE dc_t ADD COLUMN ' + c).run(); } catch (e) {} } // xn = 1: chọn xong phải xác nhận trong app rồi mới ghi
     dcReady = true;
@@ -12281,7 +12334,7 @@ async function dcdDoi(env, db, sid, t) { // bấm "Đổi sang tài khoản này
     const w = cuU ? await dcdCho(env, sid) : 0; if (w) return [{ ok: false, code: 'cho', cho: w, message: 'Mỗi ngày đổi Discord được 1 lần.' }, 429];
     await db.batch([
       db.prepare('INSERT INTO dc_l (sid, uid, name, av, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(sid) DO UPDATE SET uid = excluded.uid, name = excluded.name, av = excluded.av, at = excluded.at').bind(sid, uid, String(T.name), String(T.av), gdNow()),
-      db.prepare("UPDATE dc_t SET st = 'ok' WHERE t = ?").bind(t),
+      db.prepare("UPDATE dc_t SET st = 'ok' WHERE t = ?").bind(t), dcHuyBo(db, sid),
       ...(cuU ? [db.prepare('INSERT INTO dc_d (sid, cu, moi, at) VALUES (?, ?, ?, ?)').bind(sid, cuU, uid, gdNow())] : []),
     ]);
     try { await env.KV.put('dcid:' + sid, uid, { expirationTtl: 86400 }); await env.KV.put('dsid:' + uid, sid, { expirationTtl: 3600 }); if (cuU) await env.KV.delete('dsid:' + cuU); } catch (e) {}
@@ -12456,7 +12509,7 @@ async function dcRoute(env, req, url) {
   await db.batch([
     db.prepare('DELETE FROM dc_l WHERE uid = ? AND sid <> ?').bind(uid, sid), // 1 Discord chỉ gắn 1 Steam
     db.prepare('INSERT INTO dc_l (sid, uid, name, av, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(sid) DO UPDATE SET uid = excluded.uid, name = excluded.name, av = excluded.av, at = excluded.at').bind(sid, uid, name, av, now),
-    db.prepare("UPDATE dc_t SET st = 'ok', uid = ?, name = ? WHERE t = ?").bind(uid, name, t),
+    db.prepare("UPDATE dc_t SET st = 'ok', uid = ?, name = ? WHERE t = ?").bind(uid, name, t), dcHuyBo(db, sid),
   ]);
   if (env.KV) {
     try {
@@ -12466,6 +12519,7 @@ async function dcRoute(env, req, url) {
     } catch (e) {}
   }
   try { await db.prepare('UPDATE gd_m SET uid = ?, rs = 0 WHERE sid = ?').bind(uid, sid).run(); } catch (e) {} // vai trò bang trên Discord gắn theo Discord mới
+  try { if ((await memListGet(env)).some((x) => x && !x.off && String(x.sid) === sid && !x.uid && x.e > now)) await dcdVai(env, sid, '', uid); } catch (e) {} // 29/12: trước đó bị huỷ liên kết nên gói đang không có Discord → gắn lại vai trò
   let pn = ''; try { pn = (await steamProfile(env, sid)).persona || ''; } catch (e) {}
   return dcPage('ok', 'ĐÃ LIÊN KẾT DISCORD', ret ? 'Xong! Giờ bạn mua được gói thành viên — quyền lợi tự gắn vào Discord này.' : 'Xong! Quay lại game — app tự cập nhật trong vài giây. Giờ bạn mua được gói thành viên và nhận Báo về điện thoại qua Discord này.', { ret, av, dn: name, pn: pn || ('Steam ' + sid.slice(-5)) });
 }
