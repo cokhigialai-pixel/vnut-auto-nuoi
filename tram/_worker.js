@@ -629,7 +629,7 @@ async function tachQl(env, a, who) {
 // Trạm chuyển tiếp ghi vào luat.cfg, plugin chiso.lua / luat.lua / buc.lua trong game đọc lại 5 giây một lần. Chỉ chủ server (qlNeed trả 'own').
 const LU_LOAI = ['Allosaurus', 'Austroraptor', 'Baryonyx', 'Beipiaosaurus', 'Carnotaurus', 'Ceratosaurus', 'Deinosuchus', 'Diabloceratops', 'Dilophosaurus', 'Dryosaurus', 'Gallimimus', 'Herrerasaurus', 'Hypsilophodon', 'Kentrosaurus', 'Maiasaura', 'Omniraptor', 'Oviraptor', 'Pachycephalosaurus', 'Pteranodon', 'Stegosaurus', 'Tenontosaurus', 'Triceratops', 'Troodon', 'Tyrannosaurus'];
 const LU_THU = ['Boar', 'Deer', 'Goat', 'Rabbit', 'Chicken', 'Crab'];
-const LU_SO = { on: [0, 1], cs: [0, 1], troi: [0, 1], ngay: [0, 1], cay: [0, 1], vc: [0, 1], thu: [0, 1], va: [0, 1], xac: [0, 1], prime: [0, 1], chat: [0, 1], ket: [0, 1], nd: [0.1, 10], troi_chuyen: [1, 600], ngay_dai: [1, 2000], dem_dai: [1, 2000], xac_doi: [5, 95], xac_nghi: [0, 240], chat_xa: [5, 500] };
+const LU_SO = { vn: [0, 1], vnp: [0.5, 2], vnx: [0, 1], on: [0, 1], cs: [0, 1], troi: [0, 1], ngay: [0, 1], cay: [0, 1], vc: [0, 1], thu: [0, 1], va: [0, 1], xac: [0, 1], prime: [0, 1], chat: [0, 1], ket: [0, 1], nd: [0.1, 10], troi_chuyen: [1, 600], ngay_dai: [1, 2000], dem_dai: [1, 2000], xac_doi: [5, 95], xac_nghi: [0, 240], chat_xa: [5, 500] };
 const LU_CS = { gio: [1, 20000], w25: [1, 100000], w50: [1, 100000], w75: [1, 100000], w88: [1, 100000], w100: [1, 100000], p88: [1, 100000], p100: [1, 100000], tl: [0.1, 10], sd: [0.1, 10], th: [0.1, 10], nd: [0.1, 10], cm: [0, 10], gx: [0, 10], ac: [0.05, 60], sc: [0.05, 60], sk: [0.05, 600], sr: [0.05, 600], td: [0.3, 1.045] };
 const LU_TROI = ['Clear_Skies', 'Partly_Cloudy_Island', 'Cloudy_Island', 'Overcast_Island', 'Foggy_Island', 'Rain_Light_Island', 'Rain_Island', 'Thunderstorm_Island'];
 const luSo = (v, g) => { const s = String(v).trim(); if (!/^-?\d{1,7}(\.\d{1,6})?$/.test(s)) return null; const n = Number(s); return n >= g[0] && n <= g[1] ? String(n) : null; };
@@ -768,18 +768,134 @@ async function hvQl(env, a, who) {
   const cfgGui = async (L) => { const r = await relayAdm(env, 'POST', '/adm/luat', L.join('\n'), 8000).catch(() => null); return !!(r && r.json && r.json.ok); }, LOI = { no_plugin: 'Server game chưa có phần này.', khong_con: 'Người này chưa có khủng long đang sống.', khong_thay: 'Người này không ở trong server.', tat: 'Phần đổi màu đang tắt.', chua_mo: 'Phần đổi màu chưa mở cho người này.', day: 'Đã quá nhiều người dùng cầu vồng cùng lúc.' };
   if (op === 'dat' || op === 'go') {
     if (!QL_SID.test(sid)) return [{ ok: false, message: 'Chưa chọn người chơi.' }, 200]; const q = pl.find((p) => p.sid === sid), x = Object.assign({}, D[sid] || {}, { ten: (q && q.ten) || (D[sid] && D[sid].ten) || sid.slice(-4), at: Date.now() }), k = String(a.k || ''), v = a.v;
-    const tatMat = async () => { if (x.mat && x.matgoc) { const r = await daGoi(env, sid, 'xem', ''), c = String((r && r.d) || '').split(';'); if (r && r.ok && c[16] === x.matcon) await daGoi(env, sid, 'dat', '-;-;-;-;-;-;-;-;-;' + x.matgoc + ';-;-;-;-;;;' + x.matcon); } delete x.mat; delete x.matgoc; delete x.matcon; };
+    const tatMat = async () => { if (x.mat && x.matgoc) { const r = await daGoi(env, sid, 'xem', ''), c = String((r && r.da) || '').split(';'); if (r && r.ok && c[16] === x.matcon) await daGoi(env, sid, 'dat', '-;-;-;-;-;-;-;-;-;' + x.matgoc + ';-;-;-;-;;;' + x.matcon); } delete x.mat; delete x.matgoc; delete x.matcon; };
     if (op === 'go') { const L = ['vn' + sid + '=']; if (x.cv) await daGoi(env, sid, 'phai', 'tat'); await tatMat(); if (x.god) await lnGoi(env, sid, 'quyen', 'god=0;luc=0').catch(() => null); if (!(await cfgGui(L))) return [{ ok: false, message: 'Server game chưa trả lời. Thử lại.' }, 200]; delete D[sid]; await env.KV.put('hv', JSON.stringify(D)); noi = 'gỡ hết hiệu ứng vui của ' + x.ten; }
     else {
-      if (HV_SO[k]) { const n = Math.round(Number(v) * 100) / 100; if (!isFinite(n) || n < HV_SO[k][0] || n > HV_SO[k][1]) return [{ ok: false, message: k === 'co' ? 'Kích thước từ 0.3 tới 3 lần.' : 'Số không hợp lệ.' }, 200]; x[k] = n; if (!(await cfgGui(['vn=1', 'vn' + sid + '=' + hvDong(x)]))) return [{ ok: false, message: 'Server game chưa trả lời. Thử lại.' }, 200]; noi = { co: 'đổi kích thước ', gore: 'đổi vết máu trên thân ', mieng: 'đổi máu ở miệng ', zom: 'đổi dạng zombie ' }[k] + x.ten + ' = ' + n; }
-      else if (k === 'mat') { if (!v) { await tatMat(); noi = 'tắt mắt sáng của ' + x.ten; } else { const m = /^(\d(?:\.\d+)?),(\d(?:\.\d+)?),(\d(?:\.\d+)?)$/.exec(String(v)); if (!m) return [{ ok: false, message: 'Màu không hợp lệ.' }, 200]; const r = await daGoi(env, sid, 'xem', ''), c = String((r && r.d) || '').split(';'); if (!r || !r.ok || c.length < 17) return [{ ok: false, message: LOI[r && r.code] || 'Chưa đọc được màu mắt cũ.' }, 200]; if (!x.mat || x.matcon !== c[16]) { x.matgoc = c[9]; x.matcon = c[16]; } const d = await daGoi(env, sid, 'dat', '-;-;-;-;-;-;-;-;-;' + m[0] + ';-;-;-;-;;;' + c[16]); if (!d || !d.ok) return [{ ok: false, message: LOI[d && d.code] || 'Chưa đổi được màu mắt.' }, 200]; x.mat = m[0]; noi = 'bật mắt sáng cho ' + x.ten; } }
+      if (HV_SO[k]) { const n = Math.round(Number(v) * 100) / 100; if (!isFinite(n) || n < HV_SO[k][0] || n > HV_SO[k][1]) return [{ ok: false, message: k === 'co' ? 'Kích thước từ 0.3 tới 3 lần.' : 'Số không hợp lệ.' }, 200]; x[k] = n; if (k === 'co') delete x.tu; if (!(await cfgGui(['vn=1', 'vn' + sid + '=' + hvDong(x)]))) return [{ ok: false, message: 'Server game chưa trả lời. Thử lại.' }, 200]; noi = { co: 'đổi kích thước ', gore: 'đổi vết máu trên thân ', mieng: 'đổi máu ở miệng ', zom: 'đổi dạng zombie ' }[k] + x.ten + ' = ' + n; }
+      else if (k === 'mat') { if (!v) { await tatMat(); noi = 'tắt mắt sáng của ' + x.ten; } else { const m = /^(\d(?:\.\d+)?),(\d(?:\.\d+)?),(\d(?:\.\d+)?)$/.exec(String(v)); if (!m) return [{ ok: false, message: 'Màu không hợp lệ.' }, 200]; const r = await daGoi(env, sid, 'xem', ''), c = String((r && r.da) || '').split(';'); if (!r || !r.ok || c.length < 17) return [{ ok: false, message: LOI[r && r.code] || 'Chưa đọc được màu mắt cũ.' }, 200]; if (!x.mat || x.matcon !== c[16]) { x.matgoc = c[9]; x.matcon = c[16]; } const d = await daGoi(env, sid, 'dat', '-;-;-;-;-;-;-;-;-;' + m[0] + ';-;-;-;-;;;' + c[16]); if (!d || !d.ok) return [{ ok: false, message: LOI[d && d.code] || 'Chưa đổi được màu mắt.' }, 200]; x.mat = m[0]; noi = 'bật mắt sáng cho ' + x.ten; } }
       else if (k === 'cv') { const n = Math.round(Number(v) || 0), r = await daGoi(env, sid, 'phai', n ? 'cv;' + Math.max(1500, Math.min(60000, n)) : 'tat'); if (!r || !r.ok) { if (n) return [{ ok: false, message: LOI[r && r.code] || 'Chưa bật được cầu vồng.' }, 200]; } if (n) x.cv = n; else delete x.cv; noi = (n ? 'bật' : 'tắt') + ' da cầu vồng của ' + x.ten; }
       else if (k === 'god') { const n = +v ? 1 : 0, r = await lnGoi(env, sid, 'quyen', 'god=' + n + ';luc=' + n).catch(() => null); if (!r || !r.ok) return [{ ok: false, message: (r && r.message) || LOI[r && r.code] || 'Chưa đổi được.' }, 200]; if (n) x.god = 1; else delete x.god; noi = (n ? 'bật' : 'tắt') + ' thượng đế cho ' + x.ten; }
       else return [{ ok: false, message: 'Sai lệnh.' }, 200];
       if (hvDong(x) || x.mat || x.cv || x.god) D[sid] = x; else delete D[sid]; await env.KV.put('hv', JSON.stringify(D)); }
   } else if (op !== 'xem') return [{ ok: false, message: 'Sai lệnh.' }, 200];
   const l = ((await relayAdm(env, 'GET', '/adm/luat', '', 5000).catch(() => null)) || {}).json, st = (/\|vuic:([^|]*)/.exec(String((l && l.st) || '')) || [])[1] || '', on = new Map(pl.map((p) => [p.sid, p]));
-  return [{ ok: true, co: st ? 1 : 0, pl, ds: Object.keys(D).map((s) => { const x = D[s]; return { sid: s, ten: (on.get(s) && on.get(s).ten) || x.ten, on: on.has(s) ? 1 : 0, loai: on.get(s) ? on.get(s).loai : '', co: x.co, gore: x.gore, mieng: x.mieng, zom: x.zom, mat: x.mat, cv: x.cv, god: x.god }; }) }, 200, noi];
+  const lc = (l && l.cfg) || {}, sc = await skCfg(env); return [{ ok: true, vnp: lc.vn === '1' ? Number(lc.vnp) || 1 : 1, vnx: lc.vn === '1' && lc.vnx === '1' ? 1 : 0, kt: sc.kt, ktmin: sc.ktmin, ktmax: sc.ktmax, co: st ? 1 : 0, pl, ds: Object.keys(D).map((s) => { const x = D[s]; return { sid: s, ten: (on.get(s) && on.get(s).ten) || x.ten, on: on.has(s) ? 1 : 0, loai: on.get(s) ? on.get(s).loai : '', co: x.co, gore: x.gore, mieng: x.mieng, zom: x.zom, mat: x.mat, cv: x.cv, god: x.god, tu: x.tu ? 1 : 0 }; }) }, 200, noi];
+}
+// ===== 29/12 05:59 (chủ server, hình trang Skin): XƯỞNG SKIN · CỬA HÀNG SKIN · BẢNG MÀU ADMIN · SKIN THEO VÙNG TỔ · SKIN LÚC MỚI RA ĐẢO =====
+// KV skcfg: công tắc và giá · skkho: { n, L: [{ id, ten, loai: '' hoặc 'Allosaurus,…', c: 10 màu (null = giữ nguyên), v, p, t, ban, gia }] } · sklu: { on, vung: [{ ten, x, y, r, loai, tile, id }], ra: [{ loai, tile, id }] }
+// D1 da_mua (ai mua skin nào) · da_nk (nhật ký đổi skin) · da_mat (mắt sáng mua theo ngày). Hai trang vùng tổ, ra đảo: khoá ds, dsv1..12, dss1..12 trong luat.cfg, plugin dasinh.lua.
+const SK_CFG0 = { choi: 1, phai: 1, cv: 0, kt: 0, ktmin: 0.9, ktmax: 1.15, ch: 0, mat: 0, mg: [50, 250, 800] };
+const SK_MAT = [['1,0.05,0.02', 'Đỏ'], ['1,0.32,0.02', 'Cam'], ['1,0.72,0.03', 'Vàng'], ['0.05,1,0.12', 'Lục'], ['0.03,0.7,1', 'Lam'], ['0.45,0.05,1', 'Tím'], ['1,1,1', 'Trắng']], SK_MSUC = 4, SK_NGAY = [1, 7, 30];
+let SKC = { at: 0, v: null }, SKK = { at: 0, v: null }, skDbOk = null, skNhipAt = 0; const SK_BAN = 'Máy chủ game chưa trả lời. Thử lại.';
+async function skDb(env) {
+  const db = await gdDb(env); if (!db) return null;
+  if (!skDbOk) skDbOk = (async () => { for (const q of ['CREATE TABLE IF NOT EXISTS da_mua (sid TEXT NOT NULL, id INTEGER NOT NULL, ten TEXT NOT NULL DEFAULT \'\', gia INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL, PRIMARY KEY (sid, id))', 'CREATE TABLE IF NOT EXISTS da_nk (at INTEGER NOT NULL, sid TEXT NOT NULL, ten TEXT NOT NULL DEFAULT \'\', cls TEXT NOT NULL DEFAULT \'\', w TEXT NOT NULL DEFAULT \'\')', 'CREATE INDEX IF NOT EXISTS da_nk_at ON da_nk (at)', 'CREATE TABLE IF NOT EXISTS da_mat (sid TEXT PRIMARY KEY, m INTEGER NOT NULL, den INTEGER NOT NULL, con TEXT NOT NULL DEFAULT \'\', goc TEXT NOT NULL DEFAULT \'\', ten TEXT NOT NULL DEFAULT \'\')']) await db.prepare(q).run(); })().catch((e) => { skDbOk = null; throw e; });
+  await skDbOk; return db;
+}
+async function skCfg(env) { if (SKC.v && Date.now() - SKC.at < 30e3) return SKC.v; let v = null; try { v = await env.KV.get('skcfg', 'json'); } catch (e) { if (SKC.v) return SKC.v; } SKC = { at: Date.now(), v: Object.assign({}, SK_CFG0, v && typeof v === 'object' ? v : {}) }; return SKC.v; }
+async function skKho(env) { if (SKK.v && Date.now() - SKK.at < 30e3) return SKK.v; let v = null; try { v = await env.KV.get('skkho', 'json'); } catch (e) { if (SKK.v) return SKK.v; } SKK = { at: Date.now(), v: v && Array.isArray(v.L) ? v : { n: 0, L: [] } }; return SKK.v; }
+const skChu = (s, n) => String(s == null ? '' : s).replace(/[\x00-\x1f<>|]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n), skLoai = (s) => { const L = String(s || '').split(',').map((x) => kfClean(x)).filter((x) => LU_LOAI.includes(x)); return [...new Set(L)].join(','); };
+const skHopLoai = (x, cls) => !x.loai || x.loai.split(',').includes(kfClean(cls)), skTenLoai = (l) => String(l || '').split(',').filter(Boolean).map((x) => (x === 'Triceratops' ? 'Trice' : x === 'Tyrannosaurus' ? 'T-Rex' : x)).join(', ');
+const skMauChu = (m) => m.map((z) => String(Math.round(z * 1e4) / 1e4)).join(',');
+const skChuoi = (x) => [x.v, x.p, x.t].map((n) => String(n | 0)).concat(x.c.map((m) => (m ? skMauChu(m) : '-'))).join(';'); // 13 ô: biến thể;hoạ tiết;chủ đề;10 màu
+const skRa = (x, nay) => { const o = {}; DA_KEY.forEach((k, i) => { o[k] = x.c[i] || (nay ? nay.c[i] : [0, 0, 0]); }); return o; };
+const skSk = (x) => (x ? { f: x.f, v: x.v, p: x.p, t: x.t, c: x.c } : undefined);
+async function skNk(env, sid, ten, cls, w) { try { const db = await skDb(env); if (!db) return; await db.prepare('INSERT INTO da_nk (at, sid, ten, cls, w) VALUES (?, ?, ?, ?, ?)').bind(Date.now(), sid, skChu(ten, 32), kfClean(cls), String(w).slice(0, 80)).run(); if (Math.random() < 0.02) await db.prepare('DELETE FROM da_nk WHERE at < (SELECT MIN(at) FROM (SELECT at FROM da_nk ORDER BY at DESC LIMIT 600))').run(); } catch (e) {} }
+async function skMac(env, sid, x, chu) { // mặc một skin của kho mẫu lên con đang chơi
+  const a = await daGoi(env, sid, 'xem', ''); if (!a.ok) return daHong(a); const nay = daDoc(a.da); if (!nay) return daHong({ code: 'loi' });
+  if (!skHopLoai(x, nay.cls)) return { ok: false, code: 'loai', message: 'Skin này chỉ dành cho ' + skTenLoai(x.loai) + '.' };
+  if (!chu) { const g = await gskCheck(env, sid, skRa(x, nay), 0, nay.cls); if (g.m) return { ok: false, code: 'gskin', message: g.m }; }
+  const j = await daGoi(env, sid, 'dat', '-;' + skChuoi(x) + ';;;' + String(nay.con || '').replace(/[^A-Za-z0-9_]/g, '')); if (!j.ok) return daHong(j); const m = daDoc(j.da) || nay;
+  { const M = DAS.get(sid); if (M && M.con === m.con) { M.nay = m; M.goc = j.da || M.goc; M.at = Date.now(); } } gskMark(sid, m.cls, !!m.f, false); await daGhi(env, sid, 0, m.cls, m.f); return { ok: true, sk: skSk(m), cls: m.cls, con: m.con };
+}
+// ----- mắt sáng mua theo ngày -----
+const skMatMau = (m) => SK_MAT[m][0].split(',').map((y) => Number((Number(y) * SK_MSUC).toFixed(3))).join(',');
+async function skMatDat(env, r) { // bật mắt sáng cho con đang chơi; con khác lần trước thì nhớ màu mắt gốc của con mới
+  const a = await daGoi(env, r.sid, 'xem', ''), nay = a.ok ? daDoc(a.da) : null; if (!nay) return null; const c = String(a.da).split(';'), con = nay.con; if (r.con !== con) { r.goc = c[9]; r.con = con; }
+  const j = await daGoi(env, r.sid, 'dat', '-;-;-;-;-;-;-;-;-;' + skMatMau(r.m) + ';-;-;-;-;;;' + con); if (!j.ok) return null; const db = await skDb(env); await db.prepare('UPDATE da_mat SET con = ?, goc = ? WHERE sid = ?').bind(r.con, r.goc, r.sid).run(); return daDoc(j.da) || nay;
+}
+async function skMatHet(env, r) { const a = await daGoi(env, r.sid, 'xem', ''), nay = a.ok ? daDoc(a.da) : null; if (!nay && a.code !== 'khong_con' && !daCu(a.code)) return false; if (nay && nay.con === r.con && r.goc) await daGoi(env, r.sid, 'dat', '-;-;-;-;-;-;-;-;-;' + r.goc + ';-;-;-;-;;;' + r.con); return true; }
+async function skNhip(env) { // 60 giây một lần: mắt sáng hết hạn thì trả màu mắt cũ, sang con khác thì bật lại; người hết quyền tự chọn kích thước thì về như cũ
+  if (Date.now() - skNhipAt < 60e3 || !env.RCON_PASS) return; skNhipAt = Date.now();
+  try {
+    const db = await skDb(env); if (!db) return; const L = ((await db.prepare('SELECT * FROM da_mat LIMIT 300').all()).results || []), C = await skCfg(env), D = await hvDs(env), T = Object.keys(D).filter((s) => D[s] && D[s].tu); if (!L.length && !T.length) return;
+    const P = ((await relayAdm(env, 'GET', '/adm/pl', '', 5000).catch(() => null)) || {}).json, on = new Set(((P && P.p) || []).map((p) => String(p.s))); let n = 0;
+    for (const r of L) { if (n >= 6) break; if (r.den <= Date.now()) { if (on.has(r.sid)) { n++; if (!(await skMatHet(env, r))) continue; } await db.prepare('DELETE FROM da_mat WHERE sid = ? AND den <= ?').bind(r.sid, Date.now()).run(); continue; } if (!on.has(r.sid)) continue; const M = DAS.get(r.sid); if (M && Date.now() - M.at < 20e3) continue; n++; const a = await daGoi(env, r.sid, 'xem', ''), x = a.ok ? daDoc(a.da) : null; if (x && x.con !== r.con) await skMatDat(env, r); }
+    const bo = []; for (const s of T) { if (bo.length >= 20) break; if (!C.kt || (C.kt === 1 && !(await dgIsVip(env, s).catch(() => true)))) bo.push(s); } if (bo.length) await skKtBo(env, bo);
+  } catch (e) {}
+}
+// ----- người chơi tự chọn kích thước -----
+async function skKtBo(env, L) { const r = await relayAdm(env, 'POST', '/adm/luat', L.map((s) => 'vn' + s + '=').join('\n'), 8000).catch(() => null); if (!(r && r.json && r.json.ok)) return false; const D = await hvDs(env); for (const s of L) if (D[s] && D[s].tu) { delete D[s].co; delete D[s].tu; if (!(hvDong(D[s]) || D[s].mat || D[s].cv || D[s].god)) delete D[s]; } await env.KV.put('hv', JSON.stringify(D)); return true; }
+async function skKtDat(env, sid, ten, v, chu) { const D = await hvDs(env), x = Object.assign({}, D[sid] || {}, { ten: skChu(ten, 32) || (D[sid] && D[sid].ten) || sid.slice(-4), at: Date.now(), co: v }, chu ? {} : { tu: 1 }); if (!D[sid] && Object.keys(D).length >= 250) return 'Đang có quá nhiều người đổi kích thước. Thử lại sau.'; if (!chu && D[sid] && D[sid].co && !D[sid].tu) return 'Chủ server đang đặt kích thước riêng cho bạn.'; const r = await relayAdm(env, 'POST', '/adm/luat', 'vn=1\nvn' + sid + '=' + hvDong(x), 8000).catch(() => null); if (!(r && r.json && r.json.ok)) return SK_BAN; if (v === 1) { delete x.co; delete x.tu; } if (hvDong(x) || x.mat || x.cv || x.god) D[sid] = x; else delete D[sid]; await env.KV.put('hv', JSON.stringify(D)); return ''; }
+// ----- phần người chơi: /v1/da op ch | mua | mac | mat | matdoi | kt | cv -----
+async function skQuyen(env, sid) { const C = await skCfg(env), chu = await daChu(env, sid), vip = chu || (C.kt || C.cv ? await daPlus(env, sid) : false); return { C, chu, cv: chu || (C.cv === 2 && vip), kt: chu || C.kt === 2 || (C.kt === 1 && (await dgIsVip(env, sid).catch(() => false))), ch: chu || !!C.ch, mat: chu || !!C.mat }; }
+async function skMoThem(env, sid) { // gửi kèm lúc mở bảng màu
+  try { const Q = await skQuyen(env, sid), o = {}; if (Q.cv) o.cv = 1; if (Q.ch && ((await skKho(env)).L.some((x) => x.ban))) o.ch = 1; if (Q.mat) o.ch = 1; if (Q.kt) { const x = (await hvDs(env))[sid]; o.kt = { min: Q.chu ? Math.min(0.5, Q.C.ktmin) : Q.C.ktmin, max: Q.chu ? Math.max(2, Q.C.ktmax) : Q.C.ktmax, nay: (x && x.co) || 1 }; } return o; } catch (e) { return {}; }
+}
+async function skCuaHang(env, sid, them) { const Q = await skQuyen(env, sid), K = await skKho(env), db = await skDb(env), co = new Set(((await db.prepare('SELECT id FROM da_mua WHERE sid = ?').bind(sid).all()).results || []).map((r) => r.id)), m = Q.mat ? await db.prepare('SELECT m, den FROM da_mat WHERE sid = ?').bind(sid).first() : null; let du = null; try { du = await ipBal(env, sid); } catch (e) {} return Object.assign({ ok: true, du, L: K.L.filter((x) => (x.ban && Q.ch) || co.has(x.id)).map((x) => ({ id: x.id, ten: x.ten, loai: x.loai, gia: x.gia, ban: x.ban && Q.ch ? 1 : 0, co: co.has(x.id) ? 1 : 0, c: x.c, p: x.p })), mat: Q.mat ? { gia: Q.C.mg, mau: SK_MAT.map((y) => y[1]), m: m && m.den > Date.now() ? m.m : -1, den: m && m.den > Date.now() ? m.den : 0 } : undefined }, them || {}); }
+async function skTru(env, sid, n, w, khoa) { if (!(n > 0)) return ''; const r = await ipApi(env, 'POST', '/players/' + sid + '/currency', { amount: -n, reason: 'Venator · ' + w }, khoa); if (r.status >= 200 && r.status < 300 && !(r.data && (r.data.error || r.data.ok === false))) return ''; const s = JSON.stringify(r.data || ''); return /insuff|not enough|balance|thi|đủ/i.test(s) ? 'Bạn không đủ Coin.' : ipErr(r) || 'Chưa trừ được Coin. Thử lại.'; }
+async function skApi(env, pl, b, op) {
+  const sid = String(pl.s), Q = await skQuyen(env, sid), KH = { ok: false, code: 'tat', message: 'Phần này đang tắt.' }, ten = pl.n || '';
+  if (op === 'ch') return Q.ch || Q.mat ? skCuaHang(env, sid) : KH;
+  if (op === 'cv') { if (!Q.cv) return { ok: false, code: 'goi', message: Q.C.cv ? 'Da cầu vồng có trong gói Skin Nâng Cao và Gói Cao Cấp.' : 'Da cầu vồng đang tắt.' }; const n = Math.round(Number(b.ms) || 0), j = await daGoi(env, sid, 'phai', n ? 'cv;' + Math.max(1500, Math.min(60000, n)) : 'tat'); if (!j.ok) return daHong(j); if (n) await skNk(env, sid, ten, (DAS.get(sid) || {}).cls, 'bật da cầu vồng'); return { ok: true }; }
+  if (op === 'kt') { if (!Q.kt) return Object.assign({}, KH, { message: Q.C.kt ? 'Đổi kích thước có trong Gói Cao Cấp.' : 'Đổi kích thước đang tắt.' }); const g = await skMoThem(env, sid), v = Math.round(Number(b.v) * 100) / 100; if (!g.kt || !isFinite(v) || v < g.kt.min - 1e-9 || v > g.kt.max + 1e-9) return { ok: false, message: 'Kích thước không hợp lệ.' }; const w = throttle('skkt:' + sid, 5e3); if (w) return { ok: false, code: 'too_soon', message: 'Chờ ' + w + ' giây rồi đổi tiếp.' }; const e = await skKtDat(env, sid, ten, v, Q.chu); if (e) return { ok: false, message: e }; await skNk(env, sid, ten, (DAS.get(sid) || {}).cls, 'đổi kích thước ' + String(v).replace('.', ',') + ' lần'); return { ok: true, kt: Object.assign(g.kt, { nay: v }) }; }
+  const db = await skDb(env); if (!db) return { ok: false, message: 'Chưa mở được cửa hàng. Thử lại.' };
+  if (op === 'mua' || op === 'mac') {
+    const x = (await skKho(env)).L.find((y) => y.id === Math.floor(Number(b.id))); if (!x) return { ok: false, message: 'Skin này không còn nữa.' }; const co = await db.prepare('SELECT id FROM da_mua WHERE sid = ? AND id = ?').bind(sid, x.id).first();
+    if (op === 'mua') {
+      if (co) return skCuaHang(env, sid); if (!x.ban || !Q.ch) return { ok: false, message: 'Skin này không bán.' }; if (Number(b.gia) !== x.gia) return Object.assign(await skCuaHang(env, sid), { ok: false, message: 'Giá vừa đổi thành ' + x.gia + ' Coin. Xem lại rồi bấm mua.' });
+      const w = throttle('skmua:' + sid, 3e3); if (w) return { ok: false, code: 'too_soon', message: 'Chờ ' + w + ' giây rồi bấm lại.' }; const gio = Date.now(), e = await skTru(env, sid, x.gia, 'Cửa hàng skin · ' + x.ten, 'vnsk:' + sid + ':' + x.id); if (e) return { ok: false, message: e };
+      try { await db.prepare('INSERT OR IGNORE INTO da_mua (sid, id, ten, gia, at) VALUES (?, ?, ?, ?, ?)').bind(sid, x.id, x.ten, x.gia, gio).run(); } catch (er) { if (x.gia > 0) await ipApi(env, 'POST', '/players/' + sid + '/currency', { amount: x.gia, reason: 'Venator · hoàn lại, chưa giao được skin ' + x.ten }, 'vnskr:' + sid + ':' + x.id + ':' + gio); return { ok: false, message: 'Chưa giao được skin, Coin đã hoàn lại. Thử lại sau.' }; }
+      await skNk(env, sid, ten, '', 'mua skin ' + x.ten + ' (' + x.gia + ' Coin)'); return skCuaHang(env, sid, { message: 'Đã mua ' + x.ten + '.' });
+    }
+    if (!co && !Q.chu) return { ok: false, message: 'Bạn chưa mua skin này.' }; const r = await skMac(env, sid, x, false); if (r.ok) await skNk(env, sid, ten, r.cls, 'mặc skin ' + x.ten); return r;
+  }
+  if (op === 'mat' || op === 'matdoi') {
+    if (!Q.mat) return KH; const m = Math.floor(Number(b.m)); if (!(m >= 0 && m < SK_MAT.length)) return { ok: false, message: 'Chưa chọn màu mắt.' }; const cu = await db.prepare('SELECT * FROM da_mat WHERE sid = ?').bind(sid).first(), con = cu && cu.den > Date.now(); let den = con ? cu.den : 0;
+    if (op === 'mat') { const i = SK_NGAY.indexOf(Number(b.d)); if (i < 0) return { ok: false, message: 'Chưa chọn thời hạn.' }; if (Number(b.gia) !== Q.C.mg[i]) return Object.assign(await skCuaHang(env, sid), { ok: false, message: 'Giá vừa đổi thành ' + Q.C.mg[i] + ' Coin. Xem lại rồi bấm mua.' }); const w = throttle('skmua:' + sid, 3e3); if (w) return { ok: false, code: 'too_soon', message: 'Chờ ' + w + ' giây rồi bấm lại.' }; const gio = Date.now(), e = await skTru(env, sid, Q.C.mg[i], 'Mắt sáng ' + (i ? SK_NGAY[i] + ' ngày' : '24 giờ'), 'vnmat:' + sid + ':' + gio); if (e) return { ok: false, message: e }; den = Math.max(gio, den) + SK_NGAY[i] * 86400e3; await skNk(env, sid, ten, '', 'mua mắt sáng ' + (i ? SK_NGAY[i] + ' ngày' : '24 giờ') + ' (' + Q.C.mg[i] + ' Coin)'); }
+    else if (!con) return { ok: false, message: 'Mắt sáng đã hết hạn.' };
+    await db.prepare('INSERT INTO da_mat (sid, m, den, con, goc, ten) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(sid) DO UPDATE SET m = excluded.m, den = excluded.den, ten = excluded.ten').bind(sid, m, den, '', '', skChu(ten, 32)).run(); const r = await db.prepare('SELECT * FROM da_mat WHERE sid = ?').bind(sid).first(), n = await skMatDat(env, r).catch(() => null);
+    { const M = DAS.get(sid); if (n && M && M.con === n.con) { M.nay = n; M.at = Date.now(); } } return skCuaHang(env, sid, { sk: skSk(n), con: n ? n.con : undefined, message: n ? 'Đã bật mắt sáng.' : 'Đã mua. Vào đảo với khủng long là mắt tự sáng.' });
+  }
+  return { ok: false, message: 'Sai lệnh.' };
+}
+// ----- phần chủ server: q.skin -----
+async function skLuat(env) { const v = (await env.KV.get('sklu', 'json')) || {}; return { on: v.on ? 1 : 0, vung: Array.isArray(v.vung) ? v.vung : [], ra: Array.isArray(v.ra) ? v.ra : [] }; }
+async function skDay(env, R, K) { // gửi luật skin con mới sinh xuống game
+  const L = ['ds=' + (R.on ? 1 : 0)], tim = (id) => K.L.find((x) => x.id === id);
+  for (let i = 0; i < 12; i++) { const z = R.vung[i], x = z && tim(z.id); L.push('dsv' + (i + 1) + '=' + (x ? [z.x, z.y, z.r, z.loai || '*', z.tile, skChuoi(x)].join('|') : '')); }
+  for (let i = 0; i < 12; i++) { const z = R.ra[i], x = z && tim(z.id); L.push('dss' + (i + 1) + '=' + (x ? [z.loai || '*', z.tile, skChuoi(x)].join('|') : '')); }
+  const r = await relayAdm(env, 'POST', '/adm/luat', L.join('\n'), 8000).catch(() => null); return !!(r && r.json && r.json.ok);
+}
+async function skinQl(env, a, who) {
+  const op = String((a && a.op) || 'xem'); if (!who || !who.own) return [{ ok: false, message: 'Chỉ chủ server dùng được mục này.' }, 200]; const minh = String(who.sid || KT_OWNER), K = JSON.parse(JSON.stringify(await skKho(env))), R = await skLuat(env); let noi, message; const loi = (m) => [{ ok: false, message: m }, 200];
+  const so = (v, g) => { const n = Number(v); return v !== '' && v != null && isFinite(n) && n >= g[0] && n <= g[1] ? n : null; };
+  if (op === 'cfg') {
+    const d = a.d && typeof a.d === 'object' ? a.d : {}, c = Object.assign({}, await skCfg(env)), T = { choi: 'màu rực và đen viền', phai: 'phai màu', cv: 'da cầu vồng', kt: 'người chơi tự chọn kích thước', ch: 'cửa hàng skin', mat: 'bán mắt sáng' }, L = [];
+    for (const k of Object.keys(d)) { if (T[k]) { const n = so(d[k], [0, 2]); if (n == null) return loi('Số không hợp lệ.'); c[k] = Math.round(n); L.push(T[k] + ' = ' + c[k]); } else if (k === 'ktmin' || k === 'ktmax') { const n = so(d[k], [0.5, 2]); if (n == null) return loi('Kích thước cho người chơi chỉ từ 0.5 tới 2 lần.'); c[k] = Math.round(n * 100) / 100; L.push('kích thước ' + c[k]); } else if (k === 'mg') { const m = Array.isArray(d.mg) ? d.mg.map((x) => so(x, [0, 1e6])) : []; if (m.length !== 3 || m.some((x) => x == null)) return loi('Giá chưa đúng.'); c.mg = m.map(Math.round); L.push('giá mắt sáng ' + c.mg.join(', ')); } }
+    if (c.ktmin > c.ktmax) return loi('Số nhỏ nhất phải bé hơn số lớn nhất.'); if (!L.length) return loi('Chưa đổi gì.'); await env.KV.put('skcfg', JSON.stringify(c)); SKC = { at: Date.now(), v: c }; skNhipAt = 0; noi = 'xưởng skin: ' + L.join(', ');
+  } else if (op === 'luu') {
+    const x = a.x && typeof a.x === 'object' ? a.x : {}, cu = x.id ? K.L.find((y) => y.id === Number(x.id)) : null; if (x.id && !cu) return loi('Không còn skin này.'); if (!cu && K.L.length >= 60) return loi('Kho mẫu đã đủ 60 skin.');
+    const ten = skChu(x.ten, 30); if (!ten) return loi('Đặt tên cho skin trước.'); const gia = so(x.gia, [0, 1e6]); if (gia == null) return loi('Giá chưa đúng.'); if (!Array.isArray(x.c) || x.c.length !== 10) return loi('Chưa có màu. Bấm “Lấy màu từ con tôi đang chơi”.');
+    const c = x.c.map((m, i) => { if (!m) return null; const y = daMau(m, true, i); return y ? y.map((z) => Math.round(z * 1e4) / 1e4) : undefined; }); if (c.some((m) => m === undefined)) return loi('Có vùng màu không đúng.'); if (!c[0] || !c[1] || !c[2]) return loi('Thân, hoa văn và hông phải có màu.');
+    const n = { id: cu ? cu.id : K.n + 1, ten, loai: skLoai(x.loai), c, v: Math.max(0, Math.min(20, x.v | 0)), p: Math.max(0, Math.min(5, x.p | 0)), t: Math.max(0, Math.min(20, x.t | 0)), ban: x.ban ? 1 : 0, gia: Math.round(gia), at: cu ? cu.at : Date.now() };
+    { const V = [0, 1, 2, 3, 4, 9].map((i) => c[i] || c[1]), t = await skrTim(env, '0', V, ''); if (t.hit) return loi(t.hit.loai === 'bang' ? 'Màu này giống skin riêng của bang [' + t.hit.tag + ']. Đổi màu khác.' : 'Màu này giống mẫu đã cấp riêng cho một người.'); }
+    if (cu) K.L[K.L.indexOf(cu)] = n; else { K.n = n.id; K.L.push(n); } if (JSON.stringify(R).includes('"id":' + n.id) && !(await skDay(env, R, K))) return loi(SK_BAN); await env.KV.put('skkho', JSON.stringify(K)); SKK = { at: Date.now(), v: K }; noi = (cu ? 'sửa' : 'thêm') + ' skin ' + ten + (n.ban ? ', bán ' + n.gia + ' Coin' : ', không bán'); message = cu ? 'Đã lưu' : 'Đã thêm vào kho mẫu';
+  } else if (op === 'xoa') {
+    const x = K.L.find((y) => y.id === Number(a.id)); if (!x) return loi('Không còn skin này.'); if (R.vung.concat(R.ra).some((z) => z.id === x.id)) return loi('Skin này đang dùng ở trang Skin theo vùng tổ hoặc Skin lúc ra đảo. Gỡ ở đó trước.'); K.L = K.L.filter((y) => y !== x); await env.KV.put('skkho', JSON.stringify(K)); SKK = { at: Date.now(), v: K }; noi = 'xoá skin ' + x.ten; message = 'Đã xoá';
+  } else if (op === 'lay') { const j = await daGoi(env, QL_SID.test(String(a.sid || '')) ? String(a.sid) : minh, 'xem', ''), x = j.ok ? daDoc(j.da) : null; return [x ? { ok: true, sk: { c: x.c, v: Math.round(x.v), p: x.p, t: x.t }, cls: kfClean(x.cls) } : { ok: false, message: j.code === 'khong_con' ? 'Bạn chưa có khủng long đang sống trên đảo. Vào game tô màu xong rồi bấm lại.' : daHong(j).message }, 200];
+  } else if (op === 'mac') { const x = K.L.find((y) => y.id === Number(a.id)), s = String(a.sid || ''); if (!x) return loi('Không còn skin này.'); if (!QL_SID.test(s)) return loi('Chưa chọn người chơi.'); const r = await skMac(env, s, x, true); if (!r.ok) return [r, 200]; await skNk(env, s, a.ten, r.cls, 'admin mặc cho skin ' + x.ten); noi = 'mặc skin ' + x.ten + ' cho ' + (skChu(a.ten, 32) || s); message = 'Đã mặc';
+  } else if (op === 'goc') { const s = String(a.sid || ''); if (!QL_SID.test(s)) return loi('Chưa chọn người chơi.'); const j = await daGoi(env, s, 'xem', ''), x = j.ok ? daDoc(j.da) : null; if (!x) return [daHong(j), 200]; const r = await daAp(env, s, gskPayload(gskNorm({ c: GSK_DEF }), x.cls, !!x.f)); if (!gskOk(r)) return loi('Chưa đổi được. Thử lại.'); DAS.delete(s); await daGhi(env, s, 0, x.cls, x.f); await skNk(env, s, a.ten, x.cls, 'admin trả về màu mặc định'); noi = 'trả màu mặc định cho ' + (skChu(a.ten, 32) || s); message = 'Đã về màu mặc định';
+  } else if (op === 'luat') {
+    const n = { on: a.on != null ? (a.on ? 1 : 0) : R.on, vung: R.vung, ra: R.ra };
+    if (Array.isArray(a.vung)) { n.vung = []; for (const z of a.vung.slice(0, 12)) { const x = so(z.x, [-9000, 9000]), y = so(z.y, [-9000, 9000]), r = so(z.r, [10, 3000]), t = so(z.tile, [1, 100]); if (x == null || y == null) return loi('Chưa chọn chỗ cho vùng.'); if (r == null) return loi('Bán kính từ 10 tới 3000 mét.'); if (t == null) return loi('Tỉ lệ từ 1 tới 100.'); if (!K.L.some((q) => q.id === Number(z.id))) return loi('Chưa chọn skin.'); n.vung.push({ ten: skChu(z.ten, 30) || 'Vùng', x: Math.round(x), y: Math.round(y), r: Math.round(r), loai: skLoai(z.loai), tile: Math.round(t), id: Number(z.id) }); } }
+    if (Array.isArray(a.ra)) { n.ra = []; for (const z of a.ra.slice(0, 12)) { const t = so(z.tile, [1, 100]); if (t == null) return loi('Tỉ lệ từ 1 tới 100.'); if (!K.L.some((q) => q.id === Number(z.id))) return loi('Chưa chọn skin.'); n.ra.push({ loai: skLoai(z.loai), tile: Math.round(t), id: Number(z.id) }); } }
+    if (!(await skDay(env, n, K))) return loi(SK_BAN); await env.KV.put('sklu', JSON.stringify(n)); Object.assign(R, n); noi = 'skin con mới sinh: ' + (n.on ? 'bật' : 'tắt') + ', ' + n.vung.length + ' vùng tổ, ' + n.ra.length + ' luật ra đảo'; message = 'Đã lưu, vài giây nữa game nhận';
+  } else if (op !== 'xem') return loi('Sai lệnh.');
+  const db = await skDb(env).catch(() => null), l = ((await relayAdm(env, 'GET', '/adm/luat', '', 5000).catch(() => null)) || {}).json, ds = (/\|dasinh:([^|]*)/.exec(String((l && l.st) || '')) || [])[1] || '', P = ((await relayAdm(env, 'GET', '/adm/pl', '', 5000).catch(() => null)) || {}).json, B = {}; let nk = [], mat = 0, vip = 0, skn = 0;
+  if (db) { try { for (const r of (await db.prepare('SELECT id, COUNT(*) AS n, SUM(gia) AS t FROM da_mua GROUP BY id').all()).results || []) B[r.id] = { n: r.n, t: r.t || 0 }; nk = ((await db.prepare('SELECT at, sid, ten, cls, w FROM da_nk ORDER BY at DESC LIMIT 60').all()).results || []).map((r) => ({ at: r.at, sid: r.sid, ten: r.ten, cls: r.cls, w: r.w })); mat = ((await db.prepare('SELECT COUNT(*) AS n FROM da_mat WHERE den > ?').bind(Date.now()).first()) || {}).n || 0; } catch (e) {} }
+  try { const t = Date.now() / 1000; for (const m of await memListGet(env)) if (m && m.e > t) { if (m.k === 'vip') vip++; else if (m.k === 'skin') skn++; } } catch (e) {}
+  return [{ ok: true, message, cfg: await skCfg(env), kho: K.L.map((x) => Object.assign({}, x, { n: (B[x.id] || {}).n || 0, t: (B[x.id] || {}).t || 0 })), luat: R, ds, nk, mat, vip, skn, pl: ((P && P.p) || []).filter((p) => p && QL_SID.test(String(p.s))).map((p) => ({ sid: String(p.s), ten: String(p.n || '').slice(0, 32), loai: String(p.c || '').replace(/^BP_|_C$/g, '') })) }, 200, noi];
 }
 async function ipAct(env, sid, action, body) {
   body = body || {};
@@ -3091,7 +3207,7 @@ async function qlApi(env, cmd, a, who) {
     }
     return R('GET', '/adm/dt?ngan=1');
   }
-  if (cmd === 'vui') return vuiQl(env, a); if (cmd === 'giai') return gaQl(env, a); if (cmd === 'bp') return bpQl(env, a); if (cmd === 'tach') return tachQl(env, a, who || { own: true }); if (cmd === 'luat') return luatQl(env, a, who || { own: true }); if (cmd === 'buc') return bucQl(env, a, who || { own: true }); if (cmd === 'bang') return bangQl(env, a, who || { own: true }); if (cmd === 'hv') return hvQl(env, a, who || { own: true });
+  if (cmd === 'vui') return vuiQl(env, a); if (cmd === 'giai') return gaQl(env, a); if (cmd === 'bp') return bpQl(env, a); if (cmd === 'tach') return tachQl(env, a, who || { own: true }); if (cmd === 'luat') return luatQl(env, a, who || { own: true }); if (cmd === 'buc') return bucQl(env, a, who || { own: true }); if (cmd === 'bang') return bangQl(env, a, who || { own: true }); if (cmd === 'hv') return hvQl(env, a, who || { own: true }); if (cmd === 'skin') return skinQl(env, a, who || { own: true });
   if (cmd === 'voicecfg') {
     const v = [0, 1, 2].includes(+a.muc) ? +a.muc : -1; if (v >= 0) { const c = Object.assign({}, await voCfg(env), { muc: v }); await env.KV.put('voicecfg', JSON.stringify(c)); VOC = { at: Date.now(), v: c }; }
     return [{ ok: true, voice: await voCfg(env) }, 200];
@@ -6088,7 +6204,7 @@ export default {
     const url = new URL(req.url), origin = req.headers.get('Origin') || '';
     if (env.TRAM_LOCAL_HOST && RCON_HOST !== env.TRAM_LOCAL_HOST) { RCON_HOST = env.TRAM_LOCAL_HOST; RELAY_HOST = env.TRAM_LOCAL_HOST; } // 14/12: chỉ Trạm VPS
     try { nkNen(env, ctx); } catch (e) {} // 27/12: nhật ký thành viên vào / ra Discord
-    try { if (ctx && ctx.waitUntil && Date.now() - rbgAt >= 5e3) ctx.waitUntil(rbGuardTick(env).catch(() => {})); } catch (e) {} try { if (ctx && ctx.waitUntil && env.TRAM_LOCAL_HOST) { ctx.waitUntil(gaNhip(env)); ctx.waitUntil(mo956(env)); ctx.waitUntil(mo50(env)); ctx.waitUntil(kPhong(env)); ctx.waitUntil(dnKenh(env)); ctx.waitUntil(svNhip(env)); ctx.waitUntil(botTen(env)); ctx.waitUntil(kDoi(env)); ctx.waitUntil(cbNhip(env)); ctx.waitUntil(kdNhip(env)); ctx.waitUntil(kcNhip(env)); ctx.waitUntil(bucNhip(env)); ctx.waitUntil(vhNhip(env)); ctx.waitUntil(tdNhip(env)); ctx.waitUntil(tmNhip(env)); ctx.waitUntil(tkNhip(env)); ctx.waitUntil(dpNhip(env)); skrBg(env, ctx); } } catch (e) {} // 21/12: giữ đúng % con Tự động trùng sinh vừa lấy khỏi kho
+    try { if (ctx && ctx.waitUntil && Date.now() - rbgAt >= 5e3) ctx.waitUntil(rbGuardTick(env).catch(() => {})); } catch (e) {} try { if (ctx && ctx.waitUntil && env.TRAM_LOCAL_HOST) { ctx.waitUntil(gaNhip(env)); ctx.waitUntil(mo956(env)); ctx.waitUntil(mo50(env)); ctx.waitUntil(kPhong(env)); ctx.waitUntil(dnKenh(env)); ctx.waitUntil(svNhip(env)); ctx.waitUntil(botTen(env)); ctx.waitUntil(kDoi(env)); ctx.waitUntil(cbNhip(env)); ctx.waitUntil(kdNhip(env)); ctx.waitUntil(kcNhip(env)); ctx.waitUntil(bucNhip(env)); ctx.waitUntil(skNhip(env)); ctx.waitUntil(vhNhip(env)); ctx.waitUntil(tdNhip(env)); ctx.waitUntil(tmNhip(env)); ctx.waitUntil(tkNhip(env)); ctx.waitUntil(dpNhip(env)); skrBg(env, ctx); } } catch (e) {} // 21/12: giữ đúng % con Tự động trùng sinh vừa lấy khỏi kho
     if (url.pathname === '/v1/_mig' && req.method === 'POST') return migApi(env, req); // 14/12: chuyển nhà sang Trạm VPS
     if (url.pathname === '/v1/_airun' && req.method === 'POST') return aiRelayApi(env, req); // 14/12: Trạm VPS nhờ chạy AI
     if (url.pathname === '/v1/_steam' && req.method === 'POST') return steamRelayApi(env, req); // 14/12: Trạm VPS nhờ hỏi Steam
@@ -8422,7 +8538,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 121, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 122, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
@@ -9702,7 +9818,7 @@ async function daCapKem(env, sid, K, cls) { // mẫu sẵn đã cấp riêng + m
   return o.length ? o : undefined;
 }
 async function daApi(env, pl, b) {
-  const sid = String(pl.s), op = String((b && b.op) || ''), plus0 = await daPlus(env, sid), bang = b && b.bang && (op === 'mo' || op === 'dat') ? await daBang(env, sid) : 0, plus = plus0 || !!bang; let M = DAS.get(sid); // bang: chỉ lúc xem thử trên con đang chơi (mở, đổi màu); giữ da / phai màu vẫn theo gói của chính người đó
+  const sid = String(pl.s), op = String((b && b.op) || ''), plus0 = await daPlus(env, sid), bang = b && b.bang && (op === 'mo' || op === 'dat') ? await daBang(env, sid) : 0, plus = plus0 || !!bang; let M = DAS.get(sid); if (/^(ch|mua|mac|mat|matdoi|kt|cv)$/.test(op)) return [await skApi(env, pl, b, op), 200]; const SKX = /^(dat|giu|phai)$/.test(op) ? await skCfg(env) : null; // bang: chỉ lúc xem thử trên con đang chơi (mở, đổi màu); giữ da / phai màu vẫn theo gói của chính người đó
   if (op === 'mo') {
     const j = await daGoi(env, sid, 'xem', ''); if (!j.ok) return [daHong(j), 200];
     const x = daDoc(j.da); if (!x) return [daHong({ code: 'loi' }), 200];
@@ -9710,7 +9826,7 @@ async function daApi(env, pl, b) {
     { const w = GSKW.st.get(sid); if (w) { w.pend = 0; w.conf = 0; } } // đang tự tô → Trạm thôi tự áp skin bang cho con này
     let bo = []; try { const db = await daDb(env), r = db && (await db.prepare('SELECT j FROM da_bo WHERE sid = ?').bind(sid).first()); if (r) bo = daBoSach(JSON.parse(r.j)); } catch (e) {}
     const K = await daCapXem(env, sid); // mẫu sẵn cấp riêng: toi = 1 mẫu mình được mặc (kể cả chưa có gói), toi = 0 mẫu của người khác (app vẽ ổ khoá)
-    return [{ ok: true, sk: { f: x.f, v: x.v, p: x.p, t: x.t, c: x.c }, cls: x.cls, con: x.con, plus: !!plus, bang: bang || undefined, bo, cap: await daCapKem(env, sid, K, x.cls) }, 200];
+    return [Object.assign({ ok: true, sk: { f: x.f, v: x.v, p: x.p, t: x.t, c: x.c }, cls: x.cls, con: x.con, plus: !!plus, bang: bang || undefined, bo, cap: await daCapKem(env, sid, K, x.cls) }, bang ? {} : await skMoThem(env, sid)), 200];
   }
   if (op === 'bo') {
     const L = daBoSach(b.L); try { const db = await daDb(env); if (!db) throw 0; await db.prepare('INSERT INTO da_bo (sid, j, at) VALUES (?, ?, ?) ON CONFLICT(sid) DO UPDATE SET j = excluded.j, at = excluded.at').bind(sid, JSON.stringify(L), Date.now()).run(); } catch (e) { return [{ ok: false, message: 'Chưa lưu được bộ màu. Thử lại.' }, 200]; }
@@ -9723,12 +9839,13 @@ async function daApi(env, pl, b) {
   if (b.con && M.con && String(b.con) !== M.con) return [daHong({ code: 'khac_con' }), 200];
   if (op === 'dat' || op === 'giu') {
     const K = await daCapXem(env, sid), cua = K.toi.size ? Array.from(K.toi, (n) => DA_MAU[n]) : null;
+    if (!SKX.choi && !cua && !bang && Array.isArray(b.c) && !(await daChu(env, sid))) b = Object.assign({}, b, { c: b.c.map((x) => (Array.isArray(x) ? x.map((y) => Math.max(0, Math.min(1, Number(y) || 0))) : x)) }); // chủ server tắt màu rực, đen viền
     const L = daLenh(b, plus, M.nay, cua); if (!L) return [{ ok: false, code: 'sai', message: 'Sai dữ liệu màu.' }, 200];
     { const kh = daCapKhoa(K, L.out); if (kh) return [daCapLoi(kh), 200]; } // mẫu sẵn đã cấp riêng cho bang / người khác
     const gk = await gskCheck(env, sid, L.out, bang, M.cls); if (gk.m) return [{ ok: false, code: 'gskin', message: gk.m }, 200]; // màu độc quyền của bang khác
     const j = await daGoi(env, sid, 'dat', L.d); if (!j.ok) return [daHong(j), 200];
     const x = j.code === 'bo' ? null : daDoc(j.da); if (x) M.nay = x; M.at = Date.now();
-    if (op === 'giu') { M.goc = j.da || M.goc; gskMark(sid, M.cls, !!M.nay.f, false); await daGhi(env, sid, gk.own || 0, M.cls, M.nay.f); }
+    if (op === 'giu') { M.goc = j.da || M.goc; gskMark(sid, M.cls, !!M.nay.f, false); await daGhi(env, sid, gk.own || 0, M.cls, M.nay.f); await skNk(env, sid, pl.n, M.cls, gk.own ? 'mặc skin bang' : DA_KEY.some((k) => (L.out[k] || []).some((z) => z > 1.02 || z < -0.02)) ? 'đổi màu, có màu rực' : 'đổi màu'); }
     return [{ ok: true, code: j.code || 'ok' }, 200];
   }
   if (op === 'goc') {
@@ -9738,6 +9855,7 @@ async function daApi(env, pl, b) {
   }
   if (op === 'phai') {
     if (!plus0) return [{ ok: false, code: 'goi', message: 'Phai màu có trong Gói Cao Cấp.' }, 200];
+    if (!b.tat && !SKX.phai && !(await daChu(env, sid))) return [{ ok: false, code: 'tat', message: 'Phai màu đang tắt.' }, 200];
     if (b.tat) { const j = await daGoi(env, sid, 'phai', 'tat'); return [j.ok ? { ok: true } : daHong(j), 200]; }
     const o = DA_VUNG[Number(b.o)], x = daMau(b.a, true, Number(b.o)), y = daMau(b.b, true, Number(b.o)), ms = Math.max(400, Math.min(20000, Math.round(Number(b.ms) || 2000))); if (!o || !x || !y) return [{ ok: false, code: 'sai', message: 'Sai dữ liệu màu.' }, 200];
     const j = await daGoi(env, sid, 'phai', [o, x.map((z) => z.toFixed(4)).join(','), y.map((z) => z.toFixed(4)).join(','), ms].join(';')); return [j.ok ? { ok: true } : daHong(j), 200];
