@@ -629,7 +629,7 @@ async function tachQl(env, a, who) {
 // Trạm chuyển tiếp ghi vào luat.cfg, plugin chiso.lua / luat.lua / buc.lua trong game đọc lại 5 giây một lần. Chỉ chủ server (qlNeed trả 'own').
 const LU_LOAI = ['Allosaurus', 'Austroraptor', 'Baryonyx', 'Beipiaosaurus', 'Carnotaurus', 'Ceratosaurus', 'Deinosuchus', 'Diabloceratops', 'Dilophosaurus', 'Dryosaurus', 'Gallimimus', 'Herrerasaurus', 'Hypsilophodon', 'Kentrosaurus', 'Maiasaura', 'Omniraptor', 'Oviraptor', 'Pachycephalosaurus', 'Pteranodon', 'Stegosaurus', 'Tenontosaurus', 'Triceratops', 'Troodon', 'Tyrannosaurus'];
 const LU_THU = ['Boar', 'Deer', 'Goat', 'Rabbit', 'Chicken', 'Crab'];
-const LU_SO = { nb: [0, 1], pb: [0, 1], vn: [0, 1], vnp: [0.5, 2], vnx: [0, 1], on: [0, 1], cs: [0, 1], troi: [0, 1], ngay: [0, 1], cay: [0, 1], vc: [0, 1], thu: [0, 1], va: [0, 1], xac: [0, 1], prime: [0, 1], chat: [0, 1], ket: [0, 1], nd: [0.1, 10], troi_chuyen: [1, 600], ngay_dai: [1, 2000], dem_dai: [1, 2000], xac_doi: [5, 95], xac_nghi: [0, 240], chat_xa: [5, 500] };
+const LU_SO = { sl: [0, 1], un: [0, 1], nb: [0, 1], pb: [0, 1], vn: [0, 1], vnp: [0.5, 2], vnx: [0, 1], on: [0, 1], cs: [0, 1], troi: [0, 1], ngay: [0, 1], cay: [0, 1], vc: [0, 1], thu: [0, 1], va: [0, 1], xac: [0, 1], prime: [0, 1], chat: [0, 1], ket: [0, 1], nd: [0.1, 10], troi_chuyen: [1, 600], ngay_dai: [1, 2000], dem_dai: [1, 2000], xac_doi: [5, 95], xac_nghi: [0, 240], chat_xa: [5, 500] };
 const LU_CS = { gio: [1, 20000], w25: [1, 100000], w50: [1, 100000], w75: [1, 100000], w88: [1, 100000], w100: [1, 100000], p88: [1, 100000], p100: [1, 100000], tl: [0.1, 10], sd: [0.1, 10], th: [0.1, 10], nd: [0.1, 10], cm: [0, 10], gx: [0, 10], ac: [0.05, 60], sc: [0.05, 60], sk: [0.05, 600], sr: [0.05, 600], td: [0.3, 1.045] };
 const LU_TROI = ['Clear_Skies', 'Partly_Cloudy_Island', 'Cloudy_Island', 'Overcast_Island', 'Foggy_Island', 'Rain_Light_Island', 'Rain_Island', 'Thunderstorm_Island'];
 const luSo = (v, g) => { const s = String(v).trim(); if (!/^-?\d{1,7}(\.\d{1,6})?$/.test(s)) return null; const n = Number(s); return n >= g[0] && n <= g[1] ? String(n) : null; };
@@ -654,8 +654,8 @@ async function luatQl(env, a, who) {
   } else if (op === 'xem') r = await relayAdm(env, 'GET', '/adm/luat', '', 6000).catch(() => null);
   else return [{ ok: false, message: 'Sai lệnh.' }, 200];
   const j = r && r.json; if (!j || !j.ok) return [{ ok: false, message: j && j.code === 'sai' ? 'Server game không nhận số này.' : 'Server game chưa trả lời. Thử lại sau ít giây.' }, 200];
-  const st = String(j.st || ''), cs = (/\|chiso:([^|]*)/.exec(st) || [])[1] || '', bu = (/\|buc:([^|]*)/.exec(st) || [])[1] || '', nb = (/\|nhombang:([^|]*)/.exec(st) || [])[1] || '', pb = (/\|primebao:([^|]*)/.exec(st) || [])[1] || ''; const cu = /^v\d+\|1(\||$)/.test(st) ? 0 : 1; // on = 1 rồi (đã gỡ plugin bên kia) thì thôi nhắc
-  return [{ ok: true, ready: j.ready ? 1 : 0, cfg: j.cfg || {}, st: st.split('|').slice(0, 9).join('|'), cs, bu, nb, pb, cu }, 200, noi];
+  const st = String(j.st || ''), cs = (/\|chiso:([^|]*)/.exec(st) || [])[1] || '', bu = (/\|buc:([^|]*)/.exec(st) || [])[1] || '', nb = (/\|nhombang:([^|]*)/.exec(st) || [])[1] || '', pb = (/\|primebao:([^|]*)/.exec(st) || [])[1] || '', sl = (/\|slay:([^|]*)/.exec(st) || [])[1] || ''; const cu = /^v\d+\|1(\||$)/.test(st) ? 0 : 1; // on = 1 rồi (đã gỡ plugin bên kia) thì thôi nhắc
+  return [{ ok: true, ready: j.ready ? 1 : 0, cfg: j.cfg || {}, st: st.split('|').slice(0, 9).join('|'), cs, bu, nb, pb, sl, cu }, 200, noi];
 }
 // ===== 29/12 02:13 + 06:09 (chủ server chọn mẫu 3): BỤC TRAO GIẢI trong game. q.buc { op: 'xem' | 'dat' | 'dich' | 'cho' | 'kq' | 'tu' }. Chữ và chỗ đặt nằm trong luat.cfg (khoá buc, buc1..3, buc_chu), plugin buc.lua dựng =====
 const BUC_BD = { A: 'ÀÁẢÃẠĂẰẮẲẴẶÂẦẤẨẪẬ', D: 'Đ', E: 'ÈÉẺẼẸÊỀẾỂỄỆ', I: 'ÌÍỈĨỊ', O: 'ÒÓỎÕỌÔỒỐỔỖỘƠỜỚỞỠỢ', U: 'ÙÚỦŨỤƯỪỨỬỮỰ', Y: 'ỲÝỶỸỴ' };
@@ -2142,7 +2142,7 @@ async function dcOf0(env, sid, hint) {
 async function notify(env, pl, b) {
   const sid = String(pl.s), kind = String(b.kind || ''), K = NOTE_KIND[kind];
   if (!K) return [{ ok: false, message: 'Loại báo không có.' }, 400];
-  if (!env.DISCORD_BOT_TOKEN) return [{ ok: false, code: 'off', message: 'Trạm chưa bật bot Discord.' }, 503];
+  if (!env.DISCORD_BOT_TOKEN || (await bvTat(env, 'dm'))) return [{ ok: false, code: 'off', message: 'Phần nhắn riêng qua Discord đang tắt.' }, 503];
   const w = throttle('nt:' + kind + ':' + sid, K[0]);
   if (w) return [{ ok: false, code: 'too_soon', retry_in: w, message: 'Vừa báo xong.' }, 429];
   if ((await usedToday(env, 'note', sid)) >= 100) return [{ ok: false, code: 'day_limit', message: 'Hôm nay đã báo đủ 100 tin.' }, 429];
@@ -3169,6 +3169,7 @@ async function qlApi(env, cmd, a, who) {
   if (cmd === 'dacap') return daCapAdm(env, a, who); // 26/12: mẫu sẵn cấp riêng (Trạm tự giữ, không qua trạm chuyển tiếp)
   // 29/12 17:33 (chủ server): Trang chính có phần cứng VPS + console. q.st kèm tc: 1 thì trả thêm may (phần cứng) và nk (các dòng console mới hơn a.sau). Trạm chuyển tiếp v73
   const qu = !who || who.own ? '*' : QL_PERM.filter((k) => who.p[k]).join(',');
+  if (cmd === 'bot') return botApi(env, a || {}); // 29/12: tab Bot Discord, chỉ chủ server
   if (cmd === 'cn') return R('POST', '/adm/cn', 'lenh=' + one(a.lenh) + '\nai=' + (who && !who.own ? one(who.name).slice(0, 24) : 'Chủ server') + '\nq=' + qu, 30000);
   if (cmd === 'ini') { // Game.ini: trạm chuyển tiếp che dòng mật khẩu, khoá dòng Rcon, cất bản cũ trước khi ghi
     if (a.ve) return R('POST', '/adm/ini', 've=' + one(a.ve).slice(0, 20), 15000);
@@ -5741,8 +5742,8 @@ async function ctKenh(env) {
   if (!CT.ch && Date.now() - CT.chAt < 15e3) return '';
   CT.chAt = Date.now();
   const r = await ctDc(env, 'GET', '/guilds/' + String(env.DISCORD_GUILD || MEM_GUILD) + '/channels'); if (!r.ok) { CT.err = 'ds kenh ' + r.status; return CT.ch; }
-  const L = await r.json(), ten = (c) => kBo(c.name).toLowerCase();
-  const c = (Array.isArray(L) ? L : []).filter((c) => (c.type === 0 || c.type === 5) && /chien[-\s_]*su|chat[-\s_]*vn/.test(ten(c))).sort((a, b) => (/chat[-\s_]*vn/.test(ten(b)) ? 1 : 0) - (/chat[-\s_]*vn/.test(ten(a)) ? 1 : 0) || (/ban[-\s_]*luan/.test(ten(b)) ? 1 : 0) - (/ban[-\s_]*luan/.test(ten(a)) ? 1 : 0) || a.name.length - b.name.length)[0];
+  const L = await r.json(), ten = (c) => kBo(c.name).toLowerCase(), dat = await bvKenh(env, 'chat');
+  const c = (dat && Array.isArray(L) && L.find((x) => x.id === dat)) || (Array.isArray(L) ? L : []).filter((c) => (c.type === 0 || c.type === 5) && /chien[-\s_]*su|chat[-\s_]*vn/.test(ten(c))).sort((a, b) => (/chat[-\s_]*vn/.test(ten(b)) ? 1 : 0) - (/chat[-\s_]*vn/.test(ten(a)) ? 1 : 0) || (/ban[-\s_]*luan/.test(ten(b)) ? 1 : 0) - (/ban[-\s_]*luan/.test(ten(a)) ? 1 : 0) || a.name.length - b.name.length)[0];
   if (!c) { CT.err = 'khong thay kenh'; return CT.ch; }
   if (CT.ch && CT.ch !== c.id) { CT.last = ''; CT.wh = null; CT.whAt = 0; }
   CT.ch = c.id; CT.ten = kT(c.name); return CT.ch;
@@ -5803,7 +5804,7 @@ async function ctPoll(env) {
   const now = Date.now(); if (now < CT.pollAt || now - CT.busyAt < 9000) return;
   CT.pollAt = now + 2000; CT.busyAt = now;
   try {
-    const ch = await ctKenh(env); if (!ch) return;
+    if (await bvTat(env, 'chat')) return; const ch = await ctKenh(env); if (!ch) return;
     if (!CT.wh) await ctWh(env); // biết trước webhook của mình để khỏi hiện lại tin vừa gửi
     const r = await ctDc(env, 'GET', '/channels/' + ch + '/messages?limit=' + (CT.last ? '50&after=' + CT.last : '30'));
     if (r.status === 429) { let s = 5; try { s = Number((await r.json()).retry_after) || 5; } catch (e) {} CT.pollAt = Date.now() + Math.min(60, s + 1) * 1000; CT.err = 'doc 429'; return; }
@@ -5849,17 +5850,42 @@ async function ctAi(env, sid, p) {
   if (CT.ai.size > 1000) CT.ai.clear();
   CT.ai.set(sid, { at: Date.now(), v, loi }); return v || p;
 }
-async function ctGui(env, pl, b) {
+// ===== 29/12 18:45, 20:18, 20:21 (chủ server): GÕ /slay !slay /unstuck !unstuck NGAY TRONG KHUNG CHAT CỦA APP =====
+// Khung chat của app đi thẳng lên Trạm, không qua khung chat của game, nên plugin trong game không nghe thấy. Lệnh không đăng cho ai xem, câu trả lời chỉ hiện cho người gõ.
+// Đi chung đường với nút Hạ sát và nút Gỡ kẹt: cùng luật (con từ 50% đang giao tranh thì chưa hạ sát được, gỡ kẹt 3 phút một lần, đang ở đấu trường / sự kiện thì không dùng được).
+const CT_LENH = { slay: 'sl', unstuck: 'un' }, CT_TAT = { at: 0, v: {} };
+function ctLaLenh(t) { // bộ gõ Telex biến "uns" thành "ún" nên bỏ dấu rồi mới so
+  const m = /^\s*[\/!\\]\s*([a-z]{3,9})\s*$/.exec(String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase()); if (!m) return '';
+  return /^sl+ay+$/.test(m[1]) ? 'slay' : /^u+n+s?t+u+c?k+$/.test(m[1]) ? 'unstuck' : '';
+}
+async function ctTatLenh(env, k) { // công tắc ở trang Luật trong game (luat.cfg: sl = 0, un = 0 là tắt), nhớ 20 giây
+  if (Date.now() - CT_TAT.at > 20e3) { const r = await relayAdm(env, 'GET', '/adm/luat', '', 3500).catch(() => null), j = r && r.json; if (j && j.ok) { CT_TAT.v = j.cfg || {}; CT_TAT.at = Date.now(); } }
+  return String(CT_TAT.v[k]) === '0';
+}
+const ctRieng = (sid, ok, t) => ctPush({ at: Date.now(), k: ok ? 'g' : 'x', nm: ok ? 'Venator' : '', t, rieng: sid }); // dòng chỉ người này thấy
+async function ctLenh(env, pl, ten) {
+  const sid = String(pl.s); let r = null, g = null;
+  try {
+    if (await ctTatLenh(env, CT_LENH[ten])) return ctRieng(sid, false, 'Lệnh /' + ten + ' đang tắt. This command is off.');
+    g = await dtGate(env, sid, '/v1/ipsvc', { k: ten }) || await vuiGate(env, sid, '/v1/ipsvc', { k: ten });
+    r = g ? g[0] : (await ipSvc(env, pl, { k: ten }))[0];
+  } catch (e) { r = null; }
+  const m = String((r && r.message) || 'Server chưa trả lời, thử lại sau vài giây.').replace(/\s*[—–]\s*/g, ', ').replace(/([^.!?])$/, '$1.'), cho = (/(\d+) giây/.exec(m) || [])[1];
+  if (r && r.ok) return ctRieng(sid, true, ten === 'slay' ? 'Đã hạ sát con đang chơi. Your dino was slain.' : m + ' You were moved to a free spot.');
+  return ctRieng(sid, false, m + (g ? ' Not available in the arena or an event.' : r && r.lock > 0 ? ' In combat, wait ' + r.lock + ' s.' : /^Dùng lại sau/.test(m) && cho ? ' Try again in ' + cho + ' s.' : /^Vừa đánh nhau/.test(m) && cho ? ' In combat, wait ' + cho + ' s.' : ' It did not work, please try again.'));
+}
+async function ctGui(env, pl, b, ctx) {
   const sid = String(pl.s), t0 = ctSach(String(b.t || '').replace(/[\u00ad\u200b-\u200f\u2060-\u2064\ufeff]/g, ''), 200), t = ctChe(t0); if (!t) return [{ ok: false, code: 'rong', message: 'Chưa gõ gì.' }, 200]; if (t !== t0) CT.che++;
   if (throttle('ct1:' + sid, 900)) return [{ ok: false, code: 'nhanh', message: 'Nhắn chậm lại chút.' }, 200];
   const now = Date.now(), G = (CT.nh = CT.nh || new Map()), l = (G.get(sid) || []).filter((x) => now - x < 15e3); if (l.length >= 7) return [{ ok: false, code: 'nhanh', message: 'Nhắn nhanh quá, đợi vài giây nhé.' }, 200];
   l.push(now); if (G.size > 1000) G.clear(); G.set(sid, l);
+  { const L = ctLaLenh(t0); if (L) { const v = ctLenh(env, pl, L).catch(() => null); try { ctx.waitUntil(v); } catch (e) {} const x = await Promise.race([v, ctNgu(8000)]); return [{ ok: true, n: (x && x.n) || CT.n, dc: false, lenh: L }, 200]; } }
   const p = await ctNguoi(env, pl), x = ctPush({ at: now, k: 'g', nm: p.nm, t, sid }); CT.gui++;
   let dc = false;
   try {
     if (!CT.ch) await ctKenh(env);
     const w = await ctWh(env), ai = await ctAi(env, sid, p), dau = CT.cuoi.who === 'g' + sid && now - CT.cuoi.at < CT_LUOT ? '' : CT_CHU + '\n'; let ten = ai.nm.replace(/discord|clyde/gi, (s) => s[0] + '.' + s.slice(1)).slice(0, 80);
-    for (let i = 0; i < 2 && !dc && CT.ch; i++) {
+    const im = await bvTat(env, 'chat'); for (let i = 0; i < 2 && !dc && CT.ch && !im; i++) { // 29/12: chủ server tắt nối chat với Discord thì tin chỉ ở trong app
       const r = w ? await fetch(CT_API + '/webhooks/' + w.id + '/' + w.token + '?wait=true', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: ten, avatar_url: ai.av || undefined, content: dau + ctThoat(t), allowed_mentions: { parse: [] }, flags: 4 }), signal: AbortSignal.timeout(6000) })
         : await ctDc(env, 'POST', '/channels/' + CT.ch + '/messages', { content: dau + '**' + ctThoat(ten) + ':** ' + ctThoat(t), allowed_mentions: { parse: [] }, flags: 4 });
       if (r.ok) { const j = await r.json().catch(() => null); if (j && j.id) { x.id = j.id; CT.ids.add(j.id); } CT.cuoi = { who: 'g' + sid, at: now }; dc = true; break; }
@@ -5881,7 +5907,7 @@ function ctLive(env, pl, b, ctx, origin) {
       await ghi(JSON.stringify({ ok: true, ep: CT.ep, now: Date.now(), ten: CT.ten, kenh: !!CT.ch }));
       while (Date.now() < den && !dut) {
         CT.live.set(ma, Date.now()); ctPoll(env).catch(() => {});
-        const R = CT.L.filter((x) => x.n > from);
+        const R = CT.L.filter((x) => x.n > from && (!x.rieng || (x.rieng === sid && Date.now() - x.at < 60e3)));
         if (R.length) { from = R[R.length - 1].n; nhip = Date.now(); await ghi(R.map((x) => ctRow(x, sid)).join('\n')); }
         else if (Date.now() - nhip > 6e3) { nhip = Date.now(); await ghi(''); }
         await ctNgu(300);
@@ -5962,6 +5988,7 @@ async function nkBangNgay(env, ngay) { // mẫu 3: mỗi ngày một bảng, NK_
   return true;
 }
 async function nkHang(env) { // gửi những dòng chưa gửi, cũ trước
+  if (await bvTat(env, 'rv')) return;
   for (let v = 0; v < 8; v++) {
     const L = (await env.DB.prepare('SELECT * FROM nk_so WHERE gui = 0 ORDER BY id LIMIT 10').all()).results || []; if (!L.length || !(await nkKenh(env))) return; let D = L;
     if (NK_MAU === 3) { D = L.filter((x) => x.ngay === L[0].ngay); if (!(await nkBangNgay(env, L[0].ngay))) return; } else { if (NK_MAU === 1) { let d = 0; D = L.filter((x, i) => (d += nkDong(x).length + 1) < 1900 || !i); } if (!(await nkDang(env, NK_MAU === 1 ? { content: D.map(nkDong).join('\n') } : { embeds: D.map(nkThe) }))) return; }
@@ -6065,7 +6092,7 @@ async function lmBangXep(env, T) { // tạo kênh và bài lần đầu, sau đ�
   if (p.ok && p.j && p.j.id) { s.id = p.j.id; s.sig = sig; LM.loi = ''; } else if (!LM.tat) LM.loi = 'đăng ' + p.st; if (JSON.stringify(s) !== goc) await env.KV.put('lmst', JSON.stringify(s));
 }
 async function lmLuot(env, vao) { // gọi ở cuối mỗi lượt đọc danh sách thành viên
-  if (LM.tat || !NK.M || !env.TRAM_LOCAL_HOST) return; await lmBang(env); LM.lan++; await lmGhep(env, vao || []); const T = await lmTong(env); await lmTra(env, T); await lmGa(env); await lmBangXep(env, T); LM.link = Number(((await env.DB.prepare('SELECT COUNT(*) AS n FROM lm_ma').first()) || {}).n) || 0;
+  if (LM.tat || !NK.M || !env.TRAM_LOCAL_HOST || (await bvTat(env, 'moi'))) return; await lmBang(env); LM.lan++; await lmGhep(env, vao || []); const T = await lmTong(env); await lmTra(env, T); await lmGa(env); await lmBangXep(env, T); LM.link = Number(((await env.DB.prepare('SELECT COUNT(*) AS n FROM lm_ma').first()) || {}).n) || 0;
 }
 const LM_DANG = new Map();
 async function lmBam(env, it, viec) {
@@ -6166,7 +6193,7 @@ async function kTao(env, L, ten, mauTen, topic) { // tạo một kênh chỉ đ�
 async function dnKenh(env) {
   if (DN.xong || DN.lan > 6 || Date.now() - DN.luc < 60e3 || !env.DISCORD_BOT_TOKEN || !env.TRAM_LOCAL_HOST) return; DN.luc = Date.now(); DN.lan++;
   try {
-    const cu = (await env.KV.get('donate', 'json')) || {}, pp = ppReady(env) ? 1 : 0; if (cu.id && cu.v === DN_V && cu.pp === pp) { DN.xong = 1; return; } let ch = cu.ch || '';
+    if (await bvTat(env, 'donate')) { DN.lan = 0; return; } const cu = (await env.KV.get('donate', 'json')) || {}, pp = ppReady(env) ? 1 : 0; if (cu.id && cu.v === DN_V && cu.pp === pp) { DN.xong = 1; return; } let ch = cu.ch || '';
     if (!ch) {
       const r = await dc(env, 'GET', '/guilds/' + MEM_GUILD + '/channels'); if (!r.ok || !Array.isArray(r.j)) { DN.loi = 'đọc kênh ' + r.st; return; }
       const co = r.j.find((x) => x.type === 0 && /donate/i.test(kBo(x.name))); if (co) ch = co.id; else { const t = await kTao(env, r.j, '💚・donate', /tai[-\s]?overlay/i, 'Ủng hộ server / Support the server'); if (!t.id) { DN.loi = t.loi; return; } ch = t.id; } await env.KV.put('donate', JSON.stringify({ ch }));
@@ -6218,6 +6245,7 @@ function svThe(s, n, bay) {
 async function svNhip(env) {
   if (SV.ban || SV.tat || Date.now() - SV.luc < 60e3 || !env.DISCORD_BOT_TOKEN || !env.TRAM_LOCAL_HOST) return; SV.luc = Date.now(); SV.ban = 1;
   try {
+    if (await bvTat(env, 'tt')) return;
     const bay = Math.floor(Date.now() / 1000), s = (await env.KV.get('svst', 'json')) || {}; if (s.tat) { SV.tat = 1; return; } const goc = JSON.stringify(s);
     let j = null; try { const r = await relayAdm(env, 'GET', '/adm/st', '', 5000); j = r && r.json; } catch (e) {} if (!j || j.ok === false) { SV.hut = (SV.hut || 0) + 1; if (SV.hut < 3) return; j = { proc: 0 }; } else SV.hut = 0; // trạm chuyển tiếp không trả lời 3 lần liền mới coi là tắt
     const on = Number(j.proc) === 1 && (j.pd_age == null || (Number(j.pd_age) >= 0 && Number(j.pd_age) < 120e3)) ? 1 : 0, rs = j.rs || {}, ke = Number(rs.next) || 0;
@@ -6285,6 +6313,7 @@ function dpTen0(d, luc) { // d = gaDoc: tên phòng lúc này
 async function dpNhip(env) {
   const T = Date.now(); if (DP.ban || T - DP.at < 15e3 || T < DP.nghi || !env.DISCORD_BOT_TOKEN || !env.TRAM_LOCAL_HOST) return; DP.at = T; DP.ban = true;
   try {
+    if (await bvTat(env, 'dem')) return;
     if ((await gaCfg(env)).muc !== 2) return; const ten = dpTen(await gaDoc(env), T); if (!ten || DP.ten === ten && T - DP.xem < 1800e3) return; if (T - DP.doi < 300e3) return; // đúng tên rồi thì nửa tiếng xem lại một lần
     const r = await dc(env, 'GET', '/guilds/' + MEM_GUILD + '/channels'); if (!r.ok || !Array.isArray(r.j)) { DP.loi = 'danh sách kênh ' + r.st; DP.nghi = T + 120e3; return; } DP.xem = T;
     const c = r.j.filter((x) => (x.type === 13 || x.type === 2) && kT(x.name).includes(DP_K)).sort((a, b) => b.type - a.type)[0]; if (!c) { DP.ten = ''; DP.loi = 'không thấy phòng'; DP.nghi = T + 600e3; return; }
@@ -6292,6 +6321,128 @@ async function dpNhip(env) {
     const k = await dcPost(env, '/channels/' + c.id, { name: ten }, 'PATCH'); DP.doi = Date.now();
     if (k.ok) DP.ten = ten; else if (k.st === 429) { DP.nghi = Date.now() + Math.min(3600, Number(k.j && k.j.retry_after) || 600) * 1000 + 2e3; DP.doi = 0; } else { DP.loi = 'đổi tên ' + k.st; DP.nghi = Date.now() + 600e3; } // 403 = bot chưa có quyền Quản lý kênh
   } catch (e) { DP.loi = String(e && e.message || e).slice(0, 80); } finally { DP.ban = false; }
+}
+
+// ===== 29/12 17:37 (chủ server) + 19:47 chọn mẫu 2: TAB BOT DISCORD trong trang quản lý =====
+// "trong Discord là có bao nhiêu con bot và những con bot nào nó đang làm nhiệm vụ gì. Và nó đang làm ở những cái kênh nào và nó đang có những cái quyền gì … chỉnh sửa … thêm bot … đăng bài mà thông qua con bot của tao"
+// q.bot { op }, chỉ chủ server. Mỗi việc tự động của bot mình có công tắc và kênh riêng: KV botviec { <việc>: { tat: 1, ch: '<kênh>' } }, không có gì = chạy như từ trước tới giờ.
+const BV = { c: {}, at: 0 };
+async function bvDoc(env, ep) { if (!ep && Date.now() - BV.at < 15e3) return BV.c; try { const j = await env.KV.get('botviec', 'json'); BV.c = j && typeof j === 'object' ? j : {}; BV.at = Date.now(); } catch (e) {} return BV.c; }
+const bvTat = async (env, k) => { const c = await bvDoc(env); return !!(c[k] && c[k].tat); };
+const bvKenh = async (env, k) => { const c = await bvDoc(env), x = c[k] && String(c[k].ch || ''); return /^\d{15,21}$/.test(x || '') ? x : ''; };
+async function bvGhi(env, k, o) { const c = JSON.parse(JSON.stringify(await bvDoc(env, 1))), x = Object.assign(c[k] || {}, o); for (const q of Object.keys(x)) if (!x[q]) delete x[q]; if (Object.keys(x).length) c[k] = x; else delete c[k]; await env.KV.put('botviec', JSON.stringify(c)); BV.c = c; BV.at = Date.now(); }
+const BV_DS = [ // d: đổi kênh được · s: có công tắc · b: việc này là một bài nằm sẵn trong kênh (tắt thì gỡ bài, bật thì đăng lại)
+  { k: 'chat', t: 'Nối chat trong game với Discord', d: 1, s: 1 }, { k: 'kill', t: 'Đăng mỗi vụ hạ gục', d: 1, s: 1 }, { k: 'tt', t: 'Tình trạng server, mỗi phút', d: 1, s: 1, b: 1 }, { k: 'donate', t: 'Mã QR ủng hộ, tự cộng Coin', d: 1, s: 1, b: 1 },
+  { k: 'moi', t: 'Đếm lượt mời bạn, trả Coin', d: 1, s: 1, b: 1 }, { k: 'ticket', t: 'Mở ticket hỗ trợ', d: 1, s: 1, b: 1 }, { k: 'rv', t: 'Ghi ai vào, ai rời Discord', d: 1, s: 1 }, { k: 'dem', t: 'Đếm ngược tới giải đấu', s: 1 }, { k: 'web', t: 'Nút Website, Download overlay', d: 1, s: 1, b: 1 },
+  { k: 'vt', t: 'Gắn vai trò gói và bang hội', ch: 'Cả Discord' }, { k: 'dm', t: 'Nhắn riêng cho người chơi', ch: 'Tin nhắn riêng', s: 1 }];
+const BV_KV = { tt: 'svst', donate: 'donate', moi: 'lmst', ticket: 'tk:panel', web: 'lw:post' };
+async function bvCho(env, k, K) { // việc này đang ở kênh nào: { ch, id (bài) }
+  if (BV_KV[k]) { const s = (await env.KV.get(BV_KV[k], 'json')) || {}; return { ch: String(s.ch || ''), id: String(s.id || ''), s }; }
+  if (k === 'chat') return { ch: CT.ch || (await ctKenh(env).catch(() => '')) || '' }; if (k === 'kill') { const c = await dcfChans(env).catch(() => null); return { ch: (c && c.kf) || '' }; } if (k === 'rv') return { ch: NK.ch || String((await env.KV.get('nkkenh')) || '') };
+  if (k === 'dem') { const c = K.filter((x) => (x.type === 13 || x.type === 2) && kT(x.name).includes(DP_K)).sort((a, b) => b.type - a.type)[0]; return { ch: c ? c.id : '' }; } return { ch: '' };
+}
+async function bvGo(env, ch, id) { if (!ch || !id) return true; const r = await dc(env, 'DELETE', '/channels/' + ch + '/messages/' + id); if (r.ok || r.st === 404) { BQ.B = BQ.B.filter((x) => x.id !== id); return true; } return false; }
+async function bvLam(env, k) { // làm việc đó ngay, khỏi chờ nhịp sau
+  try {
+    if (k === 'tt') { for (let i = 0; i < 20 && SV.ban; i++) await ctNgu(250); SV.tat = 0; SV.luc = 0; await svNhip(env); } if (k === 'donate') { DN.xong = 0; DN.lan = 0; DN.luc = 0; await dnKenh(env); } if (k === 'ticket') { tkPanelAt = 0; await tkPanel(env); } if (k === 'web') { lwAt = 0; await lwPost(env); }
+    if (k === 'moi') { LM.tat = 0; LM.sua = 0; if (NK.M) await lmBangXep(env, await lmTong(env)); } if (k === 'kill') { DCF.ch = null; DCF.chAt = 0; } if (k === 'chat') { CT.ch = ''; CT.chAt = 0; CT.wh = null; CT.whAt = 0; CT.last = ''; }
+    if (k === 'rv') { NK.ch = ''; NK.wh = null; NK.chLuc = 0; } if (k === 'dem') { DP.ten = ''; DP.at = 0; DP.xem = 0; DP.nghi = 0; }
+  } catch (e) { return String((e && e.message) || e).slice(0, 80); } return '';
+}
+async function bvDat(env, a) { // { k, tat } bật tắt · { k, ch } đổi kênh
+  const k = String(a.k || ''), V = BV_DS.find((x) => x.k === k), bo = (m) => [{ ok: false, message: m }, 200]; if (!V) return bo('Không có việc này.'); const K = await bqKenh(env, 1), cu = await bvCho(env, k, K); let noi = '';
+  if (a.ch != null) {
+    const ch = String(a.ch), c = K.find((x) => x.id === ch); if (!V.d) return bo('Việc này không đổi kênh được.'); if (!c || (c.type !== 0 && c.type !== 5)) return bo('Chọn một kênh chữ.'); if (cu.ch === ch) return bo('Đang ở đúng kênh này rồi.');
+    if (V.b && !(await bvGo(env, cu.ch, cu.id))) return bo('Chưa gỡ được bài cũ, thử lại sau.'); await bvGhi(env, k, { ch });
+    if (BV_KV[k]) { const s = k === 'tt' || k === 'moi' ? Object.assign({}, cu.s, { ch, id: '', sig: '' }) : { ch }; delete s.tat; await env.KV.put(BV_KV[k], JSON.stringify(s)); } if (k === 'rv') await env.KV.put('nkkenh', ch); if (k === 'kill') await env.KV.delete('dcf:kf');
+    noi = 'bot Discord: chuyển "' + V.t + '" sang kênh ' + kT(c.name);
+  } else {
+    if (!V.s) return bo('Việc này luôn chạy, vì gói và kho cần tới nó.'); const tat = a.tat ? 1 : 0;
+    if (tat) { if (V.b) { if (!(await bvGo(env, cu.ch, cu.id))) return bo('Chưa gỡ được bài, thử lại sau.'); const s = k === 'tt' || k === 'moi' ? Object.assign({}, cu.s, { id: '', sig: '' }) : { ch: cu.ch }; await env.KV.put(BV_KV[k], JSON.stringify(s)); } }
+    else { if (k === 'kill') await env.KV.delete('dcf:kf'); if (k === 'rv') { try { await env.DB.prepare('UPDATE nk_so SET gui = 1 WHERE gui = 0').run(); } catch (e) {} } if (BV_KV[k] && cu.s && cu.s.tat) { const s = Object.assign({}, cu.s, { tat: 0, id: '', sig: '' }); if (!K.some((x) => x.id === s.ch)) s.ch = (await bvKenh(env, k)) || ''; await env.KV.put(BV_KV[k], JSON.stringify(s)); } } // kênh cũ đã bị xoá thì tự tìm hoặc tạo lại
+    await bvGhi(env, k, { tat }); noi = 'bot Discord: ' + (tat ? 'tắt' : 'bật') + ' "' + V.t + '"';
+  }
+  if (!(await bvTat(env, k))) await bvLam(env, k); return [Object.assign(await bqXem(env), { ok: true }), 200, noi];
+}
+// ----- đọc Discord: bot nào, quyền gì, đã nhắn ở đâu -----
+const BQ = { me: null, K: [], KAt: 0, at: 0, dang: null, tu: 0, C: {}, B: [], loi: '' };
+async function bqMe(env) { if (!BQ.me) { const r = await dc(env, 'GET', '/users/@me'); if (r.ok && r.j && r.j.id) BQ.me = { id: String(r.j.id), ten: String(r.j.username || ''), av: r.j.avatar || '' }; } return BQ.me || { id: '', ten: '', av: '' }; }
+async function bqKenh(env, ep) { if (!ep && BQ.K.length && Date.now() - BQ.KAt < 60e3) return BQ.K; const r = await dc(env, 'GET', '/guilds/' + nkG(env) + '/channels'); if (r.ok && Array.isArray(r.j)) { BQ.K = r.j; BQ.KAt = Date.now(); } else BQ.loi = 'Chưa đọc được danh sách kênh (' + r.st + ')'; return BQ.K; }
+const bqT = (s) => { const t = Date.parse(String(s || '')); return isFinite(t) ? t : 0; }, bqLucId = (id) => { try { return Number((BigInt(id) >> 22n) + 1420070400000n); } catch (e) { return 0; } };
+async function bqQuet(env) { // 100 tin cuối của từng kênh chữ. Chỉ nhớ tin của BOT: bot nào, mấy tin, lần cuối. Tin của người thì bỏ qua, không giữ gì
+  const me = await bqMe(env), K = (await bqKenh(env, 1)).filter((x) => x.type === 0 || x.type === 5), C = {}, B = []; let i = 0, hut = 0;
+  const mot = async () => { while (i < K.length) {
+    const c = K[i++]; let r = null; for (let l = 0; l < 3; l++) { r = await dc(env, 'GET', '/channels/' + c.id + '/messages?limit=100').catch(() => null); if (!r || r.st !== 429) break; await ctNgu(Math.min(6, Number(r.j && r.j.retry_after) || 1) * 1000 + 150); } if (!r || !r.ok || !Array.isArray(r.j)) { hut++; continue; }
+    for (const m of r.j) { const u = m.author || {}; if (!u.bot && !m.webhook_id) continue; const id = m.webhook_id ? String(m.application_id || 'wh' + m.webhook_id) : String(u.id), t = Math.max(bqT(m.timestamp), bqT(m.edited_timestamp)), x = ((C[id] = C[id] || {})[c.id] = C[id][c.id] || { n: 0, t: 0, du: r.j.length < 100 ? 1 : 0 }); x.n++; if (t > x.t) x.t = t; if (id === me.id && !m.webhook_id && !m.interaction && !m.interaction_metadata && (m.type === 0 || m.type === 19)) B.push({ ch: c.id, id: String(m.id), t: bqT(m.timestamp), s: bqT(m.edited_timestamp), d: String(m.content || (m.embeds && m.embeds[0] && (m.embeds[0].title || m.embeds[0].description)) || '').replace(/^@(everyone|here)\s*/, '').slice(0, 160), h: (m.attachments || []).length, g: m.embeds && m.embeds.length && !m.content ? 1 : 0, n: (m.components || []).length ? 1 : 0 }); }
+  } };
+  await Promise.all([mot(), mot(), mot()]); BQ.C = C; BQ.B = B; BQ.at = Date.now(); BQ.loi = hut ? 'Có ' + hut + ' kênh chưa đọc được' : '';
+}
+function bqNen(env) { if (BQ.dang && Date.now() - BQ.tu < 15e3) return BQ.dang; BQ.tu = Date.now(); return BQ.dang = bqQuet(env).catch((e) => { BQ.loi = String((e && e.message) || e).slice(0, 80); }).finally(() => { BQ.dang = null; }); } // chỉ chạy trong lúc trang còn chờ (hết yêu cầu là máy chủ ngừng việc nền), nên trang tự gọi riêng một lần có quet: 1
+const bqTen = (c) => kT(c.name).replace(/^[^\p{L}\p{N}]+/u, '').trim() || kT(c.name);
+const BQ_MO = { mimu: 'Shop nhỏ, nuôi thú, tự trả lời tin nhắn, gửi bài có khung. 53 lệnh, như /shop, /balance, /pet, /embed.', 'bot 2 bưởi': 'Chạy lệnh của IslePilot trong Discord: kho, cửa hàng, cảnh cáo. 20 lệnh, như /garagepanel, /shoppanel, /link, /warn. Huỷ gói bên đó thì nó thôi chạy.', islepilot: 'Lệnh của IslePilot: kho, dịch chuyển, cấm, cảnh cáo. 15 lệnh, như /garagepanel, /tppanel, /ban, /warn.', 'islepilot.eu': 'Ticket hỗ trợ của IslePilot. 11 lệnh, như /ticketadd, /deltickets, /blacklist.', 'islepilot | support': 'Trợ lý hỏi đáp của IslePilot. 51 lệnh, như /islepilot_support, /help.' };
+const bqHinh = (id, h, app) => (h ? 'https://cdn.discordapp.com/' + (app ? 'app-icons' : 'avatars') + '/' + id + '/' + h + '.png?size=96' : ''), bqB = (s) => { try { return BigInt(s || 0); } catch (e) { return 0n; } };
+async function bqXem(env) {
+  const G = nkG(env), me = await bqMe(env), [I, R, K] = await Promise.all([dc(env, 'GET', '/guilds/' + G + '/integrations'), dc(env, 'GET', '/guilds/' + G + '/roles'), bqKenh(env, 1)]); if (!R.ok || !Array.isArray(R.j) || !K.length) return { ok: false, message: 'Discord chưa trả lời, thử lại sau ít giây.' };
+  const RM = new Map(R.j.map((x) => [String(x.id), x])), ev = bqB((RM.get(String(G)) || {}).permissions), L = (I.ok && Array.isArray(I.j) ? I.j : []).filter((x) => x.type === 'discord' && x.application); if (!L.some((x) => String((x.application.bot || {}).id || '') === me.id)) L.push({ id: '', application: { id: me.id, name: me.ten, icon: '', description: '', bot: { id: me.id, username: me.ten, avatar: me.av } } });
+  const bots = await Promise.all(L.map(async (x) => {
+    const A = x.application, uid = String((A.bot || {}).id || A.id || ''), r = await dc(env, 'GET', '/guilds/' + G + '/members/' + uid).catch(() => ({ ok: false })), M = r.ok && r.j && r.j.user && r.j.user.bot ? r.j : null, own = uid === me.id, ten = String((M && (M.nick || M.user.global_name)) || A.name || (A.bot || {}).username || 'Bot').slice(0, 60), goc = String(A.name || '');
+    const o = { id: uid, app: String(A.id || uid), ig: String(x.id || ''), ten, goc, own: own ? 1 : 0, bot: M ? 1 : 0, av: (M && bqHinh(uid, M.user.avatar)) || bqHinh(A.id, A.icon, 1) || '', vao: (M && bqT(M.joined_at)) || bqLucId(x.id), ai: String((x.user && (x.user.global_name || x.user.username)) || ''), mo: BQ_MO[goc.toLowerCase()] || '', mg: String(A.description || '').slice(0, 400) };
+    if (!M) return o; const V = (M.roles || []).map((i) => RM.get(String(i))).filter(Boolean).sort((a, b) => b.position - a.position), rieng = V.find((v) => v.tags && String(v.tags.bot_id || '') === uid) || null; let q = ev; for (const v of V) q |= bqB(v.permissions); const adm = (q & 8n) === 8n;
+    o.vt = V.map((v) => ({ id: String(v.id), t: String(v.name).slice(0, 40) })); o.r = rieng ? String(rieng.id) : ''; o.q = String(q); o.qe = String(ev); o.qr = rieng ? String(bqB(rieng.permissions)) : '0'; o.adm = adm ? 1 : 0;
+    o.k = K.filter((c) => c.type !== 4).map((c) => { if (adm) return [c.id, 1, 1]; let p = q; const O = c.permission_overwrites || [], f = (id) => O.find((w) => String(w.id) === id), e = f(String(G)); if (e) p = (p & ~bqB(e.deny)) | bqB(e.allow); let d = 0n, l = 0n; for (const v of V) { const w = f(String(v.id)); if (w) { d |= bqB(w.deny); l |= bqB(w.allow); } } p = (p & ~d) | l; const m = f(uid); if (m) p = (p & ~bqB(m.deny)) | bqB(m.allow); const v = (p & 1024n) === 1024n; return [c.id, v ? 1 : 0, v && (p & 2048n) === 2048n ? 1 : 0]; });
+    return o; }));
+  const nh = {}; for (const b of bots) { const x = Object.assign({}, BQ.C[b.id] || {}, b.app !== b.id ? BQ.C[b.app] || {} : {}); nh[b.id] = Object.keys(x).map((ch) => ({ ch, n: x[ch].n, t: x[ch].t, du: x[ch].du })).sort((a, c) => c.t - a.t); }
+  const cfg = await bvDoc(env, 1), own = BQ.C[me.id] || {}, viec = []; for (const V of BV_DS) { const w = await bvCho(env, V.k, K).catch(() => ({ ch: '' })), c = K.find((x) => x.id === w.ch), t = w.ch && own[w.ch] ? own[w.ch].t : V.k === 'dem' ? DP.doi || 0 : 0; viec.push({ k: V.k, t: V.t, ch: w.ch || '', cn: V.ch || (c ? bqTen(c) : ''), d: V.d ? 1 : 0, s: V.s ? 1 : 0, b: V.b ? 1 : 0, tat: cfg[V.k] && cfg[V.k].tat ? 1 : 0, luc: t, loi: V.ch ? '' : w.ch && !c ? 'kênh đã bị xoá' : !w.ch ? 'chưa có kênh' : '' }); }
+  const cha = new Map(K.filter((c) => c.type === 4).map((c) => [String(c.id), c])), vt = (c) => (c.parent_id && cha.get(String(c.parent_id)) ? cha.get(String(c.parent_id)).position + 1 : 0) * 1000 + ([2, 13].includes(c.type) ? 500 : 0) + c.position; const viecId = new Set(await bvBaiId(env));
+  return { ok: true, now: Date.now(), quet: BQ.at, loi: BQ.loi || (I.ok ? '' : 'Chưa đọc được danh sách ứng dụng (' + I.st + ')'), me, bots: bots.sort((a, b) => b.own - a.own || b.bot - a.bot || a.vao - b.vao), nh, viec, kenh: K.filter((c) => c.type !== 4).sort((a, b) => vt(a) - vt(b)).map((c) => ({ id: String(c.id), t: bqTen(c), g: c.parent_id && cha.get(String(c.parent_id)) ? kT(cha.get(String(c.parent_id)).name).replace(/^[^\p{L}\p{N}]+/u, '').trim() : '', l: c.type })), vt: R.j.filter((x) => String(x.id) !== String(G) && !x.managed).sort((a, b) => b.position - a.position).map((x) => ({ id: String(x.id), t: String(x.name).slice(0, 40) })).slice(0, 80), bai: BQ.B.filter((x) => !viecId.has(x.id) && !viec.some((v) => ['kill', 'rv'].includes(v.k) && v.ch === x.ch)).sort((a, b) => b.t - a.t).slice(0, 40) };
+}
+async function bvBaiId(env) { const o = []; for (const k of Object.values(BV_KV)) { const s = await env.KV.get(k, 'json').catch(() => null); if (s && s.id) o.push(String(s.id)); } return o; } // bài của việc tự động: không liệt kê chung với bài mày đăng, bot tự sửa chúng
+const bqLoi = (r) => { const c = r && r.j && r.j.code; return r && r.st === 403 ? (c === 50013 ? 'Discord không cho, vì vai trò của Venator đang nằm dưới vai trò kia. Vào Discord, Cài đặt máy chủ → Vai trò, kéo vai trò VNUT Tram lên trên rồi bấm lại.' : 'Discord không cho bot làm việc này (' + (c || 403) + ').') : r && r.st === 429 ? 'Discord bảo chờ ' + Math.ceil(Number(r.j && r.j.retry_after) || 60) + ' giây rồi làm lại.' : 'Discord từ chối: ' + String((r && r.j && r.j.message) || (r && r.st) || 'không rõ').slice(0, 120); };
+// ----- hình đính kèm gửi lên từng khúc (VPS chỉ nhận mỗi lần tối đa 4 MB), giữ trong bộ nhớ 15 phút -----
+const BA = new Map();
+function baNhan(a) {
+  const id = String(a.id || ''), n = Number(a.n), i = Number(a.i), ten = String(a.ten || 'hinh.png').replace(/[^\p{L}\p{N}._ -]/gu, '').slice(-60) || 'hinh.png', kieu = String(a.kieu || ''); for (const [k, v] of BA) if (Date.now() - v.at > 900e3) BA.delete(k);
+  if (!/^[a-z0-9]{8,24}$/.test(id) || !(n >= 1 && n <= 12) || !(i >= 0 && i < n) || !/^(image\/(png|jpeg|gif|webp)|video\/(mp4|webm|quicktime))$/.test(kieu)) return [{ ok: false, message: 'Tệp này không gửi được. Chọn hình PNG, JPG, GIF, WEBP hoặc video MP4.' }, 200, ''];
+  let b; try { b = Uint8Array.from(atob(String(a.d || '')), (c) => c.charCodeAt(0)); } catch (e) { return [{ ok: false, message: 'Tệp gửi lên bị hỏng, chọn lại.' }, 200, '']; } let x = BA.get(id); if (!x) { if (BA.size > 24) return [{ ok: false, message: 'Đang có nhiều hình chờ quá, đợi vài phút.' }, 200, '']; x = { at: 0, ten, kieu, n, p: [] }; BA.set(id, x); }
+  x.at = Date.now(); x.p[i] = b; const tong = x.p.reduce((s, q) => s + (q ? q.length : 0), 0); if (tong > 10 * 1048576) { BA.delete(id); return [{ ok: false, message: 'Mỗi tệp tối đa 10 MB.' }, 200, '']; } return [{ ok: true, du: x.p.filter(Boolean).length === n ? 1 : 0 }, 200, ''];
+}
+async function bbDb(env) { if (!BA.db) BA.db = env.DB.prepare('CREATE TABLE IF NOT EXISTS bot_bai (m TEXT PRIMARY KEY, ch TEXT NOT NULL, at INTEGER NOT NULL, sua INTEGER NOT NULL DEFAULT 0, nd TEXT NOT NULL)').run(); await BA.db; return env.DB; }
+function bbThan(a) { // nội dung bài → thân tin Discord. Trả { loi } nếu sai
+  const nd = String(a.nd == null ? '' : a.nd).replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f]/g, '').trim(), ping = String(a.ping || ''), N = (Array.isArray(a.nut) ? a.nut : []).map((x) => ({ t: String((x && x.t) || '').trim().slice(0, 80), u: String((x && x.u) || '').trim().slice(0, 500) })).filter((x) => x.t || x.u).slice(0, 5);
+  for (const x of N) { if (!x.t) return { loi: 'Nút dẫn tới ' + x.u.slice(0, 40) + ' chưa có chữ.' }; if (!/^https?:\/\/[^\s]+\.[^\s]+$/i.test(x.u)) return { loi: 'Link của nút "' + x.t + '" phải bắt đầu bằng https://' }; } if (ping && !/^(everyone|here|\d{15,21})$/.test(ping)) return { loi: 'Chọn lại người được gọi.' };
+  const goi = ping === 'everyone' || ping === 'here' ? '@' + ping : ping ? '<@&' + ping + '>' : '', chu = goi ? goi + (nd ? '\n' + nd : '') : nd; if (chu.length > 2000) return { loi: 'Bài dài quá, Discord cho tối đa 2.000 chữ cái. Bài này ' + chu.length + '.' };
+  const nhac = /@(everyone|here)\b/.test(nd) && !goi ? 1 : 0; // gõ @everyone trong bài mà chưa chọn gọi: hiện chữ thôi, không báo ai
+  return { nd, ping, N, nhac, B: { content: chu, allowed_mentions: ping === 'everyone' || ping === 'here' ? { parse: ['everyone', 'users'] } : ping ? { parse: ['users'], roles: [ping] } : { parse: ['users'] }, components: N.length ? [{ type: 1, components: N.map((x) => ({ type: 2, style: 5, label: x.t, url: x.u })) }] : [], flags: a.anl ? 4 : 0 } };
+}
+async function bbDang(env, a) { // { ch, nd, ping, nut, anh: [mã hình], anl, m: sửa bài này, giu: [mã hình cũ giữ lại] }
+  const bo = (m) => [{ ok: false, message: m }, 200, ''], T = bbThan(a), ch = String(a.ch || ''), m = String(a.m || ''); if (T.loi) return bo(T.loi); const K = await bqKenh(env, 1), c = K.find((x) => x.id === ch); if (!c || (c.type !== 0 && c.type !== 5)) return bo('Chọn kênh để đăng.');
+  const A = (Array.isArray(a.anh) ? a.anh : []).slice(0, 10).map((i) => BA.get(String(i))); if (A.some((x) => !x || x.p.filter(Boolean).length !== x.n)) return bo('Hình gửi lên đã hết hạn hoặc chưa đủ, chọn lại hình rồi đăng.'); if (m && !/^\d{15,21}$/.test(m)) return bo('Không rõ bài nào.');
+  let giu = null; if (m) { const g = await dc(env, 'GET', '/channels/' + ch + '/messages/' + m); if (!g.ok || !g.j) return bo('Không còn thấy bài này trên Discord.'); if (String((g.j.author || {}).id) !== (await bqMe(env)).id) return bo('Bài này không phải của bot nên không sửa được.'); const Q = Array.isArray(a.giu) ? a.giu.map(String) : null; giu = (g.j.attachments || []).filter((x) => !Q || Q.includes(String(x.id))).map((x) => ({ id: String(x.id) })); if ((g.j.components || []).some((r) => (r.components || []).some((x) => x.custom_id))) delete T.B.components; /* bài có nút của việc tự động: giữ nguyên nút */ }
+  if (!T.B.content && !A.length && !(giu && giu.length)) return bo('Bài đang trống. Gõ chữ hoặc thêm hình.'); const J = Object.assign({}, T.B, { attachments: (giu || []).concat(A.map((x, i) => ({ id: i, filename: x.ten }))) }); if (m) delete J.flags; const f = new FormData(); f.append('payload_json', JSON.stringify(J)); A.forEach((x, i) => f.append('files[' + i + ']', new Blob(x.p, { type: x.kieu }), x.ten));
+  let r = null, j = null; for (let l = 0; l < 2; l++) { r = await fetch('https://discord.com/api/v10/channels/' + ch + '/messages' + (m ? '/' + m : ''), { method: m ? 'PATCH' : 'POST', headers: { Authorization: 'Bot ' + env.DISCORD_BOT_TOKEN }, body: f, signal: AbortSignal.timeout(60e3) }); j = await r.json().catch(() => null); if (r.status !== 429 || l || Number(j && j.retry_after) > 5) break; await ctNgu(Number(j && j.retry_after) * 1000 + 200); }
+  if (!r.ok || !j || !j.id) return bo(r.status === 403 ? 'Bot chưa được nhắn trong kênh này.' : r.status === 413 || (j && j.code === 40005) ? 'Hình nặng quá, Discord không nhận.' : bqLoi({ st: r.status, j })); (Array.isArray(a.anh) ? a.anh : []).forEach((i) => BA.delete(String(i)));
+  try { const db = await bbDb(env); await db.prepare('INSERT INTO bot_bai (m, ch, at, sua, nd) VALUES (?, ?, ?, 0, ?) ON CONFLICT(m) DO UPDATE SET sua = ?, nd = excluded.nd').bind(String(j.id), ch, Date.now(), JSON.stringify({ nd: T.nd, ping: T.ping, nut: T.N }).slice(0, 6000), Date.now()).run(); } catch (e) {}
+  const x = { ch, id: String(j.id), t: bqT(j.timestamp), s: bqT(j.edited_timestamp), d: String(j.content || '').replace(/^@(everyone|here)\s*/, '').slice(0, 160), h: (j.attachments || []).length, g: 0, n: (j.components || []).length ? 1 : 0 }; BQ.B = BQ.B.filter((y) => y.id !== x.id).concat([x]);
+  return [{ ok: true, id: x.id, ch, link: 'https://discord.com/channels/' + nkG(env) + '/' + ch + '/' + x.id, nhac: T.nhac, bai: x }, 200, 'bot Discord: ' + (m ? 'sửa bài ở kênh ' : 'đăng bài vào kênh ') + kT(c.name) + (T.ping && !m ? (T.ping === 'everyone' || T.ping === 'here' ? ', gọi @' + T.ping : ', gọi một vai trò') : '')];
+}
+async function botApi(env, a) {
+  const op = String((a && a.op) || 'xem'), bo = (m) => [{ ok: false, message: m }, 200, '']; if (!env.DISCORD_BOT_TOKEN) return bo('Trạm chưa có mã của bot Discord.'); const G = nkG(env);
+  if (op === 'xem') { if (a.quet) await Promise.race([bqNen(env), ctNgu(14e3)]); return [await bqXem(env), 200, '']; }
+  if (op === 'viec') return bvDat(env, a); if (op === 'anh') return baNhan(a); if (op === 'dang') return bbDang(env, a);
+  if (op === 'doc') { const ch = String(a.ch || ''), m = String(a.m || ''); if (!/^\d{15,21}$/.test(ch) || !/^\d{15,21}$/.test(m)) return bo('Không rõ bài nào.'); const r = await dc(env, 'GET', '/channels/' + ch + '/messages/' + m); if (!r.ok || !r.j) return bo('Không còn thấy bài này trên Discord.'); const x = /^(?:@(everyone|here)|<@&(\d+)>)\s*\n?/.exec(String(r.j.content || '')), N = []; let kh = 0; for (const h of r.j.components || []) for (const b of h.components || []) { if (b.url) N.push({ t: String(b.label || ''), u: String(b.url) }); else kh = 1; } return [{ ok: true, ch, m, nd: String(r.j.content || '').slice(x ? x[0].length : 0), ping: x ? x[1] || x[2] : '', nut: kh ? [] : N, khoa: kh, khung: (r.j.embeds || []).filter((e) => e.type === 'rich').length, anh: (r.j.attachments || []).map((q) => ({ id: String(q.id), t: String(q.filename || ''), u: String(q.proxy_url || q.url || ''), k: String(q.content_type || '') })) }, 200, '']; }
+  if (op === 'xoabai') { const ch = String(a.ch || ''), m = String(a.m || ''); if (!/^\d{15,21}$/.test(ch) || !/^\d{15,21}$/.test(m)) return bo('Không rõ bài nào.'); const g = await dc(env, 'GET', '/channels/' + ch + '/messages/' + m); if (g.ok && g.j && String((g.j.author || {}).id) !== (await bqMe(env)).id) return bo('Bài này không phải của bot nên không xoá ở đây được.'); if (g.st !== 404) { const r = await dc(env, 'DELETE', '/channels/' + ch + '/messages/' + m); if (!r.ok && r.st !== 404) return bo(bqLoi(r)); } BQ.B = BQ.B.filter((x) => x.id !== m); try { await (await bbDb(env)).prepare('DELETE FROM bot_bai WHERE m = ?').bind(m).run(); } catch (e) {} const c = (await bqKenh(env)).find((x) => x.id === ch); return [{ ok: true }, 200, 'bot Discord: xoá một bài ở kênh ' + (c ? kT(c.name) : ch)]; }
+  if (op === 'moi') { // dán link mời hoặc mã ứng dụng → cho xem bot đó là gì trước khi mời
+    const s = String(a.q || '').trim(), id = (/[?&]client_id=(\d{15,21})/.exec(s) || /(?:^|\/|\D)(\d{15,21})(?:\D|$)/.exec(s) || [])[1]; if (!id) return bo('Dán link mời của bot (có client_id) hoặc mã ứng dụng của nó.'); const q = (/[?&]permissions=(\d{1,20})/.exec(s) || [])[1] || ''; let j = null; try { const r = await fetch('https://discord.com/api/v10/applications/' + id + '/rpc', { headers: { 'User-Agent': 'DiscordBot (https://venator.asia, 1)' }, signal: AbortSignal.timeout(8000) }); j = r.ok ? await r.json() : null; if (r.status === 404) return bo('Discord không có ứng dụng nào mang mã này.'); } catch (e) {}
+    const co = await dc(env, 'GET', '/guilds/' + G + '/members/' + id).catch(() => ({ ok: false })); return [{ ok: true, id, q, g: String(G), co: co.ok ? 1 : 0, ten: j ? String(j.name || '') : '', mo: j ? String(j.description || '').slice(0, 500) : '', av: j && j.icon ? bqHinh(id, j.icon, 1) : '', kin: j && j.bot_public === false ? 1 : 0 }, 200, ''];
+  }
+  // ----- từ đây là chỉnh bot trên Discord -----
+  if (op === 'ten') { const id = String(a.id || ''), ten = String(a.ten || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 32), me = await bqMe(env); if (ten.length < 2) return bo('Tên phải có ít nhất 2 chữ.'); if (!/^\d{15,21}$/.test(id)) return bo('Không rõ bot nào.'); const r = await dcPost(env, '/guilds/' + G + '/members/' + (id === me.id ? '@me' : id), { nick: ten }, 'PATCH'); if (!r.ok) return bo(bqLoi(r)); let ghi = ''; if (id === me.id && me.ten !== ten) { const u = await dcPost(env, '/users/@me', { username: ten }, 'PATCH'); if (u.ok) BQ.me = null; else ghi = u.st === 429 || (u.j && JSON.stringify(u.j).includes('RATE_LIMIT')) ? 'Tên trong server đã đổi. Tên gốc của bot thì Discord bảo chờ một lúc nữa mới cho đổi.' : 'Tên trong server đã đổi, tên gốc của bot thì chưa: ' + String((u.j && u.j.message) || u.st).slice(0, 80); } return [Object.assign(await bqXem(env), { ghi }), 200, 'bot Discord: đổi tên bot thành ' + ten]; }
+  if (op === 'hinh') { const d = String(a.d || ''); if (!/^data:image\/(png|jpeg|gif);base64,[A-Za-z0-9+/=]{100,2800000}$/.test(d)) return bo('Hình này không dùng được. Chọn hình PNG hoặc JPG.'); const r = await dcPost(env, '/users/@me', { avatar: d }, 'PATCH'); if (!r.ok) return bo(bqLoi(r)); BQ.me = null; return [await bqXem(env), 200, 'bot Discord: đổi hình của bot']; }
+  const X = await bqXem(env); if (!X.ok) return [X, 200, '']; const b = X.bots.find((x) => x.id === String(a.id || '')); if (!b) return bo('Bot này không còn trong Discord của mình.'); if (b.own) return bo('Bot của mình thì không chỉnh mục này ở đây, để khỏi lỡ tay làm nó mất quyền.');
+  if (op === 'quyen') { const bit = Number(a.bit); if (!(bit >= 0 && bit <= 52)) return bo('Không rõ quyền nào.'); if (!b.bot || !b.r) return bo('Bot này không có vai trò riêng nên không sửa quyền ở đây được.'); const w = 1n << BigInt(bit), cu = bqB(b.qr), moi = a.on ? cu | w : cu & ~w; const r = await dcPost(env, '/guilds/' + G + '/roles/' + b.r, { permissions: String(moi) }, 'PATCH'); if (!r.ok) return bo(bqLoi(r)); return [await bqXem(env), 200, 'bot Discord: ' + (a.on ? 'cho ' : 'bỏ của ') + b.ten + ' quyền ' + String(a.tq || bit).slice(0, 40)]; }
+  if (op === 'kenh') { const c = (await bqKenh(env)).find((x) => x.id === String(a.ch || '')); if (!c || !b.r) return bo('Không rõ kênh nào.'); if (b.adm) return bo('Bot này đang có Toàn quyền nên kênh nào cũng vào được. Tắt Toàn quyền trước.'); const O = (c.permission_overwrites || []).find((x) => String(x.id) === b.r), cu = O ? [bqB(O.allow), bqB(O.deny)] : [0n, 0n], w = 1024n, moi = a.on ? [cu[0] | w | 2048n, cu[1] & ~w & ~2048n] : [cu[0] & ~w, cu[1] | w]; const r = await dcPost(env, '/channels/' + c.id + '/permissions/' + b.r, { type: 0, allow: String(moi[0]), deny: String(moi[1]) }, 'PUT'); if (r.st !== 204 && !r.ok) return bo(bqLoi(r)); BQ.KAt = 0; return [await bqXem(env), 200, 'bot Discord: ' + (a.on ? 'cho ' : 'không cho ') + b.ten + ' vào kênh ' + kT(c.name)]; }
+  if (op === 'duoi') { let r = null; if (b.ig) r = await dc(env, 'DELETE', '/guilds/' + G + '/integrations/' + b.ig); if ((!r || !r.ok) && b.bot) r = await dc(env, 'DELETE', '/guilds/' + G + '/members/' + b.id); if (!r || (!r.ok && r.st !== 404)) return bo(bqLoi(r || {})); return [await bqXem(env), 200, 'bot Discord: đuổi ' + b.ten + ' khỏi Discord']; }
+  return bo('Không có lệnh này.');
 }
 
 export default {
@@ -6462,7 +6613,7 @@ export default {
     if (req.method === 'POST' && (url.pathname === '/v1/kt' || url.pathname === '/v1/kt/pair' || url.pathname === '/v1/kt/steam')) {
       if (origin !== url.origin) return out({ ok: false, code: 'bad_origin', message: 'Nguồn gửi không được phép.' }, 403, origin);
       if (ipLimited(req.headers.get('CF-Connecting-IP') || 'x')) return out({ ok: false, code: 'rate', message: 'Gửi quá nhanh — thử lại sau 1 phút.' }, 429, origin);
-      if (Number(req.headers.get('Content-Length') || 0) > 12000) return out({ ok: false, message: 'Dữ liệu quá lớn.' }, 413, origin); // 13/12: 4096 → 12000 (lịch vùng x8 của app quản lý)
+      if (Number(req.headers.get('Content-Length') || 0) > (url.pathname === '/v1/kt' ? 3400000 : 12000)) return out({ ok: false, message: 'Dữ liệu quá lớn.' }, 413, origin); // 13/12: 4096 → 12000 (lịch vùng x8 của app quản lý)
       let kb = null; try { kb = await req.json(); } catch (e) {} if (!kb || typeof kb !== 'object' || Array.isArray(kb)) return out({ ok: false, message: 'Sai dữ liệu.' }, 400, origin);
       try { const [r, st] = url.pathname === '/v1/kt/pair' ? await ktPairNew(env, kb, req.headers.get('CF-Connecting-IP')) : url.pathname === '/v1/kt/steam' ? await ktSteamStart(env, kb, req.headers.get('CF-Connecting-IP'), url.origin) : await ktApi(env, kb); return new Response(JSON.stringify(r), { status: st, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } }); }
       catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
@@ -6491,7 +6642,7 @@ export default {
     if (url.pathname === '/v1/chat') { // 24/12: khung chat trong game ↔ Discord
       if (!ctOn(env)) return out({ ok: false, code: 'off', message: 'Chat đang tắt.' }, 200, origin);
       if (b.op === 'live') return ctLive(env, pl, b, ctx, origin);
-      try { const [r, st] = b.op === 'send' ? await ctGui(env, pl, b) : [{ ok: false, message: 'Sai lệnh.' }, 400]; return out(r, st, origin); } catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
+      try { const [r, st] = b.op === 'send' ? await ctGui(env, pl, b, ctx) : [{ ok: false, message: 'Sai lệnh.' }, 400]; return out(r, st, origin); } catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
     }
     kpNen(env, ctx); // 27/12: lần thu 20 Ultra nào chưa ngã ngũ thì xử cho xong
     gskWatchBg(env, ctx); // z185: Trạm tự áp lại skin bang khi người có gói TỰ ĐỘNG chết / đổi con
@@ -6676,6 +6827,7 @@ const vipRoleMem = new Map();
 // ===== 8/12: KIỂM TRA NGƯỜI CHƠI Ở GẦN trước khi LẤY KHỦNG LONG RA (server không cho lấy ra khi có người chơi khác trong 50 m).
 // Mọi người chơi dùng app (không cần gói). Vị trí lấy từ Synstack (/map/positions, dùng chung bộ nhớ đệm), tối đa 1 lần / 3 giây / người.
 async function nearCheck(env, pl, b) {
+  return [{ ok: true, me: true, near: 0, r: 0, d: null }, 200]; // 29/12 20:11 (chủ server): "bỏ cả cái giới hạn 20 mét đứng gần người khác đi". App cũ hỏi câu này trước khi lấy ra, trả 0 là không chặn nữa
   const w = throttle('nr:' + pl.s, 3e3);
   if (w) return [{ ok: false, code: 'too_soon', retry_in: w }, 429];
   const R = Math.max(10, Math.min(300, Number(b && b.r) || 50));
@@ -7362,7 +7514,7 @@ async function tkRoles(env) {
   return TK_ROLES;
 }
 async function tkOpen(env, it, k) {
-  const T = TK_TOPICS.find((x) => x[0] === k); if (!T) return dsEdit(it.application_id, it.token, { content: 'This topic is no longer available.' });
+  if (await bvTat(env, 'ticket')) return dsEdit(it.application_id, it.token, { content: 'Tickets are closed at the moment.' }); const T = TK_TOPICS.find((x) => x[0] === k); if (!T) return dsEdit(it.application_id, it.token, { content: 'This topic is no longer available.' });
   const u = (it.member && it.member.user) || it.user || {}, uid = String(u.id || ''), ch = String(it.channel_id || it.channel && it.channel.id || '');
   if (!/^\d{15,21}$/.test(uid) || !/^\d{15,21}$/.test(ch)) return dsEdit(it.application_id, it.token, { content: 'Could not open a ticket. Please try again.' });
   const okey = 'tk:open:' + uid + ':' + k, old = await env.KV.get(okey);
@@ -7419,7 +7571,7 @@ async function boCai() {
   return BO_CAI + (BC.moi ? 'Venator-Setup.exe' : 'VietNamUltra-Setup.exe');
 }
 async function lwPost(env) {
-  if (Date.now() - lwAt < 300e3) return; lwAt = Date.now(); // 5 phút xét 1 lần
+  if (Date.now() - lwAt < 300e3) return; lwAt = Date.now(); if (await bvTat(env, 'web')) return; // 5 phút xét 1 lần
   const tep = await boCai(), lv = LW_V + (BC.moi ? 'n' : ''), old = await env.KV.get('lw:post', 'json'); if (old && old.v === lv) return; // có tệp bộ cài tên mới thì sửa lại nút tải
   const btn = (label, emoji, url) => ({ type: 2, style: 5, label, url, emoji: { name: emoji } });
   const body = {
@@ -7436,7 +7588,7 @@ async function lwPost(env) {
     if (e.st !== 404) { console.log('link web sua', e.st, JSON.stringify(e.j || '').slice(0, 200)); return; }
   }
   const r = await dc(env, 'GET', '/guilds/' + MEM_GUILD + '/channels'); if (!r.ok || !Array.isArray(r.j)) return;
-  const c = r.j.filter((x) => x.type === 0 && /link[-\s]?web/i.test(kT(x.name))).sort((a, b) => a.position - b.position)[0]; if (!c) return;
+  const c = (old && old.ch && !old.id && r.j.find((x) => x.id === old.ch)) || r.j.filter((x) => x.type === 0 && /link[-\s]?web/i.test(kT(x.name))).sort((a, b) => a.position - b.position)[0]; if (!c) return;
   const p = await dcPost(env, '/channels/' + c.id + '/messages', body);
   if (p.ok && p.j && p.j.id) await env.KV.put('lw:post', JSON.stringify({ ch: c.id, id: p.j.id, v: lv }));
   else console.log('link web', p.st, JSON.stringify(p.j || '').slice(0, 200));
@@ -7446,7 +7598,7 @@ const TK_PANEL_V = 'en3'; // đổi nội dung bảng → đổi số này, bot 
 let tkPanelAt = 0;
 async function tkPanel(env) {
   if (Date.now() - tkPanelAt < 300e3) return; tkPanelAt = Date.now(); // 5 phút xét 1 lần
-  const old = await env.KV.get('tk:panel', 'json');
+  if (await bvTat(env, 'ticket')) return; const old = await env.KV.get('tk:panel', 'json');
   if (old && old.v === TK_PANEL_V) return;
   const btns = TK_TOPICS.map((t, i) => ({ type: 2, style: i ? 2 : 1, label: t[1], emoji: { name: t[2] }, custom_id: 'tk:' + t[0] }));
   const body = {
@@ -7459,7 +7611,7 @@ async function tkPanel(env) {
     if (e.st !== 404) { console.log('ticket panel sua', e.st, JSON.stringify(e.j || '').slice(0, 200)); return; }
   }
   const r = await dc(env, 'GET', '/guilds/' + MEM_GUILD + '/channels'); if (!r.ok || !Array.isArray(r.j)) return;
-  const c = r.j.filter((x) => x.type === 0 && /ticket/i.test(kT(x.name))).sort((a, b) => a.position - b.position)[0]; if (!c) return;
+  const c = (old && old.ch && !old.id && r.j.find((x) => x.id === old.ch)) || r.j.filter((x) => x.type === 0 && /ticket/i.test(kT(x.name))).sort((a, b) => a.position - b.position)[0]; if (!c) return;
   const p = await dcPost(env, '/channels/' + c.id + '/messages', body);
   if (p.ok && p.j && p.j.id) await env.KV.put('tk:panel', JSON.stringify({ ch: c.id, id: p.j.id, v: TK_PANEL_V }));
   else console.log('ticket panel', p.st, JSON.stringify(p.j || '').slice(0, 200));
@@ -8364,7 +8516,7 @@ async function kpQuet(env) { // lần thu nào quá 90 giây chưa ngã ngũ th�
 function kpNen(env, ctx) { if (!KHOC.v.muc && !KHOC.v.da || Date.now() - KP_QUET < 60e3) return; KP_QUET = Date.now(); try { ctx.waitUntil(kpQuet(env).catch(() => {})); } catch (e) {} }
 async function khoLay(env, sid, id, ctx, diem, thay, man) { // thay: đang chơi con non thì bỏ con non đó · man: lấy ngay ở màn chọn, có thu phí: 1 = ra chỗ đã cất, 2 = ra điểm người chơi chọn (diem trống = ngẫu nhiên)
   if ((await kcSt(env, sid)) === 1) return [{ ok: false, code: 'dang_chuyen', message: KC_BAO }, 200];
-  { const L = await cbtLock(env, sid); if (L.s > 0) return [{ ok: false, code: 'COMBAT', lock: L.s, message: cbtMsg(L) }, 200]; }
+  // 29/12 20:11 (chủ server): lấy kho ra thì không giới hạn gì. Chỉ khoá lúc CẤT kho khi đang giao tranh (khoCat)
   let thu = null; if (man) { thu = await kpThu(env, sid, id); if (!thu.ok) return [thu, 200]; }
   const r = await khoGoi(env, sid, 'lay', id, diem || '', thay ? '1' : '', man ? String(man) : '0');
   if (!r.ok) {
@@ -8633,7 +8785,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 134, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 135, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
@@ -8764,7 +8916,7 @@ const dcfEsc = (x) => String(x == null ? '' : x).replace(/([\\*_~`|>#\[\]()])/g,
 async function dcfChans(env) {
   if (DCF.ch && Date.now() - DCF.chAt < 600e3) return DCF.ch;
   const r = await dc(env, 'GET', '/guilds/' + MEM_GUILD + '/channels'); if (!r.ok || !Array.isArray(r.j)) return DCF.ch;
-  const kf = r.j.filter((x) => (x.type === 0 || x.type === 5) && /killfeed/i.test(kT(x.name))).sort((a, b) => a.position - b.position)[0];
+  const dat = await bvKenh(env, 'kill'), kf = (dat && r.j.find((x) => x.id === dat)) || r.j.filter((x) => (x.type === 0 || x.type === 5) && /killfeed/i.test(kT(x.name))).sort((a, b) => a.position - b.position)[0];
   DCF.ch = { kf: kf ? kf.id : '' }; DCF.chAt = Date.now();
   return DCF.ch;
 }
@@ -8805,7 +8957,7 @@ async function dcFeedBg(env) {
     try { await ecPost(env); } catch (e) { console.log('english chat err', String(e).slice(0, 120)); }
     try { await lwPost(env); } catch (e) { console.log('link web err', String(e).slice(0, 120)); }
     const ch = await dcfChans(env); if (!ch) return;
-    if (ch.kf) { try { await dcfKill(env, ch.kf); } catch (e) { console.log('dcf kill err', String(e).slice(0, 120)); } }
+    if (ch.kf && !(await bvTat(env, 'kill'))) { try { await dcfKill(env, ch.kf); } catch (e) { console.log('dcf kill err', String(e).slice(0, 120)); } }
   } finally { DCF.busy = false; }
 }
 let KFG_AT = 0;
@@ -9570,8 +9722,7 @@ function cbtMsg(L) {
 async function ipCbt(env, pl) { // app hỏi trước khi bấm LẤY RA trên trang kho nhúng
   const sid = String(pl.s);
   const wait = throttle('ipcbt:' + sid, 1500); if (wait) return [{ ok: false, code: 'too_soon', retry_in: wait }, 429];
-  const L = await cbtLock(env, sid);
-  return [{ ok: true, lock: L.s, hurt: L.hurt, message: L.s ? cbtMsg(L) : '' }, 200];
+  return [{ ok: true, lock: 0, hurt: false, message: '' }, 200]; // 29/12 20:11: lấy kho ra không bị khoá nữa (câu hỏi này chỉ dùng trước khi lấy ra)
 }
 // 22/12 20:36 (chủ server): lấy khủng long từ kho ra → làm ĐẦY MÁU bằng plugin (chạy nền, không tốn lượt IslePilot). Chờ con đó lên sân rồi mới làm; vài giây sau
 // làm lại 1 lần (% trưởng thành / Prime đặt sau làm mức máu tối đa đổi). Đã đánh nhau với người chơi từ lúc lấy ra → thôi, không hồi giữa trận.
@@ -9588,7 +9739,6 @@ async function ipRestore(env, pl, b, ctx) {
   const id = String((b && b.dino_id) || ''), sid = String(pl.s);
   if (!/^[A-Za-z0-9_.:-]{1,80}$/.test(id)) return [{ ok: false, message: 'Thiếu mã khủng long.' }, 400];
   if (KHO_ID.test(id)) return khoLay(env, sid, id, ctx, /^[A-Za-z0-9 \-]{1,40}$/.test(String((b && b.diem) || '')) ? String(b.diem) : '', !!(b && b.thay), b && b.man ? (b.chon ? 2 : 1) : 0);
-  { const L = await cbtLock(env, sid); if (L.s > 0) return [{ ok: false, code: 'COMBAT', lock: L.s, message: cbtMsg(L) }, 200]; }
   // z39: con QUÀ (mua từ Shop dino) → lấy ra kèm 4 đột biến người chơi đã chọn (IslePilot nhận "mutations" khi lấy ra)
   const pk = 'gpend:' + sid; let P = [], gi = -1;
   try { P = (await env.KV.get(pk, 'json')) || []; } catch (e) {}
@@ -9667,13 +9817,16 @@ async function primeAsked(sid, mark) { // nhớ lần báo giá: trong bộ nh�
 }
 async function ipSvc(env, pl, b) {
   const sid = String(pl.s), k = String((b && b.k) || '');
-  const key = sid + ':' + k, gap = k === 'unstuck' ? 180e3 : k === 'freeze' ? 5e3 : k === 'aby' ? 30e3 : 20e3, last = IPSVC_CD.get(key) || 0;
+  const key = sid + ':' + k, gap = k === 'unstuck' ? 180e3 : k === 'freeze' ? 5e3 : k === 'slay' ? 3e3 : k === 'aby' ? 30e3 : 20e3, last = IPSVC_CD.get(key) || 0;
   if (Date.now() - last < gap) return [{ ok: false, message: 'Dùng lại sau ' + Math.ceil((gap - (Date.now() - last)) / 1000) + ' giây.' }, 200];
   const say = (r, okMsg) => { const ok = r.status >= 200 && r.status < 300 && !(r.data && r.data.error); if (ok) IPSVC_CD.set(key, Date.now()); return [{ ok, message: ok ? okMsg : ((r.data && (r.data.message || r.data.error)) || ('Máy chủ từ chối (' + r.status + ').')) }, 200]; };
   // 19/12 22:35 (chủ server): BUFF FULL ABY miễn phí cho mọi người, 15 phút / lần · PRIME miễn phí 5 lần / ngày, quá 5 lần thì 10 ULTRA / lần
   const abyWait = async () => { let at = 0; try { at = Number(await env.KV.get('abycd:' + sid)) || 0; } catch (e) {} return Math.max(0, Math.ceil((at + ABY_CD - Date.now()) / 1000)); };
   if (k === 'free') return [{ ok: true, aby_wait: await abyWait(), aby_cd: ABY_CD / 1000, prime_used: await usedToday(env, 'primefree', sid), prime_free: PRIME_FREE, prime_price: PRIME_PRICE }, 200];
-  if (k === 'slay') return say(await ipApi(env, 'POST', '/commands', { action: 'slay', steamId: sid }), 'Đã hạ sát khủng long.');
+  if (k === 'slay') { // 29/12 20:12 (chủ server): "cấm hạ sát lúc combat lock chỉ áp dụng cho con trên 50%, con dưới 50% thì hạ sát lúc nào cũng được"
+    const L = await cbtLock(env, sid).catch(() => ({ s: 0 })); if (L.s > 0) { const lv = await rbLiveM(env, sid).catch(() => null); if (lv && !lv.loi && Number(lv.g) >= 50) return [{ ok: false, code: 'COMBAT', lock: L.s, message: cbtMsg(L).replace('mới lấy khủng long trong kho ra được', 'mới hạ sát được') }, 200]; }
+    return say(await ipApi(env, 'POST', '/commands', { action: 'slay', steamId: sid }), 'Đã hạ sát khủng long.');
+  }
   // 11/12 (z58): PRIME + DỪNG/TIẾP TỤC TĂNG TRƯỞNG miễn phí cho mọi người
   if (k === 'prime') { // 13/12: thu PRIME_PRICE ULTRA / lần (chủ server miễn phí); app bản mới gửi p = giá (nút đã ghi giá) → trừ luôn
     const setp = () => ipApi(env, 'POST', '/commands', { action: 'setprime', steamId: sid, eligible: true });
