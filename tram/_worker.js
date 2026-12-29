@@ -679,6 +679,9 @@ async function bucQl(env, a, who) {
   else if (op === 'dich') { if (b.x == null || b.y == null) return [{ ok: false, message: 'Chưa chọn chỗ đặt bục.' }, 200]; const g = b.yw * Math.PI / 180, ra = Number(a.ra) || 0, ph = Number(a.ph) || 0; b.x += Math.cos(g) * ra + Math.sin(g) * ph; b.y += Math.sin(g) * ra - Math.cos(g) * ph; b.yw += Number(a.xoay) || 0; b.nang += Number(a.len) || 0; b.co += Number(a.to) || 0; L.push(bucViet(b)); }
   else if (op === 'kq') { const k = await bucKq(env); if (!k) return [{ ok: false, message: 'Chưa có giải nào đánh xong.' }, 200]; L.push(...bucHang(k.h)); await env.KV.put('buc', JSON.stringify(Object.assign({ tu: 1 }, (await env.KV.get('buc', 'json')) || {}, { gid: k.gid }))); noi = 'đưa kết quả giải lên bục'; }
   else if (op === 'tu') { await env.KV.put('buc', JSON.stringify(Object.assign({}, (await env.KV.get('buc', 'json')) || {}, { tu: +a.v ? 1 : 0 }))); noi = (+a.v ? 'bật' : 'tắt') + ' tự đưa kết quả giải lên bục'; }
+  else if (op === 'toi') { // đưa chủ server tới trước mặt bục 38 mét. Chưa biết đất cao bao nhiêu nên thử từ trên cao xuống
+    if (b.x == null || b.y == null) return [{ ok: false, message: 'Chưa chọn chỗ đặt bục.' }, 200]; const g = b.yw * Math.PI / 180, k = 38 * b.co, x = Math.round(b.x * 100 + Math.cos(g) * k), y = Math.round(b.y * 100 + Math.sin(g) * k), P = []; for (let z = 89000; z >= 20000; z -= 3000) P.push(x + ',' + y + ',' + z);
+    const j = lnTra(await lnGoi(env, String(who.sid || KT_OWNER), 'den', P.join(';'), 0)); if (!(j && j.status < 300)) return [{ ok: false, message: (j && j.data && j.data.error) || 'Chưa đưa được. Thử lại.' }, 200]; noi = 'dịch chuyển tới bục trao giải'; }
   else if (op !== 'xem') return [{ ok: false, message: 'Sai lệnh.' }, 200];
   if (L.length && !(await bucGui(env, L))) return [{ ok: false, message: 'Server game không nhận. Thử lại sau ít giây.' }, 200];
   const m = L.length ? (await bucCfg(env)) || c : c, kv = (await env.KV.get('buc', 'json')) || {}; return [{ ok: true, b: m.b, st: m.st, tu: kv.tu === 0 ? 0 : 1, kq: await bucKq(env).catch(() => null) }, 200, noi];
@@ -8538,7 +8541,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 122, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 123, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
