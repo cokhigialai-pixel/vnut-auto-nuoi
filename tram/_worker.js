@@ -6711,7 +6711,7 @@ async function tcQl(env, a, who) {
   else if (op === 'mo') { C.mo = +a.v ? 1 : 0; noi = C.mo ? 'mở thú cưng cho mọi người' : 'thú cưng chỉ còn chủ server thấy'; }
   else if (op !== 'xem') return [{ ok: false, message: 'Sai lệnh.' }, 200];
   if (noi) { await env.KV.put('thucfg', JSON.stringify(C)); TCC.at = 0; } const db = await tcDb(env), B = {}; let n = 0, ng = 0, di = 0; try { for (const r of (await db.prepare('SELECT loai, COUNT(*) AS n, SUM(gia) AS t FROM tc_c GROUP BY loai').all()).results || []) { B[r.loai] = { n: r.n, t: r.t || 0 }; n += r.n; } const x = await db.prepare('SELECT COUNT(DISTINCT sid) AS a, SUM(di) AS b FROM tc_c').first(); ng = (x && x.a) || 0; di = (x && x.b) || 0; } catch (e) {}
-  const s = await tcGoi(env, 'xem', KT_OWNER).catch(() => ({ ok: false })); return [{ ok: true, sv: s.ok ? 1 : 0, mo: C.mo ? 1 : 0, an: C.an, max: C.max, g: C.g, d: C.d, n: C.n, L: TC_LOAI.map((l) => ({ l, thu: TC_THU.includes(l) ? 1 : 0, g: C.gia[l] == null ? null : C.gia[l], ban: (B[l] || {}).n || 0, tien: (B[l] || {}).t || 0 })), tong: n, nguoi: ng, di }, 200, noi];
+  const s = await tcGoi(env, 'xem', KT_OWNER).catch(() => ({ ok: false })); return [{ ok: true, sv: s.ok ? 1 : 0, cua: s.ok ? String(s.d || '').slice(0, 200) : '', nhip: TCN.loi || '', mo: C.mo ? 1 : 0, an: C.an, max: C.max, g: C.g, d: C.d, n: C.n, L: TC_LOAI.map((l) => ({ l, thu: TC_THU.includes(l) ? 1 : 0, g: C.gia[l] == null ? null : C.gia[l], ban: (B[l] || {}).n || 0, tien: (B[l] || {}).t || 0 })), tong: n, nguoi: ng, di }, 200, noi];
 }
 
 export default {
@@ -9057,7 +9057,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 139, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 140, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
