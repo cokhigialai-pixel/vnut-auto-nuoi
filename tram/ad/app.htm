@@ -4225,7 +4225,7 @@ html:not(.desk) .cdg{margin-top:1.625rem}
   function annSheet() { textSheet('Thông báo toàn server', 'Nội dung hiện giữa màn hình mọi người chơi', 'Gửi', function (m) { rcon('announce', { msg: m }, 'Đã thông báo'); }); }
   function srvAsk(k) {
     if (k === 'save') return alertBox('Lưu thế giới?', 'Lưu khủng long, tổ và xác của cả server ngay bây giờ.', [{ t: 'Huỷ' }, { t: 'Lưu', style: 'b', fn: function () { rcon('save', {}, 'Đã lưu thế giới'); } }]);
-    alertBox('Xoá xác?', 'Dọn hết xác khủng long trên bản đồ.', [{ t: 'Huỷ' }, { t: 'Xoá xác', style: 'dz', fn: function () { rcon('wipe', {}, 'Đã xoá xác'); } }]);
+    if (S.wpAt && Date.now() - S.wpAt < 3000) return; S.wpAt = Date.now(); rcon('wipe', {}, 'Đã xoá xác'); // 29/12 17:50 (chủ server): bấm là chạy luôn, không hỏi lại. 3 giây để lỡ bấm đúp không gửi hai lần
   }
   function banFlow(sid) {
     var nm = nmOf(sid), F = { h: 24 }, T = [[1, '1 giờ'], [24, '1 ngày'], [72, '3 ngày'], [168, '7 ngày'], [720, '30 ngày'], [0, 'Vĩnh viễn']];
