@@ -654,7 +654,7 @@ async function luatQl(env, a, who) {
   } else if (op === 'xem') r = await relayAdm(env, 'GET', '/adm/luat', '', 6000).catch(() => null);
   else return [{ ok: false, message: 'Sai lệnh.' }, 200];
   const j = r && r.json; if (!j || !j.ok) return [{ ok: false, message: j && j.code === 'sai' ? 'Server game không nhận số này.' : 'Server game chưa trả lời. Thử lại sau ít giây.' }, 200];
-  const st = String(j.st || ''), cs = (/\|chiso:([^|]*)/.exec(st) || [])[1] || '', bu = (/\|buc:([^|]*)/.exec(st) || [])[1] || '', nb = (/\|nhombang:([^|]*)/.exec(st) || [])[1] || '', pb = (/\|primebao:([^|]*)/.exec(st) || [])[1] || ''; let cu = 1; try { cu = (await tachCfg(env)).goplugin ? 0 : 1; } catch (e) {}
+  const st = String(j.st || ''), cs = (/\|chiso:([^|]*)/.exec(st) || [])[1] || '', bu = (/\|buc:([^|]*)/.exec(st) || [])[1] || '', nb = (/\|nhombang:([^|]*)/.exec(st) || [])[1] || '', pb = (/\|primebao:([^|]*)/.exec(st) || [])[1] || ''; const cu = /^v\d+\|1(\||$)/.test(st) ? 0 : 1; // on = 1 rồi (đã gỡ plugin bên kia) thì thôi nhắc
   return [{ ok: true, ready: j.ready ? 1 : 0, cfg: j.cfg || {}, st: st.split('|').slice(0, 9).join('|'), cs, bu, nb, pb, cu }, 200, noi];
 }
 // ===== 29/12 02:13 + 06:09 (chủ server chọn mẫu 3): BỤC TRAO GIẢI trong game. q.buc { op: 'xem' | 'dat' | 'dich' | 'cho' | 'kq' | 'tu' }. Chữ và chỗ đặt nằm trong luat.cfg (khoá buc, buc1..3, buc_chu), plugin buc.lua dựng =====
@@ -2081,6 +2081,7 @@ const SVC = {
 };
 async function svc(env, pl, b) {
   const w = String(b.what || ''), d = SVC[w];
+  if (w === 'escape') return [{ ok: false, code: 'bao_tri', message: 'Chức năng này đang bảo trì.' }, 200];
   if (!d) return [{ ok: false, message: 'Dịch vụ không có.' }, 400];
   let [o, st] = await paid(env, String(pl.s), w, d[0], d[1], Object.assign({}, d[2]), d[3]);
   if (!o.ok && w === 'supply' && st === 502) { // không thả được gói thức ăn → làm đầy cơn đói thay thế
@@ -4467,7 +4468,7 @@ function qlSay(cmd, a) { // lệnh cũ (q.* / k.*) → câu ghi nhật ký; lệ
   if (cmd === 'q.rs') return a.set ? 'sửa lịch tự khởi động lại' + (a.set.on != null ? ' (' + on(a.set.on) + ')' : a.set.times != null ? ': ' + (t(a.set.times).replace(/,/g, ', ') || 'bỏ hết mốc giờ') : a.set.warn != null ? ' (báo trước ' + t(a.set.warn, 40) + ' phút)' : '') : '';
   if (cmd === 'q.bp') return a.op === 'luu' ? (a.id ? 'sửa mùa Battle Pass ' : 'tạo mùa Battle Pass ') + t(a.ten, 40) : a.op === 'xoa' ? 'xoá một mùa Battle Pass' : '';
   if (cmd === 'q.giai') { const m = { muc: ['tắt giải đấu', 'mở giải đấu cho riêng chủ server', 'mở giải đấu cho mọi người'][+a.v], phut: 'đổi số giờ phải chơi mới được đăng ký giải', luc: 'đổi giờ giải đấu', duoi: 'gỡ một người khỏi giải đấu', chot: 'chốt cặp giải đấu', thu: 'cho đánh thử một trận 1v1', thudung: 'dừng trận đánh thử', nghi: +a.v ? 'tạm dừng giải đấu' : 'cho giải đấu chạy tiếp', batdau: 'bắt đầu giải đấu ngay', dd: 'điểm danh hộ một người', loai: +a.v === 0 ? 'bỏ loại một người khỏi giải' : 'loại một người khỏi giải', thang: 'sửa kết quả một trận của giải', lai: 'cho đánh lại một trận của giải', molai: 'mở lại đăng ký giải đấu', tao: 'tạo giải đấu', huy: 'huỷ giải đấu' }[op]; return m || ''; }
-  if (cmd === 'q.vui') return { bat: a.v ? 'bật' : 'tắt', chay: 'cho chạy', dung: 'dừng', gio: 'đổi giờ', thuong: 'đổi thưởng', mb: a.v ? 'bật mời bạn' : 'tắt mời bạn', tuong: 'đặt chỗ tượng vô địch' }[a.op] ? ({ bat: a.v ? 'bật' : 'tắt', chay: 'cho chạy', dung: 'dừng', gio: 'đổi giờ', thuong: 'đổi thưởng', mb: a.v ? 'bật mời bạn' : 'tắt mời bạn', tuong: 'đặt chỗ tượng vô địch' }[a.op] + (a.k ? ' ' + String(a.k) : '')) : '';
+  if (cmd === 'q.vui') return { bat: a.v ? 'bật' : 'tắt', chay: 'cho chạy', dung: 'dừng', gio: 'đổi giờ', thuong: 'đổi thưởng', mb: a.v ? 'bật mời bạn' : 'tắt mời bạn', an: a.v ? 'hiện mục Sự kiện' : 'ẩn mục Sự kiện', tuong: 'đặt chỗ tượng vô địch' }[a.op] ? ({ bat: a.v ? 'bật' : 'tắt', chay: 'cho chạy', dung: 'dừng', gio: 'đổi giờ', thuong: 'đổi thưởng', mb: a.v ? 'bật mời bạn' : 'tắt mời bạn', an: a.v ? 'hiện mục Sự kiện' : 'ẩn mục Sự kiện', tuong: 'đặt chỗ tượng vô địch' }[a.op] + (a.k ? ' ' + String(a.k) : '')) : '';
   if (cmd === 'q.voicecfg') return Number(a.muc) === 2 ? 'mở voice chat của server cho mọi người' : Number(a.muc) === 1 ? 'mở voice chat của server cho riêng chủ server' : 'dùng lại voice chat cũ';
   if (cmd === 'q.vicfg') return a.muc == null ? (a.het ? 'chuyển nốt ví Coin cũ' : '') : Number(a.muc) === 2 ? 'chuyển ví Coin của mọi người về server mình' : Number(a.muc) === 1 ? 'chuyển ví Coin của chủ server về server mình' : 'tắt chuyển ví Coin';
   if (cmd === 'q.khocfg') return a.muc == null ? (a.chep === 'toi' ? 'chép thử kho cũ của chủ server sang kho mình' : '') : Number(a.muc) === 2 ? 'mở kho của server cho mọi người' : Number(a.muc) === 1 ? 'mở kho của server cho riêng chủ server' : 'tắt kho của server (con mới cất vào kho cũ)';
@@ -6986,7 +6987,7 @@ Tiền của server tên là COIN (trước 28/12/2026 gọi là ULTRA, chỉ đ
 KIẾN THỨC VỀ APP:
 - Mở/ẩn app: bấm TAB trong game. App chỉ chạy khi bạn đang ở trong server Venator.
 - Tab TỰ ĐỘNG NUÔI (cần mã kích hoạt; mua trong app bằng chuyển khoản QR: 49.000đ/1 ngày, 149.000đ/7 ngày, 399.000đ/30 ngày, có dùng thử 1 giờ miễn phí 1 lần):
-  bấm vào từng ô để BẬT/TẮT, sửa số trong ô để đặt mức, rồi bấm "▶ BẬT TỰ ĐỘNG" ở góc dưới phải. Các ô: làm đầy khát, cho ăn no, làm đầy dinh dưỡng, gọi tiếp tế thịt, cảnh báo ngạt nước (ô-xy thấp thì kêu), hồi máu (tối đa 50%), hồi thể lực, chữa gãy xương, tự Set Prime, thoát hiểm khi treo máy (treo máy mà bị cắn thì tự cất kho cứu con), tự gửi kho khi lớn tới % đặt, tự cộng đột biến khi cất kho (bộ 4 ô chọn bằng nút CHỌN), tự ngủ khi đầy kho, tự spawn con non (chọn loài ở bảng bên phải, bấm GHI THAO TÁC 1 lần), báo về điện thoại (bot Discord nhắn riêng; bấm GỬI THỬ; cần liên kết Discord trên venator.asia).
+  bấm vào từng ô để BẬT/TẮT, sửa số trong ô để đặt mức, rồi bấm "▶ BẬT TỰ ĐỘNG" ở góc dưới phải. Các ô: làm đầy khát, cho ăn no, làm đầy dinh dưỡng, gọi tiếp tế thịt, cảnh báo ngạt nước (ô-xy thấp thì kêu), hồi máu (tối đa 50%), hồi thể lực, chữa gãy xương, tự Set Prime, thoát hiểm khi treo máy (đang bảo trì, chưa dùng được), tự gửi kho khi lớn tới % đặt, tự cộng đột biến khi cất kho (bộ 4 ô chọn bằng nút CHỌN), tự ngủ khi đầy kho, tự spawn con non (chọn loài ở bảng bên phải, bấm GHI THAO TÁC 1 lần), báo về điện thoại (bot Discord nhắn riêng; bấm GỬI THỬ; cần liên kết Discord trên venator.asia).
   Dịch vụ cho người có gói là MIỄN PHÍ, không trừ COIN: tối đa 40 lần/ngày tính chung, mỗi lệnh cách nhau 10 phút; làm đầy dinh dưỡng không giới hạn lượt, cách nhau 1 phút; sửa % trưởng thành 1 lần/ngày.
   Dính đánh nhau với người chơi khác thì Tự động nuôi tạm khoá 15 phút (các tab khác vẫn dùng được). Đứng yên trong game khi app cất kho hoặc sửa %.
   Dịch chuyển tới khu vực trên bản đồ hiện đang BẢO TRÌ.
@@ -8235,7 +8236,7 @@ async function khoChan(env, method, path, body, idem) {
     }
     // 27/12 11:54 (chủ server thử bằng app 9.44): app cũ tự đếm 30 giây rồi mới gửi, không biết chờ kho của mình đếm → báo "đã cất" sai. Lệnh cất đi đường này là app cũ → để vào kho cũ như trước.
     if (!c.chep || method !== 'POST') { KHO_CU.delete(sid); return null; }
-    return kcGiu(sid, async () => { const st = await kcSt(env, sid); if (st) return { status: 409, data: { error: st === 1 ? KC_BAO : g[2] ? KC_CU : KC_MOI, code: st === 1 ? 'dang_chuyen' : g[2] ? 'app_cu' : 'da_chuyen' } }; KHO_CU.delete(sid); KC_LUC.set(sid, Date.now()); if (KC_LUC.size > 5000) KC_LUC.clear(); return ipApi0(env, method, path, body, idem); });
+    return kcGiu(sid, async () => { const st = await kcSt(env, sid); if (st) return { status: 409, data: { error: st === 1 ? KC_BAO : g[2] ? KC_CU : KC_MOI, code: st === 1 ? 'dang_chuyen' : g[2] ? 'app_cu' : 'da_chuyen' } }; KHO_CU.delete(sid); if (g[2] && (await tachCfg(env)).cu === 0) return { status: 409, data: { error: KC_CU, code: 'app_cu' } }; KC_LUC.set(sid, Date.now()); if (KC_LUC.size > 5000) KC_LUC.clear(); return ipApi0(env, method, path, body, idem); });
   }
   const sid = String((body && body.steamId) || ''); if (method !== 'POST' || !/^7656119\d{10}$/.test(sid)) return null; const viM = await viCo(env, sid); if (!(await khoMinh(env, sid))) return viM ? { status: 503, data: { error: 'Cửa hàng khủng long đang tạm nghỉ.' } } : null;
   const it = ((await ipShopDinos(env)).list || []).find((x) => String(x.ipid) === decodeURIComponent(m[1])); if (!it || !khoLoai(it.sp)) return viM ? { status: 404, data: { error: 'Món này không còn trong cửa hàng.' } } : null; // không nhận ra món → để máy chủ kho cũ giao như trước
@@ -8526,7 +8527,7 @@ async function ipApiA(env, method, path, body, idem) {
 }
 async function ipApi0(env, method, path, body, idem) {
   if (!env.ISLEPILOT_API_KEY) return { status: 0, data: { error: 'no_key' } };
-  if ((await tachCfg(env)).cu === 0) return { status: 410, data: { error: 'Phần này đã ngừng.' } }; // 28/12: đã rời hẳn máy chủ thuê
+  if ((await tachCfg(env)).cu === 0) return { status: 410, data: { error: 'Máy chủ game chưa sẵn sàng. Thử lại sau ít phút.' } }; // 28/12: đã rời hẳn máy chủ thuê
   const h = { Authorization: 'Bearer ' + env.ISLEPILOT_API_KEY, Accept: 'application/json' };
   if (body !== undefined) h['Content-Type'] = 'application/json';
   if (method !== 'GET') h['Idempotency-Key'] = idem ? String(idem).slice(0, 120) : crypto.randomUUID(); // IslePilot đòi khoá chống gửi trùng cho lệnh ghi
@@ -8565,7 +8566,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 126, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 127, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
@@ -10116,7 +10117,7 @@ const VUI_T0 = { thu: 5, tv: 20, tt: 10, ln: 10, tr: 10, tm: 20, mbm: 50, mbn: 5
 const VUI_LOI = { tat: 'Mục này đang tắt.', chua_mo: 'Mục này chưa mở.', chi_xem: 'Mục này chưa mở.', dang_dau: 'Đang đánh trong đấu trường thì không xem được.', khong_vui: 'Server vừa khởi động lại, thử lại sau 1 phút.', no_plugin: 'Server vừa khởi động lại, thử lại sau 1 phút.', timeout: 'Server chưa trả lời. Thử lại.', khong_con: 'Vào game với khủng long còn sống rồi thử lại.', da_chet: 'Khủng long đã chết.', dau_truong: 'Bạn đang ở trong đấu trường.', dautruong: 'Bạn đang ở trong đấu trường.', dang_choi: 'Bạn đang ở trong một trò khác.', khong_kho: 'Kho của server chưa chạy nên chưa chơi được.',
   vua_danh: 'Vừa đánh nhau xong. Chờ một lát rồi thử lại.', bi_giu: 'Đang bị ghim hoặc bị gắp.', khong_ai: 'Không có đồng đội hoặc người cùng bang đứng gần.', khoa: 'Đang combat lock. Hết khoá rồi mới ngồi lên lưng được.', nho_qua: 'Con bên cạnh nhỏ quá, không chở được bạn.', het_cho: 'Trên lưng hết chỗ rồi.', dang_cho: 'Bạn đang chở người khác.', khong_gan: 'Chưa leo lên được. Đứng sát hơn rồi thử lại.', khong_bang: 'Bạn chưa vào bang nào.', khong_quyen: 'Chỉ trưởng hoặc phó bang đặt được tổ.', het_moi: 'Lời mời đã hết hạn.', khong_co_app: 'Người này không mở app.', cho: 'Vừa mời rồi. Chờ 20 giây.', dang_chay: 'Đang có một lượt rồi.', sap_nghi: 'Server sắp khởi động lại, không kịp một lượt.', it_nguoi: 'Chưa đủ người chơi.', chay_mau: 'Đang chảy máu, chưa vào được.', lop: 'Game chưa nạp loài này.', dang_kiem: 'Kho đang kiểm tra khủng long của bạn. Thử lại sau 1 phút.', dang_dem: 'Đang cất hoặc lấy kho.', dang_tat: 'Bật mục này lên đã.', sai: 'Lệnh không đúng.' };
 let VUC = { at: 0, v: null };
-async function vuiCfg(env) { if (VUC.v && Date.now() - VUC.at < 30e3) return VUC.v; let v = null; try { v = await env.KV.get('vuicfg', 'json'); } catch (e) { if (VUC.v) return VUC.v; } v = v || {}; VUC = { at: Date.now(), v: { t: Object.assign({}, VUI_T0, v.t || {}), ngay: v.ngay >= 0 ? v.ngay : 60, sv: v.sv >= 0 ? v.sv : 1500, mb: v.mb === 1 ? 1 : 0 } }; return VUC.v; }
+async function vuiCfg(env) { if (VUC.v && Date.now() - VUC.at < 30e3) return VUC.v; let v = null; try { v = await env.KV.get('vuicfg', 'json'); } catch (e) { if (VUC.v) return VUC.v; } v = v || {}; VUC = { at: Date.now(), v: { t: Object.assign({}, VUI_T0, v.t || {}), ngay: v.ngay >= 0 ? v.ngay : 60, sv: v.sv >= 0 ? v.sv : 1500, mb: v.mb === 1 ? 1 : 0, an: v.an === 0 ? 0 : 1 } }; return VUC.v; }
 async function vuiGoi(env, sid, ...t) { const d = "vui'" + t.map((x) => String(x == null ? '' : x)).join("'"); if (/[^A-Za-z0-9 _.,;'\-]/.test(d) || d.length > 600) return { ok: false, code: 'sai' }; const j = await dbGoi(env, sid, 'to', d); return j.ok ? { ok: true, d: String(j.d || '') } : { ok: false, code: j.code === 'vui' ? String(j.d || 'loi') : String(j.code || 'timeout') }; }
 const vuiLoi = (c) => [{ ok: false, code: c, message: VUI_LOI[c] || 'Chưa làm được. Thử lại.' }, 200];
 const vuiCon = (s, a) => String(s || '').split(';').filter(Boolean).map((x) => { const q = x.split('~'), o = {}; a.forEach((k, i) => { o[k] = q[i] == null ? '' : q[i]; }); return o; });
@@ -10138,9 +10139,10 @@ async function vuiApi(env, pl, b) {
   if (op === 'mb' || op === 'mbnhap') return mbApi(env, pl, b, C);
   if (op === 'ttnhan') return ttApi(env, pl, b);
   if (op === 'nv') { const [tt] = await ttApi(env, pl, {}), [mb] = await mbApi(env, pl, { op: 'mb' }, C); return [{ ok: true, tt, mb }, 200]; } // tab Nhiệm vụ hỏi một lần
-  if (op === 'tom') {
-    const r = await vuiGoi(env, sid, 'tom'); if (!r.ok) return [{ ok: true, co: 0, xem: r.code === 'chi_xem' ? 1 : 0, code: r.code, mb: C.mb, t: C.t }, 200]; const q = r.d.split('^'), k = (s, d) => Object.fromEntries(String(s || '').split(d).filter(Boolean).map((x) => { const i = x.indexOf('='); return [x.slice(0, i), x.slice(i + 1)]; }));
-    const L = vuiCon(q[3], ['id', 'm', 'h', 't']), tra = L.length ? await vuiTra(env, sid, L) : []; return [{ ok: true, co: 1, bat: k(q[0], ','), dang: k(q[1], ','), gio: k(q[2], ';'), tra, cuoi: q[4] === '1' ? 1 : 0, ho: q[5] || '', mb: C.mb, t: C.t }, 200]; }
+  if (op === 'tom') { // an: đang ẩn mục Sự kiện. App 9.58 gửi v = 2 và tự ẩn theo an; app cũ chỉ ẩn khi co và mb cùng bằng 0 (xem = 1: khung xem đấu trường vẫn hiện)
+    const AN = (o) => (!C.an ? o : Number(b && b.v) >= 2 ? Object.assign(o, { an: 1 }) : Object.assign(o, { xem: o.co || o.xem ? 1 : 0, co: 0, mb: 0 }));
+    const r = await vuiGoi(env, sid, 'tom'); if (!r.ok) return [AN({ ok: true, co: 0, xem: r.code === 'chi_xem' ? 1 : 0, code: r.code, mb: C.mb, t: C.t }), 200]; const q = r.d.split('^'), k = (s, d) => Object.fromEntries(String(s || '').split(d).filter(Boolean).map((x) => { const i = x.indexOf('='); return [x.slice(0, i), x.slice(i + 1)]; }));
+    const L = vuiCon(q[3], ['id', 'm', 'h', 't']), tra = L.length ? await vuiTra(env, sid, L) : []; return [AN({ ok: true, co: 1, bat: k(q[0], ','), dang: k(q[1], ','), gio: k(q[2], ';'), tra, cuoi: q[4] === '1' ? 1 : 0, ho: q[5] || '', mb: C.mb, t: C.t }), 200]; }
   if (op === 'mo') { const r = await vuiGoi(env, sid, 'mo'); return r.ok ? [{ ok: true, L: vuiCon(r.d, ['id', 'ten', 'loai', 'lon', 'phut', 'gten', 'gloai', 't']) }, 200] : vuiLoi(r.code); }
   if (op === 'thu') { const r = await vuiGoi(env, sid, 'thu'); return r.ok ? [{ ok: true, L: vuiCon(r.d, ['ten', 'n', 'on']) }, 200] : vuiLoi(r.code); }
   if (op === 'gp') { const r = await vuiGoi(env, sid, 'gp'); if (!r.ok) return vuiLoi(r.code); const q = r.d.split('^'); return [{ ok: true, ho: q[1] ? q[0] : '', minh: q[1] || '', L: q[2] ? vuiCon(q[2], ['id', 'ten', 'loai', 'cai', 'doi', 'cha', 'me', 'phut', 'gten', 'la', 't']) : [] }, 200]; }
@@ -10572,11 +10574,11 @@ async function mbTick(env, L) { // 10 phút / lần, cùng nhịp tính giờ c�
   if (bo.length) await env.KV.put('mbcho', JSON.stringify(P.filter((s) => !bo.includes(s))));
 }
 const VUI_ST = { at: 0, v: null };
-async function vuiSt(env) { if (Date.now() - VUI_ST.at < 15e3) return VUI_ST.v; const r = await vuiGoi(env, KT_OWNER, 'ql', 'tt'), C = await vuiCfg(env); VUI_ST.at = Date.now(); const q = r.ok ? r.d.split('^') : [], k = (s, d) => Object.fromEntries(String(s || '').split(d).filter(Boolean).map((x) => { const i = x.indexOf('='); return [x.slice(0, i), x.slice(i + 1)]; })); VUI_ST.v = { ready: r.ok ? 1 : 0, code: r.ok ? '' : r.code, bat: k(q[0], ','), dang: k(q[1], ','), gio: k(q[2], ';'), t: C.t, ngay: C.ngay, sv: C.sv, mb: C.mb, tt: await ttCfg(env) }; return VUI_ST.v; }
+async function vuiSt(env) { if (Date.now() - VUI_ST.at < 15e3) return VUI_ST.v; const r = await vuiGoi(env, KT_OWNER, 'ql', 'tt'), C = await vuiCfg(env); VUI_ST.at = Date.now(); const q = r.ok ? r.d.split('^') : [], k = (s, d) => Object.fromEntries(String(s || '').split(d).filter(Boolean).map((x) => { const i = x.indexOf('='); return [x.slice(0, i), x.slice(i + 1)]; })); VUI_ST.v = { ready: r.ok ? 1 : 0, code: r.ok ? '' : r.code, bat: k(q[0], ','), dang: k(q[1], ','), gio: k(q[2], ';'), t: C.t, ngay: C.ngay, sv: C.sv, mb: C.mb, an: C.an, tt: await ttCfg(env) }; return VUI_ST.v; }
 async function vuiQl(env, a) { // app quản lý: { op: tt | bat | chay | dung | gio | thuong | mb, k, v }
   const op = String(a.op || 'tt'), k = String(a.k || ''); let r = { ok: true };
   if (op === 'bat') r = await vuiGoi(env, KT_OWNER, 'ql', 'bat', k, a.v ? 1 : 0); else if (op === 'chay') r = await vuiGoi(env, KT_OWNER, 'ql', 'chay', k, a.v === 'day' ? 'day' : ''); else if (op === 'dung') r = await vuiGoi(env, KT_OWNER, 'ql', 'dung', k); else if (op === 'gio') r = await vuiGoi(env, KT_OWNER, 'ql', 'gio', k, String(a.v || '').replace(/:/g, '.').replace(/\s/g, '')); else if (op === 'tuong') r = await vuiGoi(env, KT_OWNER, 'tg', 'cho');
-  else if (op === 'thuong' || op === 'mb') { const C = Object.assign({}, await vuiCfg(env)); C.t = Object.assign({}, C.t); if (op === 'mb') C.mb = a.v ? 1 : 0; else if (k in VUI_T0 && a.v >= 0 && a.v <= 500) C.t[k] = Math.round(a.v); else if ((k === 'ngay' || k === 'sv') && a.v >= 0 && a.v <= 20000) C[k] = Math.round(a.v); else return [{ ok: false, message: 'Số chưa đúng.' }, 200]; await env.KV.put('vuicfg', JSON.stringify(C)); VUC = { at: Date.now(), v: C }; }
+  else if (op === 'thuong' || op === 'mb' || op === 'an') { const C = Object.assign({}, await vuiCfg(env)); C.t = Object.assign({}, C.t); if (op === 'mb') C.mb = a.v ? 1 : 0; else if (op === 'an') C.an = a.v ? 0 : 1; else if (k in VUI_T0 && a.v >= 0 && a.v <= 500) C.t[k] = Math.round(a.v); else if ((k === 'ngay' || k === 'sv') && a.v >= 0 && a.v <= 20000) C[k] = Math.round(a.v); else return [{ ok: false, message: 'Số chưa đúng.' }, 200]; await env.KV.put('vuicfg', JSON.stringify(C)); VUC = { at: Date.now(), v: C }; }
   else if (op === 'tanthu') { const l = await ttQl(env, a); if (l) return [{ ok: false, message: l }, 200]; }
   if (!r.ok) return vuiLoi(r.code); VUI_ST.at = 0; return [{ ok: true, vui: await vuiSt(env) }, 200];
 }
