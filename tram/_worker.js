@@ -3255,6 +3255,7 @@ async function qlApi(env, cmd, a, who) {
     return R('GET', '/adm/dt?ngan=1');
   }
   if (cmd === 'thu') return tcQl(env, a, who || { own: true });
+  if (cmd === 'dv') return dvQl(env, a, who || { own: true }, me);
   if (cmd === 'dn') { if (who && !who.own) return [{ ok: false, message: 'Chỉ chủ server xem được.' }, 200]; const x = await vuiGoi(env, KT_OWNER, 'dn', a.k === 'khung' ? 'khung' : 'tong'); return [x.ok ? { ok: true, d: x.d } : { ok: false, message: String(x.code || 'loi') }, 200]; }
   if (cmd === 'vui') return vuiQl(env, a); if (cmd === 'giai') return gaQl(env, a); if (cmd === 'bp') return bpQl(env, a); if (cmd === 'tach') return tachQl(env, a, who || { own: true }); if (cmd === 'luat') return luatQl(env, a, who || { own: true }); if (cmd === 'buc') return bucQl(env, a, who || { own: true }); if (cmd === 'bang') return bangQl(env, a, who || { own: true }); if (cmd === 'hv') return hvQl(env, a, who || { own: true }); if (cmd === 'skin') return skinQl(env, a, who || { own: true });
   if (cmd === 'voicecfg') {
@@ -4504,6 +4505,7 @@ function qlSay(cmd, a) { // lệnh cũ (q.* / k.*) → câu ghi nhật ký; lệ
   if (cmd === 'q.dt') return a.on == null ? '' : Number(a.on) === 1 ? 'mở đấu trường cho mọi người' : Number(a.on) === 2 ? 'mở đấu trường cho riêng chủ server' : 'tắt đấu trường';
   if (cmd === 'q.zx') return a.set ? 'sửa vùng tăng trưởng (' + on(a.set.on) + ', x' + (Number(a.set.k) || '?') + ')' : '';
   if (cmd === 'q.pa') return op ? { here: 'trồng cây trước mặt', at: 'trồng cây trên bản đồ', scale: 'đổi cỡ cây', del: 'xoá cây đã trồng', cut: 'chặt cây có sẵn' }[op] || '' : '';
+  if (cmd === 'q.dv') return op ? { here: 'đặt đồ trước mặt', dat: 'đặt đồ lên bản đồ', doi: 'sửa đồ đã đặt', toi: 'dời đồ tới trước mặt', del: 'xoá đồ trên bản đồ', lai: 'trả lại đồ Tết đã xoá' }[op] || '' : '';
   if (cmd === 'q.chu') return op ? { here: 'đặt chữ trước mặt', dat: 'đặt chữ trên bản đồ', tuong: 'gắn chữ lên tượng', doi: 'sửa chữ', del: 'xoá chữ' }[op] || '' : '';
   if (cmd === 'q.sa') return op && op !== 'mats' ? { here: 'đặt tượng trước mặt', at: 'đặt tượng trên bản đồ', scale: 'đổi cỡ tượng', rot: 'xoay tượng', move: 'dời tượng', light: 'đổi đèn tượng', mat: 'đổi màu tượng', del: 'xoá tượng' }[op] || '' : '';
   if (cmd === 'q.alcfg') return a.on != null ? on(a.on) + ' đèn đi theo' : 'đặt đèn F7 cao ' + String(Math.round((Number(a.z) || 0) / 10) / 10).replace('.', ',') + ' m';
@@ -6720,6 +6722,28 @@ async function tcQl(env, a, who) {
   else if (op !== 'xem') return [{ ok: false, message: 'Sai lệnh.' }, 200];
   if (noi) { await env.KV.put('thucfg', JSON.stringify(C)); TCC.at = 0; } const db = await tcDb(env), B = {}; let n = 0, ng = 0, di = 0; try { for (const r of (await db.prepare('SELECT loai, COUNT(*) AS n, SUM(gia) AS t FROM tc_c GROUP BY loai').all()).results || []) { B[r.loai] = { n: r.n, t: r.t || 0 }; n += r.n; } const x = await db.prepare('SELECT COUNT(DISTINCT sid) AS a, SUM(di) AS b FROM tc_c').first(); ng = (x && x.a) || 0; di = (x && x.b) || 0; } catch (e) {}
   const s = await tcGoi(env, 'xem', KT_OWNER).catch(() => ({ ok: false })); return [{ ok: true, sv: s.ok ? 1 : 0, cua: s.ok ? String(s.d || '').slice(0, 200) : '', nhip: TCN.loi || '', mo: C.mo ? 1 : 0, an: C.an, max: C.max, g: C.g, d: C.d, n: C.n, L: TC_LOAI.map((l) => ({ l, thu: TC_THU.includes(l) ? 1 : 0, g: C.gia[l] == null ? null : C.gia[l], lo: tcCo(C, l)[0], hi: tcCo(C, l)[1], ban: (B[l] || {}).n || 0, tien: (B[l] || {}).t || 0 })), tong: n, nguoi: ng, di }, 200, noi];
+}
+
+// ---------- v144 (30/12, chủ server 04:37): ĐẶT ĐỒ lên bản đồ. q.dv { op: '' | dat | here | doi | toi | del | lai } → plugin tet.lua qua vui 'te' ----------
+const DV_LOI = [['server vua bat', 'Server vừa bật, chờ khoảng 2 phút rồi thử lại.'], ['server chua san sang', 'Server vừa bật, thử lại sau 1 phút.'], ['chua doc duoc tet.cfg', 'Phần đặt đồ chưa sẵn sàng, thử lại sau.'], ['dang tat', 'Phần đặt đồ đang tắt trên server game.'], ['khong thay mat dat', 'Chỗ này không có mặt đất để đặt. Chọn chỗ khác.'], ['da them 1000 mon', 'Đã đặt đủ 1.000 món. Xoá bớt rồi đặt tiếp.'], ['vuot tran', 'Bản đồ đã đủ đồ. Xoá bớt rồi đặt tiếp.'], ['khong thay khung long', 'Vào game với khủng long còn sống rồi thử lại.'], ['khong co mon so', 'Món này không còn trên bản đồ.'], ['khong co mon nay', 'Server game chưa có món này.'], ['chu khong doc duoc', 'Chữ này không viết được. Gõ chữ khác.'], ['mon nay khong co gi', 'Món này đang ở đúng chỗ cũ rồi.'], ['den dang tat', 'Đèn đang tắt trên server game.'], ['sai toa do', 'Chỗ này nằm ngoài bản đồ.']];
+const dvLoi = (c) => { c = String(c || ''); const x = DV_LOI.find((q) => c.indexOf(q[0]) >= 0); return x ? x[1] : /^(sai|tat|chua_mo|chi_xem|khong_vui|no_plugin)$/.test(c) ? 'Phần đặt đồ chưa chạy trên server game.' : c === 'timeout' ? 'Server game chưa trả lời, thử lại.' : 'Chưa làm được, thử lại.'; };
+const dvHex = (s) => [...new TextEncoder().encode(String(s || '').normalize('NFC').replace(/[\x00-\x1f|]/g, ' ').trim().slice(0, 40))].map((x) => x.toString(16).padStart(2, '0')).join('').slice(0, 240);
+async function dvQl(env, a, who, me) {
+  if (!who || !who.own) return [{ ok: false, message: 'Chỉ chủ server dùng được mục này.' }, 200];
+  const op = String((a && a.op) || ''), so = (v, lo, hi, le) => { if (v == null || v === '') return null; const n = Number(v); if (!isFinite(n) || n < lo || n > hi) return NaN; const k = le ? 10 : 1; return Math.round(n * k) / k; }, F = (m) => [{ ok: false, message: m }, 200];
+  if (!op) {
+    const b = /^[\d.]{1,30}$/.test(String(a.ban || '')) ? String(a.ban) : '', r = await vuiGoi(env, KT_OWNER, 'te', 'xem', b); if (!r.ok) return [{ ok: false, code: r.code, message: dvLoi(r.code) }, 200];
+    const q = r.d.split('^'), h = q[0].split(','), dau = { ok: true, ban: h[0], tat: +h[1] || 0, co: +h[2] || 0, tong: +h[3] || 0, toida: +h[4] || 0, hang: +h[6] || 0 };
+    return [q[1] === '=' ? Object.assign(dau, { y: 1 }) : Object.assign(dau, { ds: q[1] || '', xoa: q[2] || '' }), 200];
+  }
+  const n = so(a.n, 1, 99999), m = String(a.m || ''), co = so(a.co, 20, 10000), x = so(a.x, -9000, 9000, 1), y = so(a.y, -9000, 9000, 1), yw = so(a.yw, 0, 360), nang = so(a.nang, -20, 100, 1), t = a.t == null ? '' : dvHex(a.t); let r;
+  if ([n, co, x, y, yw, nang].some((v) => v !== null && Number.isNaN(v))) return F('Sai số, thử lại.');
+  if (op === 'dat' || op === 'here') { if (!/^[a-z]{3,7}$/.test(m)) return F('Chọn một món trước đã.'); if (op === 'dat' && (x === null || y === null)) return F('Bấm lên bản đồ để chọn chỗ trước.'); r = op === 'dat' ? await vuiGoi(env, KT_OWNER, 'te', 'dat', m, x, y, yw || 0, co || 100, nang || 0, t) : await vuiGoi(env, KT_OWNER, 'te', 'here', me, m, co || 100, t); if (op === 'here' && r.ok && nang) { const k = +((r.d.match(/mon (\d+)/) || [])[1] || 0); if (k) await vuiGoi(env, KT_OWNER, 'te', 'doi', k, 'nang_' + nang, ''); } }
+  else if (op === 'doi') { if (!n) return F('Thiếu món cần sửa.'); const L = []; if (x !== null) L.push('x_' + x); if (y !== null) L.push('y_' + y); if (yw !== null) L.push('yw_' + yw); if (co !== null) L.push('co_' + co); if (nang !== null) L.push('nang_' + nang); if (!L.length && !t) return F('Không có gì để đổi.'); r = await vuiGoi(env, KT_OWNER, 'te', 'doi', n, L.join(','), t); }
+  else if (op === 'toi') { if (!n) return F('Thiếu món cần dời.'); r = await vuiGoi(env, KT_OWNER, 'te', 'toi', n, me); }
+  else if (op === 'del' || op === 'lai') { if (!n) return F('Thiếu món cần xoá.'); r = await vuiGoi(env, KT_OWNER, 'te', op, n); }
+  else return F('Không có lệnh này.');
+  return [r.ok ? { ok: true, so: +((r.d.match(/mon (\d+)/) || [])[1] || 0) } : { ok: false, code: String(r.code).slice(0, 60), message: dvLoi(r.code) }, 200];
 }
 
 export default {
@@ -9065,7 +9089,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 143, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 144, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
