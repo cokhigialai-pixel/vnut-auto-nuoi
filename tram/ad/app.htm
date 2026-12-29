@@ -3735,7 +3735,7 @@ html:not(.desk) .cdg{margin-top:1.625rem}
   var luL = function (l) { return l === 'Triceratops' ? 'Trice' : l === 'Tyrannosaurus' ? 'T-Rex' : l; };
   var luTr = function (v, n) { return String(Math.round(v * Math.pow(10, n)) / Math.pow(10, n)); }; // làm tròn n số lẻ, bỏ số 0 thừa
   function luTai() { if (S.luDang) return; S.luDang = 1; S.luAt = Date.now(); call('q.luat', { op: 'xem' }).then(function (r) { S.luDang = 0; luNhan(r); }); }
-  function luNhan(r) { S.luAt = Date.now(); if (r && r.ok) { S.lu = r; S.luLoi = ''; } else S.luLoi = (r && r.message) || 'Chưa đọc được.'; if (/^lu/.test(curPage()) && !(S.luS && !S.luVua)) refresh(); return !!(r && r.ok); }
+  function luNhan(r) { S.luAt = Date.now(); if (r && r.ok) { S.lu = r; S.luLoi = ''; } else S.luLoi = (r && r.message) || 'Chưa đọc được.'; if (curPage() === 'bhcd' || (/^lu/.test(curPage()) && !(S.luS && !S.luVua))) refresh(); return !!(r && r.ok); }
   function luDoc(s) { var o = {}; String(s || '').split(';').forEach(function (x) { var i = x.lastIndexOf(':'); if (i > 0) o[x.slice(0, i)] = +x.slice(i + 1); }); return o; }
   function luViet(o) { return Object.keys(o).filter(function (k) { return o[k] != null && isFinite(o[k]); }).map(function (k) { return k + ':' + luTr(o[k], 6); }).join(';') + (Object.keys(o).length ? ';' : ''); }
   function luCua(l) { return luDoc(((S.lu || {}).cfg || {})['cs_' + l.toLowerCase()]); }
@@ -3893,7 +3893,11 @@ html:not(.desk) .cdg{margin-top:1.625rem}
   var BH_PT = [['Nhiệm vụ tuần của bang', [['qXp', 'Xong một nhiệm vụ, bang được', 'XP'], ['qFund', 'Xong một nhiệm vụ, quỹ được', 'Coin'], ['qEach', 'Mỗi thành viên có góp sức được', 'Coin'], ['qMin', 'Góp sức là từ', 'điểm trong tuần']]], ['Thắng chiến tranh', [['warWinXp', 'Bang được', 'XP'], ['warWinFund', 'Quỹ được', 'Coin']]]];
   function bhNhom(d, N) { return N.map(function (g) { return sec(g[0], g[1].map(function (x) { var k = x[0], c = x[3] || 1; return bhDong(x[1], x[2] + (d.v[k] !== d.goc[k] ? '. Gốc ' + n0(d.goc[k] / c) : ''), 'c.' + k, luTr(d.v[k] / c, 2)); }).join('')); }).join(''); }
   function bhNutL() { return '<div class="sec w"><div class="goix"><p>Người chơi thấy số mới ngay, không cần cập nhật app.</p><button class="btx lg pri" data-a="bhLuuC"' + (S.bhBan ? ' disabled' : '') + '>' + (S.bhBan ? 'Đang lưu' : 'Lưu') + '</button></div></div>'; }
-  function vBhCd() { var h = bhDau('Cài đặt bang hội', 'cfg'), d = S.bh.cfg; return d ? h + bhNhom(d, BH_CD) + bhNutL() : h; }
+  function bhNhomG() { // cùng bang tự vào chung nhóm của game (plugin nhombang.lua): v,bat,so bang,so nguoi,so lan dua vao,so lan tu roi,loi,ms,gio
+    if (!S.luAt || Date.now() - S.luAt > 15000) setTimeout(luTai, 0); var L = S.lu; if (!L) return S.luLoi ? gErr(S.luLoi) : ''; var on = (L.cfg || {}).nb === '1', q = String(L.nb || '').split(','), co = q.length > 6;
+    return sec('Nhóm trong game', row({ t: 'Cùng bang tự vào chung nhóm', s: 'Vào game là thấy tên nhau, không phải giữ phím 2. Ai giữ phím 3 rời nhóm thì để yên người đó.', right: swH(on, 'bhNb', on ? 0 : 1) }), !co ? 'Phần này chưa cài trong game nên chưa có tác dụng.' : on ? (+q[2] ? 'Đang có ' + n0(+q[2]) + ' bang, ' + n0(+q[3]) + ' người chung nhóm.' : 'Đang chạy. Chưa có hai người cùng bang nào đang chơi.') : 'Đang tắt. Nhóm đã có thì giữ nguyên.');
+  }
+  function vBhCd() { var h = bhDau('Cài đặt bang hội', 'cfg'), d = S.bh.cfg; return d ? h + bhNhomG() + bhNhom(d, BH_CD) + bhNutL() : h; }
   function vBhPt() {
     var h = bhDau('Phần thưởng bang hội', 'cfg'), d = S.bh.cfg; if (!d) return h; var bang = function (k, L, dv) { return L.map(function (t, i) { return bhDong(t, dv, 'l.' + k + '.' + i, d.v[k][i]); }).join(''); };
     return h + sec('Ba bang đầu mỗi tuần, thưởng từng người', bang('prize', ['Hạng 1', 'Hạng 2', 'Hạng 3'], 'Coin') + bhDong('Người nhận phải có ít nhất', 'điểm trong tuần', 'c.prizeMin', d.v.prizeMin)) + sec('Ba bang đầu mỗi tuần, thưởng cho bang', bang('topXp', ['Hạng 1', 'Hạng 2', 'Hạng 3'], 'XP')) + bhNhom(d, BH_PT) + sec('XP cần để lên cấp', d.v.lv.map(function (x, i) { return i ? bhDong('Cấp ' + (i + 1), 'XP', 'l.lv.' + i, x) : ''; }).join('')) + bhNutL();
@@ -3915,6 +3919,7 @@ html:not(.desk) .cdg{margin-top:1.625rem}
   function bhBam(a, v) {
     var g = S.bhG || {}, f = S.bhF, hoi = function (t, m, nut, d) { alertBox(t, m, [{ t: 'Huỷ' }, { t: nut, style: 'dz', fn: function () { bhGui(d); } }]); }, tv = (g.tv || []).filter(function (m) { return m.sid === v; })[0] || {};
     if (a === 'bhMo') { S.bhF = {}; hud('Đang mở…'); return call('q.bang', { op: 'xem', id: +v }).then(function (r) { closeHud(); if (!r || !r.ok) return hud((r && r.message) || 'Chưa mở được', true); S.bhG = r.g; if (curPage() !== 'bhds') navTo('srv', 'bhds'); else refresh(); }); }
+    if (a === 'bhNb') return luGui({ nb: +v }, +v ? 'Đã bật, chừng mười giây nữa mọi người thấy tên nhau' : 'Đã tắt');
     if (a === 'bhVe') { S.bhG = null; S.bhF = {}; return refresh(); } if (a === 'bhLuuC') return bhLuuC();
     if (a === 'bhTen') return bhGui({ op: 'ten', id: g.id, ten: f.ten != null ? f.ten : g.ten, tag: f.tag != null ? f.tag : g.tag }, '', function () { S.bhF = {}; });
     if (a === 'bhQuy') return bhGui({ op: 'quy', id: g.id, v: String(f.quy || '').replace(/[.\s]/g, '') }, '', function () { delete S.bhF.quy; }); if (a === 'bhXp') return bhGui({ op: 'xp', id: g.id, v: String(f.xp != null ? f.xp : g.xp).replace(/[.\s]/g, '') }, '', function () { delete S.bhF.xp; }); if (a === 'bhCho') return bhGui({ op: 'cho', id: g.id, v: f.cho != null ? f.cho : g.slots }, '', function () { delete S.bhF.cho; });
@@ -4435,7 +4440,7 @@ html:not(.desk) .cdg{margin-top:1.625rem}
       case 'buOn': case 'buTu': case 'buKq': case 'buCho': case 'buDi': case 'buDa': case 'buChu': case 'buLuu': case 'buToi': case 'buXY': return buBam(a, v);
       case 'hvDat': case 'hvMat': case 'hvGo': case 'hvPr': case 'hvXa': case 'hvKt': case 'hvKtL': return hvBam(a, v);
       case 'snB': case 'snCv': case 'snOn': case 'snMg': case 'snSua': case 'snVe': case 'snBan': case 'snLay': case 'snLuu': case 'snXoa': case 'snMac': case 'snGoc': case 'snZs': case 'snZx': case 'snZc': case 'snZl': return snBam(a, v);
-      case 'bhMo': case 'bhVe': case 'bhTen': case 'bhQuy': case 'bhXp': case 'bhCho': case 'bhNhan': case 'bhTr': case 'bhPh': case 'bhRa': case 'bhXoa': case 'bhLuuC': case 'bhVg': case 'bhVgL': case 'bhVs': case 'bhVh': case 'bhVl': case 'bhVc': case 'bhVb': case 'bhVt': case 'bhVx': return bhBam(a, v);
+      case 'bhNb': case 'bhMo': case 'bhVe': case 'bhTen': case 'bhQuy': case 'bhXp': case 'bhCho': case 'bhNhan': case 'bhTr': case 'bhPh': case 'bhRa': case 'bhXoa': case 'bhLuuC': case 'bhVg': case 'bhVgL': case 'bhVs': case 'bhVh': case 'bhVl': case 'bhVc': case 'bhVb': case 'bhVt': case 'bhVx': return bhBam(a, v);
       case 'tcCu': case 'tc_lenh': case 'tc_nguoi': case 'tc_cam': return tcBam(a, v);
       case 'back': return pop();
       case 'find': return push({ p: 'find' });

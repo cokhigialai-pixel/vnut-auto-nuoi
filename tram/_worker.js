@@ -629,7 +629,7 @@ async function tachQl(env, a, who) {
 // Trạm chuyển tiếp ghi vào luat.cfg, plugin chiso.lua / luat.lua / buc.lua trong game đọc lại 5 giây một lần. Chỉ chủ server (qlNeed trả 'own').
 const LU_LOAI = ['Allosaurus', 'Austroraptor', 'Baryonyx', 'Beipiaosaurus', 'Carnotaurus', 'Ceratosaurus', 'Deinosuchus', 'Diabloceratops', 'Dilophosaurus', 'Dryosaurus', 'Gallimimus', 'Herrerasaurus', 'Hypsilophodon', 'Kentrosaurus', 'Maiasaura', 'Omniraptor', 'Oviraptor', 'Pachycephalosaurus', 'Pteranodon', 'Stegosaurus', 'Tenontosaurus', 'Triceratops', 'Troodon', 'Tyrannosaurus'];
 const LU_THU = ['Boar', 'Deer', 'Goat', 'Rabbit', 'Chicken', 'Crab'];
-const LU_SO = { vn: [0, 1], vnp: [0.5, 2], vnx: [0, 1], on: [0, 1], cs: [0, 1], troi: [0, 1], ngay: [0, 1], cay: [0, 1], vc: [0, 1], thu: [0, 1], va: [0, 1], xac: [0, 1], prime: [0, 1], chat: [0, 1], ket: [0, 1], nd: [0.1, 10], troi_chuyen: [1, 600], ngay_dai: [1, 2000], dem_dai: [1, 2000], xac_doi: [5, 95], xac_nghi: [0, 240], chat_xa: [5, 500] };
+const LU_SO = { nb: [0, 1], vn: [0, 1], vnp: [0.5, 2], vnx: [0, 1], on: [0, 1], cs: [0, 1], troi: [0, 1], ngay: [0, 1], cay: [0, 1], vc: [0, 1], thu: [0, 1], va: [0, 1], xac: [0, 1], prime: [0, 1], chat: [0, 1], ket: [0, 1], nd: [0.1, 10], troi_chuyen: [1, 600], ngay_dai: [1, 2000], dem_dai: [1, 2000], xac_doi: [5, 95], xac_nghi: [0, 240], chat_xa: [5, 500] };
 const LU_CS = { gio: [1, 20000], w25: [1, 100000], w50: [1, 100000], w75: [1, 100000], w88: [1, 100000], w100: [1, 100000], p88: [1, 100000], p100: [1, 100000], tl: [0.1, 10], sd: [0.1, 10], th: [0.1, 10], nd: [0.1, 10], cm: [0, 10], gx: [0, 10], ac: [0.05, 60], sc: [0.05, 60], sk: [0.05, 600], sr: [0.05, 600], td: [0.3, 1.045] };
 const LU_TROI = ['Clear_Skies', 'Partly_Cloudy_Island', 'Cloudy_Island', 'Overcast_Island', 'Foggy_Island', 'Rain_Light_Island', 'Rain_Island', 'Thunderstorm_Island'];
 const luSo = (v, g) => { const s = String(v).trim(); if (!/^-?\d{1,7}(\.\d{1,6})?$/.test(s)) return null; const n = Number(s); return n >= g[0] && n <= g[1] ? String(n) : null; };
@@ -654,8 +654,8 @@ async function luatQl(env, a, who) {
   } else if (op === 'xem') r = await relayAdm(env, 'GET', '/adm/luat', '', 6000).catch(() => null);
   else return [{ ok: false, message: 'Sai lệnh.' }, 200];
   const j = r && r.json; if (!j || !j.ok) return [{ ok: false, message: j && j.code === 'sai' ? 'Server game không nhận số này.' : 'Server game chưa trả lời. Thử lại sau ít giây.' }, 200];
-  const st = String(j.st || ''), cs = (/\|chiso:([^|]*)/.exec(st) || [])[1] || '', bu = (/\|buc:([^|]*)/.exec(st) || [])[1] || ''; let cu = 1; try { cu = (await tachCfg(env)).goplugin ? 0 : 1; } catch (e) {}
-  return [{ ok: true, ready: j.ready ? 1 : 0, cfg: j.cfg || {}, st: st.split('|').slice(0, 9).join('|'), cs, bu, cu }, 200, noi];
+  const st = String(j.st || ''), cs = (/\|chiso:([^|]*)/.exec(st) || [])[1] || '', bu = (/\|buc:([^|]*)/.exec(st) || [])[1] || '', nb = (/\|nhombang:([^|]*)/.exec(st) || [])[1] || ''; let cu = 1; try { cu = (await tachCfg(env)).goplugin ? 0 : 1; } catch (e) {}
+  return [{ ok: true, ready: j.ready ? 1 : 0, cfg: j.cfg || {}, st: st.split('|').slice(0, 9).join('|'), cs, bu, nb, cu }, 200, noi];
 }
 // ===== 29/12 02:13 + 06:09 (chủ server chọn mẫu 3): BỤC TRAO GIẢI trong game. q.buc { op: 'xem' | 'dat' | 'dich' | 'cho' | 'kq' | 'tu' }. Chữ và chỗ đặt nằm trong luat.cfg (khoá buc, buc1..3, buc_chu), plugin buc.lua dựng =====
 const BUC_BD = { A: 'ÀÁẢÃẠĂẰẮẲẴẶÂẦẤẨẪẬ', D: 'Đ', E: 'ÈÉẺẼẸÊỀẾỂỄỆ', I: 'ÌÍỈĨỊ', O: 'ÒÓỎÕỌÔỒỐỔỖỘƠỜỚỞỠỢ', U: 'ÙÚỦŨỤƯỪỨỬỮỰ', Y: 'ỲÝỶỸỴ' };
@@ -8565,7 +8565,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 124, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 125, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
@@ -11003,12 +11003,12 @@ async function gdJobs(env) {
   await run('clan', () => gdClanSync(env, db)); // 13/12: danh sách thành viên bang → trạm chuyển tiếp VPS (thành viên clan trên bản đồ)
   await run('gsk', () => gskJobs(env, db)); // 13/12: người rời bang chờ về skin mặc định
 }
-// 13/12: THÀNH VIÊN CLAN TRÊN BẢN ĐỒ — 5 phút / lần gửi danh sách "SteamID|mã bang|tag|#màu" sang trạm chuyển tiếp (POST /adm/clan).
+// 13/12: THÀNH VIÊN CLAN TRÊN BẢN ĐỒ — 1 phút / lần (29/12: trước là 5 phút; người cùng bang tự vào chung nhóm trong game theo danh sách này) gửi danh sách "SteamID|mã bang|tag|#màu" sang trạm chuyển tiếp (POST /adm/clan).
 // Vị trí thời gian thực đi thẳng trạm chuyển tiếp → app (không qua Trạm). Danh sách đổi thì gửi ngay ở lượt kế (so chữ ký), không đổi thì 30 phút / lần.
 const CLS = { sig: '', at: 0 };
 async function gdClanSync(env, db) {
   if (!env.RCON_PASS) return;
-  const now = gdNow(); if (!(await gdCas(db, 'clsync', Math.floor(now / 300)))) return;
+  const now = gdNow(); if (!(await gdCas(db, 'clsync1', Math.floor(now / 60)))) return;
   const rows = (await db.prepare('SELECT m.sid AS sid, g.id AS gid, g.tag AS tag, g.col AS col FROM gd_m m JOIN gd_g g ON g.id = m.gid WHERE g.dead = 0 LIMIT 5000').all()).results || [];
   const body = rows.filter((r) => /^7656119\d{10}$/.test(String(r.sid))).map((r) => String(r.sid) + '|' + r.gid + '|' + String(r.tag || '').replace(/[|\r\n]/g, '').slice(0, 12) + '|' + String((GD_COL[r.col] || GD_COL[2])[1])).join('\n');
   let h = 2166136261; for (let i = 0; i < body.length; i++) { h ^= body.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } const sig = rows.length + ':' + h;
