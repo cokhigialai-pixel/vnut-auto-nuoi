@@ -1355,6 +1355,7 @@ async function rcRedeem(env, pl, b) {
   const C = await env.KV.get('rc:' + code, 'json');
   if (!C || C.off || (C.exp && Date.now() > C.exp)) return [{ ok: false, message: 'Code không đúng hoặc đã hết hạn.' }, 404];
   if (C.max > 0 && (C.used || 0) >= C.max) return [{ ok: false, message: 'Code này đã hết lượt nhập.' }, 409];
+  if (C.sid && String(C.sid) !== sid) return [{ ok: false, message: 'Code này là quà riêng của người khác.' }, 403];
   const uk = 'rcu:' + code + ':' + sid;
   // 19/12 22:34 (chủ server): code khủng long có thêm "mỗi người nhận tối đa per lần" (per, mặc định 1). rcu = số lần đã nhận (bản cũ ghi giờ → tính là 1 lần)
   const uv = await env.KV.get(uk), un = !uv ? 0 : Number(uv) > 1e9 ? 1 : Math.max(1, Number(uv) || 1), per = C.t === 'dino' ? Math.max(1, Math.round(Number(C.per) || 1)) : 1;
@@ -1485,7 +1486,7 @@ async function rcAdmin(env, cmd, a) {
   if (!env.KV) return [{ ok: false, message: 'Trạm chưa có KV.' }, 503];
   if (cmd === 'rcode_list') {
     const out = []; let cur;
-    for (let n = 0; n < 5; n++) { const l = await env.KV.list({ prefix: 'rc:', cursor: cur }); for (const k of l.keys) { const c = await env.KV.get(k.name, 'json'); if (c) out.push(Object.assign({ code: k.name.slice(3) }, c)); } if (l.list_complete) break; cur = l.cursor; }
+    for (let n = 0; n < 5; n++) { const l = await env.KV.list({ prefix: 'rc:', cursor: cur }); for (const k of l.keys) { const c = await env.KV.get(k.name, 'json'); if (c && !c.bp) out.push(Object.assign({ code: k.name.slice(3) }, c)); } if (l.list_complete) break; cur = l.cursor; }
     out.sort((x, y) => (y.at || 0) - (x.at || 0));
     return [{ ok: true, codes: out.slice(0, 200), log: ((await env.KV.get('rclog', 'json')) || []).slice(-40).reverse() }, 200];
   }
@@ -9104,7 +9105,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 150, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 151, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
@@ -9521,7 +9522,7 @@ function bpBang(env) {
     .then(async () => { const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM bp_m').first(); if (!Number(n && n.n)) await bpThem(env, BP_MAC); }).catch((e) => { BP_B = null; throw e; }));
 }
 async function bpThem(env, m) { return env.DB.prepare('INSERT INTO bp_m (ten, bd, kt, cap, xcap, xg, xh, xa, th, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(m.ten, m.bd, m.kt, m.cap, m.xcap, m.xg, m.xh, m.xa || 0, JSON.stringify(m.th || bpThuong(m.cap)), Date.now()).run(); }
-const bpDoc = (r) => { let th = null; try { th = JSON.parse(r.th); } catch (e) {} const o = { id: Number(r.id), ten: String(r.ten) }; for (const k of ['bd', 'kt', 'cap', 'xcap', 'xg', 'xh', 'xa']) o[k] = Number(r[k]) || 0; o.th = th && Array.isArray(th.t) && Array.isArray(th.p) ? { t: th.t, p: th.p, the: Array.isArray(th.the) ? th.the.map(Number) : [] } : bpThuong(o.cap); return o; };
+const bpDoc = (r) => { let th = null; try { th = JSON.parse(r.th); } catch (e) {} const o = { id: Number(r.id), ten: String(r.ten) }; for (const k of ['bd', 'kt', 'cap', 'xcap', 'xg', 'xh', 'xa']) o[k] = Number(r[k]) || 0; o.th = th && Array.isArray(th.t) && Array.isArray(th.p) ? { t: th.t, p: th.p, the: Array.isArray(th.the) ? th.the.map(Number) : [], qua: bqSach(th.qua, o.cap) } : bpThuong(o.cap); if (!o.th.qua) o.th.qua = {}; return o; };
 async function bpMuaDs(env, moi) { // mới nhất đứng trước, nhớ 30 giây
   if (!env.DB) return []; if (!moi && BPM.at && Date.now() - BPM.at < 30e3) return BPM.L; await bpBang(env);
   const r = await env.DB.prepare('SELECT * FROM bp_m WHERE xoa = 0 ORDER BY bd DESC, id DESC LIMIT 40').all(); BPM = { at: Date.now(), L: (r.results || []).map(bpDoc) }; return BPM.L;
@@ -9540,24 +9541,25 @@ async function bpRieng(env, pl, b, m) {
   if (op === 'claim') {
     const lv = Math.round(Number(b.level)), tr = b.track === 'premium' ? 'p' : 't'; if (!(lv >= 1 && lv <= m.cap)) return xau('Cấp không hợp lệ.', 400);
     if (lv > lvl) return xau('Bạn chưa tới cấp ' + lv + '.'); if (tr === 'p' && !prem) return xau('Hàng này cần Battle Pass Premium.');
-    const tien = Math.max(0, Math.round(Number(m.th[tr][lv - 1]) || 0)), the = tr === 'p' && m.th.the.includes(lv); if (!tien && !the) return xau('Cấp này không có thưởng.');
+    const tien = Math.max(0, Math.round(Number(m.th[tr][lv - 1]) || 0)), TH = bqCap(m.th, lv, tr); if (!tien && !TH.length) return xau('Cấp này không có thưởng.');
     const w = throttle('bpc:' + sid, 800); if (w) return xau('Chờ ' + w + ' giây rồi bấm lại.', 429);
     const g = await db.prepare('INSERT INTO bp_n (mid, sid, cap, hang, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING cap').bind(m.id, sid, lv, tr, Date.now()).first(); if (!g) return xau('Bạn đã nhận thưởng cấp này rồi.');
     if (tien) { // ghi "đã nhận" trước, cộng tiền sau. Cộng chưa được thì gỡ dấu; bấm lại vẫn cùng khoá chống trùng nên không bao giờ được cộng hai lần
       let r = null; try { r = await ipApi(env, 'POST', '/players/' + sid + '/currency', { amount: tien, reason: 'Venator · Battle Pass ' + m.ten + ', cấp ' + lv + (tr === 'p' ? ' Premium' : '') }, 'vnbpr:' + m.id + ':' + sid + ':' + lv + ':' + tr); } catch (e) {}
       if (!kpDuoc(r)) { await db.prepare('DELETE FROM bp_n WHERE mid = ? AND sid = ? AND cap = ? AND hang = ?').bind(m.id, sid, lv, tr).run(); return xau('Chưa cộng được Coin, bấm lại sau ít giây.'); }
     }
-    if (the) { try { tang = await g88Grant(env, sid, 'bpr:' + m.id + ':' + lv); } catch (e) {} }
+    try { for (const k of TH) { if (k === 'g88') await g88Grant(env, sid, 'bpr:' + m.id + ':' + lv + (tr === 't' ? ':t' : '')); else await bqTang(env, sid, k, 'bp:' + m.id + ':' + sid + ':' + lv + ':' + tr + ':' + k); } tang = TH.length ? TH : false; }
+    catch (e) { await db.prepare('DELETE FROM bp_n WHERE mid = ? AND sid = ? AND cap = ? AND hang = ?').bind(m.id, sid, lv, tr).run(); return xau('Chưa đưa được thẻ thưởng, bấm lại sau ít giây.'); } // Coin và thẻ đều có khoá chống trùng nên bấm lại không bao giờ nhận hai lần
   }
   const N = (await db.prepare('SELECT cap, hang FROM bp_n WHERE mid = ? AND sid = ?').bind(m.id, sid).all()).results || [], chu = (n) => (n > 0 ? n + ' Coin' : ''), sau = xp - lvl * m.xcap;
-  const out = { ok: true, season: { name: m.ten, ends: new Date(m.kt).toISOString(), n: m.cap, xh: m.xg, xk: m.xh, xa: m.xa }, rows: Array.from({ length: m.cap }, (_, i) => ({ l: i + 1, f: chu(Number(m.th.t[i]) || 0), p: chu(Number(m.th.p[i]) || 0) })), me: { lvl, xp: lvl >= m.cap ? m.xcap : sau, need: m.xcap, prem, cf: N.filter((q) => q.hang === 't').map((q) => Number(q.cap)), cp: N.filter((q) => q.hang === 'p').map((q) => Number(q.cap)) } };
-  out.g88lv = m.th.the; try { out.the = await theDs(env, sid, m.th.the); out.thecap = m.th.the.map((l) => ({ l, k: 'g88', t: THE.g88.ten, en: THE.g88.en.cap })); out.g88 = (out.the.find((q) => q.k === 'g88') || {}).n; } catch (e) {}
-  if (op === 'claim') out.message = 'Đã nhận thưởng cấp ' + Math.round(Number(b.level)) + '.' + (tang ? ' Tặng thêm 1 Thẻ lớn 88%.' : '');
+  const out = { ok: true, season: { name: m.ten, ends: new Date(m.kt).toISOString(), n: m.cap, xh: m.xg, xk: m.xh, xa: m.xa }, rows: Array.from({ length: m.cap }, (_, i) => ({ l: i + 1, f: chu(Number(m.th.t[i]) || 0), p: chu(Number(m.th.p[i]) || 0) })).map((r) => { const L = bqCap(m.th, r.l, 't'); return L.length ? Object.assign(r, { fc: r.f, f: L.map((k) => THE[k].ngan || THE[k].ten).join(' + ') }) : r; }), me: { lvl, xp: lvl >= m.cap ? m.xcap : sau, need: m.xcap, prem, cf: N.filter((q) => q.hang === 't').map((q) => Number(q.cap)), cp: N.filter((q) => q.hang === 'p').map((q) => Number(q.cap)) } };
+  out.g88lv = m.th.the; try { out.the = await theDs(env, sid, m.th); const cot = (tr) => out.rows.map((r) => ({ l: r.l, L: bqCap(m.th, r.l, tr) })).filter((r) => r.L.length).map((r) => ({ l: r.l, k: r.L.join(','), t: r.L.map((k) => THE[k].ngan || THE[k].ten).join(' + '), en: r.L.map((k) => THE[k].en.cap).join(' + ') })); out.thecap = cot('p'); out.thecapt = cot('t'); out.g88 = (out.the.find((q) => q.k === 'g88') || {}).n; } catch (e) {}
+  if (op === 'claim') out.message = 'Đã nhận thưởng cấp ' + Math.round(Number(b.level)) + '.' + (tang ? ' Tặng thêm ' + tang.map((k) => '1 ' + THE[k].ten).join(', ') + '.' : '');
   return [out, 200];
 }
 async function bpNhip(env, L, dt) { // mỗi phút, từ tkNhip: L = Steam ID đang trong server, dt = số giây từ lượt trước
   const m = await bpMua(env); if (!m || Date.now() >= m.kt) return; const cong = Math.round(dt * m.xg * 1000 / 3600); BPN.n = L.length;
-  if (cong > 0 && L.length) await env.DB.batch(L.map((s) => env.DB.prepare('INSERT INTO bp_x (mid, sid, xp, giay) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (mid, sid) DO UPDATE SET xp = xp + ?3, giay = giay + ?4').bind(m.id, s, cong, dt)));
+  if (cong > 0 && L.length) { const X2 = await bqX2(env); await env.DB.batch(L.map((s) => env.DB.prepare('INSERT INTO bp_x (mid, sid, xp, giay) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (mid, sid) DO UPDATE SET xp = xp + ?3, giay = giay + ?4').bind(m.id, s, X2.has(String(s)) ? cong * 2 : cong, dt))); }
   await bpHa(env, m); BPN.loi = '';
 }
 async function bpHa(env, m) { // hạ gục: chỉ người thật hạ người thật, không tính trong đấu trường, cùng một người bị hạ chỉ tính 2 lần một ngày (như điểm bang hội)
@@ -9567,7 +9569,7 @@ async function bpHa(env, m) { // hạ gục: chỉ người thật hạ người
     if (!(await db.prepare('SELECT 1 AS n FROM tk_n WHERE sid = ?').bind(v).first())) { BPH.add(id); continue; }
     const n = await db.prepare('INSERT INTO bp_h (id, mid, a, v, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING RETURNING id').bind(id, m.id, a, v, t).first(); BPH.add(id); if (!n) continue;
     const ngay = Date.parse(new Date(t + 7 * 3600e3).toISOString().slice(0, 10) + 'T00:00:00+07:00'), c = await db.prepare('SELECT COUNT(*) AS n FROM bp_h WHERE a = ? AND v = ? AND at >= ? AND at <= ?').bind(a, v, ngay, t).first(); if (Number(c && c.n) > BP_CAP_NGAY) continue;
-    await db.prepare('INSERT INTO bp_x (mid, sid, xp, ha) VALUES (?1, ?2, ?3, 1) ON CONFLICT (mid, sid) DO UPDATE SET xp = xp + ?3, ha = ha + 1').bind(m.id, a, m.xh * 1000).run(); BPN.ha++;
+    await db.prepare('INSERT INTO bp_x (mid, sid, xp, ha) VALUES (?1, ?2, ?3, 1) ON CONFLICT (mid, sid) DO UPDATE SET xp = xp + ?3, ha = ha + 1').bind(m.id, a, m.xh * 1000 * ((await bqX2(env)).has(a) ? 2 : 1)).run(); BPN.ha++;
   }
   if (BPH.size > 4000) BPH.clear();
 }
@@ -9576,7 +9578,7 @@ async function bpQl(env, a) { // trang quản lý: { op: ds | luu | xoa | top }
   if (op === 'luu') {
     const so = (v, lo, hi) => { v = Math.round(Number(v)); return v >= lo && v <= hi ? v : null; }, ten = String(a.ten || '').replace(/[<>"\\]/g, '').trim().slice(0, 40), bd = Number(a.bd), kt = Number(a.kt), cap = so(a.cap, 5, 200), xcap = so(a.xcap, 50, 100000), xg = so(a.xg, 0, 100000), xh = so(a.xh, 0, 100000);
     if (!ten) return xau('Chưa đặt tên mùa.'); if (!(bd > 1.7e12 && kt < 2.2e12 && kt - bd >= 3600e3)) return xau('Giờ kết thúc phải sau giờ bắt đầu.'); if (cap == null) return xau('Số cấp từ 5 tới 200.'); if (xcap == null) return xau('XP một cấp từ 50 tới 100.000.'); if (xg == null || xh == null) return xau('Số XP chưa đúng.');
-    const day = (L) => Array.from({ length: cap }, (_, i) => Math.max(0, Math.min(100000, Math.round(Number(Array.isArray(L) ? L[i] : 0) || 0)))), th = JSON.stringify({ t: day(a.t), p: day(a.p), the: [...new Set((Array.isArray(a.the) ? a.the : []).map(Number).filter((l) => l >= 1 && l <= cap))].sort((x, y) => x - y) });
+    const day = (L) => Array.from({ length: cap }, (_, i) => Math.max(0, Math.min(100000, Math.round(Number(Array.isArray(L) ? L[i] : 0) || 0)))), th = JSON.stringify({ t: day(a.t), p: day(a.p), the: [...new Set((Array.isArray(a.the) ? a.the : []).map(Number).filter((l) => l >= 1 && l <= cap))].sort((x, y) => x - y), qua: bqSach(a.qua && typeof a.qua === 'object' ? a.qua : (((await bpMuaDs(env, 1)).find((m) => m.id === id) || {}).th || {}).qua, cap) });
     const L = await bpMuaDs(env, 1); if (L.some((m) => m.id !== id && bd < m.kt && m.bd < kt)) return xau('Trùng giờ với một mùa khác.');
     if (id) { if (!L.some((m) => m.id === id)) return xau('Không có mùa này.'); await db.prepare('UPDATE bp_m SET ten = ?, bd = ?, kt = ?, cap = ?, xcap = ?, xg = ?, xh = ?, th = ? WHERE id = ?').bind(ten, bd, kt, cap, xcap, xg, xh, th, id).run(); }
     else await bpThem(env, { ten, bd, kt, cap, xcap, xg, xh, xa: 0, th: JSON.parse(th) });
@@ -9584,7 +9586,7 @@ async function bpQl(env, a) { // trang quản lý: { op: ds | luu | xoa | top }
   else if (op === 'top') { const r = (await db.prepare('SELECT x.sid AS sid, x.xp AS xp, x.giay AS giay, x.ha AS ha, (SELECT COUNT(*) FROM bp_n n WHERE n.mid = x.mid AND n.sid = x.sid) AS nhan FROM bp_x x WHERE x.mid = ? ORDER BY x.xp DESC LIMIT 50').bind(id).all()).results || []; const T = await ngTen(env, r.map((q) => String(q.sid))); return [{ ok: true, L: r.map((q) => ({ sid: String(q.sid), n: T[String(q.sid)] || '', xp: Math.floor(Number(q.xp) / 1000), giay: Number(q.giay), ha: Number(q.ha), nhan: Number(q.nhan) })) }, 200]; }
   else if (op !== 'ds') return xau('Không có lệnh này.');
   const L = await bpMuaDs(env, 1), D = new Map(((await db.prepare('SELECT mid, COUNT(*) AS n, AVG(xp) AS tb FROM bp_x GROUP BY mid').all()).results || []).map((q) => [Number(q.mid), q])), C = new Map(((await db.prepare('SELECT mid, COUNT(*) AS n FROM bp_n GROUP BY mid').all()).results || []).map((q) => [Number(q.mid), Number(q.n)]));
-  return [{ ok: true, now: Date.now(), L: L.map((m) => Object.assign({}, m, { nguoi: Number((D.get(m.id) || {}).n) || 0, tb: Math.floor((Number((D.get(m.id) || {}).tb) || 0) / 1000 / m.xcap * 10) / 10, nhan: C.get(m.id) || 0 })) }, 200];
+  return [{ ok: true, now: Date.now(), loai: BQ_L.map((k) => ({ k, t: THE[k].ten, m: THE[k].mo })), L: L.map((m) => Object.assign({}, m, { nguoi: Number((D.get(m.id) || {}).n) || 0, tb: Math.floor((Number((D.get(m.id) || {}).tb) || 0) / 1000 / m.xcap * 10) / 10, nhan: C.get(m.id) || 0 })) }, 200];
 }
 // ===== 13/12: THẺ LỚN 88% — nhận hàng Premium ở cấp 15, 25, 35, 45 (chủ server chọn) trong Battle Pass → Trạm tặng 1 thẻ (mỗi cấp mỗi mùa 1 lần).
 // Dùng ở tab Thông tin: chọn 4 đột biến trước → Trạm đưa con đang chơi lên 88% (kiểm lại), được mới ghi đột biến và trừ thẻ.
@@ -9594,11 +9596,70 @@ const G88_LVS = [15, 25, 35, 45], G88_PCT = 88;
 const THE = {
   g88: { chu: '88%', ten: 'Thẻ lớn 88%', mo: 'Đưa con đang chơi lên 88%. Dùng được khi con đó đã trên 50%.', en: { ten: '88% growth card', mo: 'Grows the dinosaur you are playing to 88%. Works once it is above 50%.', cap: '88% card' }, cap: G88_LVS, dem: (env, sid) => g88Count(env, sid), dung: (env, pl) => ipG88(env, pl, { muts: [] }) }
 };
-async function theDs(env, sid, caps) { return Promise.all(Object.keys(THE).map(async (k) => { const t = caps && k === 'g88' ? Object.assign({}, THE[k], { cap: caps }) : THE[k]; return { k, chu: t.chu, ten: t.ten, mo: t.mo, n: await t.dem(env, sid), tu: t.cap && t.cap.length ? 'Nhận ở hàng Premium, cấp ' + t.cap.join(', ') : '', en: { ten: t.en.ten, mo: t.en.mo, tu: t.cap && t.cap.length ? 'Premium reward at levels ' + t.cap.join(', ') : '' } }; })); }
+// ===== 30/12 19:43 (chủ server: "thêm cho tao một số phần thưởng ở trong cái Battle Pass … thẻ tăng trưởng 100% … phần thưởng gì đấy hay đấy"): THẺ THƯỞNG MỚI =====
+// th.qua = { g100 | d16 | nuoi | x2 | g88: { p: [cấp hàng Premium], t: [cấp hàng Thường] } }. Thẻ lớn 88% ở hàng Premium vẫn nằm trong th.the như cũ (qua.g88 chỉ có t).
+// bp_the: mỗi dòng là một thẻ. ng = lấy từ đâu, không trùng nên một cấp không bao giờ ra hai thẻ · dung = 0 là chưa dùng, khác 0 là giờ đã dùng · kq = kết quả (mã khủng long, hạn…). bp_x2: ai đang được nhân đôi XP, tới giờ nào.
+const BQ_L = ['g88', 'g100', 'd16', 'nuoi', 'x2'], BQ_NUOI = 3, BQ_X2 = 24; let BQ_B = null, BQX = { at: 0, v: new Set() };
+function bqSach(q, cap) { const o = {}; for (const k of BQ_L) { const x = q && q[k]; if (!x || typeof x !== 'object') continue; const g = {}; for (const h of ['p', 't']) { if (k === 'g88' && h === 'p') continue; const L = [...new Set((Array.isArray(x[h]) ? x[h] : []).map((v) => Math.round(Number(v))).filter((l) => l >= 1 && l <= cap))].sort((a, b) => a - b); if (L.length) g[h] = L; } if (g.p || g.t) o[k] = g; } return o; }
+const bqCap = (th, l, h) => BQ_L.filter((k) => (k === 'g88' && h === 'p' ? th.the || [] : ((th.qua || {})[k] || {})[h] || []).includes(l)); // cấp này, hàng này có những thẻ nào
+function bqBang(env) { return BQ_B || (BQ_B = env.DB.batch(["CREATE TABLE IF NOT EXISTS bp_the (id INTEGER PRIMARY KEY AUTOINCREMENT, sid TEXT NOT NULL, k TEXT NOT NULL, ng TEXT NOT NULL UNIQUE, at INTEGER NOT NULL, dung INTEGER NOT NULL DEFAULT 0, kq TEXT NOT NULL DEFAULT '')", 'CREATE INDEX IF NOT EXISTS bp_the_sk ON bp_the (sid, k, dung)', 'CREATE TABLE IF NOT EXISTS bp_x2 (sid TEXT PRIMARY KEY, het INTEGER NOT NULL)'].map((x) => env.DB.prepare(x))).catch((e) => { BQ_B = null; throw e; })); }
+async function bqDem(env, sid, k) { if (sid === KT_OWNER) return 99; await bqBang(env); return Number(((await env.DB.prepare('SELECT COUNT(*) AS n FROM bp_the WHERE sid = ? AND k = ? AND dung = 0').bind(sid, k).first()) || {}).n) || 0; }
+async function bqTang(env, sid, k, ng) { await bqBang(env); await env.DB.prepare('INSERT OR IGNORE INTO bp_the (sid, k, ng, at) VALUES (?, ?, ?, ?)').bind(sid, k, ng, Date.now()).run(); }
+async function bqLay(env, sid, k) { // giữ một thẻ trước khi làm. Chủ server thử không cần thẻ
+  await bqBang(env); if (sid === KT_OWNER) return env.DB.prepare('INSERT INTO bp_the (sid, k, ng, at, dung) VALUES (?, ?, ?, ?, ?) RETURNING id').bind(sid, k, 'chu:' + k + ':' + Date.now() + ':' + Math.random().toString(36).slice(2, 7), Date.now(), Date.now()).first();
+  return env.DB.prepare('UPDATE bp_the SET dung = ? WHERE id = (SELECT id FROM bp_the WHERE sid = ? AND k = ? AND dung = 0 ORDER BY id LIMIT 1) AND dung = 0 RETURNING id').bind(Date.now(), sid, k).first();
+}
+const bqTra = (env, sid, id) => (sid === KT_OWNER ? env.DB.prepare('DELETE FROM bp_the WHERE id = ?').bind(id).run() : env.DB.prepare("UPDATE bp_the SET dung = 0, kq = '' WHERE id = ?").bind(id).run());
+const bqKq = (env, id, kq) => env.DB.prepare('UPDATE bp_the SET kq = ? WHERE id = ?').bind(String(kq).slice(0, 160), id).run();
+const bqHet = (k) => [{ ok: false, code: 'none', message: 'Bạn chưa có ' + THE[k].ten + '.', en: 'You do not have this card yet.' }, 200], bqGio = (ms) => new Date(ms + 7 * 3600e3).toISOString().replace(/^\d{4}-(\d\d)-(\d\d)T(\d\d:\d\d).*$/, '$3 ngày $2/$1');
+async function bqX2(env) { if (Date.now() - BQX.at < 30e3) return BQX.v; try { await bqBang(env); BQX = { at: Date.now(), v: new Set(((await env.DB.prepare('SELECT sid FROM bp_x2 WHERE het > ?').bind(Date.now()).all()).results || []).map((x) => String(x.sid))) }; } catch (e) { BQX.at = Date.now(); } return BQX.v; }
+async function bqG100(env, pl) {
+  const sid = String(pl.s), k = 'g100'; if (!(await bqDem(env, sid, k))) return bqHet(k); const lv = await rbLive(env, sid);
+  if (!lv || !lv.sp || lv.g == null || !isFinite(lv.g)) return [{ ok: false, code: 'no_dino', message: 'Chưa thấy khủng long đang chơi. Vào game với khủng long còn sống rồi thử lại.', en: 'No living dinosaur found. Join the game with a living dinosaur and try again.' }, 200];
+  if (!(lv.g > 50)) return [{ ok: false, code: 'under50', message: THE[k].ten + ' chỉ dùng được khi khủng long trên 50%, con đang chơi mới ' + Math.round(lv.g) + '%.', en: 'This card works once your dinosaur is above 50%. It is at ' + Math.round(lv.g) + '%.' }, 200];
+  if (lv.g >= 99.5) return [{ ok: false, code: 'over', message: 'Khủng long đang chơi đã 100% rồi.', en: 'Your dinosaur is already at 100%.' }, 200]; const w = throttle('g100:' + sid, 20e3); if (w) return [{ ok: false, code: 'too_soon', retry_in: w, message: 'Thử lại sau ' + w + ' giây.', en: 'Try again in ' + w + ' seconds.' }, 429];
+  const the = await bqLay(env, sid, k); if (!the) return bqHet(k); let r = await relayEnt(env, sid, -1, 100).catch(() => ({ ok: false })); if (!r.ok) { await new Promise((z) => setTimeout(z, 2500)); r = await relayEnt(env, sid, -1, 100).catch(() => ({ ok: false })); }
+  if (!r.ok) { await bqTra(env, sid, the.id); last.delete('g100:' + sid); return [{ ok: false, code: 'grow_fail', message: 'Máy chủ chưa đưa được lên 100%. Thẻ vẫn còn, thử lại sau.', en: 'The server could not grow it yet. You still have the card, try again later.' }, 200]; }
+  await bqKq(env, the.id, lv.sp + ' ' + Math.round(lv.g) + '% lên 100%'); try { await new Promise((z) => setTimeout(z, 600)); await relayFill(env, sid, ['diet', 'hunger', 'thirst']); } catch (e) {} try { await rbGuardAdd(env, sid, lv.sp, 100); } catch (e) {}
+  await paidAdd(env, sid, { k: 'g100', w: 'dùng ' + THE[k].ten + ': ' + lv.sp + ' ' + Math.round(lv.g) + '% → 100%', f: 0 }); return [{ ok: true, n: await bqDem(env, sid, k), message: 'Đã đưa ' + lv.sp + ' lên 100%.', en: lv.sp + ' is now at 100%.' }, 200];
+}
+async function bqD16(env, pl) { // ra một mã riêng của người đó, nhập ở đúng ô Nhập code sẵn có (chọn loài và 16 đột biến ở đó)
+  const sid = String(pl.s), k = 'd16'; if (!(await bqDem(env, sid, k))) return bqHet(k); const w = throttle('d16:' + sid, 5e3); if (w) return [{ ok: false, code: 'too_soon', retry_in: w, message: 'Thử lại sau ' + w + ' giây.', en: 'Try again in ' + w + ' seconds.' }, 429];
+  const the = await bqLay(env, sid, k); if (!the) return bqHet(k); const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', code = 'BP16-' + [...crypto.getRandomValues(new Uint8Array(9))].map((x) => A[x % A.length]).join('');
+  try { await env.KV.put('rc:' + code, JSON.stringify({ t: 'dino', nm: 16, per: 1, pr: 1, max: 1, used: 0, exp: 0, at: Date.now(), note: 'Battle Pass', sid, bp: 1 })); await bqKq(env, the.id, code); } catch (e) { await bqTra(env, sid, the.id); return [{ ok: false, message: 'Chưa tạo được mã. Thẻ vẫn còn, thử lại.', en: 'Could not create the code. You still have the card, try again.' }, 200]; }
+  await paidAdd(env, sid, { k: 'd16', w: 'dùng ' + THE[k].ten + ': mã ' + code, f: 0 }); return [{ ok: true, n: await bqDem(env, sid, k), code16: code, message: 'Mã của bạn: ' + code + '. Vào Nhập code, gõ mã này rồi chọn loài và 16 đột biến.', en: 'Your code: ' + code + '. Open Enter code, type it in, then pick the species and 16 mutations.' }, 200];
+}
+async function bqD16Con(env, sid) { // mã đã lấy mà chưa nhập
+  await bqBang(env); const L = (await env.DB.prepare("SELECT kq FROM bp_the WHERE sid = ? AND k = 'd16' AND dung > 0 AND kq LIKE 'BP16-%' ORDER BY dung DESC LIMIT 5").bind(sid).all()).results || [], R = []; for (const x of L) { const c = await env.KV.get('rc:' + x.kq, 'json').catch(() => null); if (c && !(c.used > 0)) R.push(String(x.kq)); } return R;
+}
+async function bqNuoi(env, pl) {
+  const sid = String(pl.s), k = 'nuoi'; if (!(await bqDem(env, sid, k))) return bqHet(k); const w = throttle('bqnuoi:' + sid, 5e3); if (w) return [{ ok: false, code: 'too_soon', retry_in: w, message: 'Thử lại sau ' + w + ' giây.', en: 'Try again in ' + w + ' seconds.' }, 429];
+  const the = await bqLay(env, sid, k); if (!the) return bqHet(k); let r = null; try { [r] = await ktAutoCmd(env, { op: 'add', sid, days: BQ_NUOI, name: String(pl.n || '').slice(0, 32) }); } catch (e) {}
+  if (!r || !r.ok) { await bqTra(env, sid, the.id); return [{ ok: false, message: 'Chưa cộng được ngày Tự động nuôi. Thẻ vẫn còn, thử lại.', en: 'Could not add the days. You still have the card, try again.' }, 200]; }
+  const g = bqGio(r.e * 1000); await bqKq(env, the.id, 'tới ' + g); await paidAdd(env, sid, { k: 'nuoi', w: 'dùng ' + THE[k].ten + ', hạn tới ' + g, f: 0 }); return [{ ok: true, n: await bqDem(env, sid, k), message: 'Đã cộng ' + BQ_NUOI + ' ngày Tự động nuôi, dùng tới ' + g + '. App tự nhận sau ít phút.', en: BQ_NUOI + ' days of Auto-grow added. The app picks it up in a few minutes.' }, 200];
+}
+async function bqDungX2(env, pl) {
+  const sid = String(pl.s), k = 'x2'; if (!(await bqDem(env, sid, k))) return bqHet(k); const w = throttle('bqx2:' + sid, 5e3); if (w) return [{ ok: false, code: 'too_soon', retry_in: w, message: 'Thử lại sau ' + w + ' giây.', en: 'Try again in ' + w + ' seconds.' }, 429];
+  const the = await bqLay(env, sid, k); if (!the) return bqHet(k); const cu = Number(((await env.DB.prepare('SELECT het FROM bp_x2 WHERE sid = ?').bind(sid).first()) || {}).het) || 0, het = Math.max(Date.now(), cu) + BQ_X2 * 3600e3;
+  try { await env.DB.prepare('INSERT INTO bp_x2 (sid, het) VALUES (?1, ?2) ON CONFLICT (sid) DO UPDATE SET het = ?2').bind(sid, het).run(); } catch (e) { await bqTra(env, sid, the.id); return [{ ok: false, message: 'Chưa bật được. Thẻ vẫn còn, thử lại.', en: 'Could not turn it on. You still have the card, try again.' }, 200]; }
+  BQX.at = 0; await bqKq(env, the.id, 'tới ' + bqGio(het)); return [{ ok: true, n: await bqDem(env, sid, k), message: 'XP Battle Pass được nhân đôi tới ' + bqGio(het) + '.', en: 'Battle Pass XP is doubled for the next ' + Math.round((het - Date.now()) / 3600e3) + ' hours.' }, 200];
+}
+Object.assign(THE, {
+  g100: { chu: '100%', ten: 'Thẻ lớn 100%', mo: 'Đưa con đang chơi lên 100%. Dùng được khi con đó đã trên 50%.', en: { ten: '100% growth card', mo: 'Grows the dinosaur you are playing to 100%. Works once it is above 50%.', cap: '100% card' }, dem: (env, sid) => bqDem(env, sid, 'g100'), dung: (env, pl) => bqG100(env, pl) },
+  d16: { chu: '16 ĐB', ten: 'Khủng long 16 đột biến', ngan: 'Code 16 đột biến', mo: 'Đổi lấy một mã riêng. Nhập mã ở Nhập code, tự chọn loài và 16 đột biến, khủng long F3 vào thẳng kho.', en: { ten: '16-mutation dinosaur', mo: 'Gives you a personal code. Enter it under Enter code, pick the species and 16 mutations, and the F3 dinosaur goes to your garage.', cap: '16-mutation code' }, dem: (env, sid) => bqDem(env, sid, 'd16'), dung: (env, pl) => bqD16(env, pl),
+    them: async (env, sid) => { const L = await bqD16Con(env, sid); return L.length ? [' Mã chưa nhập: ' + L.join(', ') + '.', ' Unused code: ' + L.join(', ') + '.'] : null; } },
+  nuoi: { chu: BQ_NUOI + 'N', ten: 'Tự động nuôi ' + BQ_NUOI + ' ngày', ngan: 'Tự nuôi ' + BQ_NUOI + ' ngày', mo: 'Cộng ' + BQ_NUOI + ' ngày Tự động nuôi vào tài khoản. Đang còn hạn thì nối thêm.', en: { ten: BQ_NUOI + ' days of Auto-grow', mo: 'Adds ' + BQ_NUOI + ' days of Auto-grow to your account, on top of what you have left.', cap: BQ_NUOI + ' days Auto-grow' }, dem: (env, sid) => bqDem(env, sid, 'nuoi'), dung: (env, pl) => bqNuoi(env, pl) },
+  x2: { chu: 'x2 XP', ten: 'Nhân đôi XP ' + BQ_X2 + ' giờ', ngan: 'x2 XP ' + BQ_X2 + ' giờ', mo: 'XP Battle Pass nhân đôi trong ' + BQ_X2 + ' giờ, tính từ lúc bấm dùng.', en: { ten: 'Double XP for ' + BQ_X2 + ' hours', mo: 'Doubles your Battle Pass XP for ' + BQ_X2 + ' hours from the moment you use it.', cap: 'Double XP' }, dem: (env, sid) => bqDem(env, sid, 'x2'), dung: (env, pl) => bqDungX2(env, pl),
+    them: async (env, sid) => { await bqBang(env); const h = Number(((await env.DB.prepare('SELECT het FROM bp_x2 WHERE sid = ?').bind(sid).first()) || {}).het) || 0; return h > Date.now() ? [' Đang nhân đôi tới ' + bqGio(h) + '.', ' Active for ' + Math.max(1, Math.round((h - Date.now()) / 3600e3)) + ' more hours.'] : null; } }
+});
+async function theDs(env, sid, th) { // th = thưởng của mùa ({ the, qua }); thẻ không nằm ở cấp nào và cũng không còn thẻ thì không hiện
+  const L = await Promise.all(Object.keys(THE).map(async (k) => { const t = THE[k], n = await t.dem(env, sid), P = th ? (k === 'g88' ? th.the || [] : ((th.qua || {})[k] || {}).p || []) : t.cap || [], F = th ? ((th.qua || {})[k] || {}).t || [] : []; if (k !== 'g88' && !P.length && !F.length && (!n || sid === KT_OWNER)) return null; const x = t.them ? await t.them(env, sid).catch(() => null) : null;
+    return { k, chu: t.chu, ten: t.ten, mo: t.mo + (x ? x[0] : ''), n, tu: [P.length ? 'Nhận ở hàng Premium, cấp ' + P.join(', ') : '', F.length ? (P.length ? 'hàng Thường, cấp ' : 'Nhận ở hàng Thường, cấp ') + F.join(', ') : ''].filter(Boolean).join(' · '), en: { ten: t.en.ten, mo: t.en.mo + (x ? x[1] : ''), tu: [P.length ? 'Premium reward at levels ' + P.join(', ') : '', F.length ? (P.length ? 'free reward at levels ' : 'Free reward at levels ') + F.join(', ') : ''].filter(Boolean).join(' · ') } }; })); return L.filter(Boolean);
+}
 const theCap = () => Object.keys(THE).flatMap((k) => (THE[k].cap || []).map((l) => ({ l, k, t: THE[k].ten, en: THE[k].en.cap })));
 async function theApi(env, pl, b) {
   const t = Object.prototype.hasOwnProperty.call(THE, String(b.k || '')) ? THE[b.k] : null; if (!t) return [{ ok: false, message: 'Không có thẻ này.' }, 400];
-  const [x, st] = await t.dung(env, pl, b); return [Object.assign({}, x, { the: await theDs(env, String(pl.s)) }), st];
+  const [x, st] = await t.dung(env, pl, b); let th = null; try { const m = await bpMua(env); th = m && m.th; } catch (e) {} return [Object.assign({}, x, { the: await theDs(env, String(pl.s), th) }), st];
 }
 // 13/12: Gói Cao Cấp — mỗi ngày tự có 1 THẺ LỚN 88% (không cộng dồn qua ngày); dùng thẻ ngày trước, hết mới trừ thẻ Battle Pass
 async function g88Daily(env, sid) { try { if (!(await dgIsVip(env, sid))) return 0; return (await env.KV.get('g88d:' + sid + ':' + dayKey())) ? 0 : 1; } catch (e) { return 0; } }
