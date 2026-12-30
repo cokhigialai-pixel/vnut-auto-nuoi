@@ -917,7 +917,7 @@ const PS_L = [["g1","Giáp bạc gai vàng","Silver armour, golden spikes","giap
   ["g26","Xoắn ốc năng lượng","Energy spiral","khac","xoan,vay,ngoc,do",[[0.012,0.012,0.014],[0.004,0.004,0.005],[0.008,0.008,0.01],[0.03,0.03,0.034],[0.012,0.012,0.014],[0.2,5,8],[0.9,0.9,0.92],[0.004,0.004,0.005],[0.012,0.012,0.014],[0.03,0.03,0.034]]],
   ["g28","Hoàng đế","Emperor","khac","vua,thoi,vang,bac",[[0.09,0.02,0.12],[0.03,0.006,0.045],[0.06,0.012,0.08],[0.85,0.8,0.7],[0.09,0.02,0.12],[7,3.4,0.3],[0.9,0.9,0.92],[0.03,0.006,0.045],[0.09,0.02,0.12],[0.85,0.8,0.7]]],
   ["g29","Pha lê băng","Ice crystals","khac","phale,gai,bac,ngoc",[[0.1,0.2,0.3],[0.03,0.08,0.14],[0.06,0.14,0.22],[0.5,0.7,0.85],[0.1,0.2,0.3],[0.2,5,8],[0.9,0.9,0.92],[0.03,0.08,0.14],[0.1,0.2,0.3],[0.5,0.7,0.85]]]].map(([k, ten, en, loai, mt, c]) => ({ k, id: 10000 + Number(k.slice(1)), ten, en, loai, mt, c }));
-const PS_ANH = {"g1":"ps-g1.66525a569458.webp","g2":"ps-g2.d95925a2beac.webp","g3":"ps-g3.b58ba069f4e2.webp","g7":"ps-g7.de408f98713e.webp","g9":"ps-g9.eb39d9dc35d4.webp","g11":"ps-g11.274e202144a9.webp","g13":"ps-g13.b12068d3e1f9.webp"}; // hình chủ server chụp trong game, nằm ở tram/w
+const PS_ANH = {"g1":"ps-g1.66525a569458.webp","g2":"ps-g2.d95925a2beac.webp","g3":"ps-g3.b58ba069f4e2.webp","g7":"ps-g7.de408f98713e.webp","g9":"ps-g9.eb39d9dc35d4.webp","g11":"ps-g11.274e202144a9.webp","g13":"ps-g13.b12068d3e1f9.webp","g5":"ps-g5v.ab7077313c81.webp","g6":"ps-g6v.750a4c7bd496.webp","g8":"ps-g8v.353038c3b93f.webp","g10":"ps-g10v.129159fd6155.webp","g12":"ps-g12v.b9cefe40a3ce.webp","g14":"ps-g14v.b59b31fe00f7.webp","g15":"ps-g15v.6de33bcad13f.webp","g16":"ps-g16v.b62d0021daca.webp","g17":"ps-g17v.01bd7140de0f.webp","g18":"ps-g18v.78c5e84f60fc.webp","g19":"ps-g19v.4910158e4a3d.webp","g20":"ps-g20v.df4fe902ddae.webp","g21":"ps-g21v.fae3037cf75b.webp","g23":"ps-g23v.e1ebbcd4d9c7.webp","g24":"ps-g24v.2cccff2629a7.webp","g25":"ps-g25v.1775fde40fbd.webp","g26":"ps-g26v.ea9f7e09e929.webp","g28":"ps-g28v.6b272cad0182.webp","g29":"ps-g29v.d04f59c5caed.webp"}; // hình chủ server chụp trong game, nằm ở tram/w
 const PS_M = new Map(PS_L.map((x) => [x.k, x])), PS_CFG0 = { mo: 0, mau: 1, gia: {}, ngay: {}, ban: {}, an: {} }; let PSC = { at: 0, v: null }, psOk = null; const PSN = { at: 0, dang: 0, loi: '' };
 const psGoi = (env, ...t) => vuiGoi(env, KT_OWNER, 'gi', ...t), PS_CHUA = 'Phần skin phát sáng chưa chạy trên server game.', psSai = (c) => ({ ok: false, code: c, message: /^(sai|tat|chua_mo|khong_vui|no_plugin)$/.test(String(c)) ? PS_CHUA : 'Server game chưa trả lời. Thử lại.' });
 const PS_LY = { tat: 'đang tắt', chua_choi: 'chưa vào đảo', dong_qua: 'đang chờ tới lượt, nhiều người mặc quá', loai: 'loài này không mặc được', sap_mac: 'sắp mặc xong', loi: 'đang thử lại' };
@@ -9211,7 +9211,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 153, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 154, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
