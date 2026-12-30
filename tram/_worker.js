@@ -851,6 +851,7 @@ async function skCo(env, sid) { const db = await skDb(env); return new Set(db ? 
 async function skKt(env, sid, Q) { const x = (await hvDs(env))[sid]; return { min: Q.chu ? Math.min(0.5, Q.C.ktmin) : Q.C.ktmin, max: Q.chu ? Math.max(2, Q.C.ktmax) : Q.C.ktmax, nay: (x && x.co) || 1 }; }
 async function skMoThem(env, sid) { // gửi kèm lúc mở bảng màu: ks = số skin xem được (chủ server: -1 khi kho trống) · mt = có bán mắt sáng · kt = kích thước (khoa: phải có Gói Cao Cấp) · cv = cầu vồng (2: phải có gói) · cvn = đang chạy
   try { const Q = await skQuyen(env, sid), o = {}, K = (await skKho(env)).L, co = K.length ? await skCo(env, sid) : new Set(), n = K.filter((x) => (x.ban && Q.ch) || co.has(x.id)).length + (await psHang(env, sid, Q.chu).catch(() => [])).length;
+    { const db = await psDb(env).catch(() => null), m = db && (await db.prepare('SELECT k FROM ps_mac WHERE sid = ?').bind(sid).first()); if (m) o.pm = 1; } // đang mặc skin phát sáng: nút Trả da cũ phải bấm được
     if (n || Q.chu) o.ks = n || -1; if (Q.mat) o.mt = 1; if (o.ks || o.mt) o.ch = 1; if (Q.kt || Q.C.kt === 1) { o.kt = await skKt(env, sid, Q); if (!Q.kt) o.kt.khoa = 1; }
     if (Q.cv) { o.cv = 1; const m = await skCvChay(env, sid); if (m) o.cvn = m; } else if (Q.C.cv === 2) o.cv = 2; return o; } catch (e) { return {}; }
 }
@@ -942,7 +943,7 @@ async function psMac(env, sid, k, het) { // mặc lên người này; chưa vào
   const q = await psGoi(env, 'mac', sid, k, het ? Math.floor(het / 1000) : 0, x.mt); if (!q.ok) return psSai(q.code); const cu = await db.prepare('SELECT * FROM ps_mac WHERE sid = ?').bind(sid).first(); let t = null; if (C.mau) t = await psMauDat(env, sid, x).catch(() => null);
   const goc = cu && t && cu.con === t.con && cu.goc ? cu.goc : t ? t.goc : cu ? cu.goc : '', con = t ? t.con : cu ? cu.con : ''; // đổi từ bộ này sang bộ khác: vẫn nhớ màu da trước lúc mặc bộ đầu
   await db.prepare('INSERT INTO ps_mac (sid, k, goc, con, at) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT(sid) DO UPDATE SET k = ?2, goc = ?3, con = ?4, at = ?5').bind(sid, k, goc, con, Date.now()).run();
-  return { ok: true, sk: t ? skSk(t.m) : undefined, cls: t ? t.m.cls : undefined, con: t ? t.m.con : undefined, tt: q.d, message: 'Đã mặc ' + x.ten + '.' };
+  const N = t ? t.m : (DAS.get(sid) || {}).nay; return { ok: true, sk: N ? skSk(N) : undefined, cls: N ? N.cls : undefined, con: N ? N.con : undefined, tt: q.d, message: 'Đã mặc ' + x.ten + '.' }; // không đổi được màu da thì vẫn trả màu đang mang (app 9.60 cần)
 }
 async function psCoi(env, sid) { // cởi ra và trả màu da cũ. Không mặc gì thì trả về null
   const db = await psDb(env), r = db && (await db.prepare('SELECT * FROM ps_mac WHERE sid = ?').bind(sid).first()); if (!r) return null; const q = await psGoi(env, 'coi', sid); if (!q.ok) return psSai(q.code); await db.prepare('DELETE FROM ps_mac WHERE sid = ?').bind(sid).run(); let m = null;
@@ -3873,7 +3874,7 @@ const MEM_DEF = [
   { k: 'g7', name: 'Gói Mở Rộng Garage 7', vnd: 299000, days: 30, role: '1572474378359279627', perks: ['+7 chỗ gara (tổng 10 chỗ)'] },
   { k: 'g17', name: 'Gói Mở Rộng Garage 17', vnd: 499000, days: 30, role: '1578818075849916626', rname: /garage\s*17/i, perks: ['+17 chỗ gara (tổng 20 chỗ)'] }, // vai trò tìm theo tên "Gói Garage 17"
   { k: 'skin', name: 'Skin Nâng Cao', vnd: 299000, days: 30, role: '1572474835345481850', off: true, perks: ['Mở khoá đủ tuỳ chỉnh tab NGOẠI HÌNH trong app: biến thể, hoạ tiết, chủ đề, vùng phai màu, nhập mã skin'] }, // 14/12: đặc quyền theo app
-  { k: 'bp', name: 'Battle Pass Premium', vnd: 500000, days: 30, role: '1572474748737159270', perks: ['Mở hàng thưởng Premium của Battle Pass'] },
+  { k: 'bp', name: 'Battle Pass Premium', vnd: 899000, days: 30, role: '1572474748737159270', perks: ['Mở hàng thưởng Premium của Battle Pass'] },
   { k: 'vip', name: 'Gói Cao Cấp + Battle Pass', vnd: 999000, days: 30, role: '1572475523026653304', perks: ['Battle Pass Premium', 'Skin Nâng Cao: mở khoá đủ Skin Studio (biến thể, hoạ tiết, chủ đề, vùng phai màu, nhập mã skin)', 'Gara chứa tổng 12 khủng long', '+20% COIN thưởng (nhiệm vụ, rương nhiệm vụ, bang hội, top trò chơi tuần)', 'Đổi đột biến miễn phí: 3 lượt mỗi ngày, mỗi lượt đổi được cả 4 ô đột biến chính của khủng long đang chơi', 'Cảnh báo nguy hiểm: Trợ lý AI nhắc ngay khi có khủng long lạ tới gần trong vòng 500 m (đồng đội đi cùng không bị báo mãi)', 'Khôi phục khủng long khi chết (giao tranh hay môi trường), mọi đời F0 → F3: spawn lại con non cùng loài → lên 88% và nhận lại toàn bộ đột biến cũ, 5 lần/ngày', 'Tự khoá tăng trưởng khi khủng long đạt 88% (tối đa 5 lần/ngày)', 'Mỗi ngày nhận 1 THẺ LỚN 88%: chọn đột biến rồi đưa khủng long đang chơi lên 88%', 'Mỗi ngày nhận 2 khủng long miễn phí bản 88%'] }, // 13/12: viết lại theo đúng những gì chạy trên server mới
 ];
 // ===== 6/12: NẠP ULTRA — 1.000đ = 1 ULTRA (điểm Synstack 'points'), gói lớn có thưởng; tiền về Trạm tự cộng điểm vào ví theo Steam ID (không cần Discord)
@@ -4294,9 +4295,9 @@ async function memEndSweep(env, L, now, M) {
   await env.KV.put(K, JSON.stringify(st));
 }
 async function memInfo(env, b) {
-  const M = memCfg(env), sid = String(b.sid || ''), now = Math.floor(Date.now() / 1000); await memRoles(env, M);
+  const M = memCfg(env), sid = String(b.sid || ''), now = Math.floor(Date.now() / 1000), bp = await bpTong(env).catch(() => null); await memRoles(env, M);
   const mine = /^7656119\d{10}$/.test(sid) ? (await memListGet(env)).filter((m) => m.sid === sid && m.e > now).map((m) => ({ k: m.k, e: m.e })) : [];
-  return [{ ok: true, ready: M.ready, pkgs: M.pkgs.filter((p) => !p.off).map((p) => ({ k: p.k, name: p.name, vnd: p.vnd, days: p.days, perks: p.perks || [], on: !!p.role })), ultra: M.C.ready && (env.ISLEPILOT_API_KEY || env.SQM_KEY) && (await ultraOn(env)) ? ULTRA_DEF : [], ultraMode: (await ultraAuto(env)) ? 'auto' : 'owner', mine }, 200];
+  return [{ ok: true, ready: M.ready, pkgs: M.pkgs.filter((p) => !p.off).map((p) => ({ k: p.k, name: p.name, vnd: p.vnd, days: p.days, perks: p.perks || [], on: !!p.role })), ultra: M.C.ready && (env.ISLEPILOT_API_KEY || env.SQM_KEY) && (await ultraOn(env)) ? ULTRA_DEF : [], ultraMode: (await ultraAuto(env)) ? 'auto' : 'owner', mine, bp: bp || undefined }, 200];
 }
 // 11/12: bảo trì mọi gói trừ Gói Mở Rộng Gara (g2 / g7 / g17)
 const PKG_MAINT = true;
@@ -9214,7 +9215,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 156, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 157, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
@@ -9637,6 +9638,13 @@ async function bpMuaDs(env, moi) { // mới nhất đứng trước, nhớ 30 gi
   const r = await env.DB.prepare('SELECT * FROM bp_m WHERE xoa = 0 ORDER BY bd DESC, id DESC LIMIT 40').all(); BPM = { at: Date.now(), L: (r.results || []).map(bpDoc) }; return BPM.L;
 }
 async function bpMua(env) { const L = await bpMuaDs(env), n = Date.now(); return L.find((m) => m.bd <= n) || null; } // mùa đang chạy, hoặc mùa vừa hết mà chưa có mùa mới
+// 30/12 22:03 (chủ server): ô Battle Pass trong cửa hàng ghi rõ lên hết cấp thì được bao nhiêu Coin và thẻ gì. Cộng thẳng từ bảng thưởng đang cài nên anh ấy sửa bảng là ô tự đổi theo. Mùa đang chạy, không có thì mùa sắp tới
+async function bpTong(env) {
+  const L = await bpMuaDs(env), n = Date.now(), m = L.find((x) => x.bd <= n && n < x.kt) || L.filter((x) => x.bd > n).sort((a, b) => a.bd - b.bd)[0]; if (!m) return null;
+  const cong = (a) => (a || []).slice(0, m.cap).reduce((x, y) => x + (Number(y) || 0), 0), dem = (a) => (a || []).filter((l) => l >= 1 && l <= m.cap).length, q = m.th.qua || {}, the = {};
+  for (const k of BQ_L) { const p = dem(k === 'g88' ? m.th.the : (q[k] || {}).p), t = dem((q[k] || {}).t); if (p + t) the[k] = [p, t]; } // [hàng Premium, hàng thường]
+  return { ten: m.ten, bd: m.bd, kt: m.kt, cap: m.cap, cp: cong(m.th.p), ct: cong(m.th.t), the, nuoi: BQ_NUOI, x2: BQ_X2 };
+}
 async function bpPrem(env, sid) { // Battle Pass Premium hoặc Gói Cao Cấp: mua trong app, hoặc có vai trò Discord
   if (await dgIsVip(env, sid)) return true; const c = BP_PRE.get(sid); if (c && Date.now() - c.at < (c.v ? 600e3 : 60e3)) return c.v;
   const now = Math.floor(Date.now() / 1000), L = env.KV ? await memListGet(env) : []; let v = L.some((m) => m.sid === sid && m.k === 'bp' && Number(m.e) > now && !m.off);
