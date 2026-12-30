@@ -3262,6 +3262,42 @@ async function relayAdm(env, method, path, body, ms) {
     return { status: st, json, txt };
   } finally { try { await w.close(); } catch (e) {} try { sock.close(); } catch (e) {} }
 }
+// ===== 30/12/2026 23:27, 23:28, 23:37 (chủ server): QUẢN LÝ MÃ NGUỒN =====
+// Kho mã nguồn là một chương trình riêng trên VPS (vnut-ma.exe, chỉ nghe 127.0.0.1:7796, không đụng trạm chuyển tiếp hay game). Trạm chỉ chuyển lệnh của CHỦ SERVER, ký HMAC y như gọi trạm chuyển tiếp.
+// Tên hiển thị, công dụng của từng plugin và bài hướng dẫn nằm trên VPS, không nằm trong mã này. Tệp dữ liệu người chơi đã khoá sẵn trên VPS, khoá mở chỉ có ở máy chủ server.
+const MA_PORT = 7796; let MAS = { at: 0, dang: 0, v: null };
+async function maGoi(env, method, path, body, ms) {
+  if (!env.RCON_PASS) throw new Error('Trạm chưa có RCON'); if (!pdRelayK) pdRelayK = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(env.RCON_PASS) + '|vnut-pd')))].map((x) => x.toString(16).padStart(2, '0')).join('');
+  const enc = new TextEncoder(), hx = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join(''), bb = enc.encode(body || ''), t = String(Math.floor(Date.now() / 1000)), n = hx(crypto.getRandomValues(new Uint8Array(12))), key = await crypto.subtle.importKey('raw', enc.encode(pdRelayK), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = hx(await crypto.subtle.sign('HMAC', key, enc.encode(method + '\n' + path + '\n' + t + '\n' + n + '\n' + (body || '')))), hd = enc.encode(method + ' ' + path + ' HTTP/1.1\r\nHost: 127.0.0.1:' + MA_PORT + '\r\nX-T: ' + t + '\r\nX-N: ' + n + '\r\nX-S: ' + sig + '\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: ' + bb.length + '\r\nConnection: close\r\n\r\n');
+  const sock = connect({ hostname: '127.0.0.1', port: Number(env.MA_PORT) || MA_PORT }), w = sock.writable.getWriter(), r = sock.readable.getReader();
+  try {
+    const q = new Uint8Array(hd.length + bb.length); q.set(hd, 0); q.set(bb, hd.length); await w.write(q); const end = Date.now() + (ms || 8000); let dau = new Uint8Array(0), than = null, o = 0, st = 0, H = '';
+    while (Date.now() < end) {
+      const x = await Promise.race([r.read().catch(() => ({ done: true })), new Promise((z) => setTimeout(() => z({ het: 1 }), Math.max(1, end - Date.now())))]); if (x.het || x.done) break; let v = x.value;
+      if (!than) { const a = new Uint8Array(dau.length + v.length); a.set(dau, 0); a.set(v, dau.length); dau = a; let i = -1; for (let k = 0; k + 3 < dau.length; k++) if (dau[k] === 13 && dau[k + 1] === 10 && dau[k + 2] === 13 && dau[k + 3] === 10) { i = k; break; } if (i < 0) continue; H = new TextDecoder().decode(dau.subarray(0, i)); st = Number((H.match(/^HTTP\/1\.\d (\d{3})/) || [])[1]) || 0; const L = Number((H.match(/content-length:\s*(\d+)/i) || [])[1]); if (!(L >= 0 && L <= 8 << 20)) throw new Error('trả lời lạ'); than = new Uint8Array(L); v = dau.subarray(i + 4); }
+      if (v.length > than.length - o) v = v.subarray(0, than.length - o); than.set(v, o); o += v.length; if (o >= than.length) return { st, b: than, h: (k) => (H.match(new RegExp('^' + k + ':\\s*(.*?)\\s*$', 'im')) || [])[1] || '' };
+    }
+    throw new Error(than ? 'trả lời dở chừng' : 'không trả lời');
+  } finally { try { await w.close(); } catch (e) {} try { sock.close(); } catch (e) {} }
+}
+async function maJ(env, m, p, body, ms) { try { const r = await maGoi(env, m, p, body, ms); return JSON.parse(new TextDecoder().decode(r.b)); } catch (e) { return { ok: false, code: 'ma', message: 'Kho mã nguồn trên VPS chưa trả lời (' + String(e && e.message || e).slice(0, 60) + ')' }; } }
+// số lỗi cho dấu đỏ cạnh menu: hỏi nhiều nhất 1 phút một lần, không bắt trang chờ
+function maNhanh(env) { if (env.TRAM_LOCAL_HOST && !MAS.dang && Date.now() - MAS.at > 60e3) { MAS.dang = 1; maJ(env, 'GET', '/loi?tu=' + (Math.floor(Date.now() / 1000) - 86400), '', 5000).then((r) => { MAS.at = Date.now(); if (r && r.ok) MAS.v = { L: r.L.filter((x) => !/^(capnhat|tay)$/.test(x.k)).slice(0, 12).map((x) => [x.c, x.p, x.k]) }; }).catch(() => {}).finally(() => { MAS.dang = 0; }); } return MAS.v; }
+async function maApi(env, a, who) {
+  if (who && !who.own) return [{ ok: false, message: 'Chỉ chủ server dùng được.' }, 200]; if (!env.TRAM_LOCAL_HOST && !env.MA_PORT) return [{ ok: false, message: 'Phần này chỉ chạy trên VPS.' }, 200];
+  const op = String(a.op || 'ds'), t = String(a.t || ''), sach = (x) => encodeURIComponent(String(x || '').slice(0, 80));
+  if (op === 'ds') { const [r, k] = await Promise.all([maJ(env, 'GET', '/ds', '', 9000), maJ(env, 'GET', '/kt', '', 9000)]); if (r.ok) { r.kt = (k && k.L) || []; try { r.sl = await env.KV.get('masl', 'json'); } catch (e) {} } return [r, 200]; }
+  if (op === 'loi') return [await maJ(env, 'GET', '/loi?tu=' + (Number(a.tu) || 0) + (t ? '&t=' + sach(t) : ''), '', 9000), 200];
+  if (op === 'ban') return [await maJ(env, 'GET', '/ban?t=' + sach(t), '', 9000), 200];
+  if (op === 'tep') { if (!/^(pl|cu|goi|dl|kt)$/.test(String(a.k || ''))) return [{ ok: false, message: 'Không có tệp này.' }, 200]; try { const r = await maGoi(env, 'GET', '/tep?k=' + a.k + '&t=' + sach(t) + '&tu=' + (Math.max(0, Math.floor(Number(a.tu) || 0))), '', 45000); if (r.st !== 200) return [{ ok: false, message: 'Không có tệp này.' }, 200]; return [{ ok: true, __bin: r.b, tong: r.h('X-Tong'), sha: r.h('X-Sha') }, 200]; } catch (e) { return [{ ok: false, code: 'ma', message: 'Tải dở chừng: ' + String(e && e.message || e).slice(0, 60) }, 200]; } }
+  if (op === 'dl') return [await maJ(env, a.lam ? 'POST' : 'GET', '/dl', '', 9000), 200];
+  if (op === 'tat') { if (!/^[a-z][a-z0-9_]{1,30}$/.test(t)) return [{ ok: false, message: 'Không có plugin này.' }, 200]; const r = await maJ(env, 'POST', '/tat', 't=' + t + '\nv=' + (a.v ? 1 : 0), 20000); if (r.ok) return maApi(env, { op: 'ds' }, who); return [r, 200]; }
+  if (op === 'tra') { if (!/^[a-z][a-z0-9_]{1,30}$/.test(t)) return [{ ok: false, message: 'Không có plugin này.' }, 200]; const r = await maJ(env, 'POST', '/tra', 't=' + t + '\nf=' + String(a.f || '').slice(0, 60), 65000); if (r.ok) return maApi(env, { op: 'ds' }, who); return [r, 200]; }
+  if (op === 'game' || op === 'khoa') { const r = await maJ(env, 'POST', '/' + op, op === 'khoa' ? 'v=' + (a.v ? 1 : 0) : '', 20000); if (r.ok) return maApi(env, { op: 'ds' }, who); return [r, 200]; } // game ra bản mới, khoá plugin
+  if (op === 'xong') { const v = { at: Date.now(), mb: Math.max(0, Math.min(1e5, Number(a.mb) || 0)), dl: String(a.dl || '').slice(0, 60), may: String(a.may || '').slice(0, 60) }; await env.KV.put('masl', JSON.stringify(v)); return [{ ok: true, sl: v }, 200]; }
+  return [{ ok: false, message: 'Không có lệnh này.' }, 200];
+}
 // lệnh của app quản lý (đã kiểm khoá thiết bị + đăng nhập Steam chủ server ở ktApi)
 // chữ nổi: bộ số đo thân + chất liệu gửi cho plugin (chuadm v3). Đổi số đo thì đổi tên bộ; rỗng = dùng số có sẵn trong plugin
 const CHU_BO = 'trex1', CHU_CAU = ['than|Tyrannosaurus|2,2|28,212,300,58|12,235.0,142.9,232.1,68.9,70.2;16,235.0,144.1,163.6,67.7,69.3;20,235.0,145.8,205.4,66.7,68.6;24,235.0,148.5,55.5,65.9,68.1;28,235.0,151.4,237.0,65.4,67.6;32,239.8,146.9,26.2,64.7,67.0;36,269.3,104.4,254.7,62.0,64.6;40,277.3,90.0,108.4,60.3,64.3;44,279.3,84.6,91.9,59.3,64.1;48,279.2,82.5,87.8,59.8,63.3;52,278.6,81.3,84.5,60.7,61.2;56,278.9,79.1,79.5,62.0,61.7;60,280.7,75.6,73.5,65.2,63.6;64,282.3,73.0,69.8,67.6,65.1;66,282.5,73.1,70.3,68.6,65.8;72,282.9,73.9,72.1,70.9,68.7;78,283.3,74.7,75.2,72.7,72.0;84,284.0,74.6,78.4,74.0,73.6;90,285.2,73.6,82.9,75.2,74.6;96,286.1,73.2,86.1,76.2,75.5;102,286.3,73.7,87.3,77.3,76.5;108,286.2,74.6,87.7,78.3,77.4;114,285.7,75.6,86.1,79.2,78.1;120,284.7,76.9,83.4,80.1,78.5;126,283.7,78.2,81.1,80.6,78.7;132,282.8,79.4,78.9,80.7,78.7;138,281.9,80.6,76.7,80.0,78.0;144,281.0,81.9,73.6,78.8,77.0;150,280.0,83.4,69.3,77.6,76.0;156,278.9,84.9,64.4,76.2,75.0;162,277.6,86.6,59.4,74.6,73.9;168,276.1,88.6,54.3,72.9,72.7;174,274.1,91.2,48.3,70.9,71.1;180,271.7,94.6,41.6,68.9,69.3;186,269.1,98.5,33.3,67.1,67.5;192,266.7,102.2,25.0,65.2,65.3;198,266.6,103.3,25.0,63.3,62.8;204,269.1,101.2,36.8,61.5,60.0;210,273.7,97.1,65.1,59.7,56.4;216,281.9,88.0,229.5,57.7,52.7;222,291.6,75.4,260.0,55.7,50.0;228,300.5,63.8,186.2,53.8,48.3'];
@@ -3275,6 +3311,7 @@ async function qlApi(env, cmd, a, who) {
       return [{ ok: false, code: 'relay', message: 'Trạm chuyển tiếp trả lời lạ (mã ' + r.status + ')' }, 200];
     } catch (e) { return [{ ok: false, code: 'relay', message: 'Không nối được trạm chuyển tiếp trên VPS: ' + String(e && e.message || e).slice(0, 80) }, 200]; }
   };
+  if (cmd === 'ma') return maApi(env, a, who); // 30/12 23:27: quản lý mã nguồn
   if (cmd === 'perf') return perfList(env, a); // z211: đo giật lag máy người chơi
   if (cmd === 'skr') return skrAdm(env, a, who); // 28/12: skin bang, chống nhái
   if (cmd === 'dacap') return daCapAdm(env, a, who); // 26/12: mẫu sẵn cấp riêng (Trạm tự giữ, không qua trạm chuyển tiếp)
@@ -3290,7 +3327,7 @@ async function qlApi(env, cmd, a, who) {
     return R('POST', '/adm/ini', 'mt=' + one(a.mt).slice(0, 24) + '\nb=' + btoa(bs), 15000);
   }
   if (cmd === 'goi') { const t = one(a.t).slice(0, 40); if (t && !/^[a-z0-9-]{3,30}$/.test(t)) return [{ ok: false, message: 'Sai tên gói.' }, 400]; if (a.cai) return R('POST', '/adm/goi', 't=' + t, 90000); return R('GET', '/adm/goi' + (a.op === 'bc' && t ? '?op=bc&t=' + t : a.op === 'moi' ? '?op=moi' : ''), '', 40000); }
-  if (cmd === 'st') { const tc = a && a.tc && (!who || who.own || who.p.tc), so = (v, m) => Math.max(0, Math.min(m, Math.floor(Number(v) || 0))); const [x, k, vu, uv, my, nk] = await Promise.all([R('GET', '/adm/st'), khoSt(env).catch(() => null), vuiSt(env).catch(() => null), viSt(env).catch(() => null), tc ? R('GET', '/adm/may') : null, tc ? R('GET', '/adm/nk?k=' + (a.k === 'goc' ? 'goc' : 'de') + '&sau=' + so(a.sau, 1e15) + (a.ht ? '&ht=1' : '') + '&n=' + (so(a.n, 1500) || 300) + '&q=' + qu) : null]); if (x[0] && x[0].ok !== false) { if (my) x[0].may = my[0]; if (nk) x[0].nk = nk[0]; if (k) x[0].kho = k; if (uv) x[0].vi = uv; x[0].voice = await voCfg(env); if (vu) x[0].vui = vu; } return x; } // FPS máy chủ (fps) do trạm chuyển tiếp v46 trả kèm
+  if (cmd === 'st') { const tc = a && a.tc && (!who || who.own || who.p.tc), so = (v, m) => Math.max(0, Math.min(m, Math.floor(Number(v) || 0))); const [x, k, vu, uv, my, nk] = await Promise.all([R('GET', '/adm/st'), khoSt(env).catch(() => null), vuiSt(env).catch(() => null), viSt(env).catch(() => null), tc ? R('GET', '/adm/may') : null, tc ? R('GET', '/adm/nk?k=' + (a.k === 'goc' ? 'goc' : 'de') + '&sau=' + so(a.sau, 1e15) + (a.ht ? '&ht=1' : '') + '&n=' + (so(a.n, 1500) || 300) + '&q=' + qu) : null]); if (x[0] && x[0].ok !== false) { if (my) x[0].may = my[0]; if (nk) x[0].nk = nk[0]; if (k) x[0].kho = k; if (uv) x[0].vi = uv; x[0].voice = await voCfg(env); if (vu) x[0].vui = vu; if (!who || who.own) x[0].ma = maNhanh(env); } return x; } // FPS máy chủ (fps) do trạm chuyển tiếp v46 trả kèm
   if (cmd === 'pl') { const x = await R('GET', '/adm/pl?dt=1'); /* 25/12: kèm người trong đấu trường */ if (who && !who.own && !who.p.map && x[0] && Array.isArray(x[0].p)) x[0].p = x[0].p.map((q) => Object.assign({}, q, { x: null, y: null })); return x; } // 23/12: admin chưa có quyền bản đồ → không thấy vị trí
   if (cmd === 'lm') return R('GET', '/adm/lm' + (a.id ? '?id=' + encodeURIComponent(one(a.id).slice(0, 40)) : ''));
   if (cmd === 'dg') return R('GET', '/adm/dg' + (a.id ? '?id=' + encodeURIComponent(one(a.id).slice(0, 40)) : '')); // z159: nhật ký nhóm đông (trạm chuyển tiếp v26)
@@ -4623,6 +4660,7 @@ function qlSay(cmd, a) { // lệnh cũ (q.* / k.*) → câu ghi nhật ký; lệ
   if (cmd === 'q.rcon') return op === 'announce' ? 'thông báo toàn server: ' + t(a.msg) : op === 'dm' ? 'nhắn riêng: ' + t(a.msg) : op === 'kick' ? 'kick' + (a.msg ? ': ' + t(a.msg) : '') : op === 'ban' ? 'cấm ' + (Number(a.min) ? a.min + ' phút' : 'vĩnh viễn') + (a.msg ? ': ' + t(a.msg) : '') : op === 'save' ? 'lưu thế giới' : op === 'wipe' ? 'xoá xác' : 'lệnh máy chủ ' + t(op, 20);
   if (cmd === 'q.cn') { const l = t(a.lenh, 160); return !l || /^\/?\s*(giúp|giup|help|\?|người|nguoi|playerlist|list|thông tin|thong tin|serverdetails)/i.test(l) ? '' : 'gõ console: ' + l; }
   if (cmd === 'q.ini') return a.ve ? 'trả Game.ini về bản cũ ' + t(a.ve, 20) : a.t != null ? 'sửa Game.ini' : '';
+  if (cmd === 'q.ma') return op === 'tat' ? (a.v ? 'bật plugin ' : 'tắt plugin ') + t(a.t, 30) : op === 'tra' ? 'trả plugin ' + t(a.t, 30) + ' về bản trước' : op === 'xong' ? 'sao lưu mã nguồn và dữ liệu về máy' : op === 'game' ? 'cập nhật server game' : op === 'khoa' ? (a.v ? 'khoá toàn bộ plugin' : 'mở khoá plugin') : '';
   if (cmd === 'q.goi') return a.cai ? 'cài gói ' + t(a.t, 40) : '';
   if (cmd === 'q.nguon') return op ? { lai: 'khởi động lại server' + (Number(a.phut) ? ' sau ' + Number(a.phut) + ' phút' : ' ngay'), tat: 'tắt server' + (Number(a.phut) ? ' sau ' + Number(a.phut) + ' phút' : ' ngay'), huy: 'huỷ hẹn khởi động lại hoặc tắt server', bat: 'bật server lại' }[op] || '' : '';
   if (cmd === 'q.rs') return a.set ? 'sửa lịch tự khởi động lại' + (a.set.on != null ? ' (' + on(a.set.on) + ')' : a.set.times != null ? ': ' + (t(a.set.times).replace(/,/g, ', ') || 'bỏ hết mốc giờ') : a.set.warn != null ? ' (báo trước ' + t(a.set.warn, 40) + ' phút)' : '') : '';
@@ -7060,7 +7098,7 @@ export default {
       if (ipLimited(req.headers.get('CF-Connecting-IP') || 'x')) return out({ ok: false, code: 'rate', message: 'Gửi quá nhanh — thử lại sau 1 phút.' }, 429, origin);
       if (Number(req.headers.get('Content-Length') || 0) > (url.pathname === '/v1/kt' ? 3400000 : 12000)) return out({ ok: false, message: 'Dữ liệu quá lớn.' }, 413, origin); // 13/12: 4096 → 12000 (lịch vùng x8 của app quản lý)
       let kb = null; try { kb = await req.json(); } catch (e) {} if (!kb || typeof kb !== 'object' || Array.isArray(kb)) return out({ ok: false, message: 'Sai dữ liệu.' }, 400, origin);
-      try { const [r, st] = url.pathname === '/v1/kt/pair' ? await ktPairNew(env, kb, req.headers.get('CF-Connecting-IP')) : url.pathname === '/v1/kt/steam' ? await ktSteamStart(env, kb, req.headers.get('CF-Connecting-IP'), url.origin) : await ktApi(env, kb); return new Response(JSON.stringify(r), { status: st, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } }); }
+      try { const [r, st] = url.pathname === '/v1/kt/pair' ? await ktPairNew(env, kb, req.headers.get('CF-Connecting-IP')) : url.pathname === '/v1/kt/steam' ? await ktSteamStart(env, kb, req.headers.get('CF-Connecting-IP'), url.origin) : await ktApi(env, kb); if (r && r.__bin) return new Response(r.__bin, { status: 200, headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store', 'X-Tong': r.tong, 'X-Sha': r.sha } }); return new Response(JSON.stringify(r), { status: st, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } }); }
       catch (e) { return out({ ok: false, message: 'Lỗi trạm: ' + (e && e.message || e) }, 500, origin); }
     }
     if (req.method !== 'POST' || !/^\/v1\/(feed|mut|mutlive|garage|care|grow|sex|svc|notify|tp|tppt|pos|del|zones|info|me|snap|restore|psnap|pfix|guard|admin|pvp|entomb|danger|near|winheal|rfsnap|refund|autofreeze|gbet|gstart|gscore|gtop|gmis|gwal|gmine|gcrash|tl|shop|da|dbien|the|gift|giftprime|species|guild|xs|dc|tk|bxh|thu|vui|giai|perf|chat|ip[a-z0-9]+)$/.test(url.pathname)) return out({ ok: false, message: 'Không có.' }, 404, origin);
@@ -9240,7 +9278,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 162, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 163, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
