@@ -1314,7 +1314,7 @@ html:not(.desk) .fbd{grid-template-columns:minmax(0,1fr) auto;padding:0.625rem 0
       ['gift', 'gcode', 'Code quà', 'gift', { i: 've', d: 'Tạo code cho người chơi nhập lấy quà', w: 'ma code nhap thuong tao' }],
       ['gift', 'gday', 'Khủng long miễn phí', 'gift', { i: 'trung', d: 'Mỗi người được nhận mấy con một ngày', s: TT.gday, w: 'khung long mien phi moi ngay luot nhan' }],
       ['gift', 'gshop', 'Bán khủng long', 'gift', { i: 'don', d: 'Con nào đang bán, giá bao nhiêu Coin', w: 'cua hang khung long gia ban' }],
-      ['gift', 'bpm', 'Battle Pass', 'srv', { i: 'cup', d: 'Mùa, XP và phần thưởng từng cấp', w: 'battle pass mua season xp cap thuong premium the 88' }],
+      ['gift', 'bpm', 'Battle Pass', 'srv', { i: 'cup', d: 'Mùa, XP và phần thưởng từng cấp', w: 'battle pass mua season xp cap thuong premium the 88 tang cap len level 100 cho nguoi choi' }],
       ['gift', 'ktds', 'Cửa hàng Discord', 'gift', { i: 'tin', d: 'Đăng bảng nút mua hàng vào kênh Discord', w: 'dang discord kenh nut mua' }]] },
     { k: 'goi', t: 'Gói thành viên', i: 'gem', c: '#B58BFF', P: [
       ['kt', 'goicap', 'Cấp gói', 'ult', { i: 'gem', d: 'Tặng gói cho một người, có hiệu lực ngay', w: 'cong goi thanh vien cao cap 999 battle pass garage skin tu dong nuoi tang giai thuong' }],
@@ -4868,6 +4868,21 @@ html:not(.desk) .fbd{grid-template-columns:minmax(0,1fr) auto;padding:0.625rem 0
   function bpO(k, v, w) { return '<input class="fld rt" inputmode="numeric" data-k2="bpF:' + k + '" data-a="bpF" data-v="' + k + '" value="' + esc(v) + '"' + (w ? ' style="width:' + w + 'px"' : '') + '>'; }
   function bpDong(t, s, o) { return '<div class="row"><div class="bd"><div class="tx"><div class="t1">' + t + '</div>' + (s ? '<div class="t2">' + s + '</div>' : '') + '</div>' + o + '</div></div>'; }
   function bpBang(o) { var h = '', n = Math.max(0, Math.min(200, +o.cap || 0)); for (var i = 0; i < n; i++) h += '<div class="c' + ((i + 1) % 10 ? '' : ' to') + '"><b>' + (i + 1) + '</b>' + bpO('t:' + i, o.t[i] || 0) + bpO('p:' + i, o.p[i] || 0) + '</div>'; return h; }
+  // ----- 31/12 00:33 (chủ server): tăng cấp cho một người bất kỳ. S.bpC = { sid, q, L, cap: chữ đang gõ, i: trả lời của Trạm } -----
+  function bpC() { return S.bpC || (S.bpC = { sid: '', q: '', L: null, cap: '' }); }
+  function bpCKq() { var o = bpC(); return o.q.trim() ? ngKq(o, 'bpCP', null, 8) : ''; }
+  function bpCLay(sid) { return call('q.bp', { op: 'nguoi', sid: sid }).then(function (r) { var o = bpC(); if (o.sid !== sid) return; if (r && r.ok) { o.i = r; o.loi = ''; } else { o.i = null; o.loi = (r && r.message) || 'Chưa đọc được'; } if (curPage() === 'bpm' && !S.bpS) refresh(); }); }
+  function bpCSec(m) {
+    var o = bpC(), i = o.i, a; if (!S.pl && can('pl')) setTimeout(loadPl, 0);
+    if (!o.sid) a = '<div class="srch">' + I.srch + '<input type="text" data-k2="bpQ" data-a="bpQ" placeholder="Tên hoặc Steam ID" autocomplete="off" spellcheck="false" aria-label="Tìm người để tăng cấp Battle Pass" value="' + esc(o.q) + '"></div><div class="bpcl">' + bpCKq() + '</div>';
+    else { a = row({ ico: avatar(nmOf(o.sid), o.sid, 's'), t: esc(nmOf(o.sid)), s: !i ? (o.loi ? '<span class="red">' + esc(o.loi) + '</span>' : 'Đang đọc…') : 'Đang ở cấp ' + i.cap + ' / ' + i.het + ', ' + (i.prem ? 'đã có Premium' : '<span class="orange">chưa có Premium nên chỉ nhận được hàng Thường</span>'), right: nutH('Đổi người', 'bpCX') });
+      if (i) a += i.cap >= i.het ? row({ t: '<span class="green">Đã ở cấp cao nhất</span>', s: 'Đã nhận ' + n0(i.nhan) + ' lượt thưởng' }) : bpDong('Lên cấp', 'Cao nhất là ' + i.het, '<input class="fld rt" inputmode="numeric" data-k2="bpCN" data-a="bpCN" aria-label="Lên cấp" value="' + esc(o.cap === '' ? i.het : o.cap) + '">') + '<div class="goix"><p>Có tác dụng ngay. Người chơi mở Battle Pass rồi bấm Nhận ở từng cấp.</p><button class="btx lg pri" data-a="bpCDo"' + (o.ban ? ' disabled' : '') + '>' + (o.ban ? 'Đang tăng' : 'Tăng cấp') + '</button></div>'; }
+    return sec('Tăng cấp cho người chơi', a).replace('class="sec"', 'class="sec w"');
+  }
+  function bpCDo() {
+    var o = bpC(), i = o.i, sid = o.sid, nm = nmOf(sid); if (!i || o.ban) return; var n = o.cap === '' ? i.het : parseInt(String(o.cap).replace(/\D/g, ''), 10) || 0; if (n < 1 || n > i.het) return hud('Cấp từ 1 tới ' + i.het, true); if (n <= i.cap) return hud(nm + ' đang ở cấp ' + i.cap + ' rồi', true);
+    alertBox('Tăng Battle Pass cho ' + nm + '?', 'Từ cấp ' + i.cap + ' lên cấp ' + n + '. Tăng rồi thì không hạ lại được.' + (i.prem ? '' : ' Người này chưa có Premium nên chỉ nhận được hàng Thường.'), [{ t: 'Huỷ' }, { t: 'Tăng cấp', style: 'b', fn: function () { o.ban = 1; refresh(); call('q.bp', { op: 'cap', sid: sid, cap: n, id: i.mua, ten: nm === sid ? '' : nm }).then(function (r) { o.ban = 0; if (r && r.ok) { o.i = r; o.cap = ''; hud(nm + ' đã lên cấp ' + r.cap); bpTai(); } else hud((r && r.message) || 'Chưa tăng được', true); refresh(); }); } }]);
+  }
   function vBpSua() {
     var o = S.bpS, h = navBar(o.id ? 'Sửa ' + esc(o.ten) : 'Tạo mùa mới', { right: nutH('Quay lại', 'bpHuy') });
     return h + sec('Mùa', bpDong('Tên mùa', 'Người chơi thấy tên này trên đầu trang', '<input class="fld rt" data-k2="bpF:ten" data-a="bpF" data-v="ten" maxlength="40" value="' + esc(o.ten) + '">') +
@@ -4880,7 +4895,7 @@ html:not(.desk) .fbd{grid-template-columns:minmax(0,1fr) auto;padding:0.625rem 0
     var d = S.bp, h = navBar('Battle Pass', { right: d ? nutH('Tạo mùa mới', 'bpTao', null, 'pri') : '' }); if (!d) return h + (S.bpLoi ? gErr(S.bpLoi) : wait_());
     var t = d.now + (Date.now() - S.bpAt), chay = d.L.filter(function (m) { return m.bd <= t; })[0], sap = d.L.filter(function (m) { return m.bd > t; }).reverse(), cu = d.L.filter(function (m) { return m.bd <= t && m !== chay; });
     if (S.bpLoi) h += gErr(S.bpLoi);
-    if (chay) h += sec(esc(chay.ten), row({ t: chay.kt > t ? '<span class="green">Đang chạy</span>' : '<span class="orange">Đã hết mùa</span>', s: (chay.kt > t ? 'Hết lúc ' : 'Hết từ ') + bpNgay(chay.kt), right: nutH('Sửa', 'bpSua', chay.id) }) + row({ t: 'Người có XP', right: soH(n0(chay.nguoi)) }) + row({ t: 'Cấp trung bình', right: soH(String(chay.tb).replace('.', ',') + ' / ' + chay.cap) }) + row({ t: 'Lượt nhận thưởng', right: soH(n0(chay.nhan)) }) + row({ t: 'Người dẫn đầu', right: nutH('Xem', 'bpTop', chay.id) }), chay.kt > t ? '' : 'Người chơi vẫn nhận nốt thưởng được cho tới khi có mùa mới.') + bpTopSec(chay);
+    if (chay) h += sec(esc(chay.ten), row({ t: chay.kt > t ? '<span class="green">Đang chạy</span>' : '<span class="orange">Đã hết mùa</span>', s: (chay.kt > t ? 'Hết lúc ' : 'Hết từ ') + bpNgay(chay.kt), right: nutH('Sửa', 'bpSua', chay.id) }) + row({ t: 'Người có XP', right: soH(n0(chay.nguoi)) }) + row({ t: 'Cấp trung bình', right: soH(String(chay.tb).replace('.', ',') + ' / ' + chay.cap) }) + row({ t: 'Lượt nhận thưởng', right: soH(n0(chay.nhan)) }) + row({ t: 'Người dẫn đầu', right: nutH('Xem', 'bpTop', chay.id) }), chay.kt > t ? '' : 'Người chơi vẫn nhận nốt thưởng được cho tới khi có mùa mới.') + bpTopSec(chay) + (chay.kt > t ? bpCSec(chay) : '');
     else h += sec('Đang chạy', row({ t: 'Mùa 3 của bên cũ', s: 'Hết ngày 30/12. Mùa ở dưới tự bắt đầu, không cần bấm gì.' }));
     if (sap.length) h += sec('Sắp tới', sap.map(function (m) { return row({ t: esc(m.ten), s: 'Từ ' + bpNgay(m.bd) + ' tới ' + bpNgay(m.kt) + ', ' + m.cap + ' cấp', right: '<span class="nut2">' + nutH('Sửa', 'bpSua', m.id) + nutH('Xoá', 'bpXoa', m.id, 'dz') + '</span>' }); }).join(''));
     if (cu.length) h += sec('Đã qua', cu.map(function (m) { return row({ t: esc(m.ten), s: 'Hết ngày ' + bpNgay(m.kt).replace(/^.* ngày /, '') + ', ' + n0(m.nguoi) + ' người có XP', right: nutH('Xem', 'bpTop', m.id) }) + bpTopSec(m, 1); }).join(''));
@@ -5229,7 +5244,7 @@ html:not(.desk) .fbd{grid-template-columns:minmax(0,1fr) auto;padding:0.625rem 0
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-a]'); if (!b) return;
     var a = b.getAttribute('data-a'), v = b.getAttribute('data-v');
-    if (a === 'kq' || a === 'mq' || a === 'bG' || a === 'viA' || a === 'viN' || a === 'viU' || a === 'goiQ' || a === 'petQ' || a === 'goiU' || a === 'goiDc' || a === 'bpF' || a === 'luF') return;
+    if (a === 'kq' || a === 'mq' || a === 'bG' || a === 'viA' || a === 'viN' || a === 'viU' || a === 'goiQ' || a === 'petQ' || a === 'bpQ' || a === 'bpCN' || a === 'goiU' || a === 'goiDc' || a === 'bpF' || a === 'luF') return;
     if (xrClick(a, v, b)) return; // 15/12: trang mở rộng xr
     if ((a.slice(0, 2) === 'cg' || a === 'pdetCg') && cgClick(a, v, b)) return; // 25/12: chống gian lận
     if (plClick(a, v, b) || gClick(a, v, b)) return; // 23/12: hồ sơ người chơi, quà và cửa hàng, admin
@@ -5238,6 +5253,9 @@ html:not(.desk) .fbd{grid-template-columns:minmax(0,1fr) auto;padding:0.625rem 0
       case 'tab': case 'ft': return moFt(v);
       case 'con': return push({ p: v });
       case 'goiP': { var gx1 = ((goiO().L || []).filter(function (x) { return x.s === v; })[0] || {}).n; return goiChon(v, gx1); }
+      case 'bpCP': { var bx1 = ((bpC().L || []).filter(function (x) { return x.s === v; })[0] || {}).n; if (bx1) PN[v] = bx1; S.bpC = { sid: v, q: '', L: null, cap: '' }; refresh(); return bpCLay(v); }
+      case 'bpCX': S.bpC = null; refresh(); var bx2 = A.querySelector('[data-k2=bpQ]'); if (bx2) bx2.focus(); return;
+      case 'bpCDo': return bpCDo();
       case 'goiX': S.goi = Object.assign(goiO(), { sid: '', mem: null, canDc: 0, dc: '' }); return refresh();
       case 'goiK': goiO().k = v; return refresh();
       case 'goiD': goiO().d = +v; goiO().u = ''; return refresh();
@@ -5384,6 +5402,7 @@ html:not(.desk) .fbd{grid-template-columns:minmax(0,1fr) auto;padding:0.625rem 0
   document.addEventListener('input', function (e) {
     var a = e.target.getAttribute('data-a');
     if (a && plInput(a, e.target)) return;
+    if (a === 'bpQ') return ngGo(bpC, e.target.value, function () { var b = A.querySelector('.bpcl'); if (b) b.innerHTML = bpCKq(); }); if (a === 'bpCN') { bpC().cap = e.target.value; return; }
     if (a === 'goiQ') return goiGo(e.target); if (a === 'petQ') return ngGo(petTim, e.target.value, function () { var b = A.querySelector('.petl'); if (b) b.innerHTML = petKq(); }); if (a === 'psQ') return ngGo(psTim, e.target.value, function () { var b = A.querySelector('.psl'); if (b) b.innerHTML = psKq(); }); if (a === 'goiU') { if (e.target.value) { goiO().u = e.target.value; refresh(); } return; } if (a === 'goiDc') { goiO().dc = e.target.value.replace(/\D/g, '').slice(0, 21); return; } if (a === 'bpF') return bpGo(e.target.getAttribute('data-v'), e.target.value); if (a === 'luF') return luGo(e.target.getAttribute('data-v'), e.target.value);
     if (a === 'kq') { S.kq = e.target.value; clearTimeout(qT); qT = setTimeout(refresh, 150); }
   });
