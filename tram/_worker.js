@@ -3298,6 +3298,37 @@ async function maApi(env, a, who) {
   if (op === 'xong') { const v = { at: Date.now(), mb: Math.max(0, Math.min(1e5, Number(a.mb) || 0)), dl: String(a.dl || '').slice(0, 60), may: String(a.may || '').slice(0, 60) }; await env.KV.put('masl', JSON.stringify(v)); return [{ ok: true, sl: v }, 200]; }
   return [{ ok: false, message: 'Không có lệnh này.' }, 200];
 }
+// ===== 31/12 02:33 (chủ server): THỐNG KÊ LƯỢT TRUY CẬP WEBSITE theo ngày, tuần, tháng =====
+// Trang venator.asia mở ra thì gửi POST /v1/xem một mã máy ngẫu nhiên (không tên, không Steam ID; địa chỉ mạng không lưu lại).
+// Một lượt = một lần vào trang, cùng một máy mở lại trong 30 phút vẫn là một lượt. Khách = số máy khác nhau. App không tính vào đây.
+// web_luot: mỗi máy một dòng một ngày · web_ky: số đã chốt của tuần, tháng đã qua, khỏi đếm lại. Ngày giờ Việt Nam, tuần từ thứ Hai tới Chủ nhật.
+const LW = { B: null, d: '', ip: new Map(), kq: null, kqAt: 0 }, LW_BOT = /(?<!cu)bot|crawl|spider|slurp|preview|facebookexternalhit|headless|lighthouse|monitor|curl|wget|python|axios|node/i;
+const lwNgay = (ms) => new Date(ms + 252e5).toISOString().slice(0, 10), lwCong = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+const lwTuan = (d) => lwCong(d, -((new Date(d + 'T00:00:00Z').getUTCDay() + 6) % 7)); // thứ Hai của tuần đó
+function lwBang(env) {
+  return LW.B || (LW.B = env.DB.batch(['CREATE TABLE IF NOT EXISTS web_luot (d TEXT NOT NULL, k TEXT NOT NULL, n INTEGER NOT NULL, a INTEGER NOT NULL, b INTEGER NOT NULL, PRIMARY KEY (d, k)) WITHOUT ROWID',
+    'CREATE TABLE IF NOT EXISTS web_ky (ky TEXT PRIMARY KEY, n INTEGER NOT NULL, k INTEGER NOT NULL)'].map((q) => env.DB.prepare(q))).catch((e) => { LW.B = null; throw e; }));
+}
+async function lwNhan(env, req, origin) {
+  const xong = () => new Response(null, { status: 204, headers: cors(origin) }); if (!env.DB || LW_BOT.test(req.headers.get('User-Agent') || 'bot') || Number(req.headers.get('content-length') || 0) > 64) return xong();
+  const k = String(await req.text()).slice(0, 40).trim(); if (!/^[a-z0-9]{16}$/.test(k)) return xong();
+  const now = Date.now(), d = lwNgay(now), ip = req.headers.get('CF-Connecting-IP') || 'x'; if (LW.d !== d) { LW.d = d; LW.ip = new Map(); }
+  const S = LW.ip.get(ip) || new Set(); if (!S.has(k)) { if (S.size >= 40) return xong(); S.add(k); LW.ip.set(ip, S); } // một địa chỉ mạng tối đa 40 máy một ngày, để không ai bơm số lên được
+  await lwBang(env); await env.DB.prepare('INSERT INTO web_luot (d, k, n, a, b) VALUES (?1, ?2, 1, ?3, ?3) ON CONFLICT (d, k) DO UPDATE SET n = n + (excluded.b - web_luot.b > 1800000), b = excluded.b').bind(d, k, now).run(); return xong();
+}
+async function lwXem(env) { // q.web { op: 'xem' }: 30 ngày, 12 tuần, 12 tháng, mới nhất trước. Mỗi dòng [ngày đầu, số lượt, số khách]
+  if (LW.kq && Date.now() - LW.kqAt < 10e3) return LW.kq; await lwBang(env); const nay = lwNgay(Date.now()), q = (s, ...b) => env.DB.prepare(s).bind(...b);
+  const dau = await env.DB.prepare('SELECT d, MIN(a) a FROM web_luot WHERE d = (SELECT MIN(d) FROM web_luot) GROUP BY d').first(); const kq = { ok: true, nay, tu: dau ? dau.a : 0, ngay: [], tuan: [], thang: [] };
+  if (dau) {
+    const N = {}; for (const r of (await q('SELECT d, SUM(n) n, COUNT(*) k FROM web_luot WHERE d >= ?1 GROUP BY d', lwCong(nay, -29)).all()).results || []) N[r.d] = r;
+    for (let i = 0, d = nay; i < 30 && d >= dau.d; i++, d = lwCong(d, -1)) kq.ngay.push([d, N[d] ? N[d].n : 0, N[d] ? N[d].k : 0]);
+    const ky = async (ten, tu, den) => { const chot = den < nay; if (chot) { const r = await q('SELECT n, k FROM web_ky WHERE ky = ?1', ten).first(); if (r) return [tu, r.n, r.k]; }
+      const r = await q('SELECT COALESCE(SUM(n), 0) n, COUNT(DISTINCT k) k FROM web_luot WHERE d >= ?1 AND d <= ?2', tu, den).first(); if (chot) await q('INSERT OR REPLACE INTO web_ky (ky, n, k) VALUES (?1, ?2, ?3)', ten, r.n, r.k).run(); return [tu, r.n, r.k]; };
+    for (let i = 0, t = lwTuan(nay); i < 12 && lwCong(t, 6) >= dau.d; i++, t = lwCong(t, -7)) kq.tuan.push(await ky('T' + t, t, lwCong(t, 6)));
+    for (let i = 0, t = nay.slice(0, 8) + '01'; i < 12; i++, t = lwCong(t, -1).slice(0, 8) + '01') { const den = lwCong(lwCong(t, 31).slice(0, 8) + '01', -1); if (den < dau.d) break; kq.thang.push(await ky('M' + t.slice(0, 7), t, den)); }
+  }
+  LW.kq = kq; LW.kqAt = Date.now(); return kq;
+}
 // lệnh của app quản lý (đã kiểm khoá thiết bị + đăng nhập Steam chủ server ở ktApi)
 // chữ nổi: bộ số đo thân + chất liệu gửi cho plugin (chuadm v3). Đổi số đo thì đổi tên bộ; rỗng = dùng số có sẵn trong plugin
 const CHU_BO = 'trex1', CHU_CAU = ['than|Tyrannosaurus|2,2|28,212,300,58|12,235.0,142.9,232.1,68.9,70.2;16,235.0,144.1,163.6,67.7,69.3;20,235.0,145.8,205.4,66.7,68.6;24,235.0,148.5,55.5,65.9,68.1;28,235.0,151.4,237.0,65.4,67.6;32,239.8,146.9,26.2,64.7,67.0;36,269.3,104.4,254.7,62.0,64.6;40,277.3,90.0,108.4,60.3,64.3;44,279.3,84.6,91.9,59.3,64.1;48,279.2,82.5,87.8,59.8,63.3;52,278.6,81.3,84.5,60.7,61.2;56,278.9,79.1,79.5,62.0,61.7;60,280.7,75.6,73.5,65.2,63.6;64,282.3,73.0,69.8,67.6,65.1;66,282.5,73.1,70.3,68.6,65.8;72,282.9,73.9,72.1,70.9,68.7;78,283.3,74.7,75.2,72.7,72.0;84,284.0,74.6,78.4,74.0,73.6;90,285.2,73.6,82.9,75.2,74.6;96,286.1,73.2,86.1,76.2,75.5;102,286.3,73.7,87.3,77.3,76.5;108,286.2,74.6,87.7,78.3,77.4;114,285.7,75.6,86.1,79.2,78.1;120,284.7,76.9,83.4,80.1,78.5;126,283.7,78.2,81.1,80.6,78.7;132,282.8,79.4,78.9,80.7,78.7;138,281.9,80.6,76.7,80.0,78.0;144,281.0,81.9,73.6,78.8,77.0;150,280.0,83.4,69.3,77.6,76.0;156,278.9,84.9,64.4,76.2,75.0;162,277.6,86.6,59.4,74.6,73.9;168,276.1,88.6,54.3,72.9,72.7;174,274.1,91.2,48.3,70.9,71.1;180,271.7,94.6,41.6,68.9,69.3;186,269.1,98.5,33.3,67.1,67.5;192,266.7,102.2,25.0,65.2,65.3;198,266.6,103.3,25.0,63.3,62.8;204,269.1,101.2,36.8,61.5,60.0;210,273.7,97.1,65.1,59.7,56.4;216,281.9,88.0,229.5,57.7,52.7;222,291.6,75.4,260.0,55.7,50.0;228,300.5,63.8,186.2,53.8,48.3'];
@@ -3312,6 +3343,7 @@ async function qlApi(env, cmd, a, who) {
     } catch (e) { return [{ ok: false, code: 'relay', message: 'Không nối được trạm chuyển tiếp trên VPS: ' + String(e && e.message || e).slice(0, 80) }, 200]; }
   };
   if (cmd === 'ma') return maApi(env, a, who); // 30/12 23:27: quản lý mã nguồn
+  if (cmd === 'web') return [await lwXem(env), 200]; // 31/12 02:33: lượt truy cập website
   if (cmd === 'perf') return perfList(env, a); // z211: đo giật lag máy người chơi
   if (cmd === 'skr') return skrAdm(env, a, who); // 28/12: skin bang, chống nhái
   if (cmd === 'dacap') return daCapAdm(env, a, who); // 26/12: mẫu sẵn cấp riêng (Trạm tự giữ, không qua trạm chuyển tiếp)
@@ -6986,6 +7018,7 @@ export default {
       }
       if ((isApp && pth === '/launcher') || pth === '/tai/launcher') return Response.redirect(url.origin + '/tai', 302); // 9/12: bỏ Launcher Synstack (Spamhaus), về trang hướng dẫn
     }
+    if (url.pathname === '/v1/xem' && req.method === 'POST') { if (origin !== WEB_MOI) return new Response(null, { status: 204 }); try { return await lwNhan(env, req, origin); } catch (e) { return new Response(null, { status: 204, headers: cors(origin) }); } } // 31/12 02:33: đếm lượt truy cập website
     if (url.pathname === '/v1/ping') return out({ ok: true, v: V, ready: !!env.SQM_KEY }, 200, origin);
     if (Date.now() - fixNmAt > 10 * 60e3) { try { ctx.waitUntil(fixBadNames(env).catch(() => {})); } catch (e) {} } // 7/12: sửa tên [object Object]
     if (!annDone) { try { ctx.waitUntil(annTick(env).catch(() => {})); } catch (e) {} } // 7/12: thông báo hẹn giờ
