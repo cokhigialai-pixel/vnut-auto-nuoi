@@ -8614,11 +8614,11 @@ async function khoCu(env, sid) { // kho cũ: nhớ 45 giây, vừa cất / lấy
   if (r.status === 200 && r.data) { const d = r.data, L = Array.isArray(d) ? d : (d.garage || d.dinos || d.slots || []), v = { at: Date.now(), L: Array.isArray(L) ? L : [] }; if (KHO_CU.size > 3000) KHO_CU.clear(); KHO_CU.set(sid, v); return v; }
   return c ? Object.assign({}, c, { cu: 1 }) : { at: 0, L: [], loi: r };
 }
-// 28/12 13:46 (chủ server): lấy ra khỏi kho là đầy máu, hết chảy máu, lành xương (kho.lua v8 lo) → trong kho hiện đúng cái sẽ nhận được: máu 100, xương 100
+// 30/12 18:48 (chủ server): lấy ra khỏi kho là đầy máu, đầy nước, đầy thể lực, đầy α β γ, hết chảy máu, lành xương, riêng dạ dày 50% (kho.lua v10 lo) → trong kho hiện đúng cái sẽ nhận được
 const khoIp = (x) => { // bản ghi của mình → đúng dạng máy chủ kho cũ trả, để mọi chỗ đang đọc kho dùng y như trước
-  const r = x.r, n = (k) => Number(r[k]) || 0, db = String(r.db || '').split(','), g4 = (i) => [0, 1, 2, 3].map((j) => db[i + j] || 'None'), pc = (k) => (r[k] == null ? 100 : Math.round(n(k) * 100));
+  const r = x.r, n = (k) => Number(r[k]) || 0, db = String(r.db || '').split(','), g4 = (i) => [0, 1, 2, 3].map((j) => db[i + j] || 'None');
   return { id: x.ma, minh: 1, tt: x.tt, name: x.ten || '', species: r.loai, gender: r.cai === '1' ? 'female' : 'male', growth: Math.round(n('lon') * 1000) / 1000, isPrimeElder: r.prime === '1' || String(r.dk || '')[10] === '1', mutations: g4(0), mutationSlots: { active: g4(0), parent: g4(4), elderA: g4(8), elderB: g4(12) }, parkedAt: new Date(x.at * 1000).toISOString(),
-    gen: khoDoi(r), health: 100, stamina: pc('luc'), hunger: pc('doi'), thirst: pc('khat'), xuong: [100, 100, 100], da: r.da ? 1 : 0, vt: r.x && r.y ? [Math.round(n('x')), Math.round(n('y'))] : undefined };
+    gen: khoDoi(r), health: 100, stamina: 100, hunger: 50, thirst: 100, xuong: [100, 100, 100], da: r.da ? 1 : 0, vt: r.x && r.y ? [Math.round(n('x')), Math.round(n('y'))] : undefined };
 };
 async function khoCap(env, sid) { // số chỗ: như cũ (theo vai trò Discord). Discord đang lỗi thì dùng số đọc được lần trước
   const c = await garCap(env, sid), k = 'khocap:' + sid; if (c > 0) { if (KHO_CAPM.get(sid) !== c) { KHO_CAPM.set(sid, c); try { await env.KV.put(k, String(c), { expirationTtl: 120 * 86400 }); } catch (e) {} } return c; }
@@ -9097,7 +9097,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 148, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 149, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
