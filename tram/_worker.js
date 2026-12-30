@@ -8543,7 +8543,7 @@ async function payAltCmd(env, a) {
  * /v1/paypal/return → Trạm "capture" (thu tiền) → kiểm đúng số tiền → kích hoạt gói như tiền về ngân hàng 1. */
 const PP_API = 'https://api-m.paypal.com';
 // Giá USD đã cộng phí PayPal (~4,4% + phí cố định, chênh tỷ giá ~4%) để tiền về ngân hàng không thấp hơn giá VND
-const PP_USD = { auto: { 1: '2.99', 7: '6.99', 30: '17.49' }, mem: { g2: '4.99', g7: '12.99', g17: '21.49', skin: '12.99', bp: '21.49', vip: '41.99' }, ultra: { u20: '1.49', u50: '2.99', u100: '4.99', u200: '8.99', u500: '21.49' } };
+const PP_USD = { auto: { 1: '2.99', 7: '6.99', 30: '17.49' }, mem: { g2: '4.99', g7: '12.99', g17: '21.49', skin: '12.99', bp: '37.99', vip: '41.99' }, ultra: { u20: '1.49', u50: '2.99', u100: '4.99', u200: '8.99', u500: '21.49' } };
 const ppReady = (env) => !!(env.PAYPAL_CLIENT_ID && env.PAYPAL_SECRET && env.KV);
 function ppUsd(o) {
   if (o.usd) return String(o.usd); // 13/12 tối: đơn dùng mã giảm giá
@@ -9215,7 +9215,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 157, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 158, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
