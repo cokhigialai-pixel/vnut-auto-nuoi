@@ -6675,7 +6675,7 @@ TỰ ĐỘNG NUÔI (app, mục Tự động nuôi)
 - Vừa đánh nhau với người khác thì Tự động nuôi tạm khoá 15 phút.
 
 CÁCH CHƠI
-- Khủng long ăn thịt ăn xác con mồi, cá, trứng, không ăn được cây. Khủng long ăn cỏ chỉ ăn cây. Món của đúng loài đang chơi, có chất gì, tìm ở đâu: app, mục Khủng long, bảng Thức ăn.
+- Khủng long ăn thịt ăn xác thú, cá, trứng, không ăn được cây. Khủng long ăn cỏ chỉ ăn cây. Món của đúng loài đang chơi, có chất gì, tìm ở đâu: app, mục Khủng long, bảng Thức ăn.
 - Đột biến: app, mục Đột biến, chọn rồi bấm Cộng. Con có 4 đột biến là F0, 8 là F1, 12 là F2, 16 là F3.
 
 COIN
@@ -6754,7 +6754,7 @@ async function adHoi(env, C, chu) { // trả { dap: chữ hoặc '', im: 1 nếu
   const t = ((j && j.content) || []).filter((x) => x.type === 'text').map((x) => x.text).join('').trim(), im = !t || j.stop_reason === 'refusal' || /^\W*IM\W*$/.test(t); return { im: im ? 1 : 0, dap: im ? '' : adSach(t), tien };
 }
 function adLoi(st, j) { // câu báo cho chủ server, nói rõ phải làm gì
-  const m = String((j && j.error && j.error.message) || ''); if (st === 401) return { loi: 'Claude không nhận mã này. Tạo mã mới rồi dán lại', hong: 1 }; if (/credit balance|billing|payment/i.test(m) || st === 402) return { loi: 'Tài khoản Claude hết tiền. Nạp thêm ở platform.claude.com, mục Billing', hong: 1, cho: 600e3 }; if (st === 403) return { loi: 'Claude từ chối mã này' + (m ? ': ' + m.slice(0, 160) : ''), hong: 1 };
+  const m = String((j && j.error && j.error.message) || ''); if (st === 401) return { loi: 'Claude không nhận mã này. Tạo mã mới rồi dán lại', hong: 1 }; if (/credit balance|billing|payment/i.test(m) || st === 402) return { loi: 'Tài khoản Claude hết tiền. Nạp thêm ở platform.claude.com, mục Billing', hong: 1, cho: 600e3 }; if (st === 403) return { loi: 'Claude từ chối mã này' + (m ? ': ' + m.slice(0, 500) : ''), hong: 1 };
   if (st === 404) return { loi: 'Mã này chưa dùng được ' + AD_MO + (m ? ': ' + m.slice(0, 120) : ''), hong: 1 }; if (st === 429) return { loi: 'Claude bảo chờ vì gọi nhanh quá', cho: 60e3 }; return { loi: 'Claude trả lỗi ' + st + (m ? ': ' + m.slice(0, 90) : ''), cho: st >= 500 ? 30e3 : 120e3 };
 }
 function adSach(t) { // chữ đem đăng: không gọi ai, không link lạ, không quá dài
@@ -9467,7 +9467,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 166, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 167, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
