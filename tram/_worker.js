@@ -7285,7 +7285,7 @@ async function nearCheck(env, pl, b) {
 }
 async function dangerNear(env, pl) {
   if (DG_OFF) return [{ ok: true, me: false, danger: false, off: true }, 200];
-  if (!(await dgIsVip(env, String(pl.s)))) return [{ ok: false, code: 'not_vip', message: 'Cảnh báo nguy hiểm chỉ dành cho Gói Cao Cấp 999.000đ.' }, 200];
+  if (!(await dgIsVip(env, String(pl.s)))) return [{ ok: false, code: 'not_vip', message: 'Cảnh báo nguy hiểm chỉ dành cho Gói Cao Cấp.' }, 200];
   const day = dayKey();
   if (dgCnt.day !== day) { dgCnt = { day, n: 0, flushed: 0, off: false }; try { if (env.KV) dgCnt.n = dgCnt.flushed = Number(await env.KV.get('dg:' + day)) || 0; } catch (e) {} }
   // 16/12 20:39: hết lượt cảnh báo trong ngày → vẫn trả ok (app dựa vào câu trả lời này để biết người chơi có Gói Cao Cấp: khôi phục khi chết, khoá 88%, đổi đột biến); chỉ không dò khủng long ở gần nữa
@@ -7332,7 +7332,7 @@ function whPct(d, k) { // % máu / thể lực trong dữ liệu khủng long c�
 async function winHeal(env, pl, b) {
   return [{ ok: false, code: 'off', message: 'Hồi máu khi thắng đã ngừng.' }, 200]; // 7/12: bỏ khỏi Gói Cao Cấp (app cũ vẫn gọi → từ chối)
   const sid = String(pl.s);
-  if (!(await dgIsVip(env, sid))) return [{ ok: false, code: 'not_vip', message: 'Hồi máu khi thắng chỉ dành cho Gói Cao Cấp 999.000đ.' }, 200];
+  if (!(await dgIsVip(env, sid))) return [{ ok: false, code: 'not_vip', message: 'Hồi máu khi thắng chỉ dành cho Gói Cao Cấp.' }, 200];
   const kw = await kvWait(env, 'wh:' + sid, WH_GAP) || throttle('wh:' + sid, WH_GAP);
   if (kw) return [{ ok: false, code: 'too_soon', retry_in: kw, message: 'Mỗi phút hồi tối đa 1 lần.' }, 429];
   if ((await usedToday(env, 'winheal', sid)) >= WH_DAY) return [{ ok: false, code: 'day_limit', message: 'Hôm nay đã hồi đủ ' + WH_DAY + ' lần — mai tiếp nhé.' }, 429];
@@ -9240,7 +9240,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 159, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 160, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
@@ -9668,7 +9668,8 @@ async function bpTong(env) {
   const L = await bpMuaDs(env), n = Date.now(), m = L.find((x) => x.bd <= n && n < x.kt) || L.filter((x) => x.bd > n).sort((a, b) => a.bd - b.bd)[0]; if (!m) return null;
   const cong = (a) => (a || []).slice(0, m.cap).reduce((x, y) => x + (Number(y) || 0), 0), dem = (a) => (a || []).filter((l) => l >= 1 && l <= m.cap).length, q = m.th.qua || {}, the = {};
   for (const k of BQ_L) { const p = dem(k === 'g88' ? m.th.the : (q[k] || {}).p), t = dem((q[k] || {}).t); if (p + t) the[k] = [p, t]; } // [hàng Premium, hàng thường]
-  return { ten: m.ten, bd: m.bd, kt: m.kt, cap: m.cap, cp: cong(m.th.p), ct: cong(m.th.t), the, nuoi: BQ_NUOI, x2: BQ_X2 };
+  const sk = (q.sk || []).map((x) => ({ x, y: PS_M.get(x.k), p: dem(x.p), t: dem(x.t) })).filter((x) => x.y && x.p + x.t).map((x) => [x.y.ten, x.y.en, x.p, x.t, x.x.n]); // [tên, tên tiếng Anh, số lần ở hàng Premium, ở hàng thường, số ngày]
+  return { ten: m.ten, bd: m.bd, kt: m.kt, cap: m.cap, cp: cong(m.th.p), ct: cong(m.th.t), the, nuoi: BQ_NUOI, x2: BQ_X2, sk: sk.length ? sk : undefined };
 }
 async function bpPrem(env, sid) { // Battle Pass Premium hoặc Gói Cao Cấp: mua trong app, hoặc có vai trò Discord
   if (await dgIsVip(env, sid)) return true; const c = BP_PRE.get(sid); if (c && Date.now() - c.at < (c.v ? 600e3 : 60e3)) return c.v;
@@ -9679,24 +9680,24 @@ async function bpPrem(env, sid) { // Battle Pass Premium hoặc Gói Cao Cấp: 
 async function bpApi(env, pl, b) { let m = null; try { m = await bpMua(env); } catch (e) { BPN.loi = String((e && e.message) || e).slice(0, 120); return [{ ok: false, message: 'Chưa đọc được Battle Pass, thử lại sau ít phút.' }, 200]; } return m ? bpRieng(env, pl, b, m) : bpApiCu(env, pl, b); }
 async function bpRieng(env, pl, b, m) {
   const sid = String(pl.s), op = String((b && b.op) || 'state'), db = env.DB, xau = (t, st) => [{ ok: false, message: t }, st || 200];
-  const x = await db.prepare('SELECT xp FROM bp_x WHERE mid = ? AND sid = ?').bind(m.id, sid).first(), xp = Math.floor((Number(x && x.xp) || 0) / 1000), lvl = Math.min(m.cap, Math.floor(xp / m.xcap)), prem = await bpPrem(env, sid); let tang = false;
+  const x = await db.prepare('SELECT xp FROM bp_x WHERE mid = ? AND sid = ?').bind(m.id, sid).first(), xp = Math.floor((Number(x && x.xp) || 0) / 1000), lvl = Math.min(m.cap, Math.floor(xp / m.xcap)), prem = await bpPrem(env, sid); let tang = false, skin = [];
   if (op === 'claim') {
     const lv = Math.round(Number(b.level)), tr = b.track === 'premium' ? 'p' : 't'; if (!(lv >= 1 && lv <= m.cap)) return xau('Cấp không hợp lệ.', 400);
     if (lv > lvl) return xau('Bạn chưa tới cấp ' + lv + '.'); if (tr === 'p' && !prem) return xau('Hàng này cần Battle Pass Premium.');
-    const tien = Math.max(0, Math.round(Number(m.th[tr][lv - 1]) || 0)), TH = bqCap(m.th, lv, tr); if (!tien && !TH.length) return xau('Cấp này không có thưởng.');
+    const tien = Math.max(0, Math.round(Number(m.th[tr][lv - 1]) || 0)), TH = bqCap(m.th, lv, tr), SK = bqSkCap(m.th, lv, tr); if (!tien && !TH.length && !SK.length) return xau('Cấp này không có thưởng.');
     const w = throttle('bpc:' + sid, 800); if (w) return xau('Chờ ' + w + ' giây rồi bấm lại.', 429);
     const g = await db.prepare('INSERT INTO bp_n (mid, sid, cap, hang, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING cap').bind(m.id, sid, lv, tr, Date.now()).first(); if (!g) return xau('Bạn đã nhận thưởng cấp này rồi.');
     if (tien) { // ghi "đã nhận" trước, cộng tiền sau. Cộng chưa được thì gỡ dấu; bấm lại vẫn cùng khoá chống trùng nên không bao giờ được cộng hai lần
       let r = null; try { r = await ipApi(env, 'POST', '/players/' + sid + '/currency', { amount: tien, reason: 'Venator · Battle Pass ' + m.ten + ', cấp ' + lv + (tr === 'p' ? ' Premium' : '') }, 'vnbpr:' + m.id + ':' + sid + ':' + lv + ':' + tr); } catch (e) {}
       if (!kpDuoc(r)) { await db.prepare('DELETE FROM bp_n WHERE mid = ? AND sid = ? AND cap = ? AND hang = ?').bind(m.id, sid, lv, tr).run(); return xau('Chưa cộng được Coin, bấm lại sau ít giây.'); }
     }
-    try { for (const k of TH) { if (k === 'g88') await g88Grant(env, sid, 'bpr:' + m.id + ':' + lv + (tr === 't' ? ':t' : '')); else await bqTang(env, sid, k, 'bp:' + m.id + ':' + sid + ':' + lv + ':' + tr + ':' + k); } tang = TH.length ? TH : false; }
+    try { for (const k of TH) { if (k === 'g88') await g88Grant(env, sid, 'bpr:' + m.id + ':' + lv + (tr === 't' ? ':t' : '')); else await bqTang(env, sid, k, 'bp:' + m.id + ':' + sid + ':' + lv + ':' + tr + ':' + k); } tang = TH.length ? TH : false; for (const y of SK) skin.push(bqSkTen(y).replace(/^S/, 's') + ((await psTang(env, sid, y.k, y.n, 'bp:' + m.id + ':' + sid + ':' + lv + ':' + tr + ':' + y.k)) === 'co' ? ' (bạn đã có sẵn bộ này)' : '')); }
     catch (e) { await db.prepare('DELETE FROM bp_n WHERE mid = ? AND sid = ? AND cap = ? AND hang = ?').bind(m.id, sid, lv, tr).run(); return xau('Chưa đưa được thẻ thưởng, bấm lại sau ít giây.'); } // Coin và thẻ đều có khoá chống trùng nên bấm lại không bao giờ nhận hai lần
   }
   const N = (await db.prepare('SELECT cap, hang FROM bp_n WHERE mid = ? AND sid = ?').bind(m.id, sid).all()).results || [], chu = (n) => (n > 0 ? n + ' Coin' : ''), sau = xp - lvl * m.xcap;
-  const out = { ok: true, season: { name: m.ten, ends: new Date(m.kt).toISOString(), n: m.cap, xh: m.xg, xk: m.xh, xa: m.xa }, rows: Array.from({ length: m.cap }, (_, i) => ({ l: i + 1, f: chu(Number(m.th.t[i]) || 0), p: chu(Number(m.th.p[i]) || 0) })).map((r) => { const L = bqCap(m.th, r.l, 't'); return L.length ? Object.assign(r, { fc: r.f, f: L.map((k) => THE[k].ngan || THE[k].ten).join(' + ') }) : r; }), me: { lvl, xp: lvl >= m.cap ? m.xcap : sau, need: m.xcap, prem, cf: N.filter((q) => q.hang === 't').map((q) => Number(q.cap)), cp: N.filter((q) => q.hang === 'p').map((q) => Number(q.cap)) } };
-  out.g88lv = m.th.the; try { out.the = await theDs(env, sid, m.th); const cot = (tr) => out.rows.map((r) => ({ l: r.l, L: bqCap(m.th, r.l, tr) })).filter((r) => r.L.length).map((r) => ({ l: r.l, k: r.L.join(','), t: r.L.map((k) => THE[k].ngan || THE[k].ten).join(' + '), en: r.L.map((k) => THE[k].en.cap).join(' + ') })); out.thecap = cot('p'); out.thecapt = cot('t'); out.g88 = (out.the.find((q) => q.k === 'g88') || {}).n; } catch (e) {}
-  if (op === 'claim') out.message = 'Đã nhận thưởng cấp ' + Math.round(Number(b.level)) + '.' + (tang ? ' Tặng thêm ' + tang.map((k) => '1 ' + THE[k].ten).join(', ') + '.' : '');
+  const out = { ok: true, season: { name: m.ten, ends: new Date(m.kt).toISOString(), n: m.cap, xh: m.xg, xk: m.xh, xa: m.xa }, rows: Array.from({ length: m.cap }, (_, i) => ({ l: i + 1, f: chu(Number(m.th.t[i]) || 0), p: chu(Number(m.th.p[i]) || 0) })).map((r) => { const L = bqCap(m.th, r.l, 't').map((k) => THE[k].ngan || THE[k].ten).concat(bqSkCap(m.th, r.l, 't').map((y) => bqSkTen(y))); return L.length ? Object.assign(r, { fc: r.f, f: L.join(' + ') }) : r; }), me: { lvl, xp: lvl >= m.cap ? m.xcap : sau, need: m.xcap, prem, cf: N.filter((q) => q.hang === 't').map((q) => Number(q.cap)), cp: N.filter((q) => q.hang === 'p').map((q) => Number(q.cap)) } };
+  out.g88lv = m.th.the; try { out.the = await theDs(env, sid, m.th); const cot = (tr) => out.rows.map((r) => ({ l: r.l, L: bqCap(m.th, r.l, tr), S: bqSkCap(m.th, r.l, tr) })).filter((r) => r.L.length || r.S.length).map((r) => ({ l: r.l, k: r.L.concat(r.S.map((y) => 'sk_' + y.k)).join(','), t: r.L.map((k) => THE[k].ngan || THE[k].ten).concat(r.S.map((y) => bqSkTen(y))).join(' + '), en: r.L.map((k) => THE[k].en.cap).concat(r.S.map((y) => bqSkTen(y, 1))).join(' + ') })); out.thecap = cot('p'); out.thecapt = cot('t'); out.g88 = (out.the.find((q) => q.k === 'g88') || {}).n; } catch (e) {}
+  if (op === 'claim') out.message = 'Đã nhận thưởng cấp ' + Math.round(Number(b.level)) + '.' + (tang ? ' Tặng thêm ' + tang.map((k) => '1 ' + THE[k].ten).join(', ') + '.' : '') + (skin.length ? ' Tặng ' + skin.join(', ') + '. Mở Ngoại hình (F5), thẻ Cửa hàng để mặc.' : '');
   return [out, 200];
 }
 async function bpNhip(env, L, dt) { // mỗi phút, từ tkNhip: L = Steam ID đang trong server, dt = số giây từ lượt trước
@@ -9728,7 +9729,8 @@ async function bpQl(env, a) { // trang quản lý: { op: ds | luu | xoa | top }
   else if (op === 'top') { const r = (await db.prepare('SELECT x.sid AS sid, x.xp AS xp, x.giay AS giay, x.ha AS ha, (SELECT COUNT(*) FROM bp_n n WHERE n.mid = x.mid AND n.sid = x.sid) AS nhan FROM bp_x x WHERE x.mid = ? ORDER BY x.xp DESC LIMIT 50').bind(id).all()).results || []; const T = await ngTen(env, r.map((q) => String(q.sid))); return [{ ok: true, L: r.map((q) => ({ sid: String(q.sid), n: T[String(q.sid)] || '', xp: Math.floor(Number(q.xp) / 1000), giay: Number(q.giay), ha: Number(q.ha), nhan: Number(q.nhan) })) }, 200]; }
   else if (op !== 'ds') return xau('Không có lệnh này.');
   const L = await bpMuaDs(env, 1), D = new Map(((await db.prepare('SELECT mid, COUNT(*) AS n, AVG(xp) AS tb FROM bp_x GROUP BY mid').all()).results || []).map((q) => [Number(q.mid), q])), C = new Map(((await db.prepare('SELECT mid, COUNT(*) AS n FROM bp_n GROUP BY mid').all()).results || []).map((q) => [Number(q.mid), Number(q.n)]));
-  return [{ ok: true, now: Date.now(), loai: BQ_L.map((k) => ({ k, t: THE[k].ten, m: THE[k].mo })), L: L.map((m) => Object.assign({}, m, { nguoi: Number((D.get(m.id) || {}).n) || 0, tb: Math.floor((Number((D.get(m.id) || {}).tb) || 0) / 1000 / m.xcap * 10) / 10, nhan: C.get(m.id) || 0 })) }, 200];
+  const an = (await psCfg(env).catch(() => ({ an: {} }))).an || {};
+  return [{ ok: true, now: Date.now(), skin: PS_L.map((x) => ({ k: x.k, ten: x.ten, anh: PS_ANH[x.k], an: an[x.k] ? 1 : 0 })), loai: BQ_L.map((k) => ({ k, t: THE[k].ten, m: THE[k].mo })), L: L.map((m) => Object.assign({}, m, { nguoi: Number((D.get(m.id) || {}).n) || 0, tb: Math.floor((Number((D.get(m.id) || {}).tb) || 0) / 1000 / m.xcap * 10) / 10, nhan: C.get(m.id) || 0 })) }, 200];
 }
 // ===== 13/12: THẺ LỚN 88% — nhận hàng Premium ở cấp 15, 25, 35, 45 (chủ server chọn) trong Battle Pass → Trạm tặng 1 thẻ (mỗi cấp mỗi mùa 1 lần).
 // Dùng ở tab Thông tin: chọn 4 đột biến trước → Trạm đưa con đang chơi lên 88% (kiểm lại), được mới ghi đột biến và trừ thẻ.
@@ -9742,7 +9744,19 @@ const THE = {
 // th.qua = { g100 | d16 | nuoi | x2 | g88: { p: [cấp hàng Premium], t: [cấp hàng Thường] } }. Thẻ lớn 88% ở hàng Premium vẫn nằm trong th.the như cũ (qua.g88 chỉ có t).
 // bp_the: mỗi dòng là một thẻ. ng = lấy từ đâu, không trùng nên một cấp không bao giờ ra hai thẻ · dung = 0 là chưa dùng, khác 0 là giờ đã dùng · kq = kết quả (mã khủng long, hạn…). bp_x2: ai đang được nhân đôi XP, tới giờ nào.
 const BQ_L = ['g88', 'g100', 'd16', 'nuoi', 'x2'], BQ_NUOI = 3, BQ_X2 = 24; let BQ_B = null, BQX = { at: 0, v: new Set() };
-function bqSach(q, cap) { const o = {}; for (const k of BQ_L) { const x = q && q[k]; if (!x || typeof x !== 'object') continue; const g = {}; for (const h of ['p', 't']) { if (k === 'g88' && h === 'p') continue; const L = [...new Set((Array.isArray(x[h]) ? x[h] : []).map((v) => Math.round(Number(v))).filter((l) => l >= 1 && l <= cap))].sort((a, b) => a - b); if (L.length) g[h] = L; } if (g.p || g.t) o[k] = g; } return o; }
+function bqSach(q, cap) { const o = {}; for (const k of BQ_L) { const x = q && q[k]; if (!x || typeof x !== 'object') continue; const g = {}; for (const h of ['p', 't']) { if (k === 'g88' && h === 'p') continue; const L = [...new Set((Array.isArray(x[h]) ? x[h] : []).map((v) => Math.round(Number(v))).filter((l) => l >= 1 && l <= cap))].sort((a, b) => a - b); if (L.length) g[h] = L; } if (g.p || g.t) o[k] = g; }
+  // 30/12 22:31 (chủ server): skin phát sáng tặng theo cấp. sk = [{ k: mã bộ, n: số ngày (0 = mãi mãi), t: cấp hàng thường, p: cấp hàng Premium }]
+  const S = [], cc = (a) => [...new Set((Array.isArray(a) ? a : []).map((v) => Math.round(Number(v))).filter((l) => l >= 1 && l <= cap))].sort((a, b) => a - b); for (const x of Array.isArray(q && q.sk) ? q.sk.slice(0, 40) : []) { const k = String((x && x.k) || ''), n = Math.max(0, Math.min(3650, Math.round(Number(x && x.n) || 0))), a = cc(x && x.t), b = cc(x && x.p); if (PS_M.has(k) && (a.length || b.length) && !S.some((y) => y.k === k)) S.push({ k, n, t: a, p: b }); } if (S.length) o.sk = S;
+  return o; }
+const bqSkCap = (th, l, h) => (((th && th.qua) || {}).sk || []).filter((x) => (x[h] || []).includes(l)); // cấp này, hàng này tặng những bộ skin nào
+const bqSkTen = (x, en) => { const y = PS_M.get(x.k) || {}; return en ? (y.en || y.ten) + ' skin' + (x.n ? ', ' + x.n + (x.n > 1 ? ' days' : ' day') : '') : 'Skin ' + y.ten + (x.n ? ' ' + x.n + ' ngày' : ''); };
+async function psTang(env, sid, k, n, ng) { // đưa một bộ skin vào Cửa hàng của người chơi. ng = mã chống trùng: một phần thưởng chỉ đưa đúng một lần. Trả về 'co' khi họ đã có bộ đó mãi mãi
+  const db = await psDb(env); await db.prepare('CREATE TABLE IF NOT EXISTS ps_tang (ng TEXT PRIMARY KEY, sid TEXT NOT NULL, k TEXT NOT NULL, at INTEGER NOT NULL)').run();
+  const g = await db.prepare('INSERT INTO ps_tang (ng, sid, k, at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING ng').bind(ng, sid, k, Date.now()).first(); if (!g) return '';
+  try { const co = await db.prepare('SELECT * FROM ps_so WHERE sid = ? AND k = ?').bind(sid, k).first(); if (co && co.het === 0) return 'co'; const het = n ? Math.max(Date.now(), psCon(co) ? co.het : 0) + n * 864e5 : 0;
+    await db.prepare("INSERT INTO ps_so (sid, k, het, gia, ng, at) VALUES (?1, ?2, ?3, 0, 'bp', ?4) ON CONFLICT(sid, k) DO UPDATE SET het = ?3, at = ?4").bind(sid, k, het, Date.now()).run(); return ''; }
+  catch (e) { await db.prepare('DELETE FROM ps_tang WHERE ng = ?').bind(ng).run().catch(() => {}); throw e; }
+}
 const bqCap = (th, l, h) => BQ_L.filter((k) => (k === 'g88' && h === 'p' ? th.the || [] : ((th.qua || {})[k] || {})[h] || []).includes(l)); // cấp này, hàng này có những thẻ nào
 function bqBang(env) { return BQ_B || (BQ_B = env.DB.batch(["CREATE TABLE IF NOT EXISTS bp_the (id INTEGER PRIMARY KEY AUTOINCREMENT, sid TEXT NOT NULL, k TEXT NOT NULL, ng TEXT NOT NULL UNIQUE, at INTEGER NOT NULL, dung INTEGER NOT NULL DEFAULT 0, kq TEXT NOT NULL DEFAULT '')", 'CREATE INDEX IF NOT EXISTS bp_the_sk ON bp_the (sid, k, dung)', 'CREATE TABLE IF NOT EXISTS bp_x2 (sid TEXT PRIMARY KEY, het INTEGER NOT NULL)'].map((x) => env.DB.prepare(x))).catch((e) => { BQ_B = null; throw e; })); }
 async function bqDem(env, sid, k) { if (sid === KT_OWNER) return 99; await bqBang(env); return Number(((await env.DB.prepare('SELECT COUNT(*) AS n FROM bp_the WHERE sid = ? AND k = ? AND dung = 0').bind(sid, k).first()) || {}).n) || 0; }
@@ -10918,7 +10932,8 @@ async function vuiGate(env, sid, path, b) { const nen = DT_NEN.test(path), doi =
 // Cặp số i đứng ở chỗ nào trong nhánh do app tự tính từ số cặp (39-giai.js, thuTu). Vòng trong có t chỗ = luỹ thừa của 2 lớn nhất không quá số cặp;
 // t - e cặp thắng là vào thẳng, các cặp còn lại ghép đôi đánh thêm một trận. Ai rơi vào chỗ nào do máy bốc thăm lúc chốt, không ưu tiên ai (04:00 chủ server bỏ luật ưu tiên người đăng ký sớm).
 // 28/12 14:42 (chủ server): thêm gói Tự động nuôi cho cả ba hạng. Gói 30 ngày giá 399.000đ (PAY_DEF); 15 ngày không bán riêng, tính bằng nửa gói 30 ngày
-const GA_G = { g1: { vnd: 2398000, vi: ['1.000.000đ tiền mặt', 'Gói Cao Cấp 999', 'Tự động nuôi 30 ngày'], en: ['1,000,000 VND cash', 'Premium Package 999', '30 days of Auto-grow'] }, g2: { vnd: 1898000, vi: ['Gói Cao Cấp 999', 'Tự động nuôi 30 ngày', '500 Coin'], en: ['Premium Package 999', '30 days of Auto-grow', '500 Coin'] }, g3: { vnd: 1699500, vi: ['Battle Pass', 'Tự động nuôi 15 ngày', '1.000 Coin'], en: ['Battle Pass', '15 days of Auto-grow', '1,000 Coin'] } }, GA_NGUOI = 100, GA_COIN = 1000; // mỗi người tham gia 100 Coin, 1 Coin = 1.000đ
+// 30/12 22:39, 22:42 (chủ server): giá gói mới (Gói Cao Cấp 1.599.000đ, Battle Pass 999.000đ), hạng nhì 1.000 Coin, hạng ba 500 Coin. 22:40: tổng giải thưởng là con số đứng yên, thêm người vào không cộng nữa (100 Coin mỗi người vẫn trả)
+const GA_G = { g1: { vnd: 2998000, vi: ['1.000.000đ tiền mặt', 'Gói Cao Cấp', 'Tự động nuôi 30 ngày'], en: ['1,000,000 VND cash', 'Premium Package', '30 days of Auto-grow'] }, g2: { vnd: 2998000, vi: ['Gói Cao Cấp', 'Tự động nuôi 30 ngày', '1.000 Coin'], en: ['Premium Package', '30 days of Auto-grow', '1,000 Coin'] }, g3: { vnd: 1698500, vi: ['Battle Pass', 'Tự động nuôi 15 ngày', '500 Coin'], en: ['Battle Pass', '15 days of Auto-grow', '500 Coin'] } }, GA_TONG = 9095500, GA_NGUOI = 100, GA_COIN = 1000; // mỗi người tham gia 100 Coin, 1 Coin = 1.000đ
 const GA_DD = 1800e3, GA_GOI = 600e3, GA_GIAY = 300, GA_ROT = 180, GA_NGHI = 90e3; // điểm danh trước 30 phút · gọi rồi 10 phút phải vào · một trận 5 phút · rớt mạng 3 phút · đánh xong nghỉ 1,5 phút mới bị gọi tiếp
 const GA_THU_SAN = [8, 1, 7, 3, 9, 6, 4, 10, 5, 2], GA_KE = { 1: 2, 2: 1, 4: 5, 5: 4 }, GA_CHINH = 10; // 10 sàn chủ server chọn 04:03 (giaidau.lua). Sàn sát nhau không đánh cùng lúc. Sàn 10 = bán kết, tranh hạng ba, chung kết
 const GA_LOAI = ['Tyrannosaurus', 'Triceratops'], GA_LOAI_LOI = 'Giải này chỉ dùng T-Rex hoặc Trice.'; // 28/12 12:39 (chủ server): chỉ hai loài này được vào giải. Trang và app đọc danh sách từ đây (lc), đổi ở đây là đổi hết
@@ -10951,7 +10966,7 @@ async function gaDoc(env) { // bản chung cho mọi người xem, nhớ 1,5 gi�
   const T = new Map((TR.results || []).map((t) => [t.o, t])), dd = { 1: new Set(), 2: new Set() }; for (const x of DD.results || []) if (dd[x.ng]) dd[x.ng].add(String(x.sid));
   const cap = L.map((c, i) => ({ id: c.id, i: c.so || i + 1, a: nguoi(c.a), b: nguoi(c.b), ...(c.th ? { th: c.th } : {}) })), n = g.st > 1 ? new Set(L.flatMap((c) => [String(c.a), String(c.b || '')]).filter(Boolean)).size : ng.size; // từ lúc bắt đầu chỉ tính người có mặt
   const tr = [...T.values()].filter((t) => t.st < 3).map((t) => ({ o: t.o, st: t.st, a: nguoi(t.a), b: nguoi(t.b), ...(t.va + t.vb ? { va: t.va, vb: t.vb } : {}) })); // trận đang gọi / đang đánh
-  const d = { g, ng, L, kq, T, dd, pub: { n, p: cap.length, dong: g.dong, so: g.so, trong: g.trong, tong: GA_G.g1.vnd + GA_G.g2.vnd + GA_G.g3.vnd + n * GA_NGUOI * GA_COIN, thuong: GA_G, lc: GA_LOAI, cap, l2: kq.l2 || {}, v: kq.v || [], ba: kq.ba ? nguoi(kq.ba) : null, tr, ...(kq.nghi ? { nghi: 1 } : {}) } };
+  const d = { g, ng, L, kq, T, dd, pub: { n, p: cap.length, dong: g.dong, so: g.so, trong: g.trong, tong: GA_TONG, thuong: GA_G, lc: GA_LOAI, cap, l2: kq.l2 || {}, v: kq.v || [], ba: kq.ba ? nguoi(kq.ba) : null, tr, ...(kq.nghi ? { nghi: 1 } : {}) } };
   if (!GAM.d || GAM.d.g.id !== g.id || GAM.d.g.ban <= g.ban) GAM = { at: luc, d }; return d;
 }
 async function gaXem(env) { // như gaDoc, thêm: tới giờ đóng đăng ký thì chốt cặp luôn. Không gọi hàm này lúc đang giữ khoá
