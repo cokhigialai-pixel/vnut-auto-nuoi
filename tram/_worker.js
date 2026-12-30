@@ -6669,9 +6669,19 @@ KHỦNG LONG MIỄN PHÍ, CODE
 - Khủng long miễn phí mỗi ngày: mở app, mục Nhiệm vụ, nút Khủng long miễn phí. Tự chọn đột biến. Lượt mới lúc 0 giờ.
 - Nhập code: mở app, mục Nhiệm vụ, nút Nhập code. Code phát trên Discord hoặc trong sự kiện, mỗi code dùng một lần.
 
+TỰ ĐỘNG NUÔI (app, mục Tự động nuôi)
+- Treo máy mà khủng long vẫn no, đủ nước, đủ dinh dưỡng, hồi máu, tới % đã đặt thì tự cất vào kho. Bật từng ô muốn dùng rồi bấm Bật tự động.
+- Có dùng thử 1 giờ miễn phí, một lần mỗi tài khoản Steam. Người có gói không tốn Coin cho các lệnh này.
+- Vừa đánh nhau với người khác thì Tự động nuôi tạm khoá 15 phút.
+
+CÁCH CHƠI
+- Khủng long ăn thịt ăn xác con mồi, cá, trứng, không ăn được cây. Khủng long ăn cỏ chỉ ăn cây. Món của đúng loài đang chơi, có chất gì, tìm ở đâu: app, mục Khủng long, bảng Thức ăn.
+- Đột biến: app, mục Đột biến, chọn rồi bấm Cộng. Con có 4 đột biến là F0, 8 là F1, 12 là F2, 16 là F3.
+
 COIN
 - Coin là tiền của server. Nạp 1.000đ được 1 Coin, nạp gói lớn có thưởng thêm: mở app, mục Gói thành viên, chuyển khoản bằng mã QR, tiền vào ví tự động.
 - Coin miễn phí: làm nhiệm vụ mỗi ngày, nhiệm vụ người mới, mời bạn, Battle Pass, xếp hạng tuần, bang hội.
+- Xổ số: nhấn F3 khi đang chơi. Vé 10 Coin, chọn số từ 000 tới 999, tối đa 20 vé mỗi kỳ. Quay 20 giờ mỗi tối: giải nhất 1.000, nhì 500, ba 300 Coin.
 - Mời bạn: kênh giveaway trong Discord này có nút lấy link mời và mã mời. Mời một người vào Discord được 50 Coin (người đó lần đầu vào, nick Discord lập được ít nhất 30 ngày, ở lại đủ 3 ngày). Người mới vào chơi đủ 3 giờ trong server thì cả hai mỗi người được 50 Coin. Mời bao nhiêu cũng được.
 - Xếp hạng tuần (giết nhiều nhất, gây sát thương nhiều nhất, sống lâu nhất, tiêu Coin nhiều nhất): hạng 1, 2, 3 mỗi bảng nhận 300, 200, 100 Coin, tính lại 0 giờ thứ Hai. Chỉ tính người chơi thật và con từ 75% trở lên.
 
@@ -6733,7 +6743,7 @@ async function adSo(env) {
 }
 // ---------- hỏi Claude ----------
 function adThem(q) { // thức ăn từng loài, đột biến: chỉ kèm khi câu hỏi nhắc tới cho đỡ tốn
-  const x = kBo(q).toLowerCase(), o = [], L = Object.keys(AI_SPF).filter((k) => k[0] !== '_' && (x.includes(k) || Object.keys(AI_SPA).some((a) => AI_SPA[a] === k && new RegExp('\\b' + a + '\\b').test(x)))); if (/\b(an|thuc an|mon|dinh duong|doi|eat|food|diet|nutrient)\b/.test(x)) L.slice(0, 2).forEach((k) => o.push('THỨC ĂN CỦA ' + k.toUpperCase() + ': ' + AI_SPF[k])); if (/dot bien|mutation|\bdb\b/.test(x)) o.push('ĐỘT BIẾN (tên, tác dụng, độ mạnh theo đời):\n' + AI_MUT); return o.length ? '\n\n' + o.join('\n\n') : '';
+  const x = kBo(q).toLowerCase().replace(/\btrice\b/g, 'triceratops'), o = [], L = Object.keys(AI_SPF).filter((k) => k[0] !== '_' && (x.includes(k) || Object.keys(AI_SPA).some((a) => AI_SPA[a] === k && new RegExp('\\b' + a + '\\b').test(x)))); if (/\b(an|thuc an|mon|dinh duong|doi|eat|food|diet|nutrient)\b/.test(x)) L.slice(0, 2).forEach((k) => o.push('THỨC ĂN CỦA ' + k.toUpperCase() + ': ' + AI_SPF[k])); if (/dot bien|mutation|\bdb\b/.test(x)) o.push('ĐỘT BIẾN (tên, tác dụng, độ mạnh theo đời):\n' + AI_MUT); return o.length ? '\n\n' + o.join('\n\n') : '';
 }
 async function adHoi(env, C, chu) { // trả { dap: chữ hoặc '', im: 1 nếu bot nên im, tien } hoặc { loi }
   const nay = await adNay(env); if (nay.tien >= C.tran) return { loi: 'Hôm nay đã dùng hết mức tiền đặt sẵn', het: 1 }; let r = null, j = null;
@@ -6744,8 +6754,8 @@ async function adHoi(env, C, chu) { // trả { dap: chữ hoặc '', im: 1 nếu
   const t = ((j && j.content) || []).filter((x) => x.type === 'text').map((x) => x.text).join('').trim(), im = !t || j.stop_reason === 'refusal' || /^\W*IM\W*$/.test(t); return { im: im ? 1 : 0, dap: im ? '' : adSach(t), tien };
 }
 function adLoi(st, j) { // câu báo cho chủ server, nói rõ phải làm gì
-  const m = String((j && j.error && j.error.message) || ''); if (st === 401) return { loi: 'Claude không nhận mã này. Tạo mã mới rồi dán lại', hong: 1 }; if (/credit balance|billing|payment/i.test(m) || st === 402) return { loi: 'Tài khoản Claude hết tiền. Nạp thêm ở platform.claude.com, mục Billing', hong: 1, cho: 600e3 }; if (st === 403) return { loi: 'Mã này không có quyền dùng', hong: 1 };
-  if (st === 404) return { loi: 'Mã này chưa dùng được ' + AD_MO, hong: 1 }; if (st === 429) return { loi: 'Claude bảo chờ vì gọi nhanh quá', cho: 60e3 }; return { loi: 'Claude trả lỗi ' + st + (m ? ': ' + m.slice(0, 90) : ''), cho: st >= 500 ? 30e3 : 120e3 };
+  const m = String((j && j.error && j.error.message) || ''); if (st === 401) return { loi: 'Claude không nhận mã này. Tạo mã mới rồi dán lại', hong: 1 }; if (/credit balance|billing|payment/i.test(m) || st === 402) return { loi: 'Tài khoản Claude hết tiền. Nạp thêm ở platform.claude.com, mục Billing', hong: 1, cho: 600e3 }; if (st === 403) return { loi: 'Claude từ chối mã này' + (m ? ': ' + m.slice(0, 160) : ''), hong: 1 };
+  if (st === 404) return { loi: 'Mã này chưa dùng được ' + AD_MO + (m ? ': ' + m.slice(0, 120) : ''), hong: 1 }; if (st === 429) return { loi: 'Claude bảo chờ vì gọi nhanh quá', cho: 60e3 }; return { loi: 'Claude trả lỗi ' + st + (m ? ': ' + m.slice(0, 90) : ''), cho: st >= 500 ? 30e3 : 120e3 };
 }
 function adSach(t) { // chữ đem đăng: không gọi ai, không link lạ, không quá dài
   t = String(t).replace(/@/g, '@\u200b').replace(/<([#@&:t])/g, '‹$1').replace(/\bhttps?:\/\/([^\s/)>\]]+)([^\s)>\]]*)/gi, (q, h) => (/^(www\.)?venator\.asia$|^discord\.gg$/i.test(h) && !(/^discord\.gg$/i.test(h) && !/^https?:\/\/discord\.gg\/venator\b/i.test(q)) ? q : 'venator.asia')).replace(/\n{3,}/g, '\n\n').trim();
@@ -9457,7 +9467,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 165, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 166, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
@@ -11156,7 +11166,7 @@ async function vuiApi(env, pl, b) {
 // Đang mượn thân để chơi sự kiện (con thật nằm trong sổ kho): không cho lệnh nào đụng tới con tạm (cất, lấy, cho ăn, hồi máu, dịch chuyển, đổi đột biến…), giống lúc ở đấu trường
 const VDS = { at: 0, n: 0, v: null, fly: null }, VUI_MSG = 'Đang chơi sự kiện. Xong rồi dùng.';
 async function vuiDs(env, moi) { const co = VDS.v && (VDS.n > 0 || VDS.v.size > 0), tuoi = co ? (moi ? 400 : 3e3) : VDS.v ? 8e3 : 20e3; if (Date.now() - VDS.at < tuoi) return VDS.v; if (!VDS.fly) VDS.fly = (async () => { const r = await vuiGoi(env, KT_OWNER, 'ql', 'ds').catch(() => null); VDS.at = Date.now(); if (r && r.ok) { const q = r.d.split('^'); VDS.n = Number(q[0]) || 0; VDS.v = new Set(String(q[1] || '').split(',').filter(Boolean)); } else { VDS.n = 0; VDS.v = null; } return VDS.v; })().finally(() => { VDS.fly = null; }); return VDS.fly; }
-async function vuiGate(env, sid, path, b) { const nen = DT_NEN.test(path), doi = path === '/v1/gift' || path === '/v1/iprcode'; if (!env.RCON_PASS || (!nen && !DT_KHOA.test(path) && !(doi && b && b.op === 'mut')) || (path === '/v1/ipsvc' && b && b.k === 'free')) return null; const v = await vuiDs(env, !nen); if (!v || !v.has(sid)) return null; return [nen ? { ok: true, code: 'dautruong', off: true, events: [] } : { ok: false, code: 'su_kien', message: VUI_MSG }, 200]; }
+async function vuiGate(env, sid, path, b) { const nen = DT_NEN.test(path), doi = path === '/v1/gift' || path === '/v1/iprcode'; if (!env.RCON_PASS || (!nen && !DT_KHOA.test(path) && !(doi && b && b.op === 'mut') && !(path === '/v1/da' && b && !b.thu && /^(mo|dat|giu|phai|goc|mac|cv)$/.test(String(b.op || '')))) || (path === '/v1/ipsvc' && b && b.k === 'free')) return null; const v = await vuiDs(env, !nen); if (!v || !v.has(sid)) return null; return [nen ? { ok: true, code: 'dautruong', off: true, events: [] } : { ok: false, code: 'su_kien', message: VUI_MSG }, 200]; }
 // ===== 28/12 (chủ server 02:59): GIẢI SOLO 1V1. Bảng đăng ký chính là nhánh đấu (03:12) =====
 // D1: ga_g (giải), ga_n (người đăng ký), ga_c (cặp vòng đầu). KV giaicfg { muc: 0 tắt · 1 chỉ chủ server · 2 mọi người, phut: phải chơi đủ bao nhiêu phút mới đăng ký được }.
 // Cặp số i đứng ở chỗ nào trong nhánh do app tự tính từ số cặp (39-giai.js, thuTu). Vòng trong có t chỗ = luỹ thừa của 2 lớn nhất không quá số cặp;
