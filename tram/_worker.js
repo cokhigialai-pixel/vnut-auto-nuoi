@@ -3698,6 +3698,23 @@ const PAY_BOOK1 = [[249, 500, 299, 49, 500, 249, 100, 249, 299, 1000, 500, 99, 2
   [99, 249, 299, 100, 250, 250, 250, 500, 100, 100, 249, 170, 100, 500, 50, 100, 99, 99, 400, 400, 399],
   [600, 100, 850, 50, 500, 250, 300, 50, 249, 200, 249, 249, 299, 600, 500, 1000, 1000, 200, 450, 100]];
 function payBookRows() { const out = []; PAY_BOOK1.forEach((col, ci) => col.forEach((v, ri) => out.push({ at: 0, kind: 'manual', sid: '', name: '', amt: v * 1000, code: '', tx: '', pkg: 'Sổ tay · cột ' + (ci + 1) + ' dòng ' + (ri + 1), st: 'Ghi tay (không rõ ngày)', ok: 1 }))); return out; }
+// 31/12 01:53 (chủ server): DOANH THU NHẬP TAY. Khách chuyển khoản thẳng cho chủ server, không qua đơn trong app nên máy không thấy. Cộng vào mọi chỗ tính doanh thu
+async function payTayGet(env) { return (env.KV && (await env.KV.get('paytay', 'json').catch(() => null))) || []; }
+const payTayRow = (x) => ({ at: x.at, kind: 'tay', id: x.id, sid: x.sid || '', name: x.name || '', amt: x.amt, code: '', tx: '', pkg: x.pkg || 'Khác', note: x.note || '', st: 'Nhập tay' + (x.note ? ', ' + x.note : ''), ok: 1 });
+async function payTayCmd(env, a) {
+  if (!env.KV) return [{ ok: false, message: 'Trạm chưa có KV.' }, 503];
+  const L = await payTayGet(env), op = String(a.op || 'list'), ch = (s, n) => String(s || '').replace(/[\x00-\x1f<>]/g, ' ').trim().slice(0, n);
+  if (op === 'add' || op === 'sua') {
+    const amt = Math.round(Number(a.amt) || 0), at = Number(a.at) || Date.now(), sid = /^7656119\d{10}$/.test(String(a.sid || '')) ? String(a.sid) : '';
+    if (!(amt >= 1000 && amt <= 1e10)) return [{ ok: false, message: 'Số tiền phải từ 1.000 ₫.' }, 400];
+    if (!(at > Date.UTC(2020, 0, 1) && at < Date.now() + 86400e3)) return [{ ok: false, message: 'Ngày không hợp lệ.' }, 400];
+    const o = { at, amt, name: ch(a.name, 40), sid, pkg: ch(a.pkg, 40), note: ch(a.note, 120) };
+    if (op === 'sua') { const i = L.findIndex((x) => x.id === String(a.id || '')); if (i < 0) return [{ ok: false, message: 'Không tìm thấy khoản này.' }, 404]; L[i] = Object.assign({}, L[i], o); }
+    else { const rn = new Uint32Array(1); crypto.getRandomValues(rn); L.unshift(Object.assign({ id: 't' + Date.now().toString(36) + rn[0].toString(36), by: Date.now() }, o)); }
+    L.sort((x, y) => y.at - x.at); await env.KV.put('paytay', JSON.stringify(L.slice(0, 5000)));
+  } else if (op === 'del') { const i = L.findIndex((x) => x.id === String(a.id || '')); if (i < 0) return [{ ok: false, message: 'Không tìm thấy khoản này.' }, 404]; L.splice(i, 1); await env.KV.put('paytay', JSON.stringify(L)); }
+  return [{ ok: true, rows: L.map(payTayRow) }, 200];
+}
 // lệnh 'payhist' của app chủ: trả các dòng đã dịch sẵn tên gói / trạng thái
 async function payHistView(env) {
   const H = await payHistGet(env), M = memCfg(env), pn = {}; M.pkgs.forEach((p) => { pn[p.k] = p.name; }); MEM_DEF.forEach((p) => { if (!pn[p.k]) pn[p.k] = p.name; });
@@ -3723,7 +3740,8 @@ async function payHistView(env) {
     else if (r.k === 'ultra_hold_amb') rows.push(Object.assign(b, { kind: 'bad', pkg: 'Nạp ' + (r.pts || '?') + ' COIN', st: 'Giữ lại — kiểm tra ví rồi cộng tay', ok: 0 }));
   }
   for (const x of rows) if (String(x.tx || '').startsWith('alt-manual')) { x.st += ' · ngân hàng 2 (admin duyệt)'; x.tx = ''; } else if (String(x.tx || '').startsWith('pp-')) { x.st += ' · PayPal / thẻ quốc tế'; }
-  return [{ ok: true, now: Date.now(), rows: rows.slice(0, 1500).concat(payBookRows()) }, 200];
+  const tay = await payTayGet(env); if (tay.length) { for (const x of tay) rows.push(payTayRow(x)); rows.sort((x, y) => (y.at || 0) - (x.at || 0)); }
+  return [{ ok: true, now: Date.now(), rows: rows.slice(0, 1500 + tay.length).concat(payBookRows()) }, 200];
 }
 // tạo đơn: { sid, name, pkg, cur } — không cần mã kích hoạt (người chưa có mã vẫn mua được); mã cấp ra gắn đúng Steam ID trong đơn
 async function payNew(env, b) {
@@ -4629,7 +4647,7 @@ function qlNeed(cmd, a) { // '' = ai vào được app cũng xem được · 'ow
     if (c === 'plog') return 'pl';
     if (c === 'ds') return 'gift';
     if (c === 'cf') return 'sys';
-    if (c === 'hist' || c === 'ord' || c === 'exp' || c === 'alt') return 'money';
+    if (c === 'hist' || c === 'ord' || c === 'exp' || c === 'thu' || c === 'alt') return 'money';
     return 'own'; // k.dev (duyệt máy) và lệnh lạ
   }
   if (g === 'p.' && c === 'dc') return op ? 'own' : 'pl'; // 29/12: xem tên Discord thì admin xem được; nhắn qua bot, đọc trả lời, huỷ liên kết thì chỉ chủ server
@@ -4697,6 +4715,7 @@ function qlSay(cmd, a) { // lệnh cũ (q.* / k.*) → câu ghi nhật ký; lệ
   if (cmd === 'k.mem') return op === 'list' ? '' : 'cộng ' + ({ vip: 'Gói Cao Cấp', bp: 'Battle Pass', g17: 'gói Garage 17', g7: 'gói Garage 7', g2: 'gói Garage 2', skin: 'Skin Nâng Cao' }[a.k] || 'gói ' + t(a.k, 12)) + ' tới hết ngày ' + t(a.until, 12).split('-').reverse().join('/');
   if (cmd === 'k.auto') return op === 'add' ? 'cộng ' + (Number(a.days) || 0) + ' ngày Tự Động Nuôi' : '';
   if (cmd === 'k.exp') return op === 'add' ? 'ghi khoản chi ' + (Number(a.amt) || 0).toLocaleString('vi-VN') + ' đ: ' + t(a.note, 80) : op === 'del' ? 'xoá 1 khoản chi' : '';
+  if (cmd === 'k.thu') return op === 'add' || op === 'sua' ? (op === 'sua' ? 'sửa' : 'nhập tay') + ' doanh thu ' + (Number(a.amt) || 0).toLocaleString('vi-VN') + ' đ' + (a.name ? ' của ' + t(a.name, 40) : '') : op === 'del' ? 'xoá 1 khoản doanh thu nhập tay' : '';
   if (cmd === 'k.alt') return op === 'get' || !op ? '' : 'ngân hàng 2: ' + (op === 'ok' ? 'duyệt đơn ' : op === 'no' ? 'từ chối đơn ' : op === 'set' ? on(a.on) + ' chế độ ngân hàng 1 bảo trì' : t(op, 20)) + t(a.code, 16);
   if (cmd === 'k.ds') return 'đăng cửa hàng lên Discord';
   if (cmd === 'k.dev') return op === 'add' ? 'cho 1 máy vào app' : op === 'del' ? 'xoá 1 máy' : '';
@@ -5066,6 +5085,7 @@ async function ktOwnerCmd(env, cmd, a, who) {
   if (cmd === 'hist') return payHistView(env);
   if (cmd === 'ord') return payOrdList(env, a);
   if (cmd === 'exp') return payExpCmd(env, a);
+  if (cmd === 'thu') return payTayCmd(env, a);
   if (cmd === 'alt') return payAltCmd(env, a);
   if (cmd === 'cf') return cfUse(env, a);
   if (cmd === 'ds') return dsPost(env, a);
@@ -9278,7 +9298,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 168, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 169, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
@@ -10917,15 +10937,15 @@ async function ipHitsApi(env, pl, b) {
 // ===== 27/12 (chủ server 06:45): CÁC TRÒ CHƠI LỚN (plugin vui.lua) + MỜI BẠN =====
 // App → POST /v1/vui { op } → dbGoi "vui'…" → plugin. Thưởng: plugin nhớ ai được gì, Trạm cộng ULTRA rồi báo lại plugin (mỗi người mỗi lần một khoản, có mã chống trùng).
 // KV vuicfg { t: { thu, tv, tt, ln, tr, tm, mbm, mbn }, ngay: trần / người / ngày, sv: trần cả server / ngày, mb: 0|1 }
-const VUI_T0 = { thu: 5, tv: 20, tt: 10, ln: 10, tr: 10, tm: 20, mbm: 50, mbn: 50 }, VUI_TEN = { thu: 'báo thù kẻ thù truyền kiếp', tv: 'Trứng vàng', tt: 'Thiên thạch', ln: 'Đêm lây nhiễm', tr: 'Trốn tìm', tm: 'Săn trùm' };
+const VUI_T0 = { vb: 1, thu: 5, tv: 20, tt: 10, ln: 10, tr: 10, tm: 20, mbm: 50, mbn: 50 }, VUI_TEN = { thu: 'báo thù kẻ thù truyền kiếp', tv: 'Trứng vàng', tt: 'Thiên thạch', ln: 'Đêm lây nhiễm', tr: 'Trốn tìm', tm: 'Săn trùm', vb: 'Vòng bo' };
 const VUI_LOI = { tat: 'Mục này đang tắt.', chua_mo: 'Mục này chưa mở.', chi_xem: 'Mục này chưa mở.', dang_dau: 'Đang đánh trong đấu trường thì không xem được.', khong_vui: 'Server vừa khởi động lại, thử lại sau 1 phút.', no_plugin: 'Server vừa khởi động lại, thử lại sau 1 phút.', timeout: 'Server chưa trả lời. Thử lại.', khong_con: 'Vào game với khủng long còn sống rồi thử lại.', da_chet: 'Khủng long đã chết.', dau_truong: 'Bạn đang ở trong đấu trường.', dautruong: 'Bạn đang ở trong đấu trường.', dang_choi: 'Bạn đang ở trong một trò khác.', khong_kho: 'Kho của server chưa chạy nên chưa chơi được.',
-  vua_danh: 'Vừa đánh nhau xong. Chờ một lát rồi thử lại.', bi_giu: 'Đang bị ghim hoặc bị gắp.', khong_ai: 'Không có đồng đội hoặc người cùng bang đứng gần.', khoa: 'Đang combat lock. Hết khoá rồi mới ngồi lên lưng được.', nho_qua: 'Con bên cạnh nhỏ quá, không chở được bạn.', het_cho: 'Trên lưng hết chỗ rồi.', dang_cho: 'Bạn đang chở người khác.', khong_gan: 'Chưa leo lên được. Đứng sát hơn rồi thử lại.', khong_bang: 'Bạn chưa vào bang nào.', khong_quyen: 'Chỉ trưởng hoặc phó bang đặt được tổ.', het_moi: 'Lời mời đã hết hạn.', khong_co_app: 'Người này không mở app.', cho: 'Vừa mời rồi. Chờ 20 giây.', dang_chay: 'Đang có một lượt rồi.', sap_nghi: 'Server sắp khởi động lại, không kịp một lượt.', it_nguoi: 'Chưa đủ người chơi.', chay_mau: 'Đang chảy máu, chưa vào được.', lop: 'Game chưa nạp loài này.', dang_kiem: 'Kho đang kiểm tra khủng long của bạn. Thử lại sau 1 phút.', dang_dem: 'Đang cất hoặc lấy kho.', dang_tat: 'Bật mục này lên đã.', sai: 'Lệnh không đúng.' };
+  vua_danh: 'Vừa đánh nhau xong. Chờ một lát rồi thử lại.', bi_giu: 'Đang bị ghim hoặc bị gắp.', khong_ai: 'Không có đồng đội hoặc người cùng bang đứng gần.', khoa: 'Đang combat lock. Hết khoá rồi mới ngồi lên lưng được.', nho_qua: 'Con bên cạnh nhỏ quá, không chở được bạn.', het_cho: 'Trên lưng hết chỗ rồi.', dang_cho: 'Bạn đang chở người khác.', khong_gan: 'Chưa leo lên được. Đứng sát hơn rồi thử lại.', khong_bang: 'Bạn chưa vào bang nào.', khong_quyen: 'Chỉ trưởng hoặc phó bang đặt được tổ.', het_moi: 'Lời mời đã hết hạn.', khong_co_app: 'Người này không mở app.', cho: 'Vừa mời rồi. Chờ 20 giây.', dang_chay: 'Đang có một lượt rồi.', dang_giai: 'Giải solo đang đánh. Xong trận rồi mở.', thieu_diem: 'Thiếu tệp chỗ đáp trên server.', sap_nghi: 'Server sắp khởi động lại, không kịp một lượt.', it_nguoi: 'Chưa đủ người chơi.', chay_mau: 'Đang chảy máu, chưa vào được.', lop: 'Game chưa nạp loài này.', dang_kiem: 'Kho đang kiểm tra khủng long của bạn. Thử lại sau 1 phút.', dang_dem: 'Đang cất hoặc lấy kho.', dang_tat: 'Bật mục này lên đã.', sai: 'Lệnh không đúng.' };
 let VUC = { at: 0, v: null };
 async function vuiCfg(env) { if (VUC.v && Date.now() - VUC.at < 30e3) return VUC.v; let v = null; try { v = await env.KV.get('vuicfg', 'json'); } catch (e) { if (VUC.v) return VUC.v; } v = v || {}; VUC = { at: Date.now(), v: { t: Object.assign({}, VUI_T0, v.t || {}), ngay: v.ngay >= 0 ? v.ngay : 60, sv: v.sv >= 0 ? v.sv : 1500, mb: v.mb === 1 ? 1 : 0, cw: v.cw === 2 ? 2 : 1, so: v.so && typeof v.so === 'object' ? v.so : {} } }; return VUC.v; }
 // 30/12 23:20 (chủ server): mặc định tắt hết · bật cái nào thì tab Sự kiện trên web và app tự hiện, chỉ có cái đang bật · mỗi lúc chỉ một sự kiện và một trò chơi: bật cái mới thì cái cũ cùng loại tự tắt.
 // 23:21: mỗi sự kiện, trò chơi là một mục riêng trên trang quản lý, có đủ cài đặt của nó. VUI_SO = [mặc định, ít nhất, nhiều nhất], đơn vị như trong vui.cfg.
 const VUI_NHOM = { sk: ['vb', 'tv', 'tt', 'tm'], tc: ['ln', 'tr'] }, VUI_ALL = [].concat(VUI_NHOM.sk, VUI_NHOM.tc), VUI_GOI = { vb: 'Vòng bo', tv: 'Trứng vàng', tt: 'Thiên thạch', tm: 'Trùm', ln: 'Đêm lây nhiễm', tr: 'Trốn tìm' };
-const VUI_SO = { tv_bao: [300, 30, 3600], tv_giu: [480, 60, 3600], tv_het: [1800, 300, 7200], tt_bao: [600, 30, 3600], tt_giu: [60, 10, 600], tt_bk: [20, 5, 100], tt_het: [1200, 300, 7200], tm_phut: [10, 3, 60], tm_mau: [10, 1, 50], tm_co: [1.6, 1, 3], ln_cho: [180, 30, 1800], ln_phut: [8, 3, 30], ln_it: [3, 2, 50], ln_bk: [250, 80, 1000], tr_cho: [180, 30, 1800], tr_nap: [60, 15, 300], tr_phut: [4, 2, 30], tr_it: [3, 2, 50], tr_bk: [120, 40, 600] };
+const VUI_SO = { vb_cho: [600, 60, 1800], vb_it: [4, 1, 100], vb_c1: [300, 0, 20000], vb_c2: [150, 0, 20000], vb_c3: [100, 0, 20000], vb_ck: [10, 0, 1000], tv_bao: [300, 30, 3600], tv_giu: [480, 60, 3600], tv_het: [1800, 300, 7200], tt_bao: [600, 30, 3600], tt_giu: [60, 10, 600], tt_bk: [20, 5, 100], tt_het: [1200, 300, 7200], tm_phut: [10, 3, 60], tm_mau: [10, 1, 50], tm_co: [1.6, 1, 3], ln_cho: [180, 30, 1800], ln_phut: [8, 3, 30], ln_it: [3, 2, 50], ln_bk: [250, 80, 1000], tr_cho: [180, 30, 1800], tr_nap: [60, 15, 300], tr_phut: [4, 2, 30], tr_it: [3, 2, 50], tr_bk: [120, 40, 600] };
 const vuiBatDs = (bat) => VUI_ALL.filter((k) => bat && bat[k] === '1');
 async function vuiGoi(env, sid, ...t) { const d = "vui'" + t.map((x) => String(x == null ? '' : x)).join("'"); if (/[^A-Za-z0-9 _.,;'\-]/.test(d) || d.length > 600) return { ok: false, code: 'sai' }; const j = await dbGoi(env, sid, 'to', d); return j.ok ? { ok: true, d: String(j.d || '') } : { ok: false, code: j.code === 'vui' ? String(j.d || 'loi') : String(j.code || 'timeout') }; }
 const vuiLoi = (c) => [{ ok: false, code: c, message: VUI_LOI[c] || 'Chưa làm được. Thử lại.' }, 200];
@@ -10934,9 +10954,9 @@ async function vuiTra(env, sid, L) { // cộng thưởng đang chờ
   const C = await vuiCfg(env), ra = [], ng = gDay();
   for (const x of L.slice(0, 6)) {
     if (!/^[a-z]{2,4}-[\w\-]{4,40}$/.test(x.id)) continue; const k = 'vuit:' + x.id + ':' + sid; if (await env.KV.get(k)) { await vuiGoi(env, sid, 'roi', x.id); continue; }
-    const kn = 'vuid:' + ng + ':' + sid, ks = 'vuis:' + ng, da = Number(await env.KV.get(kn)) || 0, sv = Number(await env.KV.get(ks)) || 0; let p = Math.round((Number(C.t[x.m]) || 0) * (Number(x.h) || 0)); const het = p > 0 && (da >= C.ngay || sv >= C.sv); p = Math.max(0, Math.min(p, C.ngay - da, C.sv - sv));
+    const kn = 'vuid:' + ng + ':' + sid, ks = 'vuis:' + ng, da = Number(await env.KV.get(kn)) || 0, sv = Number(await env.KV.get(ks)) || 0; const vb = x.m === 'vb'; let p = vb ? Math.min(30000, Math.max(0, Math.round(Number(x.h) || 0))) : Math.round((Number(C.t[x.m]) || 0) * (Number(x.h) || 0)); const het = !vb && p > 0 && (da >= C.ngay || sv >= C.sv); if (!vb) p = Math.max(0, Math.min(p, C.ngay - da, C.sv - sv));
     if (p > 0 && !(await gGive(env, sid, p, VUI_TEN[x.m] || x.m, 'vui-' + x.id + '-' + sid.slice(-6)))) continue; // chưa cộng được: để lần sau
-    await env.KV.put(k, String(p), { expirationTtl: 30 * 86400 }); if (p > 0) { await env.KV.put(kn, String(da + p), { expirationTtl: 2 * 86400 }); await env.KV.put(ks, String(sv + p), { expirationTtl: 2 * 86400 }); try { await payLog(env, { k: 'vui', sid, pts: p, src: x.m + ' ' + x.id }); } catch (e) {} }
+    await env.KV.put(k, String(p), { expirationTtl: 30 * 86400 }); if (p > 0) { if (!vb) { await env.KV.put(kn, String(da + p), { expirationTtl: 2 * 86400 }); await env.KV.put(ks, String(sv + p), { expirationTtl: 2 * 86400 }); } try { await payLog(env, { k: 'vui', sid, pts: p, src: x.m + ' ' + x.id }); } catch (e) {} }
     await vuiGoi(env, sid, 'roi', x.id); ra.push({ m: x.m, ten: VUI_TEN[x.m] || x.m, p, het: het ? 1 : 0 });
   }
   return ra;
@@ -10952,7 +10972,7 @@ async function vuiApi(env, pl, b) {
     const AN = (o, an) => (!an ? o : Number(b && b.v) >= 2 ? Object.assign(o, { an: 1 }) : Object.assign(o, { xem: o.co || o.xem ? 1 : 0, co: 0, mb: 0 }));
     const r = await vuiGoi(env, sid, 'tom'); if (!r.ok) return [AN({ ok: true, co: 0, xem: r.code === 'chi_xem' ? 1 : 0, code: r.code, mb: C.mb, t: C.t }, 1), 200]; const q = r.d.split('^'), k = (s, d) => Object.fromEntries(String(s || '').split(d).filter(Boolean).map((x) => { const i = x.indexOf('='); return [x.slice(0, i), x.slice(i + 1)]; }));
     const bat = k(q[0], ','), nk = vuiBatDs(bat); if (C.cw !== 2 && sid !== KT_OWNER) bat.cw = '0'; // cưỡi lưng: chủ server chưa mở cho mọi người
-    const L = vuiCon(q[3], ['id', 'm', 'h', 't']), tra = L.length ? await vuiTra(env, sid, L) : []; return [AN({ ok: true, co: 1, bat, nk, dang: k(q[1], ','), gio: k(q[2], ';'), tra, cuoi: q[4] === '1' ? 1 : 0, ho: q[5] || '', mb: C.mb, t: C.t, so: C.so }, !nk.length), 200]; }
+    const L = vuiCon(q[3], ['id', 'm', 'h', 't']), tra = L.length ? await vuiTra(env, sid, L) : []; return [AN({ ok: true, co: 1, bat, nk, dang: k(q[1], ','), gio: k(q[2], ';'), tra, vb: nk.includes('vb') ? vbKhach(await vbTt(env)) : undefined, cuoi: q[4] === '1' ? 1 : 0, ho: q[5] || '', mb: C.mb, t: C.t, so: C.so }, !nk.length), 200]; }
   if (op === 'mo') { const r = await vuiGoi(env, sid, 'mo'); return r.ok ? [{ ok: true, L: vuiCon(r.d, ['id', 'ten', 'loai', 'lon', 'phut', 'gten', 'gloai', 't']) }, 200] : vuiLoi(r.code); }
   if (op === 'thu') { const r = await vuiGoi(env, sid, 'thu'); return r.ok ? [{ ok: true, L: vuiCon(r.d, ['ten', 'n', 'on']) }, 200] : vuiLoi(r.code); }
   if (op === 'gp') { const r = await vuiGoi(env, sid, 'gp'); if (!r.ok) return vuiLoi(r.code); const q = r.d.split('^'); return [{ ok: true, ho: q[1] ? q[0] : '', minh: q[1] || '', L: q[2] ? vuiCon(q[2], ['id', 'ten', 'loai', 'cai', 'doi', 'cha', 'me', 'phut', 'gten', 'la', 't']) : [] }, 200]; }
@@ -10960,6 +10980,7 @@ async function vuiApi(env, pl, b) {
   if (op === 'tg') { const r = await vuiGoi(env, sid, 'tg'); if (!r.ok) return vuiLoi(r.code); const q = r.d.split('^'); return [{ ok: true, vd: vuiCon(q[0], ['ten', 'n', 'loai'])[0] || null, L: vuiCon(q[1], ['ten', 'n', 'loai', 'la']) }, 200]; }
   if (op === 'to') { if (!(await vuiTruong(env, sid)) && sid !== KT_OWNER) return vuiLoi('khong_quyen'); const r = await vuiGoi(env, sid, 'tv', 'to', '1'); return r.ok ? [{ ok: true, to: so(r.d), message: 'Đã đặt tổ của bang ở chỗ bạn đang đứng.' }, 200] : vuiLoi(r.code); }
   if (op === 'tv') { const r = await vuiGoi(env, sid, 'tv'); if (!r.ok) return vuiLoi(r.code); const q = r.d.split(';'); return [{ ok: true, tt: q[0], to: so(q[1]), truong: (await vuiTruong(env, sid)) ? 1 : 0 }, 200]; }
+  if (op === 'vb') { const v = ['vao', 'ra'].includes(b.v) ? b.v : ''; const r = await vuiGoi(env, sid, 'vb', v); if (!r.ok) return vuiLoi(r.code); const q = r.d.split(';'); return [Object.assign({ ok: true }, v === 'vao' ? { vao: 1, n: Number(q[1]) || 1 } : v === 'ra' ? { vao: 0 } : { tt: q[0], con: Number(q[2]) || 0, n: Number(q[3]) || 0, vao: q[4] === '1' ? 1 : 0, kieu: Number(q[5]) || 1, loai: q[6] || '', it: Number(q[7]) || 0 }), 200]; }
   if (op === 'ln' || op === 'tr') { const v = ['vao', 'ra'].includes(b.v) ? b.v : ''; const r = await vuiGoi(env, sid, op, v); if (!r.ok) return vuiLoi(r.code); const q = r.d.split(';'); return [Object.assign({ ok: true }, v === 'vao' ? { vao: 1, n: Number(q[1]) || 1 } : v === 'ra' ? { vao: 0 } : { tt: q[0], con: Number(q[2]) || 0, n: Number(q[3]) || 0, vao: q[4] === '1' ? 1 : 0 }), 200]; }
   if (op === 'tm') { const r = await vuiGoi(env, sid, 'tm', 'nhan', b.v ? 1 : 0); return r.ok ? [{ ok: true, d: r.d }, 200] : vuiLoi(r.code); }
   if (op === 'cw' && C.cw !== 2 && sid !== KT_OWNER) return vuiLoi('chua_mo');
@@ -11385,8 +11406,31 @@ async function mbTick(env, L) { // 10 phút / lần, cùng nhịp tính giờ c�
   }
   if (bo.length) await env.KV.put('mbcho', JSON.stringify(P.filter((s) => !bo.includes(s))));
 }
+// ===== 31/12: VÒNG BO (chủ server chốt 30/12 00:48 tới 00:58, 23:13, 23:19) =====
+// Plugin (vui.lua, phần vb) giữ mọi thứ của ván. Trạm chỉ đọc tình trạng, đổi cài đặt, cộng thưởng. Giờ mở: "<thứ>-HH.MM-<kiểu>", thứ 0 = ngày nào cũng mở, 2 tới 7, 8 = Chủ nhật; kiểu 1 solo, 4 đội 4 người.
+const VB_SP = ['Tyrannosaurus', 'Triceratops', 'Allosaurus', 'Carnotaurus', 'Ceratosaurus', 'Stegosaurus', 'Omniraptor', 'Baryonyx', 'Austroraptor', 'Dilophosaurus', 'Herrerasaurus', 'Diabloceratops', 'Kentrosaurus', 'Maiasaura', 'Tenontosaurus', 'Pachycephalosaurus', 'Gallimimus', 'Troodon', 'Dryosaurus', 'Hypsilophodon', 'Oviraptor'], VB_MAC = ['Tyrannosaurus', 'Triceratops', 'Allosaurus', 'Carnotaurus', 'Ceratosaurus', 'Stegosaurus', 'Omniraptor'];
+let VBT = { at: 0, v: null };
+async function vbTt(env, ep) { // null = plugin trên server game chưa có vòng bo
+  if (VBT.v && Date.now() - VBT.at < (ep ? 900 : VBT.v.tt === '-' ? 20e3 : 3e3)) return VBT.v; const r = await vuiGoi(env, KT_OWNER, 'ql', 'vb'); if (!r.ok) return null; const q = r.d.split('^'), a = String(q[0]).split(';'); if (q.length < 5 || !/vb_cho=/.test(q[1])) return null;
+  const so = {}; q[1].split(',').forEach((x) => { const i = x.indexOf('='); so[x.slice(0, i)] = Number(x.slice(i + 1)); });
+  VBT = { at: Date.now(), v: { tt: a[0] || '-', n: +a[2] || 0, chang: +a[3] || 0, doi: +a[4] || 0, sp: +a[5] || 0, con: +a[6] || 0, kieu: +a[7] || so.vb_kieu || 1, nay: a[8] || '', so, loai: String(q[2] || '').split(',').filter(Boolean), gio: String(q[3] || '').split(',').map((x) => /^(\d)-(\d{1,2}):(\d\d)-([14])$/.exec(x)).filter(Boolean).map((m) => ({ t: +m[1], g: ('0' + m[2]).slice(-2) + ':' + m[3], k: +m[4] })), bat: q[4] === '1' ? 1 : 0, sps: VB_SP, mac: VB_MAC } }; return VBT.v;
+}
+const vbKhach = (v) => (v ? { tt: v.tt, con: v.con, n: v.n, doi: v.doi, chang: v.chang, kieu: v.kieu, nay: v.nay, gio: v.gio, thuong: [v.so.vb_c1, v.so.vb_c2, v.so.vb_c3, v.so.vb_ck], cho: v.so.vb_cho, it: v.so.vb_it } : undefined);
+function vbGio(L, cho) { // danh sách giờ từ trang quản lý → chữ gửi plugin, hoặc { loi }
+  const ra = []; for (const x of (Array.isArray(L) ? L : []).slice(0, 14)) {
+    const m = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(String((x && x.g) || '').trim()), t = Number(x && x.t), k = Number(x && x.k); if (!m || ![0, 2, 3, 4, 5, 6, 7, 8].includes(t) || ![1, 4].includes(k)) return { loi: 'Giờ chưa đúng.' };
+    const p = (Number(m[1]) * 60 + Number(m[2])) % 360, moi = Math.ceil((cho || 600) / 60); if (p > 325) return { loi: 'Ván kéo dài tới 25 phút mà server khởi động lại lúc 0, 6, 12, 18 giờ. Chọn giờ sớm hơn.' }; if (p < moi + 5) return { loi: 'Lời mời hiện trước ' + moi + ' phút, lúc đó server vừa khởi động lại. Chọn giờ muộn hơn.' };
+    const s = t + '-' + ('0' + m[1]).slice(-2) + '.' + m[2] + '-' + k; if (!ra.some((y) => y.slice(0, 7) === s.slice(0, 7))) ra.push(s); }
+  return { s: ra.join(',') };
+}
+async function vbQl(env, op, a) { // trả về { r } của vuiGoi hoặc { loi }
+  VBT.at = 0; if (op === 'vbchay') { const k = Number(a.v) === 4 ? 4 : 1; return { r: await vuiGoi(env, KT_OWNER, 'ql', 'chay', 'vb', '', k), noi: 'Đang mời mọi người' }; }
+  if (op === 'vbloai') { const L = [...new Set((Array.isArray(a.v) ? a.v : []).map(String))].filter((x) => VB_SP.includes(x)); if (!L.length) return { loi: 'Chọn ít nhất một loài.' }; return { r: await vuiGoi(env, KT_OWNER, 'ql', 'loai', 'vb', L.join(',')) }; }
+  if (op === 'vbgio') { const v = await vbTt(env, 1), g = vbGio(a.v, v && v.so.vb_cho); if (g.loi) return { loi: g.loi }; return { r: await vuiGoi(env, KT_OWNER, 'ql', 'gio', 'vb', g.s) }; }
+  return { loi: 'Sai lệnh.' };
+}
 const VUI_ST = { at: 0, v: null };
-async function vuiSt(env) { if (Date.now() - VUI_ST.at < 15e3) return VUI_ST.v; const r = await vuiGoi(env, KT_OWNER, 'ql', 'tt'), C = await vuiCfg(env); VUI_ST.at = Date.now(); const q = r.ok ? r.d.split('^') : [], k = (s, d) => Object.fromEntries(String(s || '').split(d).filter(Boolean).map((x) => { const i = x.indexOf('='); return [x.slice(0, i), x.slice(i + 1)]; })); VUI_ST.v = { ready: r.ok ? 1 : 0, code: r.ok ? '' : r.code, bat: k(q[0], ','), dang: k(q[1], ','), gio: k(q[2], ';'), t: C.t, ngay: C.ngay, sv: C.sv, mb: C.mb, cw: C.cw, so: Object.fromEntries(Object.keys(VUI_SO).map((x) => [x, C.so[x] != null ? C.so[x] : VUI_SO[x][0]])), nhom: VUI_NHOM, tt: await ttCfg(env) }; return VUI_ST.v; }
+async function vuiSt(env) { if (Date.now() - VUI_ST.at < 15e3) return VUI_ST.v; const r = await vuiGoi(env, KT_OWNER, 'ql', 'tt'), C = await vuiCfg(env); VUI_ST.at = Date.now(); const q = r.ok ? r.d.split('^') : [], k = (s, d) => Object.fromEntries(String(s || '').split(d).filter(Boolean).map((x) => { const i = x.indexOf('='); return [x.slice(0, i), x.slice(i + 1)]; })); VUI_ST.v = { ready: r.ok ? 1 : 0, code: r.ok ? '' : r.code, bat: k(q[0], ','), dang: k(q[1], ','), gio: k(q[2], ';'), t: C.t, ngay: C.ngay, sv: C.sv, mb: C.mb, cw: C.cw, so: Object.fromEntries(Object.keys(VUI_SO).map((x) => [x, C.so[x] != null ? C.so[x] : VUI_SO[x][0]])), nhom: VUI_NHOM, tt: await ttCfg(env) }; if (VUI_ST.v.bat.vb != null) VUI_ST.v.vb = await vbTt(env); return VUI_ST.v; }
 async function vuiQl(env, a) { // app quản lý: { op: tt | bat | chay | dung | gio | thuong | mb, k, v }
   const op = String(a.op || 'tt'), k = String(a.k || ''); let r = { ok: true }, noi = '';
   if (op === 'bat') { // mỗi lúc chỉ một sự kiện và một trò chơi: tắt cái cũ cùng loại trước, tắt được hết rồi mới bật cái mới
@@ -11397,8 +11441,9 @@ async function vuiQl(env, a) { // app quản lý: { op: tt | bat | chay | dung |
     if (r.ok) { const C = Object.assign({}, await vuiCfg(env)); C.so = Object.assign({}, C.so, { [k]: v }); await env.KV.put('vuicfg', JSON.stringify(C)); VUC = { at: Date.now(), v: C }; } }
   else if (op === 'chay') r = await vuiGoi(env, KT_OWNER, 'ql', 'chay', k, a.v === 'day' ? 'day' : ''); else if (op === 'dung') r = await vuiGoi(env, KT_OWNER, 'ql', 'dung', k); else if (op === 'gio') r = await vuiGoi(env, KT_OWNER, 'ql', 'gio', k, String(a.v || '').replace(/:/g, '.').replace(/\s/g, '')); else if (op === 'tuong') r = await vuiGoi(env, KT_OWNER, 'tg', 'cho');
   else if (op === 'thuong' || op === 'mb' || op === 'cw') { const C = Object.assign({}, await vuiCfg(env)); C.t = Object.assign({}, C.t); if (op === 'mb') C.mb = a.v ? 1 : 0; else if (op === 'cw') C.cw = Number(a.v) === 2 ? 2 : 1; else if (k in VUI_T0 && a.v >= 0 && a.v <= 500) C.t[k] = Math.round(a.v); else if ((k === 'ngay' || k === 'sv') && a.v >= 0 && a.v <= 20000) C[k] = Math.round(a.v); else return [{ ok: false, message: 'Số chưa đúng.' }, 200]; await env.KV.put('vuicfg', JSON.stringify(C)); VUC = { at: Date.now(), v: C }; }
+  else if (/^vb(chay|loai|gio)$/.test(op)) { const x = await vbQl(env, op, a); if (x.loi) return [{ ok: false, message: x.loi }, 200]; r = x.r; if (r.ok) noi = x.noi || ''; VBT.at = 0; }
   else if (op === 'tanthu') { const l = await ttQl(env, a); if (l) return [{ ok: false, message: l }, 200]; }
-  if (!r.ok) return vuiLoi(r.code); VUI_ST.at = 0; return [{ ok: true, message: noi || undefined, vui: await vuiSt(env) }, 200];
+  if (!r.ok) return vuiLoi(r.code); VUI_ST.at = 0; VBT.at = 0; return [{ ok: true, message: noi || undefined, vui: await vuiSt(env) }, 200];
 }
 const RELAY_URL = 'http://103.110.32.184:7790/hits';
 // ===== 27/12: VOICE CHAT CỦA SERVER MÌNH (vnut-voice trên VPS, cổng UDP) =====
