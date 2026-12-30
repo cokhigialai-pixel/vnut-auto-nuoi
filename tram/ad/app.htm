@@ -580,7 +580,7 @@ html,body{font-weight:500}
 b,strong{font-weight:700}
 .so{font-weight:600;white-space:nowrap}
 em.on,em.off,em.me,em.loi{font-style:normal;font-weight:600;white-space:nowrap}
-em.on{color:#8FA2AA}em.off{color:#5E727B}em.me{color:#FFD45E}em.loi{color:#FF8A84}
+em.on{color:#8FA2AA}em.off{color:#5E727B}em.me{color:#FFD45E}em.loi{color:#FF8A84}em.dang{font-style:normal;font-weight:600;white-space:nowrap;color:#5FD08A}
 .n2,.n3,.cnt,.tb .bdg{background:#FF6459!important;color:#fff!important;font-weight:700;display:inline-flex;align-items:center;justify-content:center;min-width:1.375rem;height:1.25rem;padding:0 0.375rem;font-size:0.8125rem;line-height:1.25rem;flex:none}
 /* đầu trang con: tên trang + nút */
 .hd{display:flex;align-items:flex-end;justify-content:space-between;gap:0.75rem 1.5rem;flex-wrap:wrap;padding:0;grid-column:1/-1}
@@ -1256,13 +1256,18 @@ html:not(.desk) .fbd{grid-template-columns:minmax(0,1fr) auto;padding:0.625rem 0
     { k: 'pl', t: 'Người chơi', i: 'ppl', c: '#5AA9FF', P: [['pl', 'pl', 'Người chơi', 'pl', { i: 'ppl', w: 'danh sach online ho so' }]] },
     { k: 'map', t: 'Bản đồ', i: 'map', c: '#3FD3BE', P: [['map', 'map:pl', 'Vị trí mọi người', 'map', { i: 'ppl', w: 'ban do nguoi choi' }], ['map', 'map:zx', 'Vùng x8', 'map', { i: 'vung', s: TT.zx, w: 'vung tang truong nhanh x8 khung gio' }], ['map', 'map:pa', 'Trồng cây', 'map', { i: 'cay' }], ['map', 'map:sa0', 'Đặt tượng', 'map', { i: 'tuong' }], ['map', 'map:sa4', 'Chữ nổi', 'map', { i: 'chu', w: 'viet chu len tuong bang chu venator dat chu len ban do' }], ['map', 'map:sa1', 'Đèn đi theo', 'own', { i: 'den' }], ['map', 'map:dv', 'Đặt đồ', 'own', { i: 'dovat', w: 'dat do vat len ban do thung ghe ban giuong bep do tet long den cay mai dao quat banh chung cau doi li xi' }]] },
     { k: 'sk', t: 'Sự kiện và giải', i: 'cup', c: '#FFD45E', P: [
+      ['srv', 'evb', 'Vòng bo', 'srv', { h: 'Sự kiện', rieng: 1, i: 'vung', d: 'Vòng co nhỏ dần, ai còn sống cuối cùng thì thắng. Solo hoặc squad 4 người', s: skTT('vb'), w: 'su kien vong bo battle royale pubg solo squad co lai south plains' }],
+      ['srv', 'etv', 'Trứng vàng', 'srv', { i: 'trung', d: 'Tranh nhau giữ một quả trứng rơi xuống đảo', s: skTT('tv'), w: 'su kien trung vang golden egg' }],
+      ['srv', 'ett', 'Thiên thạch', 'srv', { i: 'star', d: 'Các bang tranh nhau chỗ thiên thạch rơi', s: skTT('tt'), w: 'su kien thien thach meteor' }],
+      ['srv', 'etm', 'Trùm', 'srv', { i: 'kiem', d: 'Một người hoá T-Rex khổng lồ, cả server đi săn', s: skTT('tm'), w: 'su kien trum boss khong lo' }],
+      ['srv', 'eln', 'Đêm lây nhiễm', 'srv', { h: 'Trò chơi', rieng: 1, i: 'vui', d: 'Một người mang bệnh, cắn ai người đó bệnh theo', s: skTT('ln'), w: 'tro choi dem lay nhiem zombie benh' }],
+      ['srv', 'etr', 'Trốn tìm', 'srv', { i: 'eye', d: 'Một con đi săn, người còn lại hoá bụi cây, tảng đá', s: skTT('tr'), w: 'tro choi tron tim hide seek' }],
       ['srv', 'ga', 'Tổng quan', 'srv', { h: 'Giải solo 1v1', i: 'cup', d: 'Tình trạng giải, trận đang đánh và kết quả', w: 'giai dau solo 1v1 tran nhanh dau vo dich' }],
       ['srv', 'gads', 'Người đăng ký', 'srv', { i: 'ppl', d: 'Ai gặp ai, ai đã điểm danh', w: 'giai dau danh sach cap dau diem danh loai' }],
       ['srv', 'gali', 'Lịch và điều kiện', 'srv', { i: 'cal', d: 'Giờ đấu, giờ chơi tối thiểu, ai thấy mục Giải đấu', s: TT.ga, w: 'giai dau gio so loai vong trong dong dang ky mo cho moi nguoi' }],
       ['srv', 'gath', 'Đánh thử', 'srv', { i: 'kiem', d: 'Cho hai người vào sàn đánh một trận như thật', w: 'giai dau tran thu san' }],
       ['srv', 'gabu', 'Bục trao giải', 'own', { i: 'star', d: 'Ba người đứng đầu đứng trên bục trong game', w: 'buc vinh danh podium hang nhat nhi ba ten nguoi thang giai solo' }],
-      ['srv', 'sk', 'Trò chơi', 'srv', { h: 'Sự kiện trong game', i: 'star', d: 'Bật tắt từng trò, giờ tự mở và tiền thưởng', w: 'su kien trung vang thien thach trum dem lay nhiem tron tim zombie an hien muc tab menu' }],
-      ['srv', 'skt', 'Tính năng vui', 'srv', { i: 'vui', d: 'Cưỡi lưng, xem lại, mộ phần và các thứ khác', w: 'cuoi lung xem lai 30 giay mo phan ke thu truyen kiep gia pha thach dau tuong vo dich' }],
+      ['srv', 'skt', 'Tính năng vui', 'srv', { h: 'Khác', rieng: 1, i: 'vui', d: 'Cưỡi lưng, xem lại, mộ phần và các thứ khác', w: 'cuoi lung xem lai 30 giay mo phan ke thu truyen kiep gia pha thach dau tuong vo dich' }],
       ['srv', 'phao', 'Pháo hoa', 'own', { i: 'star', d: 'Bắn pháo hoa trên trời cho cả server xem, tự bắn lúc giao thừa', w: 'phao hoa giao thua tet ban fireworks nam moi' }],
       ['srv', 'hv', 'Hành động vui', 'own', { i: 'star', d: 'Kích thước, mắt sáng, cầu vồng, máu me, zombie cho từng người', w: 'hanh dong vui kich thuoc to nho mat sang glowing eyes cau vong mau me zombie thuong de bat tu god' }],
       ['srv', 'skm', 'Mời bạn', 'srv', { i: 'them', d: 'Quà cho người mời và người mới', s: TT.skm, w: 'ma moi gioi thieu nguoi moi' }],
@@ -1356,7 +1361,7 @@ html:not(.desk) .fbd{grid-template-columns:minmax(0,1fr) auto;padding:0.625rem 0
     navTo(L[0][0], L[0][1]);
   }
   function navTo(tab, pp) { // bấm một trang. 'cd:g2' = trang Cài đặt, nhảy tới nhóm g2; trang con của Cài đặt thì nút quay lại về Cài đặt
-    closeSheet(true); S.snF = S.snZ = null; pp = String(pp || ''); if (pp.slice(0, 2) === 'cd') pp = { g1: 'gio', g2: 'kho', g3: 'dt', g4: 'snx', g5: 'sk', g6: 'gcode', g7: 'cgb', g8: 'lm', g9: 'srv' }[pp.slice(3)] || 'srv'; var neo = ''; var p = pgBy(pp); if (p && !can(p[3])) return hud('Bạn chưa được mở quyền này', true);
+    closeSheet(true); S.snF = S.snZ = null; pp = String(pp || ''); if (pp.slice(0, 2) === 'cd') pp = { g1: 'gio', g2: 'kho', g3: 'dt', g4: 'snx', g5: 'evb', g6: 'gcode', g7: 'cgb', g8: 'lm', g9: 'srv' }[pp.slice(3)] || 'srv'; var neo = ''; var p = pgBy(pp); if (p && !can(p[3])) return hud('Bạn chưa được mở quyền này', true);
     if (p) tab = p[0]; if (pp.slice(0, 4) === 'map:') tab = 'map'; if (!S.stk[tab]) return; S.tab = tab; S.kq = ''; S.ktLim = 0;
     if (tab === 'map') { var m = pp.slice(4) || 'pl'; S.mapMode = m.slice(0, 2); if (S.mapMode === 'sa') S.saTab = +m.slice(2) || 0; S.stk.map = [{ p: 'map' }]; render(); mapSet(m); sideUpd(); return poll(true); }
     S.stk[tab] = laCon(pp) ? [{ p: laCon(pp) }, { p: pp }] : [{ p: pp || tab }]; if (pp === 'cd') S.cdG = neo || ''; render(); poll(true); pgLoad(pp);
@@ -1380,7 +1385,7 @@ html:not(.desk) .fbd{grid-template-columns:minmax(0,1fr) auto;padding:0.625rem 0
 
   function tabsH() { // hàng trang con khi cửa sổ hẹp hoặc trên điện thoại (máy tính rộng thì nằm ở cột giữa)
     var F = ftCur(), L = fPages(F), cur = curPage(), N = F.k === 'set' ? cdN() : null; if ((N || L).length < 2) return '';
-    return '<div class="subs"><div class="sbs">' + (N ? N.map(function (g) { return '<button data-a="neo" data-v="' + g[0] + '" class="' + (g[0] === (S.cdG || N[0][0]) ? 'on' : '') + '">' + esc(g[1]) + '</button>'; }) : L.map(function (p) { var b = pgBadge(p[1]); return '<button data-a="nav" data-v="' + p[0] + '|' + p[1] + '" class="' + (p[1] === cur ? 'on' : '') + '">' + esc(p[4].h ? p[4].h : pgName(p)) + (b ? '<span class="n3">' + b + '</span>' : '') + '</button>'; })).join('') + '</div></div>';
+    return '<div class="subs"><div class="sbs">' + (N ? N.map(function (g) { return '<button data-a="neo" data-v="' + g[0] + '" class="' + (g[0] === (S.cdG || N[0][0]) ? 'on' : '') + '">' + esc(g[1]) + '</button>'; }) : L.map(function (p) { var b = pgBadge(p[1]); return '<button data-a="nav" data-v="' + p[0] + '|' + p[1] + '" class="' + (p[1] === cur ? 'on' : '') + '">' + esc(p[4].h && !p[4].rieng ? p[4].h : pgName(p)) + (b ? '<span class="n3">' + b + '</span>' : '') + '</button>'; })).join('') + '</div></div>';
   }
   function subBar() { return tabsH(); }
   function navBar(title, o) { // trang gốc: tên trang + nút; trang con: nút quay lại
@@ -1745,7 +1750,7 @@ html:not(.desk) .fbd{grid-template-columns:minmax(0,1fr) auto;padding:0.625rem 0
       case 'map': return vMap();
       case 'lm': return vLm(); case 'dg': return vDg(); case 'lmrep': return vLmRep(p); case 'dgrep': return vDgRep(p); case 'xr': return vXr(); case 'xrrep': return vXrRep(p);
       case 'cgb': return vCgb(); case 'cgm': return vCgm(); case 'cgl': return vCgl(); case 'cgv': return vCgv(); case 'cgrep': return vCgRep(p);
-      case 'sk': return vSk(); case 'ga': case 'gads': case 'gali': case 'gath': return vGa(p.p); case 'gcode': return vCode(); case 'gday': return vDay(); case 'gshop': return vShop(); case 'gchest': return vChest(); case 'adm': return vAdm(); case 'qlog': return vLog();
+      case 'evb': case 'etv': case 'ett': case 'etm': case 'eln': case 'etr': return vSkMot(p.p.slice(1)); case 'ga': case 'gads': case 'gali': case 'gath': return vGa(p.p); case 'gcode': return vCode(); case 'gday': return vDay(); case 'gshop': return vShop(); case 'gchest': return vChest(); case 'adm': return vAdm(); case 'qlog': return vLog();
       case 'kt': return vKt(); case 'ktord': return vOrd(); case 'kttx': return vTx(); case 'ktwho': return vWho(); case 'ktexp': return vExp(); case 'ktnh2': return vNh2(); case 'ktds': return vDs(); case 'ktdev': return vDev(); case 'ktcf': return vCf(); case 'ktult': return vUlt(); case 'ktmem': return vMem();
     }
     return '';
@@ -1948,7 +1953,7 @@ html:not(.desk) .fbd{grid-template-columns:minmax(0,1fr) auto;padding:0.625rem 0
     },
     g5: function (t) {
       var d = t.vui; if (!d) return thieu('Sự kiện trong game');
-      return (d.ready ? '' : row({ t: '<span class="orange">Plugin sự kiện chưa chạy trên server game</span>', s: 'Server vừa khởi động lại thì chờ khoảng 1 phút' })) + skAnH(d) + SKT.map(function (x) { var g = (d.gio[x[0]] || '').split(',').filter(Boolean).join(', '); return row({ t: x[1], s: (g ? 'Tự mở lúc ' + g : 'Không đặt giờ tự mở') + ', thưởng ' + n0(d.t[x[0]] || 0) + ' Coin', right: nutH('Sửa', 'nav', 'srv|sk') + swH(d.bat[x[0]] === '1', 'skBat', x[0]) }); }).join('') +
+      return (d.ready ? '' : row({ t: '<span class="orange">Plugin sự kiện chưa chạy trên server game</span>', s: 'Server vừa khởi động lại thì chờ khoảng 1 phút' })) + SKT.map(function (x) { var g = (d.gio[x[0]] || '').split(',').filter(Boolean).join(', '); return row({ t: x[1], s: (g ? 'Tự mở lúc ' + g : 'Không đặt giờ tự mở') + ', thưởng ' + n0(d.t[x[0]] || 0) + ' Coin', right: nutH('Sửa', 'nav', 'srv|e' + x[0]) + swH(d.bat[x[0]] === '1', 'skBat', x[0]) }); }).join('') +
         row({ t: 'Mời bạn', s: 'Người mời ' + n0(d.t.mbm || 0) + ' Coin, người mới ' + n0(d.t.mbn || 0) + ' Coin', right: nutH('Sửa', 'nav', 'srv|skm') + swH(d.mb, 'skMb') }) + row({ t: 'Giới hạn thưởng mỗi ngày', s: 'Mỗi người ' + n0(d.ngay) + ' Coin, cả server ' + n0(d.sv) + ' Coin', right: nutH('Sửa', 'nav', 'srv|skg') }) +
         row({ t: 'Tính năng vui', s: SKN.filter(function (x) { return d.bat[x[0]] === '1'; }).length + ' trên ' + SKN.length + ' đang bật', right: nutH('Mở', 'nav', 'srv|skt') }) + (S.ga ? row({ t: 'Giải solo 1v1', s: S.ga.muc === 2 ? 'Mọi người đang xem và đăng ký được' : S.ga.muc === 1 ? 'Chỉ mình bạn thấy' : 'Không ai thấy', right: seg3('gaMuc', S.ga.muc) }) : '');
     },
@@ -2049,21 +2054,34 @@ html:not(.desk) .fbd{grid-template-columns:minmax(0,1fr) auto;padding:0.625rem 0
   var SKT = [['tv', 'Trứng vàng', 'star'], ['tt', 'Thiên thạch', 'star'], ['tm', 'Trùm', 'star'], ['ln', 'Đêm lây nhiễm', 'star'], ['tr', 'Trốn tìm', 'star']], SKN = [['cw', 'Cưỡi lưng'], ['xl', 'Xem lại 30 giây cuối'], ['mo', 'Mộ phần'], ['thu', 'Kẻ thù truyền kiếp'], ['gp', 'Con cháu, gia phả'], ['sa', 'Thách đấu có khán giả'], ['tg', 'Tượng vô địch']];
   var SKD = { b: 'đang báo trước', r: 'đang diễn ra', g: 'có người đang giữ', c: 'đang nhận đăng ký', v: 'đang đưa người vào', s: 'đang chơi', h: 'đang tìm người làm trùm' };
   function skCho() { var d = sT('vui'); return !S.st ? stCho() : !d ? gErr('Trạm chưa có phần sự kiện.') : d.ready ? stLoi() : gErr('Plugin sự kiện chưa chạy trên server game. Server vừa khởi động lại thì chờ khoảng 1 phút.'); }
-  function skAnH(d) { return row({ t: 'Hiện mục Sự kiện', s: d.an ? 'Đang ẩn, không ai thấy' : 'Mọi người đang thấy', right: swH(!d.an, 'skAn') }); } // 29/12 17:06
-  function vSk() {
-    var d = sT('vui'), h = navBar('Trò chơi') + skCho(); if (!d) return h;
-    h += sec('Mục Sự kiện trong menu', skAnH(d), 'Ẩn thì mục này biến khỏi app và web của mọi người, chậm nhất 5 phút. Mời bạn vẫn nằm ở tab Nhiệm vụ.');
-    SKT.forEach(function (x) {
-      var k = x[0], on = d.bat[k] === '1', dg = d.dang[k] && d.dang[k] !== '-', g = (d.gio[k] || '').split(',').filter(Boolean).join(', ');
-      h += sec(x[1], row({ t: 'Cho chơi', s: dg ? '<span class="green">' + cap(SKD[d.dang[k]] || 'đang chạy') + '</span>' : on ? 'Chưa có lượt nào' : 'Đang tắt', right: swH(on, 'skBat', k) }) +
-        row({ t: 'Giờ tự mở mỗi ngày', s: g || 'Không đặt', right: nutH('Sửa', 'skGio', k) }) + row({ t: 'Thưởng', s: (d.t[k] || 0) + ' Coin', right: nutH('Sửa', 'skTh', k) }) +
-        (d.ready && on ? row({ t: dg ? 'Lượt đang chạy' : 'Chạy một lượt ngay', right: dg ? nutH('Dừng', 'skDung', k, 'dz') : nutH('Chạy', 'skChay', k) }) : ''));
-    });
+  // 30/12 23:20, 23:21 (chủ server): mặc định tắt hết · bật cái nào thì tab Sự kiện trên web và app tự hiện cái đó · mỗi lúc một sự kiện và một trò chơi · mỗi cái một mục riêng, đủ cài đặt của nó
+  var SKLO = { sk: ['vb', 'tv', 'tt', 'tm'], tc: ['ln', 'tr'] };
+  function skTT(k) { return function () { var d = sT('vui'); return d && d.bat && d.bat[k] === '1' ? ['Đang bật', 'dang'] : null; }; }
+  function skCung(k) { return SKLO.sk.indexOf(k) >= 0 ? SKLO.sk : SKLO.tc.indexOf(k) >= 0 ? SKLO.tc : []; }
+  function skKhac(d, k) { return skCung(k).filter(function (x) { return x !== k && d.bat[x] === '1'; }); }
+  var SKMO = { vb: 'Vòng phủ cả đảo trừ South Plains rồi co nhỏ dần. Ai không chơi thì được đưa về South Plains. Người hoặc đội cuối cùng còn sống là thắng, hết ván ai cũng về đúng chỗ cũ với con thật.', tv: 'Một quả trứng rơi xuống đảo. Ai ngậm được rồi giữ đủ lâu, hoặc mang về tổ của bang, thì thắng. Bị cắn là rớt trứng.', tt: 'Báo trước chỗ rơi trên bản đồ. Bang nào đứng giữ một mình đủ lâu thì mở được.', tm: 'Bốc thăm một người hoá T-Rex khổng lồ. Cả server đi săn, ai hạ được thì có thưởng.', ln: 'Một người mang bệnh, cắn ai người đó bệnh theo. Con thật của người chơi được cất an toàn trong lúc chơi.', tr: 'Một con đi săn, người còn lại hoá bụi cây hoặc tảng đá. Con thật của người chơi được cất an toàn trong lúc chơi.' };
+  var SKSO = { // khoá trong vui.cfg, tên, đơn vị, một đơn vị bằng mấy số trong cfg
+    tv: [['tv_bao', 'Báo trước khi rơi', 'phút', 60], ['tv_giu', 'Giữ bao lâu thì thắng', 'phút', 60], ['tv_het', 'Không ai thắng thì hết sau', 'phút', 60]],
+    tt: [['tt_bao', 'Báo trước khi rơi', 'phút', 60], ['tt_giu', 'Giữ một mình bao lâu thì mở', 'giây', 1], ['tt_bk', 'Phải đứng trong vòng', 'mét', 1], ['tt_het', 'Không ai mở thì hết sau', 'phút', 60]],
+    tm: [['tm_phut', 'Có bao lâu để hạ trùm', 'phút', 1], ['tm_mau', 'Máu của trùm', 'lần bình thường', 1], ['tm_co', 'Trùm to', 'lần bình thường', 1]],
+    ln: [['ln_cho', 'Chờ đăng ký', 'giây', 1], ['ln_phut', 'Một lượt dài', 'phút', 1], ['ln_it', 'Ít nhất', 'người', 1], ['ln_bk', 'Sân rộng', 'mét', 1]],
+    tr: [['tr_cho', 'Chờ đăng ký', 'giây', 1], ['tr_nap', 'Thời gian đi trốn', 'giây', 1], ['tr_phut', 'Một lượt dài', 'phút', 1], ['tr_it', 'Ít nhất', 'người', 1], ['tr_bk', 'Sân rộng', 'mét', 1]] };
+  function skSo(k) { var r = null; Object.keys(SKSO).forEach(function (x) { SKSO[x].forEach(function (y) { if (y[0] === k) r = y; }); }); return r; }
+  function skVN(v) { return String(Math.round(v * 100) / 100).replace('.', ','); }
+  function vSkMot(k) {
+    var d = sT('vui'), h = navBar(skTen(k)) + skCho(); if (!d) return h; var la = SKLO.sk.indexOf(k) >= 0 ? 'sự kiện' : 'trò chơi';
+    if (d.bat[k] == null && d.ready) return h + sec('', row({ t: 'Chưa có trên server game', s: k === 'vb' ? 'Đang làm, lên server chính sau chung kết giải solo ngày 3/1' : '' })) + sec('Cách chơi', '<div class="goix"><p>' + SKMO[k] + '</p></div>');
+    var on = d.bat[k] === '1', dg = d.dang[k] && d.dang[k] !== '-', g = (d.gio[k] || '').split(',').filter(Boolean).join(', '), kh = skKhac(d, k).map(skTen).join(' và ');
+    h += sec('', row({ t: on ? '<span class="green">Đang bật</span>' : 'Đang tắt', s: on ? 'Người chơi đang thấy trong tab Sự kiện trên web và app' : kh ? 'Bật lên thì ' + kh + ' tự tắt, mỗi lúc chỉ một ' + la : 'Bật lên thì tab Sự kiện trên web và app tự hiện ra', right: swH(on, 'skBat', k) }) +
+      (on && d.ready ? row({ t: dg ? cap(SKD[d.dang[k]] || 'đang chạy') : 'Chưa có lượt nào', s: dg ? '' : 'Bấm Chạy là bắt đầu một lượt ngay', right: dg ? nutH('Dừng', 'skDung', k, 'dz') : nutH('Chạy', 'skChay', k, 'pri') }) : ''));
+    h += sec('Cách chơi', '<div class="goix"><p>' + SKMO[k] + '</p></div>');
+    h += sec('Giờ và thưởng', row({ t: 'Giờ tự mở mỗi ngày', s: (g || 'Không đặt') + (g && !on ? ', đang tắt nên chưa tự mở' : ''), right: nutH('Sửa', 'skGio', k) }) + row({ t: 'Thưởng', s: (d.t[k] || 0) + ' Coin', right: nutH('Sửa', 'skTh', k) }));
+    if (SKSO[k]) h += sec('Cài đặt', SKSO[k].map(function (x) { var v = d.so && d.so[x[0]]; return row({ t: x[1], s: v == null ? '' : skVN(v / x[3]) + ' ' + x[2], right: nutH('Sửa', 'skSo', x[0]) }); }).join(''), 'Đổi số thì lượt sau mới áp dụng.');
     return h;
   }
   function vSkt() {
     var d = sT('vui'), h = navBar('Tính năng vui') + skCho(); if (!d) return h;
-    return h + sec('Bật tắt', SKN.map(function (x) { return row({ t: x[1], right: swH(d.bat[x[0]] === '1', 'skBat', x[0]) }); }).join('')) + sec('Cài thêm', row({ t: 'Thưởng trả thù', s: (d.t.thu || 0) + ' Coin', right: nutH('Sửa', 'skTh', 'thu') }) + row({ t: 'Chỗ đặt tượng vô địch', s: 'Vào game đứng đúng chỗ rồi bấm', right: nutH('Đặt ở đây', 'skTuong') }));
+    return h + sec('Bật tắt', SKN.map(function (x) { return x[0] === 'cw' ? row({ t: x[1], right: seg3('skCw', d.bat.cw === '1' ? d.cw === 2 ? 2 : 1 : 0) }) : row({ t: x[1], right: swH(d.bat[x[0]] === '1', 'skBat', x[0]) }); }).join('')) + sec('Cài thêm', row({ t: 'Thưởng trả thù', s: (d.t.thu || 0) + ' Coin', right: nutH('Sửa', 'skTh', 'thu') }) + row({ t: 'Chỗ đặt tượng vô địch', s: 'Vào game đứng đúng chỗ rồi bấm', right: nutH('Đặt ở đây', 'skTuong') }));
   }
   function vSkm() {
     var d = sT('vui'), h = navBar('Mời bạn') + skCho(); if (!d) return h;
@@ -2079,8 +2097,8 @@ html:not(.desk) .fbd{grid-template-columns:minmax(0,1fr) auto;padding:0.625rem 0
     var d = sT('vui'), h = navBar('Giới hạn thưởng') + skCho(); if (!d) return h;
     return h + sec('Mỗi ngày', row({ t: 'Mỗi người', s: 'Tối đa ' + n0(d.ngay) + ' Coin', right: nutH('Sửa', 'skTh', 'ngay') }) + row({ t: 'Cả server', s: 'Tối đa ' + n0(d.sv) + ' Coin', right: nutH('Sửa', 'skTh', 'sv') }), 'Đủ giới hạn thì vẫn chơi được, chỉ không cộng thêm.');
   }
-  function skGui(a, ok) { if (S.skBusy) return; S.skBusy = 1; return call('q.vui', a).then(function (r) { S.skBusy = 0; if (r && r.ok) { if (S.st && r.vui) S.st.vui = r.vui; hud(ok); } else hud((r && r.message) || 'Không đổi được', true); refresh(); }); }
-  function skTen(k) { var t = ''; SKT.concat(SKN).forEach(function (x) { if (x[0] === k) t = x[1]; }); return t || { ngay: 'Trần mỗi người một ngày', sv: 'Trần cả server một ngày', mbm: 'Người mời nhận', mbn: 'Người mới nhận' }[k] || k; }
+  function skGui(a, ok) { if (S.skBusy) return; S.skBusy = 1; return call('q.vui', a).then(function (r) { S.skBusy = 0; if (r && r.ok) { if (S.st && r.vui) S.st.vui = r.vui; hud(r.message || ok); } else hud((r && r.message) || 'Không đổi được', true); refresh(); }); }
+  function skTen(k) { var t = k === 'vb' ? 'Vòng bo' : ''; SKT.concat(SKN).forEach(function (x) { if (x[0] === k) t = x[1]; }); return t || { ngay: 'Trần mỗi người một ngày', sv: 'Trần cả server một ngày', mbm: 'Người mời nhận', mbn: 'Người mới nhận' }[k] || k; }
   function skNhap(tieu, nhan, v, foot, ok) { openSheet({ title: tieu, right: 'Lưu', body: '<div class="grp"><div class="row"><div class="bd"><div class="tx"><div class="t1">' + esc(nhan) + '</div></div></div><input class="nin" id="skIn" style="width:11.875rem" value="' + esc(v) + '" autocomplete="off"></div></div>' + (foot ? '<div class="sf">' + esc(foot) + '</div>' : ''), onRight: function (s) { ok(s.querySelector('#skIn').value.trim()); }, onOpen: function (s) { var i = s.querySelector('#skIn'); i.focus(); i.select(); } }); }
   // 27/12 (chủ server): VOICE CHAT của server mình. d.muc: 0 dùng voice cũ · 1 chỉ chủ server · 2 mọi người
 
@@ -5161,10 +5179,12 @@ html:not(.desk) .fbd{grid-template-columns:minmax(0,1fr) auto;padding:0.625rem 0
       }
       case 'gaNg': { var gc = S.ga.g.L.filter(function (c) { return c.i === +v; })[0]; if (!gc) return; var gs = S.ga.g.st, gb = gs === 3 ? 2 : 1, gn = [gc.a, gc.b].filter(Boolean); if (S.ga.g.gd !== 'mo') { var gi = []; if (gs < 2 || gs === 3) gn.forEach(function (x) { if (!x.loai && !(x.dd & gb)) gi.push({ t: 'Điểm danh hộ ' + x.ten, fn: function () { gaGui({ op: 'dd', sid: x.sid }, 'Đã điểm danh hộ'); } }); }); gn.forEach(function (x) { gi.push(x.loai ? { t: 'Cho ' + x.ten + ' vào lại giải', fn: function () { gaGui({ op: 'loai', sid: x.sid, v: 0 }, 'Đã cho vào lại'); } } : { t: 'Loại ' + x.ten + ' khỏi giải', dz: 1, fn: function () { alertBox('Loại ' + x.ten + '?', 'Đối thủ của người này được đi tiếp.', [{ t: 'Không' }, { t: 'Loại', style: 'dz', fn: function () { gaGui({ op: 'loai', sid: x.sid, v: 1 }, 'Đã loại ' + x.ten); } }]); } }); }); return actionSheet('Cặp ' + gc.i, gn.map(function (x) { return x.ten; }).join(' gặp '), gi); }
         return actionSheet('Cặp ' + gc.i, 'Gỡ ai ra khỏi giải thì người còn lại vẫn giữ chỗ và chờ đối thủ mới.', gn.map(function (x) { return { t: 'Gỡ ' + x.ten, dz: 1, fn: function () { gaGui({ op: 'duoi', sid: x.sid }, 'Đã gỡ ' + x.ten); } }; })); }
-      case 'skBat': { var sk1 = !b.classList.contains('on'); return skGui({ op: 'bat', k: v, v: sk1 ? 1 : 0 }, (sk1 ? 'Đã bật ' : 'Đã tắt ') + skTen(v)); }
+      case 'skBat': { var sk1 = !b.classList.contains('on'), skd = S.st && S.st.vui, skg = function () { skGui({ op: 'bat', k: v, v: sk1 ? 1 : 0 }, (sk1 ? 'Đã bật ' : 'Đã tắt ') + skTen(v)); }, skc = sk1 && skd ? skKhac(skd, v).filter(function (x) { return skd.dang[x] && skd.dang[x] !== '-'; }) : []; if (!sk1 && skd && skd.dang[v] && skd.dang[v] !== '-') skc = [v];
+        return skc.length ? alertBox(skc.map(skTen).join(' và ') + ' đang có người chơi', 'Tắt thì lượt đang chạy dừng ngay, không ai có thưởng. Người đang ở trong đó được trả lại con thật.', [{ t: 'Huỷ' }, { t: sk1 ? 'Dừng nó, bật ' + skTen(v) : 'Tắt', style: 'b', fn: skg }]) : skg(); }
       case 'skTtAi': return actionSheet('Ai được làm nhiệm vụ tân thủ', '', TTAI.map(function (x, i) { return { t: x, fn: function () { skGui({ op: 'tanthu', k: 'muc', v: i }, 'Đã đổi'); } }; }));
       case 'skTt': { var tt0 = (S.st && S.st.vui && S.st.vui.tt) || { c: {} }, ttng = v === 'ngay', ttt = ttng ? 'Còn là người mới trong' : (TTN.filter(function (x) { return x[0] === v; })[0] || ['', ''])[1]; return skNhap(ttt, ttng ? 'Ngày' : 'Coin', String(ttng ? tt0.ngay : tt0.c[v] || 0), ttng ? 'Tính từ lần đầu mở app.' : 'Tối đa 500. Đặt 0 là bỏ việc này.', function (x) { if (!/^\d{1,3}$/.test(x) || (ttng && !(+x > 0)) || +x > (ttng ? 365 : 500)) return hud('Số chưa đúng', true); closeSheet(); skGui({ op: 'tanthu', k: v, v: +x }, 'Đã đổi'); }); }
-      case 'skAn': { var sk3 = !b.classList.contains('on'); return skGui({ op: 'an', v: sk3 ? 1 : 0 }, sk3 ? 'Đã hiện mục Sự kiện' : 'Đã ẩn mục Sự kiện'); }
+      case 'skCw': { var cw = +v; return skGui({ op: 'bat', k: 'cw', v: cw ? 1 : 0 }, 'Đã đổi').then(function () { if (cw) return skGui({ op: 'cw', v: cw }, cw === 2 ? 'Đã mở Cưỡi lưng cho mọi người' : 'Chỉ mình bạn cưỡi được'); }); }
+      case 'skSo': { var sx = skSo(v), dv = S.st && S.st.vui && S.st.vui.so; if (!sx || !dv) return; return skNhap(sx[1], cap(sx[2]), skVN((dv[v] || 0) / sx[3]), 'Lượt sau mới áp dụng.', function (x) { x = Number(String(x).replace(',', '.')); if (!(x > 0)) return hud('Số chưa đúng', true); closeSheet(); skGui({ op: 'so', k: v, v: Math.round(x * sx[3] * 100) / 100 }, 'Đã đổi thành ' + skVN(x) + ' ' + sx[2]); }); }
       case 'skMb': { var sk2 = !b.classList.contains('on'); return skGui({ op: 'mb', v: sk2 ? 1 : 0 }, sk2 ? 'Đã bật mời bạn' : 'Đã tắt mời bạn'); }
       case 'skChay': return actionSheet(skTen(v), v === 'ln' || v === 'tr' ? 'Mở đăng ký ngay bây giờ. Ai đang mở app cũng được hỏi.' : 'Bắt đầu ngay bây giờ.', [{ t: v === 'tm' ? 'Cho chạy' : 'Chỗ ngẫu nhiên trên đảo', fn: function () { skGui({ op: 'chay', k: v }, 'Đã cho chạy ' + skTen(v)); } }].concat(v === 'tm' ? [] : [{ t: 'Ngay chỗ tôi đang đứng', fn: function () { skGui({ op: 'chay', k: v, v: 'day' }, 'Đã cho chạy ' + skTen(v)); } }]));
       case 'skDung': return alertBox('Dừng ' + skTen(v) + '?', 'Lượt đang chạy kết thúc ngay, không ai có thưởng. Người đang ở trong trò được trả lại con thật.', [{ t: 'Huỷ' }, { t: 'Dừng', style: 'b', fn: function () { skGui({ op: 'dung', k: v }, 'Đã dừng ' + skTen(v)); } }]);
