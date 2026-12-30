@@ -3194,6 +3194,12 @@ async function qlApi(env, cmd, a, who) {
     if (s.on != null) L.push('on=' + (s.on ? 1 : 0)); if (s.times != null) L.push('times=' + one(s.times)); if (s.warn != null) L.push('warn=' + one(s.warn));
     return R('POST', '/adm/rs', L.join('\n'));
   }
+  if (cmd === 'nguon') { // 30/12 (chủ server): bảng Nguồn. Chỉ chủ server
+    if (who && !who.own) return [{ ok: false, message: 'Chỉ chủ server dùng được mục này.' }, 200];
+    const op = String(a.op || ''); if (!op) return R('GET', '/adm/nguon'); if (!/^(lai|tat|huy|bat)$/.test(op)) return [{ ok: false, message: 'Không có lệnh này.' }, 200];
+    const ph = Number(a.phut); if ((op === 'lai' || op === 'tat') && ![0, 1, 5, 10, 30].includes(ph)) return [{ ok: false, message: 'Chọn báo trước mấy phút.' }, 200];
+    return R('POST', '/adm/nguon', 'op=' + op + '\nphut=' + (op === 'lai' || op === 'tat' ? ph : '') + '\nai=chu', 9000);
+  }
   if (cmd === 'zx') {
     if (!a.set) return R('GET', '/adm/zx');
     const s = a.set, L = ['on=' + (s.on ? 1 : 0)];
@@ -4493,6 +4499,7 @@ function qlSay(cmd, a) { // lệnh cũ (q.* / k.*) → câu ghi nhật ký; lệ
   if (cmd === 'q.cn') { const l = t(a.lenh, 160); return !l || /^\/?\s*(giúp|giup|help|\?|người|nguoi|playerlist|list|thông tin|thong tin|serverdetails)/i.test(l) ? '' : 'gõ console: ' + l; }
   if (cmd === 'q.ini') return a.ve ? 'trả Game.ini về bản cũ ' + t(a.ve, 20) : a.t != null ? 'sửa Game.ini' : '';
   if (cmd === 'q.goi') return a.cai ? 'cài gói ' + t(a.t, 40) : '';
+  if (cmd === 'q.nguon') return op ? { lai: 'khởi động lại server' + (Number(a.phut) ? ' sau ' + Number(a.phut) + ' phút' : ' ngay'), tat: 'tắt server' + (Number(a.phut) ? ' sau ' + Number(a.phut) + ' phút' : ' ngay'), huy: 'huỷ hẹn khởi động lại hoặc tắt server', bat: 'bật server lại' }[op] || '' : '';
   if (cmd === 'q.rs') return a.set ? 'sửa lịch tự khởi động lại' + (a.set.on != null ? ' (' + on(a.set.on) + ')' : a.set.times != null ? ': ' + (t(a.set.times).replace(/,/g, ', ') || 'bỏ hết mốc giờ') : a.set.warn != null ? ' (báo trước ' + t(a.set.warn, 40) + ' phút)' : '') : '';
   if (cmd === 'q.bp') return a.op === 'luu' ? (a.id ? 'sửa mùa Battle Pass ' : 'tạo mùa Battle Pass ') + t(a.ten, 40) : a.op === 'xoa' ? 'xoá một mùa Battle Pass' : '';
   if (cmd === 'q.giai') { const m = { muc: ['tắt giải đấu', 'mở giải đấu cho riêng chủ server', 'mở giải đấu cho mọi người'][+a.v], phut: 'đổi số giờ phải chơi mới được đăng ký giải', luc: 'đổi giờ giải đấu', duoi: 'gỡ một người khỏi giải đấu', chot: 'chốt cặp giải đấu', thu: 'cho đánh thử một trận 1v1', thudung: 'dừng trận đánh thử', nghi: +a.v ? 'tạm dừng giải đấu' : 'cho giải đấu chạy tiếp', batdau: 'bắt đầu giải đấu ngay', dd: 'điểm danh hộ một người', loai: +a.v === 0 ? 'bỏ loại một người khỏi giải' : 'loại một người khỏi giải', thang: 'sửa kết quả một trận của giải', lai: 'cho đánh lại một trận của giải', molai: 'mở lại đăng ký giải đấu', tao: 'tạo giải đấu', huy: 'huỷ giải đấu' }[op]; return m || ''; }
@@ -4505,7 +4512,7 @@ function qlSay(cmd, a) { // lệnh cũ (q.* / k.*) → câu ghi nhật ký; lệ
   if (cmd === 'q.dt') return a.on == null ? '' : Number(a.on) === 1 ? 'mở đấu trường cho mọi người' : Number(a.on) === 2 ? 'mở đấu trường cho riêng chủ server' : 'tắt đấu trường';
   if (cmd === 'q.zx') return a.set ? 'sửa vùng tăng trưởng (' + on(a.set.on) + ', x' + (Number(a.set.k) || '?') + ')' : '';
   if (cmd === 'q.pa') return op ? { here: 'trồng cây trước mặt', at: 'trồng cây trên bản đồ', scale: 'đổi cỡ cây', del: 'xoá cây đã trồng', cut: 'chặt cây có sẵn' }[op] || '' : '';
-  if (cmd === 'q.dv') return op ? { here: 'đặt đồ trước mặt', dat: 'đặt đồ lên bản đồ', doi: 'sửa đồ đã đặt', toi: 'dời đồ tới trước mặt', del: 'xoá đồ trên bản đồ', lai: 'trả lại đồ Tết đã xoá' }[op] || '' : '';
+  if (cmd === 'q.dv') return op ? { here: 'đặt đồ trước mặt', dat: 'đặt đồ lên bản đồ', doi: 'sửa đồ đã đặt', toi: 'dời đồ tới trước mặt', del: 'xoá đồ trên bản đồ', lai: 'trả lại đồ Tết đã xoá', phao: Number(a.giay) ? 'bắn pháo hoa ' + Number(a.giay) + ' giây' : 'dừng pháo hoa' }[op] || '' : '';
   if (cmd === 'q.chu') return op ? { here: 'đặt chữ trước mặt', dat: 'đặt chữ trên bản đồ', tuong: 'gắn chữ lên tượng', doi: 'sửa chữ', del: 'xoá chữ' }[op] || '' : '';
   if (cmd === 'q.sa') return op && op !== 'mats' ? { here: 'đặt tượng trước mặt', at: 'đặt tượng trên bản đồ', scale: 'đổi cỡ tượng', rot: 'xoay tượng', move: 'dời tượng', light: 'đổi đèn tượng', mat: 'đổi màu tượng', del: 'xoá tượng' }[op] || '' : '';
   if (cmd === 'q.alcfg') return a.on != null ? on(a.on) + ' đèn đi theo' : 'đặt đèn F7 cao ' + String(Math.round((Number(a.z) || 0) / 10) / 10).replace('.', ',') + ' m';
@@ -6733,9 +6740,10 @@ async function dvQl(env, a, who, me) {
   const op = String((a && a.op) || ''), so = (v, lo, hi, le) => { if (v == null || v === '') return null; const n = Number(v); if (!isFinite(n) || n < lo || n > hi) return NaN; const k = le ? 10 : 1; return Math.round(n * k) / k; }, F = (m) => [{ ok: false, message: m }, 200];
   if (!op) {
     const b = /^[\d.]{1,30}$/.test(String(a.ban || '')) ? String(a.ban) : '', r = await vuiGoi(env, KT_OWNER, 'te', 'xem', b); if (!r.ok) return [{ ok: false, code: r.code, message: dvLoi(r.code) }, 200];
-    const q = r.d.split('^'), h = q[0].split(','), dau = { ok: true, ban: h[0], tat: +h[1] || 0, co: +h[2] || 0, tong: +h[3] || 0, toida: +h[4] || 0, hang: +h[6] || 0 };
+    const q = r.d.split('^'), h = q[0].split(','), dau = { ok: true, ban: h[0], tat: +h[1] || 0, co: +h[2] || 0, tong: +h[3] || 0, toida: +h[4] || 0, hang: +h[6] || 0, phao: +h[7] || 0 };
     return [q[1] === '=' ? Object.assign(dau, { y: 1 }) : Object.assign(dau, { ds: q[1] || '', xoa: q[2] || '' }), 200];
   }
+  if (op === 'phao') { const g = so(a.giay, 0, 600); if (g === null || Number.isNaN(g)) return F('Chọn bắn bao lâu.'); const x = await vuiGoi(env, KT_OWNER, 'te', 'phao', g); return [x.ok ? { ok: true, phao: g } : { ok: false, code: String(x.code).slice(0, 60), message: x.code === 'sai' ? 'Pháo hoa chờ cài bản mới trên server game.' : dvLoi(x.code) }, 200]; }
   const n = so(a.n, 1, 99999), m = String(a.m || ''), co = so(a.co, 20, 10000), x = so(a.x, -9000, 9000, 1), y = so(a.y, -9000, 9000, 1), yw = so(a.yw, 0, 360), nang = so(a.nang, -20, 100, 1), t = a.t == null ? '' : dvHex(a.t); let r;
   if ([n, co, x, y, yw, nang].some((v) => v !== null && Number.isNaN(v))) return F('Sai số, thử lại.');
   if (op === 'dat' || op === 'here') { if (!/^[a-z]{3,7}$/.test(m)) return F('Chọn một món trước đã.'); if (op === 'dat' && (x === null || y === null)) return F('Bấm lên bản đồ để chọn chỗ trước.'); r = op === 'dat' ? await vuiGoi(env, KT_OWNER, 'te', 'dat', m, x, y, yw || 0, co || 100, nang || 0, t) : await vuiGoi(env, KT_OWNER, 'te', 'here', me, m, co || 100, t); if (op === 'here' && r.ok && nang) { const k = +((r.d.match(/mon (\d+)/) || [])[1] || 0); if (k) await vuiGoi(env, KT_OWNER, 'te', 'doi', k, 'nang_' + nang, ''); } }
@@ -9089,7 +9097,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 144, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 145, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
