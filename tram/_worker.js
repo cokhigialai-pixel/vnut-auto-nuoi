@@ -9240,7 +9240,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 160, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 161, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
@@ -10632,7 +10632,7 @@ async function daApi(env, pl, b) {
     const gk = await gskCheck(env, sid, L.out, bang, M.cls); if (gk.m) return [{ ok: false, code: 'gskin', message: gk.m }, 200]; // màu độc quyền của bang khác
     const j = await daGoi(env, sid, 'dat', L.d); if (!j.ok) return [daHong(j), 200];
     const x = j.code === 'bo' ? null : daDoc(j.da); if (x) M.nay = x; M.at = Date.now(); if (Array.isArray(b.c) && b.c[5]) await skMatTay(env, sid, M.con);
-    if (op === 'giu') { M.goc = j.da || M.goc; gskMark(sid, M.cls, !!M.nay.f, false); await daGhi(env, sid, gk.own || 0, M.cls, M.nay.f); await skNk(env, sid, pl.n, M.cls, gk.own ? 'mặc skin bang' : DA_KEY.some((k) => (L.out[k] || []).some((z) => z > 1.02 || z < -0.02)) ? 'đổi màu, có màu rực' : 'đổi màu'); }
+    if (op === 'giu') { M.goc = j.da || M.goc; if (!(await dtIn(env, sid).catch(() => false))) { gskMark(sid, M.cls, !!M.nay.f, false); await daGhi(env, sid, gk.own || 0, M.cls, M.nay.f); } /* 30/12 22:59 (chủ server): trong đấu trường, đang đánh giải vẫn tô được. Đó là con mượn nên không ghi vào sổ skin bang của con thật */ await skNk(env, sid, pl.n, M.cls, gk.own ? 'mặc skin bang' : DA_KEY.some((k) => (L.out[k] || []).some((z) => z > 1.02 || z < -0.02)) ? 'đổi màu, có màu rực' : 'đổi màu'); }
     return [{ ok: true, code: j.code || 'ok' }, 200];
   }
   if (op === 'goc') {
