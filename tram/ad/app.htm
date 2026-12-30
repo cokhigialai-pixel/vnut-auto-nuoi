@@ -4280,13 +4280,14 @@ html:not(.desk) .fbd{grid-template-columns:minmax(0,1fr) auto;padding:0.625rem 0
   function goiNgay(d) { return d.split('-').reverse().join('/'); }
   function goiLay(sid) { call('k.mem', { op: 'list', sid: sid }).then(function (r) { var o = goiO(); if (o.sid === sid && r && r.ok) { o.mem = r.list || []; refresh(); } }); call('k.auto', { op: 'get', sid: sid }).then(function (r) { var o = goiO(); if (o.sid === sid && r && r.ok) { o.auto = r.live ? r.e : 0; refresh(); } }); }
   function goiChon(sid, n) { var o = goiO(); if (n) PN[sid] = n; o.sid = sid; o.mem = null; o.auto = 0; o.dc = ''; o.canDc = 0; o.q = ''; o.L = null; refresh(); goiLay(sid); }
-  function goiKq() { // danh sách để chọn người: gõ tên / Steam ID, hoặc người đang chơi
-    var o = goiO(), q = o.q.trim(), id = (q.match(/7656119\d{10}/) || [])[0], L = [];
-    var them = function (s, n, tx) { if (!L.some(function (x) { return x[0] === s; })) L.push([s, n, tx]); };
+  function goiKq() { return ngKq(goiO(), 'goiP'); }
+  function ngKq(o, act, bo, toi) { // danh sách để chọn người: gõ tên / Steam ID, hoặc người đang chơi. bo = Steam ID không hiện lại
+    var q = o.q.trim(), id = (q.match(/7656119\d{10}/) || [])[0], L = [];
+    var them = function (s, n, tx) { if (!(bo && bo[s]) && !L.some(function (x) { return x[0] === s; })) L.push([s, n, tx]); };
     if (id) them(id, nmOf(id), id); var k = nfd(q), P = ((S.pl && S.pl.p) || []).filter(function (p) { return !k || nfd(p.n).indexOf(k) >= 0; });
     P.slice().sort(function (a, b) { return String(a.n).localeCompare(String(b.n), 'vi'); }).forEach(function (p) { them(p.s, p.n, 'Đang chơi' + (p.c ? ', ' + sp(p.c) : '')); });
     if (k) (o.L || []).forEach(function (x) { them(x.s, x.n, x.on ? 'Đang chơi' : x.at ? 'Vào lần cuối ' + ago(x.at) : x.s); });
-    return L.length ? L.slice(0, 30).map(function (x) { return row({ ico: avatar(x[1] || x[0], x[0], 's'), t: esc(x[1] || x[0]), s: esc(x[2]), a: 'goiP', v: x[0] }); }).join('') : row({ t: '<span class="gray">' + (o.ban ? 'Đang tìm…' : q ? 'Không có ai tên như vậy, thử dán Steam ID' : 'Chưa có ai đang chơi') + '</span>' });
+    return L.length ? L.slice(0, toi || 30).map(function (x) { return row(Object.assign({ ico: avatar(x[1] || x[0], x[0], 's'), t: esc(x[1] || x[0]), s: esc(x[2]) }, bo ? { right: nutH('Thêm', act, x[0]) } : { a: act, v: x[0] })); }).join('') : row({ t: '<span class="gray">' + (o.ban ? 'Đang tìm…' : q ? 'Không có ai tên như vậy, thử dán Steam ID' : 'Chưa có ai đang chơi') + '</span>' });
   }
   function vGoiCap() {
     var o = goiO(), h = navBar('Cấp gói'), sid = o.sid, a;
@@ -4315,8 +4316,11 @@ html:not(.desk) .fbd{grid-template-columns:minmax(0,1fr) auto;padding:0.625rem 0
   }
   var goiT = 0;
   function goiGo(t) { // đang gõ tìm người
-    var o = goiO(), q = o.q = t.value; clearTimeout(goiT); var ve = function () { var b = A.querySelector('.goil'); if (b) b.innerHTML = goiKq(); }; o.ban = 0;
-    if (can('pl') && q.trim().length >= 2) { o.ban = 1; goiT = setTimeout(function () { call('p.find', { q: q.trim() }).then(function (r) { if (goiO().q !== q) return; o.ban = 0; o.L = (r && r.L) || []; o.L.forEach(function (x) { if (x.n) PN[x.s] = x.n; }); ve(); }); }, 420); } ve();
+    ngGo(goiO, t.value, function () { var b = A.querySelector('.goil'); if (b) b.innerHTML = goiKq(); });
+  }
+  function ngGo(lay, q, ve) {
+    var o = lay(); o.q = q; clearTimeout(goiT); o.ban = 0;
+    if (can('pl') && q.trim().length >= 2) { o.ban = 1; goiT = setTimeout(function () { call('p.find', { q: q.trim() }).then(function (r) { if (lay() !== o || o.q !== q) return; o.ban = 0; o.L = (r && r.L) || []; o.L.forEach(function (x) { if (x.n) PN[x.s] = x.n; }); ve(); }); }, 420); } ve();
   }
   function vMem() {
     var L = S.memAll, h = navBar('Gói còn hạn', { right: nutH('Cấp gói', 'nav', 'kt|goicap', 'pri') });
@@ -4601,15 +4605,23 @@ html:not(.desk) .fbd{grid-template-columns:minmax(0,1fr) auto;padding:0.625rem 0
   function petO(k, v, g) { var f = S.petF || {}; return '<input class="fld rt" inputmode="decimal" data-k2="pt:' + k + '" data-a="luF" data-v="pt:' + k + '" value="' + esc(f[k] != null ? f[k] : v == null ? '' : v) + '"' + (g ? ' placeholder="' + esc(g) + '"' : '') + ' style="flex:0 1 9rem">'; }
   function petO3(x) { var o = function (k, v, g, w) { return petO(k + ':' + x.l, v, g).replace('flex:0 1 9rem', 'flex:0 1 ' + w + 'rem;min-width:0'); }; return '<div class="pt3">' + o('lo', String(x.lo).replace('.', ',') + '%', '', 6) + o('hi', String(x.hi).replace('.', ',') + '%', '', 6) + o('gia', x.g, 'Không bán', 8) + '</div>'; }
   function petGo(k, v) { (S.petF = S.petF || {})[k] = v; }
+  function petTim() { return S.petC || (S.petC = { q: '', L: null, ban: 0 }); }
+  function petKq() { var o = petTim(), bo = {}; if (!o.q.trim()) return ''; ((S.pet || {}).cho || []).forEach(function (x) { bo[x.s] = 1; }); bo[ME.sid] = 1; return ngKq(o, 'petThem', bo, 8); }
+  function petCho(d) { // 30/12 19:19: cho vài người dùng thử trước khi mở cho mọi người
+    if (!S.pl && can('pl')) setTimeout(loadPl, 0);
+    return sec('Cho dùng trước', (d.cho || []).map(function (x) { PN[x.s] = PN[x.s] || x.n; return row({ ico: avatar(x.n, x.s, 's'), t: esc(x.n), s: x.c ? 'Đang nuôi ' + n0(x.c) + ' con' : 'Chưa nuôi con nào', right: nutH('Gỡ', 'petBo', x.s, 'dz') }); }).join('') + '<div class="srch">' + I.srch + '<input type="text" data-k2="petQ" data-a="petQ" placeholder="Tên hoặc Steam ID" autocomplete="off" spellcheck="false" aria-label="Tìm người cho dùng trước" value="' + esc(petTim().q) + '"></div><div class="petl">' + petKq() + '</div>', 'Người được thêm sẽ thấy ô Thú cưng trong app 9.60 và trên web sau tối đa 2 phút. Gỡ ra thì con của họ về chuồng, không mất.');
+  }
   function vTcg() {
     if (!S.petAt || Date.now() - S.petAt > 20000) setTimeout(petTai, 0); var d = S.pet, luu = '<button class="btx sm pri" data-a="petLuu"' + (S.petBan ? ' disabled' : '') + '>' + (S.petBan ? 'Đang lưu' : 'Lưu') + '</button>', h = navBar('Thú cưng', d ? { right: luu } : undefined); if (!d) return h + (S.petLoi ? gErr(S.petLoi) : wait_()); if (S.petLoi) h += gErr(S.petLoi);
     if (!d.sv) h += gErr('Server game chưa có phần thú cưng, hoặc chưa trả lời.'); var L = d.L, ban = L.filter(function (x) { return x.g != null; }).length, nhom = function (t, thu, s) { return sec(t, '<div class="row pt0"><div class="bd"><div class="tx"></div><div class="pt3"><b>Mới nở %</b><b>Lớn nhất %</b><b>Giá Coin</b></div></div></div>' + L.filter(function (x) { return !!x.thu === thu; }).map(function (x) { return bpDong(PET_T[x.l] || esc(luL(x.l)), x.ban ? 'Đã bán ' + n0(x.ban) + ', thu ' + n0(x.tien) + ' Coin' : x.g == null ? 'Không bán' : x.g === 0 ? 'Tặng' : 'Đang bán', petO3(x)); }).join(''), s); };
-    h += sec('', row({ t: 'Mở cho người chơi', s: d.mo ? 'Mọi người thấy mục Thú cưng. ' + n0(d.nguoi) + ' người đang nuôi ' + n0(d.tong) + ' con, ' + n0(d.di) + ' con đang đi cùng chủ' : 'Đang đóng, chỉ mình bạn thấy và mua được', right: swH(d.mo, 'petMo', d.mo ? 0 : 1) }));
+    h += sec('', row({ t: 'Mở cho người chơi', s: d.mo ? 'Mọi người thấy mục Thú cưng. ' + n0(d.nguoi) + ' người đang nuôi ' + n0(d.tong) + ' con, ' + n0(d.di) + ' con đang đi cùng chủ' : (d.cho || []).length ? 'Đang đóng, chỉ bạn và ' + n0(d.cho.length) + ' người bên dưới dùng được' : 'Đang đóng, chỉ mình bạn thấy và mua được', right: swH(d.mo, 'petMo', d.mo ? 0 : 1) }));
+    if (!d.mo) h += petCho(d);
     h += nhom('Thú nhỏ', true, '100% là cỡ bình thường của nó trong game, đặt được từ 20% tới 200%.') + nhom('Khủng long con', false, 'Đặt được từ 3% tới 100%. Con to thì dễ bị lộ, và chủ phải to hơn nó khoảng 1,8 lần thì nó mới ngồi lưng được. Giá để trống là không bán, số 0 là tặng. Đang bán ' + ban + ' loài.');
     return h + sec('Cách nuôi', bpDong('Giá một lần cho ăn', 'Coin, 0 là miễn phí', petO('an', d.an)) + bpDong('Mỗi người nuôi tối đa', 'Mấy con, mỗi lúc chỉ một con đi cùng', petO('max', d.max)) + bpDong('Lớn hết cỡ sau', 'Giờ chơi, lúc nó vui và không bị bỏ đói', petO('g', d.g)) + bpDong('Từ no tới đói lả', 'Giờ chơi. Còn dưới 30% là nó bắt đầu đòi ăn', petO('d', d.d)) + bpDong('Cùng lúc trên server', 'Tối đa mấy con ra ngoài, đông quá thì con sau phải đợi', petO('n', d.n)) + '<div class="goix"><p></p><button class="btx lg pri" data-a="petLuu"' + (S.petBan ? ' disabled' : '') + '>Lưu</button></div>', 'Chỉ tính giờ lúc chủ đang chơi trong đảo và con đó đang đi cùng. Con ở nhà thì ngủ: không đói, không lớn.');
   }
   function petBam(a, v) {
-    if (a === 'petMo') { if (+v && !S.pet.L.some(function (x) { return x.g != null; })) return hud('Đặt giá ít nhất một loài rồi hãy mở', true); return petGui({ op: 'mo', v: +v }, +v ? 'Đã mở cho mọi người' : 'Chỉ còn mình bạn thấy'); }
+    if (a === 'petMo') { if (+v && !S.pet.L.some(function (x) { return x.g != null; })) return hud('Đặt giá ít nhất một loài rồi hãy mở', true); return petGui({ op: 'mo', v: +v }, +v ? 'Đã mở cho mọi người' : 'Đã đóng với người chơi'); }
+    if (a === 'petThem' || a === 'petBo') { var pn = nmOf(v); if (a === 'petThem') S.petC = null; return petGui({ op: 'cho', sid: v, v: a === 'petThem' ? 1 : 0, ten: pn }, (a === 'petThem' ? 'Đã thêm ' : 'Đã gỡ ') + pn); }
     var f = S.petF || {}, q = { op: 'luu', gia: {} }; if (!Object.keys(f).length) return hud('Chưa đổi gì'); Object.keys(f).forEach(function (k) { var c = k.slice(0, 3); if (k.slice(0, 4) === 'gia:') q.gia[k.slice(4)] = f[k]; else if (c === 'lo:' || c === 'hi:') { q.co = q.co || {}; (q.co[k.slice(3)] = q.co[k.slice(3)] || {})[k.slice(0, 2)] = f[k]; } else q[k] = f[k]; }); petGui(q, 'Đã lưu');
   }
   function vSnch() {
@@ -4799,7 +4811,7 @@ html:not(.desk) .fbd{grid-template-columns:minmax(0,1fr) auto;padding:0.625rem 0
 
   // ---------- tải dữ liệu (chỉ khi app đang mở, chỉ mục đang xem) ----------
   function loadSt() { var a = tcArg(); return call('q.st', a || undefined).then(function (r) { if (r && r.ok) { S.st = r; tcSoLieu(a, r); S.stAt = now(); S.stErr = ''; if (r.zx) { S.zx = r.zx; } } else S.stErr = (r && r.message) || 'Chưa đọc được trạng thái máy chủ'; if (S.tab === 'srv' || S.tab === 'lm' || S.tab === 'map') refresh(); else navUpd(); }); }
-  function loadPl() { return call('q.pl').then(function (r) { if (r && r.ok) { S.pl = r; S.plAt = now(); S.plErr = ''; } else S.plErr = (r && r.message) || 'Chưa đọc được người chơi'; if (S.tab === 'pl' || S.tab === 'map' || top().p === 'pdet') refresh(); else { if (top().p === 'goicap' && !goiO().sid) { var gb = A.querySelector('.goil'); if (gb) gb.innerHTML = goiKq(); } navUpd(); } }); }
+  function loadPl() { return call('q.pl').then(function (r) { if (r && r.ok) { S.pl = r; S.plAt = now(); S.plErr = ''; } else S.plErr = (r && r.message) || 'Chưa đọc được người chơi'; if (S.tab === 'pl' || S.tab === 'map' || top().p === 'pdet') refresh(); else { if (top().p === 'goicap' && !goiO().sid) { var gb = A.querySelector('.goil'); if (gb) gb.innerHTML = goiKq(); } if (S.petC && S.petC.q && (gb = A.querySelector('.petl'))) gb.innerHTML = petKq(); navUpd(); } }); }
   function loadLm() { return call('q.lm').then(function (r) { if (r && r.ok) { S.lm = r; S.lmAt = now(); var L = r.r || []; S.lmBadge = L.filter(function (x) { return !S.seenLm || lmT(x.id) > lmT(S.seenLm); }).length; if (S.tab === 'lm' && top().p === 'lm' && L.length) markSeen(L[0].id); } if (S.tab === 'lm') refresh(); else navUpd(); }); }
   function loadDg() { return call('q.dg').then(function (r) { if (r && r.ok) { S.dg = r; S.dgErr = ''; } else S.dgErr = (r && r.message) || 'Chưa đọc được nhật ký nhóm đông'; if (S.tab === 'lm') refresh(); }); } // z159
   function lmT(id) { return +((String(id || '').match(/\d{9,}/) || [0])[0]); }
@@ -5050,7 +5062,7 @@ html:not(.desk) .fbd{grid-template-columns:minmax(0,1fr) auto;padding:0.625rem 0
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-a]'); if (!b) return;
     var a = b.getAttribute('data-a'), v = b.getAttribute('data-v');
-    if (a === 'kq' || a === 'mq' || a === 'bG' || a === 'viA' || a === 'viN' || a === 'viU' || a === 'goiQ' || a === 'goiU' || a === 'goiDc' || a === 'bpF' || a === 'luF') return;
+    if (a === 'kq' || a === 'mq' || a === 'bG' || a === 'viA' || a === 'viN' || a === 'viU' || a === 'goiQ' || a === 'petQ' || a === 'goiU' || a === 'goiDc' || a === 'bpF' || a === 'luF') return;
     if (xrClick(a, v, b)) return; // 15/12: trang mở rộng xr
     if ((a.slice(0, 2) === 'cg' || a === 'pdetCg') && cgClick(a, v, b)) return; // 25/12: chống gian lận
     if (plClick(a, v, b) || gClick(a, v, b)) return; // 23/12: hồ sơ người chơi, quà và cửa hàng, admin
@@ -5067,7 +5079,7 @@ html:not(.desk) .fbd{grid-template-columns:minmax(0,1fr) auto;padding:0.625rem 0
       case 'luCs': case 'luMo': case 'luVe': case 'luLuu': case 'luGoc': case 'luNdL': case 'luOn': case 'luB': case 'luTr': case 'luSoL': case 'luZt': case 'luZs': case 'luZx': case 'luZh': case 'luZl': case 'luZc': return luBam(a, v);
       case 'buOn': case 'buTu': case 'buKq': case 'buCho': case 'buDi': case 'buDa': case 'buChu': case 'buLuu': case 'buToi': case 'buXY': return buBam(a, v);
       case 'hvDat': case 'hvMat': case 'hvGo': case 'hvPr': case 'hvXa': case 'hvKt': case 'hvKtL': return hvBam(a, v);
-      case 'petMo': case 'petLuu': return petBam(a, v);
+      case 'petMo': case 'petLuu': case 'petThem': case 'petBo': return petBam(a, v);
       case 'snB': case 'snCv': case 'snOn': case 'snMg': case 'snSua': case 'snVe': case 'snBan': case 'snLay': case 'snLuu': case 'snXoa': case 'snMac': case 'snGoc': case 'snZs': case 'snZx': case 'snZc': case 'snZl': return snBam(a, v);
       case 'bhNb': case 'bhMo': case 'bhVe': case 'bhTen': case 'bhQuy': case 'bhXp': case 'bhCho': case 'bhNhan': case 'bhTr': case 'bhPh': case 'bhRa': case 'bhXoa': case 'bhLuuC': case 'bhVg': case 'bhVgL': case 'bhVs': case 'bhVh': case 'bhVl': case 'bhVc': case 'bhVb': case 'bhVt': case 'bhVx': return bhBam(a, v);
       case 'tcCu': case 'tc_lenh': case 'tc_nguoi': case 'tc_cam': return tcBam(a, v);
@@ -5201,7 +5213,7 @@ html:not(.desk) .fbd{grid-template-columns:minmax(0,1fr) auto;padding:0.625rem 0
   document.addEventListener('input', function (e) {
     var a = e.target.getAttribute('data-a');
     if (a && plInput(a, e.target)) return;
-    if (a === 'goiQ') return goiGo(e.target); if (a === 'goiU') { if (e.target.value) { goiO().u = e.target.value; refresh(); } return; } if (a === 'goiDc') { goiO().dc = e.target.value.replace(/\D/g, '').slice(0, 21); return; } if (a === 'bpF') return bpGo(e.target.getAttribute('data-v'), e.target.value); if (a === 'luF') return luGo(e.target.getAttribute('data-v'), e.target.value);
+    if (a === 'goiQ') return goiGo(e.target); if (a === 'petQ') return ngGo(petTim, e.target.value, function () { var b = A.querySelector('.petl'); if (b) b.innerHTML = petKq(); }); if (a === 'goiU') { if (e.target.value) { goiO().u = e.target.value; refresh(); } return; } if (a === 'goiDc') { goiO().dc = e.target.value.replace(/\D/g, '').slice(0, 21); return; } if (a === 'bpF') return bpGo(e.target.getAttribute('data-v'), e.target.value); if (a === 'luF') return luGo(e.target.getAttribute('data-v'), e.target.value);
     if (a === 'kq') { S.kq = e.target.value; clearTimeout(qT); qT = setTimeout(refresh, 150); }
   });
   document.addEventListener('change', function (e) { if (e.target.getAttribute && e.target.getAttribute('data-sel') === 'plX') { S.plX = e.target.value; e.target.blur(); var pr = A.querySelector('.plr'); if (pr) pr.scrollTop = 0; plUpd(); } });
