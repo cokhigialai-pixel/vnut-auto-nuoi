@@ -1572,9 +1572,10 @@ async function skMoThem(env, sid) { // gửi kèm lúc mở bảng màu: ks = s�
 }
 async function skCuaHang(env, sid, them) { const Q = await skQuyen(env, sid), K = await skKho(env), db = await skDb(env), co = new Set(((await db.prepare('SELECT id FROM da_mua WHERE sid = ?').bind(sid).all()).results || []).map((r) => r.id)), m = Q.mat ? await db.prepare('SELECT m, den FROM da_mat WHERE sid = ?').bind(sid).first() : null; let du = null; try { du = await ipBal(env, sid); } catch (e) {} return Object.assign({ ok: true, du, L: (await psHang(env, sid, Q.chu).catch(() => [])).concat(K.L.filter((x) => (x.ban && Q.ch) || co.has(x.id)).map((x) => ({ id: x.id, ten: x.ten, loai: x.loai, gia: x.gia, ban: x.ban && Q.ch ? 1 : 0, co: co.has(x.id) ? 1 : 0, c: x.c, p: x.p }))), mat: Q.mat ? { gia: Q.C.mg, mau: SK_MAT.map((y) => y[1]), m: m && m.den > Date.now() ? m.m : -1, den: m && m.den > Date.now() ? m.den : 0 } : undefined }, them || {}); }
 async function skTru(env, sid, n, w, khoa) { if (!(n > 0)) return ''; const r = await ipApi(env, 'POST', '/players/' + sid + '/currency', { amount: -n, reason: 'Venator · ' + w }, khoa); if (r.status >= 200 && r.status < 300 && !(r.data && (r.data.error || r.data.ok === false))) return ''; const s = JSON.stringify(r.data || ''); return /insuff|not enough|balance|thi|đủ/i.test(s) ? 'Bạn không đủ Coin.' : ipErr(r) || 'Chưa trừ được Coin. Thử lại.'; }
+function psvDat(sid, b, op) { const v = Math.round(Number(b && b.pv)); if (PSV.size > 5000) PSV.clear(); if (v >= 3) PSV.set(sid, 3); else if (op === 'ch') PSV.set(sid, +b.v === 2 ? 2 : 1); else if (!PSV.has(sid)) PSV.set(sid, 1); }
 async function skApi(env, pl, b, op) {
   const sid = String(pl.s), Q = await skQuyen(env, sid), KH = { ok: false, code: 'tat', message: 'Phần này đang tắt.' }, ten = pl.n || '';
-  if (op === 'ch') { if (PSV.size > 5000) PSV.clear(); PSV.set(sid, +b.v === 2 ? 2 : 1); }
+  psvDat(sid, b, op); if (op === 'don') return psDonXem(env, sid, b);
   if (op === 'ch') return Q.ch || Q.mat || (await skCo(env, sid)).size || (await psHang(env, sid, Q.chu).catch(() => [])).length ? skCuaHang(env, sid) : KH;
   if ((op === 'mua' || op === 'mac') && Number(b.id) >= 10000) return psApi(env, sid, b, op, ten);
   if (op === 'cv') {
@@ -1634,20 +1635,20 @@ const PS_L = [["g1","Giáp bạc gai vàng","Silver armour, golden spikes","giap
   ["g26","Xoắn ốc năng lượng","Energy spiral","khac","xoan,vay,ngoc,do",[[0.012,0.012,0.014],[0.004,0.004,0.005],[0.008,0.008,0.01],[0.03,0.03,0.034],[0.019,0.019,0.014],[0.1,2.4,3.8],[0.9,0.9,0.92],[0.004,0.004,0.005],[0.012,0.012,0.014],[0.03,0.03,0.034]]],
   ["g28","Hoàng đế","Emperor","khac","vua,thoi,vang,bac",[[0.09,0.02,0.12],[0.03,0.006,0.045],[0.06,0.012,0.08],[0.85,0.8,0.7],[0.09,0.02,0.12],[7,3.4,0.3],[0.9,0.9,0.92],[0.03,0.006,0.045],[0.09,0.02,0.12],[0.85,0.8,0.7]]],
   ["g29","Pha lê băng","Ice crystals","khac","phale,gai,bac,ngoc",[[0.1,0.2,0.3],[0.03,0.08,0.14],[0.06,0.14,0.22],[0.5,0.7,0.85],[0.1,0.2,0.3],[0.1,2.4,3.8],[0.9,0.9,0.92],[0.03,0.08,0.14],[0.1,0.2,0.3],[0.5,0.7,0.85]]]].map(([k, ten, en, loai, mt, c]) => ({ k, id: 10000 + Number(k.slice(1)), ten, en, loai, mt, c }));
-const PS_ANH = {"g1":"ps-g1.66525a569458.webp","g2":"ps-g2.d95925a2beac.webp","g3":"ps-g3.b58ba069f4e2.webp","g7":"ps-g7.de408f98713e.webp","g9":"ps-g9.eb39d9dc35d4.webp","g11":"ps-g11w.0ed7268b88a6.webp","g13":"ps-g13.b12068d3e1f9.webp","g5":"ps-g5v.ab7077313c81.webp","g6":"ps-g6v.750a4c7bd496.webp","g8":"ps-g8w.ffe4a36d51f7.webp","g10":"ps-g10v.129159fd6155.webp","g12":"ps-g12v.b9cefe40a3ce.webp","g14":"ps-g14w.e2c8cf8f3f1a.webp","g15":"ps-g15v.6de33bcad13f.webp","g16":"ps-g16v.b62d0021daca.webp","g17":"ps-g17v.01bd7140de0f.webp","g18":"ps-g18v.78c5e84f60fc.webp","g19":"ps-g19v.4910158e4a3d.webp","g20":"ps-g20w.f8f936353b72.webp","g21":"ps-g21v.fae3037cf75b.webp","g23":"ps-g23v.e1ebbcd4d9c7.webp","g24":"ps-g24v.2cccff2629a7.webp","g25":"ps-g25v.1775fde40fbd.webp","g26":"ps-g26v.ea9f7e09e929.webp","g28":"ps-g28v.6b272cad0182.webp","g29":"ps-g29v.d04f59c5caed.webp"}; // hình chủ server chụp trong game, nằm ở tram/w
-const PS_M = new Map(PS_L.map((x) => [x.k, x])), PS_CFG0 = { mo: 0, mau: 1, gia: {}, ngay: {}, ban: {}, an: {} }; let PSC = { at: 0, v: null }, psOk = null; const PSN = { at: 0, dang: 0, loi: '' };
+const PS_ANH = {"g1":"ps-g13.593274f91a04.webp","g2":"ps-g23.b8494f2be188.webp","g3":"ps-g33.874f05428787.webp","g5":"ps-g53.ad43570108de.webp","g6":"ps-g63.aeea192b7497.webp","g7":"ps-g73.be966a108820.webp","g8":"ps-g83.93bd1c709d78.webp","g9":"ps-g93.2f9c147f7887.webp","g10":"ps-g103.0efa2601f7ba.webp","g11":"ps-g113.5ea33c1713ce.webp","g12":"ps-g123.b5fe3f2db66f.webp","g13":"ps-g133.b5986352c048.webp","g14":"ps-g143.faaad54ea4b1.webp","g15":"ps-g153.8a6106410be7.webp","g16":"ps-g163.ebde543e3dfa.webp","g17":"ps-g173.29abb3c8e062.webp","g18":"ps-g183.958ec041e7a5.webp","g19":"ps-g193.0cbc488a2e64.webp","g20":"ps-g203.d8eb462673e3.webp","g21":"ps-g213.c39f3e83f370.webp","g23":"ps-g233.a999385dcb7b.webp","g24":"ps-g243.e85a78e790b4.webp","g25":"ps-g253.b5662092fa5e.webp","g26":"ps-g263.0edda6d09ad7.webp","g28":"ps-g283.42269f8c35c9.webp","g29":"ps-g293.b9d27482e243.webp"}; // 31/12 18:15 (chủ server chọn mẫu 1): hình 3D tự dựng, nguyên con, nền tối. Nằm ở tram/w
+const PS_M = new Map(PS_L.map((x) => [x.k, x])), PS_CFG0 = { mo: 0, mau: 1, vnd: {}, ngay: {}, ban: {}, an: {} }; let PSC = { at: 0, v: null }, psOk = null; const PSN = { at: 0, dang: 0, loi: '' };
 const psGoi = (env, ...t) => vuiGoi(env, KT_OWNER, 'gi', ...t), PS_CHUA = 'Phần skin phát sáng chưa chạy trên server game.', psSai = (c) => ({ ok: false, code: c, message: /^(sai|tat|chua_mo|khong_vui|no_plugin)$/.test(String(c)) ? PS_CHUA : 'Server game chưa trả lời. Thử lại.' });
 const PS_LY = { tat: 'đang tắt', chua_choi: 'chưa vào đảo', dong_qua: 'đang chờ tới lượt, nhiều người mặc quá', loai: 'loài này không mặc được', sap_mac: 'sắp mặc xong', loi: 'đang thử lại' };
-async function psCfg(env, moi) { if (!moi && PSC.v && Date.now() - PSC.at < 20e3) return PSC.v; let v = null; try { v = await env.KV.get('pscfg', 'json'); } catch (e) { if (PSC.v) return PSC.v; } const o = Object.assign({}, PS_CFG0, v && typeof v === 'object' ? v : {}); for (const k of ['gia', 'ngay', 'ban', 'an']) if (!o[k] || typeof o[k] !== 'object') o[k] = {}; PSC = { at: Date.now(), v: o }; return o; }
-async function psDb(env) { const db = await skDb(env); if (!db) return null; if (!psOk) psOk = (async () => { for (const q of ['CREATE TABLE IF NOT EXISTS ps_so (sid TEXT NOT NULL, k TEXT NOT NULL, het INTEGER NOT NULL DEFAULT 0, gia INTEGER NOT NULL DEFAULT 0, ng TEXT NOT NULL DEFAULT \'\', at INTEGER NOT NULL, PRIMARY KEY (sid, k))', 'CREATE TABLE IF NOT EXISTS ps_mac (sid TEXT PRIMARY KEY, k TEXT NOT NULL, goc TEXT NOT NULL DEFAULT \'\', con TEXT NOT NULL DEFAULT \'\', at INTEGER NOT NULL)']) await db.prepare(q).run(); })().catch((e) => { psOk = null; throw e; }); await psOk; return db; }
+async function psCfg(env, moi) { if (!moi && PSC.v && Date.now() - PSC.at < 20e3) return PSC.v; let v = null; try { v = await env.KV.get('pscfg', 'json'); } catch (e) { if (PSC.v) return PSC.v; } const o = Object.assign({}, PS_CFG0, v && typeof v === 'object' ? v : {}); delete o.gia; for (const k of ['vnd', 'ngay', 'ban', 'an']) if (!o[k] || typeof o[k] !== 'object') o[k] = {}; PSC = { at: Date.now(), v: o }; return o; }
+async function psDb(env) { const db = await skDb(env); if (!db) return null; if (!psOk) psOk = (async () => { for (const q of ['CREATE TABLE IF NOT EXISTS ps_so (sid TEXT NOT NULL, k TEXT NOT NULL, het INTEGER NOT NULL DEFAULT 0, gia INTEGER NOT NULL DEFAULT 0, ng TEXT NOT NULL DEFAULT \'\', at INTEGER NOT NULL, PRIMARY KEY (sid, k))', 'CREATE TABLE IF NOT EXISTS ps_mac (sid TEXT PRIMARY KEY, k TEXT NOT NULL, goc TEXT NOT NULL DEFAULT \'\', con TEXT NOT NULL DEFAULT \'\', at INTEGER NOT NULL)', 'CREATE TABLE IF NOT EXISTS ps_tang (ng TEXT PRIMARY KEY, sid TEXT NOT NULL, k TEXT NOT NULL, at INTEGER NOT NULL)', 'CREATE TABLE IF NOT EXISTS ps_don (code TEXT PRIMARY KEY, sid TEXT NOT NULL, k TEXT NOT NULL, vnd INTEGER NOT NULL, ngay INTEGER NOT NULL, at INTEGER NOT NULL, tra INTEGER NOT NULL DEFAULT 0)', 'CREATE INDEX IF NOT EXISTS ps_don_s ON ps_don (sid, k, at)']) await db.prepare(q).run(); })().catch((e) => { psOk = null; throw e; }); await psOk; return db; }
 const psCon = (r) => !!r && (r.het === 0 || r.het > Date.now()); // còn hạn
 async function psCua(env, sid) { const db = await psDb(env); return db ? ((await db.prepare('SELECT * FROM ps_so WHERE sid = ?').bind(sid).all()).results || []).filter(psCon) : []; }
-const psBan = (C, k) => !C.an[k] && !!C.ban[k] && C.gia[k] >= 0 && C.gia[k] != null; // đã đặt giá và đang bày bán
+const psBan = (C, k) => !C.an[k] && !!C.ban[k] && C.vnd[k] >= 1000; // đã đặt giá (tiền đồng) và đang bày bán
 const psNgay = (n) => (n > 0 ? n + ' ngày' : 'mãi mãi');
-const PSV = new Map(); // giao diện của từng người: 2 = bản có hình (app 9.61, web), bản cũ thì ghi số ngày vào tên
+const PSV = new Map(); // giao diện của từng người: 3 = bản mua bằng chuyển khoản (app 9.65, web), 2 = bản có hình (app 9.61), bản cũ hơn thì ghi số ngày vào tên
 async function psHang(env, sid, chu) { // món thêm vào cửa hàng skin: đang bán (đã mở) hoặc người này đang có
-  const C = await psCfg(env), L = await psCua(env, sid), co = new Map(L.map((r) => [r.k, r])), db = L.length ? await psDb(env) : null, dm = db ? await db.prepare('SELECT k FROM ps_mac WHERE sid = ?').bind(sid).first() : null, moi = PSV.get(sid) === 2, ngay = (x) => { if (moi) return ''; const r = co.get(x.k), n = r ? (r.het ? Math.max(1, Math.ceil((r.het - Date.now()) / 864e5)) : 0) : C.ngay[x.k] || 0; return n ? ' (' + (r ? 'còn ' : '') + n + ' ngày)' : ''; };
-  return PS_L.filter((x) => (psBan(C, x.k) && (C.mo || chu)) || co.has(x.k)).map((x) => ({ id: x.id, ten: x.ten + ngay(x), en: x.en, mac: dm && dm.k === x.k ? 1 : 0, loai: '', gia: C.gia[x.k] || 0, ban: psBan(C, x.k) && (C.mo || chu) ? 1 : 0, co: co.has(x.k) ? 1 : 0, c: x.c, p: 0, ps: x.k, anh: PS_ANH[x.k], ngay: C.ngay[x.k] || 0, het: co.has(x.k) ? co.get(x.k).het : 0 }));
+  const C = await psCfg(env), L = await psCua(env, sid), co = new Map(L.map((r) => [r.k, r])), db = L.length ? await psDb(env) : null, dm = db ? await db.prepare('SELECT k FROM ps_mac WHERE sid = ?').bind(sid).first() : null, v = PSV.get(sid) || 0, moi = v >= 2, hien = (x) => v >= 3 && psBan(C, x.k) && !!(C.mo || chu), ngay = (x) => { if (moi) return ''; const r = co.get(x.k), n = r ? (r.het ? Math.max(1, Math.ceil((r.het - Date.now()) / 864e5)) : 0) : C.ngay[x.k] || 0; return n ? ' (' + (r ? 'còn ' : '') + n + ' ngày)' : ''; };
+  return PS_L.filter((x) => hien(x) || co.has(x.k)).map((x) => ({ id: x.id, ten: x.ten + ngay(x), en: x.en, mac: dm && dm.k === x.k ? 1 : 0, loai: '', gia: 0, vnd: C.vnd[x.k] || 0, ban: hien(x) ? 1 : 0, co: co.has(x.k) ? 1 : 0, c: x.c, p: 0, ps: x.k, anh: PS_ANH[x.k], ngay: C.ngay[x.k] || 0, het: co.has(x.k) ? co.get(x.k).het : 0 }));
 }
 async function psMauDat(env, sid, x) { // đổi màu da theo bộ; trả về { goc, con, sk } để lúc cởi còn trả lại
   const a = await daGoi(env, sid, 'xem', ''), nay = a.ok ? daDoc(a.da) : null; if (!nay) return null; await skCvTat(env, sid).catch(() => {}); const con = String(nay.con || '').replace(/[^A-Za-z0-9_]/g, '');
@@ -1665,12 +1666,47 @@ async function psCoi(env, sid) { // cởi ra và trả màu da cũ. Không mặc
   if (r.goc) try { const a = await daGoi(env, sid, 'xem', ''), nay = a.ok ? daDoc(a.da) : null; if (nay && nay.con === r.con) { const j = await daGoi(env, sid, 'goc', r.goc); if (j.ok) { m = daDoc(j.da) || null; const M = DAS.get(sid); if (M && m && M.con === m.con) { M.nay = m; M.goc = r.goc; M.at = Date.now(); } } } } catch (e) {}
   return { ok: true, sk: m ? skSk(m) : null, message: 'Đã cởi ' + ((PS_M.get(r.k) || {}).ten || 'skin') + '.' };
 }
+// 31/12 18:04 (chủ server: "mấy cái skin này là tao bán bằng tiền mặt mà đâu phải bán bằng coin đâu"): bấm mua là ra đơn chuyển khoản như mua gói.
+// Tiền vào (SePay, admin duyệt ngân hàng 2, PayPal) → payApply → psTra → skin vào tủ. Đơn chưa trả dùng lại được trong 6 giờ
+const PS_HAN = 6 * 3600e3, psTien = (n) => String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + 'đ', psTenDon = (x, n) => 'Skin phát sáng ' + x.ten + (n ? ', ' + n + ' ngày' : '');
 async function psMua(env, sid, x, b, ten) {
-  const C = await psCfg(env), chu = await daChu(env, sid), db = await psDb(env); if (!psBan(C, x.k) || !(C.mo || chu)) return { ok: false, message: 'Skin này không bán.' }; const gia = C.gia[x.k], ngay = C.ngay[x.k] || 0; if (Number(b.gia) !== gia) return Object.assign(await skCuaHang(env, sid), { ok: false, message: 'Giá vừa đổi thành ' + gia + ' Coin. Xem lại rồi bấm mua.' });
-  const co = await db.prepare('SELECT * FROM ps_so WHERE sid = ? AND k = ?').bind(sid, x.k).first(); if (co && co.het === 0) return skCuaHang(env, sid); const w = throttle('skmua:' + sid, 3e3); if (w) return { ok: false, code: 'too_soon', message: 'Chờ ' + w + ' giây rồi bấm lại.' };
-  const gio = Date.now(), e = await skTru(env, sid, gia, 'Skin phát sáng · ' + x.ten, 'vnps:' + sid + ':' + x.k + ':' + gio); if (e) return { ok: false, message: e }; const het = ngay ? Math.max(gio, psCon(co) ? co.het : 0) + ngay * 86400e3 : 0;
-  try { await db.prepare("INSERT INTO ps_so (sid, k, het, gia, ng, at) VALUES (?1, ?2, ?3, ?4, 'mua', ?5) ON CONFLICT(sid, k) DO UPDATE SET het = ?3, gia = gia + ?4, ng = 'mua', at = ?5").bind(sid, x.k, het, gia, gio).run(); } catch (er) { if (gia > 0) await ipApi(env, 'POST', '/players/' + sid + '/currency', { amount: gia, reason: 'Venator · hoàn lại, chưa giao được skin ' + x.ten }, 'vnpsr:' + sid + ':' + x.k + ':' + gio); return { ok: false, message: 'Chưa giao được skin, Coin đã hoàn lại. Thử lại sau.' }; }
-  await skNk(env, sid, ten, '', 'mua skin phát sáng ' + x.ten + ' (' + gia + ' Coin, ' + psNgay(ngay) + ')'); return skCuaHang(env, sid, { message: 'Đã mua ' + x.ten + '.' });
+  const C = await psCfg(env), chu = await daChu(env, sid), db = await psDb(env); if (!psBan(C, x.k) || !(C.mo || chu)) return { ok: false, message: 'Skin này không bán.' }; if (!(Number(b.pv) >= 3)) return { ok: false, message: 'Skin này mua bằng chuyển khoản. Cập nhật app bản mới rồi mua.' };
+  const vnd = C.vnd[x.k], ngay = C.ngay[x.k] || 0; if (Number(b.vnd) !== vnd) return Object.assign(await skCuaHang(env, sid), { ok: false, message: 'Giá vừa đổi thành ' + psTien(vnd) + '. Xem lại rồi bấm mua.' });
+  const co = await db.prepare('SELECT * FROM ps_so WHERE sid = ? AND k = ?').bind(sid, x.k).first(); if (co && co.het === 0) return skCuaHang(env, sid, { message: 'Bạn đã có skin này.' }); const G = payCfg(env); if (!G.ready) return { ok: false, message: 'Thanh toán đang bảo trì. Thử lại sau.' };
+  const S = await getSec(env); if (S.ban.includes(sid)) return { ok: false, code: 'banned', message: 'Tài khoản này đã bị khoá.' }; const w = throttle('psdon:' + sid, 2e3); if (w) return { ok: false, code: 'too_soon', message: 'Chờ ' + w + ' giây rồi bấm lại.' };
+  const cu = await db.prepare('SELECT code FROM ps_don WHERE sid = ? AND k = ? AND vnd = ? AND ngay = ? AND tra = 0 AND at > ? ORDER BY at DESC LIMIT 1').bind(sid, x.k, vnd, ngay, Date.now() - PS_HAN).first(); let o = cu ? await env.KV.get('ord:' + cu.code, 'json') : null; if (o && o.st !== 'pending' && o.st !== 'short') o = null;
+  if (!o) { const rn = new Uint32Array(1); crypto.getRandomValues(rn); const code = 'VNUT' + String(10000000 + (rn[0] % 90000000)); o = { kind: 'ps', code, sid, name: nmStr(ten).replace(/[\x00-\x1f<>]/g, '').slice(0, 32), k: x.k, pname: psTenDon(x, ngay), days: ngay, perm: !ngay, vnd, at: Date.now(), st: 'pending', paid: 0 };
+    await env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 7 * 86400 }); await db.prepare('INSERT INTO ps_don (code, sid, k, vnd, ngay, at, tra) VALUES (?, ?, ?, ?, ?, ?, 0)').bind(code, sid, x.k, vnd, ngay, o.at).run(); }
+  const des = 'TIENSINHHOAT2027 ' + o.code.slice(4), con = Math.max(0, vnd - (o.paid || 0)), [r] = await payAlt(env, [{ ok: true, order: o.code, vnd: con, bank: G.bank, acc: G.acc, holder: G.name, des, qr: payQr(G, con, des) }, 200], o.code); delete r.ok;
+  return { ok: true, don: Object.assign(r, { id: x.id, gia: vnd, da: o.paid || 0, ngay, st: o.st }) };
+}
+async function psDonXem(env, sid, b) { // app hỏi đơn đã có tiền chưa (op don). nh2: 1 = chọn ngân hàng 2, 2 = báo đã chuyển · the: xin trang trả bằng thẻ
+  const code = String(b.don || '').toUpperCase(), db = await psDb(env), d = /^VNUT\d{8}$/.test(code) && db ? await db.prepare('SELECT sid, tra FROM ps_don WHERE code = ?').bind(code).first() : null; if (!d || d.sid !== sid) return { ok: false, code: 'gone', message: 'Không thấy đơn này. Bấm mua lại.' }; if (d.tra > 0) return skCuaHang(env, sid, { don: { order: code, st: 'paid' } });
+  if (b.the) { const [r] = await ppCreate(env, { order: code }); return r && r.ok ? { ok: true, url: r.url, usd: r.usd } : { ok: false, message: (r && r.message) || 'Chưa mở được trang trả bằng thẻ.' }; }
+  if (b.nh2) { const [r] = await payAltPick(env, { order: code, pick: 1, paid: Number(b.nh2) === 2 ? 1 : 0 }); if (!r.ok) return { ok: false, message: r.message }; }
+  const [r] = await payStatus(env, { order: code }); if (!r || !r.ok) return { ok: false, code: (r && r.code) || 'loi', message: (r && r.message) || 'Chưa đọc được đơn. Thử lại.' };
+  const don = { order: code, st: r.st, da: r.paid || 0, err: r.err }; return r.st === 'paid' && !r.err ? skCuaHang(env, sid, { don }) : { ok: true, don };
+}
+async function psGiao(env, o, code) { // đưa skin vào tủ. Một đơn chỉ giao đúng một lần: dòng 'don:<mã>' trong ps_tang ghi cùng một lượt với skin
+  const db = await psDb(env), x = PS_M.get(o.k), ng = 'don:' + code; if (!db || !x) throw new Error('chưa mở được sổ skin'); if (await db.prepare('SELECT ng FROM ps_tang WHERE ng = ?').bind(ng).first()) return;
+  const now = Date.now(), co = await db.prepare('SELECT * FROM ps_so WHERE sid = ? AND k = ?').bind(o.sid, o.k).first(); if (co && co.het === 0) throw new Error('Bạn đã có bộ này mãi mãi từ trước. Báo chủ server để hoàn tiền');
+  const het = o.days ? Math.max(now, psCon(co) ? co.het : 0) + o.days * 864e5 : 0;
+  try { await db.batch([db.prepare('INSERT INTO ps_tang (ng, sid, k, at) VALUES (?, ?, ?, ?)').bind(ng, o.sid, o.k, now), db.prepare("INSERT INTO ps_so (sid, k, het, gia, ng, at) VALUES (?1, ?2, ?3, ?4, 'mua', ?5) ON CONFLICT(sid, k) DO UPDATE SET het = ?3, gia = gia + ?4, ng = 'mua', at = ?5").bind(o.sid, o.k, het, o.vnd, now), db.prepare('UPDATE ps_don SET tra = ? WHERE code = ?').bind(now, code)]); }
+  catch (e) { if (/UNIQUE|constraint/i.test(String((e && e.message) || e))) return; throw e; }
+  o.e = het ? Math.floor(het / 1000) : 0; await skNk(env, o.sid, o.name, '', 'mua skin phát sáng ' + x.ten + ' (' + psTien(o.vnd) + ', ' + psNgay(o.days) + ')');
+}
+async function psTra(env, o, code, txid, amt) { // tiền đã đủ
+  o.st = 'paid'; o.paidAt = Date.now(); delete o.err; try { await psGiao(env, o, code); } catch (e) { o.err = String((e && e.message) || e).slice(0, 140); }
+  await env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 30 * 86400 }); await payLog(env, { k: 'ps_paid', tx: txid, amt, code, sid: o.sid, name: o.name, pk: o.k, e: o.e, err: o.err });
+}
+async function psDonTt(env, o, code) { // hỏi đơn: đã có tiền mà lúc đó chưa giao được thì giao lại
+  if (o.st === 'paid' && o.err && !/mãi mãi/.test(o.err)) try { await psGiao(env, o, code); delete o.err; await env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 30 * 86400 }); const H = await env.KV.get('payhist', 'json'), r = H && H.find((y) => y && y.code === code && y.k === 'ps_paid'); if (r) { delete r.err; await env.KV.put('payhist', JSON.stringify(H)); } } catch (e) {}
+  return [{ ok: true, kind: 'ps', order: code, st: o.st, vnd: o.vnd, paid: o.paid || 0, days: o.days, perm: !o.days, pkg: o.k, pname: o.pname, e: o.e || null, err: o.err || undefined }, 200];
+}
+async function psHuyDon(env, o, code) { // chủ server huỷ đơn chưa nhận được tiền: thu lại skin của đơn đó
+  const db = await psDb(env), r = await db.prepare('SELECT * FROM ps_so WHERE sid = ? AND k = ?').bind(o.sid, o.k).first(), het = r && r.het && o.days ? r.het - o.days * 864e5 : 0; await db.prepare('DELETE FROM ps_tang WHERE ng = ?').bind('don:' + code).run(); if (!r) return 'không thấy skin của đơn này';
+  if (het > Date.now()) { await db.prepare('UPDATE ps_so SET het = ?, gia = MAX(0, gia - ?) WHERE sid = ? AND k = ?').bind(het, o.vnd, o.sid, o.k).run(); return 'đã trừ ' + o.days + ' ngày skin'; }
+  const m = await db.prepare('SELECT k FROM ps_mac WHERE sid = ?').bind(o.sid).first(); if (m && m.k === o.k) await psCoi(env, o.sid).catch(() => {}); await db.prepare('DELETE FROM ps_so WHERE sid = ? AND k = ?').bind(o.sid, o.k).run(); return 'đã thu lại skin';
 }
 async function psApi(env, sid, b, op, ten) { // /v1/da op mua | mac với id từ 10000 trở lên
   const x = PS_L.find((y) => y.id === Math.floor(Number(b.id))); if (!x) return { ok: false, message: 'Skin này không còn nữa.' }; if (op === 'mua') return psMua(env, sid, x, b, ten);
@@ -1687,10 +1723,11 @@ async function psNhip(env) { // mỗi phút: hết hạn thì cởi; server game
 async function psQl(env, a, who) { // trang quản lý: q.ps { op: xem | luu (gia, ngay, ban) | mo | mau | cap (sid, ten, k, ngay, mac) | thu (sid, k) | mac (sid, k) | coi (sid) | toida (v) }
   if (!who || !who.own) return [{ ok: false, message: 'Chỉ chủ server dùng được mục này.' }, 200]; const op = String((a && a.op) || 'xem'), C = JSON.parse(JSON.stringify(await psCfg(env, true))), db = await psDb(env), loi = (m) => [{ ok: false, message: m }, 200]; let noi, message; if (!db) return loi('Chưa có cơ sở dữ liệu.'); const sid = String((a && a.sid) || ''), x = PS_M.get(String((a && a.k) || '')), ten = skChu(a && a.ten, 32) || sid.slice(-4);
   if (op === 'luu') {
-    const so = (v, hi) => { const s = String(v == null ? '' : v).replace(/[.\s]/g, ''); return s === '' ? null : /^\d+$/.test(s) && Number(s) <= hi ? Number(s) : NaN; }, doi = [];
-    for (const [k, v] of Object.entries(a.gia || {})) { if (!PS_M.has(k)) continue; const n = so(v, 1e7); if (Number.isNaN(n)) return loi('Giá của ' + PS_M.get(k).ten + ' chưa đúng. Nhập số Coin từ 0 tới 10.000.000, để trống là chưa bán.'); if (n === (C.gia[k] == null ? null : C.gia[k])) continue; if (n == null) { delete C.gia[k]; delete C.ban[k]; } else C.gia[k] = n; doi.push(PS_M.get(k).ten + ' ' + (n == null ? 'bỏ giá' : n + ' Coin')); }
+    if (a.gia && !a.vnd && Object.keys(a.gia).length) return loi('Trang quản lý vừa có bản mới. Tải lại trang rồi đặt giá.');
+    const so = (v, hi) => { const s = String(v == null ? '' : v).replace(/[.,\sđ₫]/gi, '').replace(/^(\d+)k$/i, '$1000'); return s === '' ? null : /^\d+$/.test(s) && Number(s) <= hi ? Number(s) : NaN; }, doi = [];
+    for (const [k, v] of Object.entries(a.vnd || {})) { if (!PS_M.has(k)) continue; const n = so(v, 1e8); if (Number.isNaN(n) || (n != null && n < 1000)) return loi('Giá của ' + PS_M.get(k).ten + ' chưa đúng. Nhập số tiền từ 1.000đ tới 100.000.000đ, để trống là chưa bán.'); if (n === (C.vnd[k] == null ? null : C.vnd[k])) continue; if (n == null) { delete C.vnd[k]; delete C.ban[k]; } else C.vnd[k] = n; doi.push(PS_M.get(k).ten + ' ' + (n == null ? 'bỏ giá' : psTien(n))); }
     for (const [k, v] of Object.entries(a.ngay || {})) { if (!PS_M.has(k)) continue; const n = so(v, 3650); if (Number.isNaN(n)) return loi('Số ngày của ' + PS_M.get(k).ten + ' chưa đúng. Từ 1 tới 3.650, để trống hoặc 0 là mãi mãi.'); if ((n || 0) === (C.ngay[k] || 0)) continue; if (n) C.ngay[k] = n; else delete C.ngay[k]; doi.push(PS_M.get(k).ten + ' ' + psNgay(n || 0)); }
-    for (const [k, v] of Object.entries(a.ban || {})) { if (!PS_M.has(k) || !!v === !!C.ban[k]) continue; if (v) { if (C.gia[k] == null) return loi('Đặt giá cho ' + PS_M.get(k).ten + ' trước khi bày bán.'); C.ban[k] = 1; } else delete C.ban[k]; doi.push((v ? 'bán ' : 'ngưng bán ') + PS_M.get(k).ten); }
+    for (const [k, v] of Object.entries(a.ban || {})) { if (!PS_M.has(k) || !!v === !!C.ban[k]) continue; if (v) { if (C.vnd[k] == null) return loi('Đặt giá cho ' + PS_M.get(k).ten + ' trước khi bày bán.'); C.ban[k] = 1; } else delete C.ban[k]; doi.push((v ? 'bán ' : 'ngưng bán ') + PS_M.get(k).ten); }
     if (doi.length) { await env.KV.put('pscfg', JSON.stringify(C)); PSC.at = 0; noi = 'skin phát sáng: ' + doi.slice(0, 5).join(', ') + (doi.length > 5 ? '…' : ''); } message = 'Đã lưu';
   } else if (op === 'mo' || op === 'mau') { C[op] = +a.v ? 1 : 0; await env.KV.put('pscfg', JSON.stringify(C)); PSC.at = 0; noi = 'skin phát sáng: ' + (op === 'mo' ? (C.mo ? 'mở bán cho người chơi' : 'đóng cửa hàng') : C.mau ? 'mặc thì đổi màu da theo bộ' : 'mặc thì giữ nguyên màu da'); message = op === 'mo' ? (C.mo ? 'Đã mở bán' : 'Đã đóng') : 'Đã lưu'; }
   else if (op === 'xoa' || op === 'lai') { // 20:35 (chủ server: "mặc thử cái nào mà tao không thích thì tao xoá đi"): bỏ khỏi danh sách, còn lấy lại được. Ai đã có thì vẫn mặc được
@@ -1708,7 +1745,7 @@ async function psQl(env, a, who) { // trang quản lý: q.ps { op: xem | luu (gi
   } else if (op !== 'xem') return loi('Sai lệnh.');
   const C1 = await psCfg(env), B = {}, so = (await db.prepare('SELECT * FROM ps_so ORDER BY at DESC LIMIT 300').all()).results || [], M = new Map(((await db.prepare('SELECT * FROM ps_mac LIMIT 300').all()).results || []).map((r) => [String(r.sid), r])); for (const r of (await db.prepare('SELECT k, COUNT(*) AS n, SUM(gia) AS t FROM ps_so GROUP BY k').all()).results || []) B[r.k] = { n: r.n, t: r.t || 0 };
   const d = await psGoi(env, 'ds').catch(() => ({ ok: false })), v = d.ok ? String(d.d).split('~').map(Number) : null, S = [...new Set([...so.map((r) => String(r.sid)), ...M.keys()])], T = await ngTen(env, S), P = ((await relayAdm(env, 'GET', '/adm/pl', '', 5000).catch(() => null)) || {}).json, tt = {}; let dem = 0; if (v) for (const s of M.keys()) { if (dem++ >= 25) break; const q = await psGoi(env, 'xem', s).catch(() => ({ ok: false })); if (!q.ok) break; const y = String(q.d || '').split('~'); tt[s] = y.length >= 5 ? { tt: Number(y[2]) || 0, ly: PS_LY[y[3]] || '' } : { tt: 0, ly: 'server chưa nhận' }; }
-  return [{ ok: true, message, sv: v ? { ver: v[0], on: v[1], n: v[2], k: v[3], manh: v[4], max: v[5], ms: v[6] } : null, mo: C1.mo, mau: C1.mau, L: PS_L.map((q) => ({ k: q.k, an: C1.an[q.k] ? 1 : 0, ten: q.ten, loai: q.loai, c: q.c, anh: PS_ANH[q.k], gia: C1.gia[q.k] == null ? null : C1.gia[q.k], ngay: C1.ngay[q.k] || 0, ban: C1.ban[q.k] ? 1 : 0, n: (B[q.k] || {}).n || 0, t: (B[q.k] || {}).t || 0 })),
+  return [{ ok: true, message, sv: v ? { ver: v[0], on: v[1], n: v[2], k: v[3], manh: v[4], max: v[5], ms: v[6] } : null, mo: C1.mo, mau: C1.mau, L: PS_L.map((q) => ({ k: q.k, an: C1.an[q.k] ? 1 : 0, ten: q.ten, loai: q.loai, c: q.c, anh: PS_ANH[q.k], vnd: C1.vnd[q.k] == null ? null : C1.vnd[q.k], ngay: C1.ngay[q.k] || 0, ban: C1.ban[q.k] ? 1 : 0, n: (B[q.k] || {}).n || 0, t: (B[q.k] || {}).t || 0 })),
     so: so.filter(psCon).map((r) => ({ sid: String(r.sid), ten: T[String(r.sid)] || '', k: r.k, het: r.het, ng: r.ng, mac: (M.get(String(r.sid)) || {}).k === r.k ? 1 : 0, tt: (M.get(String(r.sid)) || {}).k === r.k ? tt[String(r.sid)] : undefined })), le: [...M.values()].filter((r) => !so.some((q) => q.sid === r.sid && q.k === r.k)).map((r) => ({ sid: String(r.sid), ten: T[String(r.sid)] || '', k: r.k, tt: tt[String(r.sid)] })), pl: ((P && P.p) || []).filter((p) => p && QL_SID.test(String(p.s))).map((p) => ({ sid: String(p.s), ten: String(p.n || '').slice(0, 32), loai: String(p.c || '').replace(/^BP_|_C$/g, '') })) }, 200, noi];
 }
 // ----- phần chủ server: q.skin -----
@@ -4514,7 +4551,7 @@ async function payLog(env, row) {
   // 6/12: sổ thanh toán riêng (chỉ tiền vào + giao quyền lợi) cho tab NHẬT KÝ THANH TOÁN của chủ — giữ 2.000 dòng
   if (PAYHIST_K.has(row.k)) { try { let H = await env.KV.get('payhist', 'json'); if (H) H.unshift(Object.assign({ at: Date.now() }, row)); else H = await payHistGet(env); /* lần đầu: nhật ký cũ đã có dòng này */ await env.KV.put('payhist', JSON.stringify(H.slice(0, 2000))); } catch (e) {} }
 }
-const PAYHIST_K = new Set(['alt_undo', 'alt_claim', 'pp_fail', 'alt_on', 'alt_off', 'paid', 'mem_paid', 'ultra_paid', 'short', 'extra', 'no_code', 'no_order', 'other_acc', 'trial', 'ultra_owner_give', 'ultra_regive', 'ultra_hold_amb', 'ultra_owner_fail', 'ultra_regive_fail', 'ultra_api_down', 'ultra_api_back', 'ultra_auto_on']);
+const PAYHIST_K = new Set(['ps_paid', 'gskin_paid', 'gskinu_paid', 'gauto_paid', 'alt_undo', 'alt_claim', 'pp_fail', 'alt_on', 'alt_off', 'paid', 'mem_paid', 'ultra_paid', 'short', 'extra', 'no_code', 'no_order', 'other_acc', 'trial', 'ultra_owner_give', 'ultra_regive', 'ultra_hold_amb', 'ultra_owner_fail', 'ultra_regive_fail', 'ultra_api_down', 'ultra_api_back', 'ultra_auto_on']);
 async function payHistGet(env) {
   let H = await env.KV.get('payhist', 'json');
   if (!H) { H = ((await env.KV.get('paylog', 'json')) || []).filter((r) => r && PAYHIST_K.has(r.k)); } // lần đầu: lấy từ nhật ký cũ (300 dòng gần nhất)
@@ -4543,7 +4580,14 @@ async function payTayCmd(env, a) {
   return [{ ok: true, rows: L.map(payTayRow) }, 200];
 }
 // lệnh 'payhist' của app chủ: trả các dòng đã dịch sẵn tên gói / trạng thái
-async function payHistView(env) {
+// 31/12 18:20: tiền bán skin bang (mã skin, vé, tự động áp) từ 13/12 không vào sổ thanh toán nên Kế toán tính thiếu. Bù một lần từ các đơn đã trả còn lưu (30 ngày)
+const PAY_SK = { gskin: 'Mã skin bang', gskinu: 'Vé skin bang', gauto: 'Tự động áp skin bang', ps: 'Skin phát sáng' }; let payBuAt = 0;
+async function payBuBang(env) {
+  if (payBuAt || !env.KV) return; payBuAt = 1; const K = 'payhist_bu1'; try { if (await env.KV.get(K)) return; await env.KV.put(K, String(Date.now())); const [o] = await payOrdList(env, { days: 30, force: 1 }), H = await payHistGet(env), co = new Set(H.filter((r) => r && /paid$/.test(String(r.k))).map((r) => r.code)), L = [];
+    for (const r of (o && o.rows) || []) if (r.st === 'paid' && r.lo && !co.has(r.code)) L.push({ at: r.paidAt || r.at, k: r.lo + '_paid', tx: r.via === 'nh2' ? 'alt-manual-bu' : r.via === 'pp' ? 'pp-bu' : '', amt: r.vnd, code: r.code, sid: r.sid, name: r.name, pk: r.lo });
+    if (L.length) await env.KV.put('payhist', JSON.stringify(H.concat(L).sort((x, y) => (y.at || 0) - (x.at || 0)).slice(0, 2000))); } catch (e) { payBuAt = 0; try { await env.KV.delete(K); } catch (x) {} }
+}
+async function payHistView(env) { await payBuBang(env);
   const H = await payHistGet(env), M = memCfg(env), pn = {}; M.pkgs.forEach((p) => { pn[p.k] = p.name; }); MEM_DEF.forEach((p) => { if (!pn[p.k]) pn[p.k] = p.name; });
   const giv = {}; for (const r of H) if (r.code && (r.k === 'ultra_owner_give' || r.k === 'ultra_regive')) giv[r.code] = giv[r.code] || r.k;
   const rows = [];
@@ -4552,6 +4596,7 @@ async function payHistView(env) {
     if (r.k === 'paid') rows.push(Object.assign(b, { kind: 'auto', pkg: r.test ? 'Tự Động Nuôi · gói thử' : 'Tự Động Nuôi · ' + (r.days === 1 ? '24 giờ' : r.days + ' ngày'), st: 'Đã kích hoạt', ok: 1 }));
     else if (r.k === 'mem_paid') rows.push(Object.assign(b, { kind: 'mem', pkg: pn[r.pk] || r.pk || 'Gói thành viên', st: r.err ? 'Đã nhận tiền · lỗi cấp quyền: ' + String(r.err).slice(0, 60) : 'Đã kích hoạt', ok: r.err ? 0 : 1 }));
     else if (r.k === 'ultra_paid') { const g = !r.err || giv[r.code]; rows.push(Object.assign(b, { kind: 'ultra', pkg: 'Nạp ' + (r.pts || '?') + ' COIN', st: !r.err ? 'Đã cộng COIN · qua API Synstack' : giv[r.code] === 'ultra_owner_give' ? 'Đã cộng COIN · qua app (web quản trị) · API lỗi lúc tiền về' : giv[r.code] ? 'Đã cộng COIN · qua API Synstack (cộng bù)' : 'Chờ cộng COIN · ' + String(r.err).replace(/^Chưa cộng được (?:ULTRA|COIN)\s*/, 'API Synstack lỗi ').slice(0, 70), ok: g ? 1 : 0 })); }
+    else if (/^(gskinu?|gauto|ps)_paid$/.test(r.k)) { const g = r.k.slice(0, -5); rows.push(Object.assign(b, { kind: 'mem', pkg: PAY_SK[g], st: r.err ? 'Đã nhận tiền · chưa giao được: ' + String(r.err).slice(0, 60) : g === 'ps' ? 'Đã giao ' + ((PS_M.get(r.pk) || {}).ten || 'skin') : 'Đã kích hoạt', ok: r.err ? 0 : 1 })); }
     else if (r.k === 'short') rows.push(Object.assign(b, { kind: 'bad', pkg: 'Chuyển thiếu', st: 'Thiếu tiền · cần ' + (Number(r.need) || 0).toLocaleString('vi-VN') + 'đ', ok: 0 }));
     else if (r.k === 'extra') rows.push(Object.assign(b, { kind: 'bad', pkg: 'Chuyển thêm', st: 'Đơn đã trả rồi · tiền dư', ok: 0 }));
     else if (r.k === 'no_code') rows.push(Object.assign(b, { kind: 'bad', pkg: 'Không có mã đơn', st: 'Nội dung: ' + String(r.content || '').slice(0, 60), ok: 0 }));
@@ -4634,6 +4679,7 @@ async function payStatus0(env, b) {
   if (!o) return [{ ok: false, code: 'gone', message: 'Không còn đơn này (quá 7 ngày).' }, 404];
   if (o.kind === 'mem') return memStatusOf(env, o, code);
   if (o.kind === 'ultra') return ultraStatusOf(env, o, code);
+  if (o.kind === 'ps') return psDonTt(env, o, code); // 31/12: skin phát sáng
   if (o.kind === 'gskin' || o.kind === 'gskinu' || o.kind === 'gauto') return [{ ok: true, kind: o.kind, order: code, st: o.st, vnd: o.vnd, paid: o.paid || 0, days: o.days, perm: !!(o.perm || GSK.perm), pkg: o.k, pname: o.pname, e: o.e || null, err: o.err || undefined }, 200];
   if (o.st === 'paid' && !o.lic) { // đã nhận tiền nhưng lúc đó chưa cấp được mã → cấp lại
     try { o.lic = await shopIssue(env, o.sid, o.name, o.e); delete o.err; await env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 30 * 86400 }); await env.KV.put('licc:' + o.sid, o.lic); } catch (e) { o.err = String(e && e.message || e); }
@@ -4687,6 +4733,7 @@ async function payApply(env, code, txid, amt) {
   if (o.paid < o.vnd) { o.st = 'short'; await env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 30 * 86400 }); await payLog(env, { k: 'short', tx: txid, amt, code, sid: o.sid, name: o.name, need: o.vnd }); await dsNotify(env, o, code); return; }
   if (o.kind === 'mem') { await memPaid(env, o, code, txid, amt); await dsNotify(env, o, code); return; }
   if (o.kind === 'ultra') { await ultraPaid(env, o, code, txid, amt); await dsNotify(env, o, code); return; }
+  if (o.kind === 'ps') { await psTra(env, o, code, txid, amt); return; } // 31/12: skin phát sáng
   if (o.kind === 'gskin' || o.kind === 'gskinu' || o.kind === 'gauto') { await gskPaid(env, o, code, txid, amt); return; } // 13/12: skin bang · z176: gauto (tự động)
   const now = Math.floor(Date.now() / 1000);
   const lastE = Number((await env.KV.get('lice:' + o.sid)) || 0) || 0;
@@ -9268,6 +9315,7 @@ async function payUndo(env, code, why) {
       if (o.kind === 'gskin') { await db.prepare('UPDATE gd_skin SET until = MAX(?, until - ?) WHERE gid = ?').bind(ns - 1, sec, o.gid).run(); gskMem.at = 0; note = sec > 1e9 ? 'đã gỡ skin bang' : 'đã trừ ' + o.days + ' ngày skin bang'; }
       else { const tb = o.kind === 'gauto' ? 'gd_skauto' : 'gd_skinu'; await db.prepare('UPDATE ' + tb + ' SET until = MAX(?, until - ?) WHERE sid = ? AND gid = ?').bind(ns - 1, sec, o.sid, o.gid).run(); note = (sec > 1e9 ? 'đã gỡ ' : 'đã trừ ' + o.days + ' ngày ') + (o.kind === 'gauto' ? 'tự động áp skin' : 'vé skin bang'); }
     } catch (e) { note = 'chưa trừ được: ' + String(e && e.message || e).slice(0, 60); }
+  } else if (o.kind === 'ps') { try { note = await psHuyDon(env, o, code); } catch (e) { note = 'chưa thu lại được skin: ' + String(e && e.message || e).slice(0, 60); }
   } else if (o.kind === 'ultra') {
     note = 'COIN đã cộng vào ví — cần trừ tay';
   } else {
@@ -9467,7 +9515,7 @@ const PP_USD = { auto: { 1: '2.99', 7: '6.99', 30: '17.49' }, mem: { g2: '4.99',
 const ppReady = (env) => !!(env.PAYPAL_CLIENT_ID && env.PAYPAL_SECRET && env.KV);
 function ppUsd(o) {
   if (o.usd) return String(o.usd); // 13/12 tối: đơn dùng mã giảm giá
-  let v = o.kind === 'mem' ? PP_USD.mem[o.k] : o.kind === 'ultra' ? PP_USD.ultra[o.k] : o.test || /^(gskin|gauto)/.test(String(o.kind || '')) ? '' : PP_USD.auto[o.days]; // 13/12: skin bang 300.000đ tính giá USD tự động · vé 10.000đ không có PayPal
+  let v = o.kind === 'mem' ? PP_USD.mem[o.k] : o.kind === 'ultra' ? PP_USD.ultra[o.k] : o.test || /^(gskin|gauto|ps$)/.test(String(o.kind || '')) ? '' : PP_USD.auto[o.days]; // 13/12: skin bang 300.000đ tính giá USD tự động · vé 10.000đ không có PayPal
   if (!v && o.vnd >= 20000) v = (Math.ceil(((o.vnd / 25250 + 0.49) / 0.956 + 0.01) * 2) / 2 - 0.01).toFixed(2); // gói chưa có giá USD: tự cộng phí PayPal
   return v || '';
 }
@@ -9581,10 +9629,10 @@ async function payOrdList(env, a) {
     if (!o || o.test || !(o.at >= since)) continue;
     const tx = (o.tx || []).join(' ');
     const via = /pp-/.test(tx) ? 'pp' : /alt-manual/.test(tx) ? 'nh2' : o.st === 'paid' || o.st === 'short' ? 'nh1' : o.alt ? 'nh2' : o.pp ? 'pp' : '';
-    const kind = o.kind === 'mem' || /^(gskin|gauto)/.test(String(o.kind || '')) ? 'mem' : o.kind === 'ultra' ? 'ultra' : 'auto'; // 13/12: skin bang tính như gói thành viên
+    const kind = o.kind === 'mem' || /^(gskin|gauto|ps$)/.test(String(o.kind || '')) ? 'mem' : o.kind === 'ultra' ? 'ultra' : 'auto'; // 13/12: skin bang tính như gói thành viên
     const pkg = (kind === 'auto' ? 'Tự Động Nuôi · ' + (o.days === 1 ? '24 giờ' : o.days + ' ngày') : kind === 'ultra' ? 'Nạp ' + (o.pts || '') + ' COIN' : (o.pname || o.k || 'Gói thành viên')) + (o.st === 'void' ? ' · ĐÃ HUỶ (chưa nhận được tiền)' : o.alt && !o.altClaim && o.st !== 'paid' ? ' · chọn NH2, chưa báo đã chuyển' : '');
     const st = o.st === 'paid' ? 'paid' : o.st === 'short' ? 'short' : o.alt && o.altClaim && o.st !== 'void' ? 'alt' : 'wait'; // 13/12: chỉ chọn NH2 (chưa báo đã chuyển) = Chưa trả
-    rows.push({ code: k.slice(4), at: o.at, sid: String(o.sid || ''), name: String(o.name || ''), kind, pkg, vnd: o.vnd || 0, paid: o.paid || 0, st, via, paidAt: o.paidAt || 0, src: o.via === 'discord' ? 'discord' : 'app' });
+    rows.push({ code: k.slice(4), at: o.at, sid: String(o.sid || ''), name: String(o.name || ''), kind, pkg, vnd: o.vnd || 0, paid: o.paid || 0, st, via, paidAt: o.paidAt || 0, src: o.via === 'discord' ? 'discord' : 'app', lo: /^(gskinu?|gauto|ps)$/.test(String(o.kind || '')) ? o.kind : undefined });
   }
   rows.sort((x, y) => y.at - x.at);
   const res = { ok: true, rows, n: rows.length, at: Date.now() };
@@ -10165,7 +10213,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 193, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 194, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
@@ -11538,7 +11586,7 @@ async function daCapKem(env, sid, K, cls) { // mẫu sẵn đã cấp riêng + m
 }
 async function daApi(env, pl, b) {
   if (b && b.thu) return tcDaApi(env, pl, b); // 30/12: bảng màu đang mở cho thú cưng
-  const sid = String(pl.s), op = String((b && b.op) || ''), plus0 = await daPlus(env, sid), bang = b && b.bang && (op === 'mo' || op === 'dat') ? await daBang(env, sid) : 0, plus = plus0 || !!bang; let M = DAS.get(sid); if (/^(ch|mua|mac|mat|matdoi|kt|cv)$/.test(op)) return [await skApi(env, pl, b, op), 200]; const SKX = /^(dat|giu|phai)$/.test(op) ? await skCfg(env) : null; // bang: chỉ lúc xem thử trên con đang chơi (mở, đổi màu); giữ da / phai màu vẫn theo gói của chính người đó
+  const sid = String(pl.s), op = String((b && b.op) || ''), plus0 = await daPlus(env, sid), bang = b && b.bang && (op === 'mo' || op === 'dat') ? await daBang(env, sid) : 0, plus = plus0 || !!bang; let M = DAS.get(sid); if (/^(ch|mua|mac|mat|matdoi|kt|cv|don)$/.test(op)) return [await skApi(env, pl, b, op), 200]; if (op === 'mo') psvDat(sid, b, op); const SKX = /^(dat|giu|phai)$/.test(op) ? await skCfg(env) : null; // bang: chỉ lúc xem thử trên con đang chơi (mở, đổi màu); giữ da / phai màu vẫn theo gói của chính người đó
   if (op === 'mo') {
     const j = await daGoi(env, sid, 'xem', ''); if (!j.ok) return [daHong(j), 200];
     const x = daDoc(j.da); if (!x) return [daHong({ code: 'loi' }), 200];
@@ -13942,6 +13990,7 @@ async function tkTien(env, sid) { // tiền thật: nạp Coin, mua gói (sổ t
     if (r.k === 'ultra_paid') L.push(Object.assign(o, { g: 'nap', n: 'Nạp ' + (r.pts || '?') + ' Coin', e: 'Top-up of ' + (r.pts || '?') + ' Coin', c: Number(r.pts) || 0, x: r.err && !bu.has(o.ma) ? 1 : undefined }));
     else if (r.k === 'paid') L.push(Object.assign(o, { g: 'goi', n: 'Tự động nuôi ' + (r.days === 1 ? '24 giờ' : r.days + ' ngày'), e: 'Auto care, ' + (r.days === 1 ? '24 hours' : r.days + ' days'), h: Number(r.e) || 0 }));
     else if (r.k === 'mem_paid') L.push(Object.assign(o, { g: 'goi', n: tkGoiTen(M, r.pk), e: '', h: Number(r.e) || 0, x: r.err ? 1 : undefined }));
+    else if (/^(gskinu?|gauto|ps)_paid$/.test(r.k)) { const g = r.k.slice(0, -5), x = PS_M.get(r.pk) || {}; L.push(Object.assign(o, { g: 'goi', n: g === 'ps' ? 'Skin phát sáng ' + (x.ten || '') : PAY_SK[g], e: g === 'ps' ? 'Glowing skin ' + (x.en || '') : g === 'gskin' ? 'Clan skin' : g === 'gauto' ? 'Clan skin, auto apply' : 'Clan skin ticket', h: g === 'ps' ? Number(r.e) || 0 : 0, x: r.err ? 1 : undefined })); }
     else if (r.k === 'short') L.push(Object.assign(o, { g: 'nap', n: 'Chuyển thiếu tiền, đơn ' + o.ma, e: 'Underpaid order ' + o.ma, x: 1 }));
   }
   return L.sort((a, b) => b.t - a.t);
