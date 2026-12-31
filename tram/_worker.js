@@ -643,7 +643,10 @@ const TUY = {
     s_long: [1, 0, 1], s_cham: [1, 0, 1], s_cay: [1, 0, 1], s_code: [1, 0, 1], x_map: [1, 0, 1], x_gi: [1, 0, 1], x_xh: [1, 0, 1], dnhap: [1, 0, 1], so: [1, 0, 1], tai: [1, 0, 1], dc: [1, 0, 1], hinh: [1, 0, 1], nn: [1, 0, 1], ai: [1, 0, 1], dem: [1, 0, 1],
     mo: [0, 0, 7], ng: [0, 0, 2], tb: [0, 0, 1], tbvi: ['', 'chu', 160], tben: ['', 'chu', 160], tbmau: [0, 0, 3], tblink: ['', 'chu', 200], bt: [0, 0, 1], btvi: ['', 'chu', 300], bten: ['', 'chu', 300] } },
   // cap = những cặp loài không được chung nhóm, mỗi cặp 2 chữ cái; rieng = số riêng từng loài, chữ cái + số. Chữ cái = thứ tự trong LU_LOAI (a = Allosaurus), nhomluat.lua dùng đúng thứ tự này
-  nhom: { ten: 'luật nhóm', pl: 'nhom', so: { max: [100, 2, 100, 1], kieu: [0, 0, 2, 1], solo: ['', 'loai', 0, 1], moi: [0, 0, 100, 1], rieng: ['', 'lso', 0, 1], sl: [0, 0, 24, 1], cap: ['', 'cap', 0, 1], kbang: [0, 0, 1, 1], lon: [0, 0, 100, 1], nghi: [0, 0, 3600, 1], danh: [0, 0, 900, 1], gan: [15, 1, 200, 1], vuot: [0, 0, 1, 1] } }
+  nhom: { ten: 'luật nhóm', pl: 'nhom', so: { max: [100, 2, 100, 1], kieu: [0, 0, 2, 1], solo: ['', 'loai', 0, 1], moi: [0, 0, 100, 1], rieng: ['', 'lso', 0, 1], sl: [0, 0, 24, 1], cap: ['', 'cap', 0, 1], kbang: [0, 0, 1, 1], lon: [0, 0, 100, 1], nghi: [0, 0, 3600, 1], danh: [0, 0, 900, 1], gan: [15, 1, 200, 1], vuot: [0, 0, 1, 1] } },
+  // 31/12 05:26 (chủ server): gỡ kẹt và gỡ thức ăn kẹt (goket.lua). Số mặc định = gỡ kẹt đang chạy lâu nay, gỡ thức ăn thì tắt
+  ket: { ten: 'gỡ kẹt', pl: 'ket', so: { on: [1, 0, 1, 1], chat: [1, 0, 1, 1], cd: [180, 0, 3600, 1], dem: [0, 0, 60, 1], yen: [1, 0, 1, 1], can: [1, 0, 1, 1], danh: [120, 0, 900, 1], im: [0, 0, 120, 1], ngay: [0, 0, 100, 1], gia: [0, 0, 10000, 1], mau: [0, 0, 90, 1], luc: [0, 0, 100, 1], lon: [0, 0, 100, 1], boi: [1, 0, 1, 1], roi: [1, 0, 1, 1], lui: [6, 2, 100, 1], xa: [0, 0, 5000, 1], nho: [300, 30, 600, 1], nang: [4, 1, 30, 1],
+    fon: [0, 0, 1, 1], fchat: [1, 0, 1, 1], fcd: [60, 0, 3600, 1], fxa: [20, 3, 100, 1], floai: [0, 0, 2, 1], fcam: [1, 0, 1, 1], fnguoi: [1, 0, 1, 1], fnang: [0, 0, 20000, 1], fdanh: [0, 0, 900, 1], fngay: [0, 0, 100, 1], fgia: [0, 0, 10000, 1], flon: [0, 0, 100, 1] } }
 };
 const TUY_CHU = new Set(['loai', 'cap', 'lso']); // kiểu là một chuỗi, không phải số
 const TUY_GOC = (k) => { const o = {}; for (const x in TUY[k].so) o[x] = TUY[k].so[x][0]; return o; };
@@ -694,7 +697,7 @@ async function tuyQl(env, a, who) {
 }
 // ----- Trang web (31/12 05:20): trang nhận danh sách mục đang ẩn qua /v1/online, máy chủ cũng chặn luôn lệnh của chức năng đang ẩn khi gọi từ web. App không bị ảnh hưởng.
 async function webRa(env) { const v = await tuyV(env, 'web'), g = TUY_GOC('web'), o = {}; for (const k in v) if (v[k] !== g[k] && k !== 'dem') o[k] = v[k]; if (!v.tb) { delete o.tbvi; delete o.tben; delete o.tbmau; delete o.tblink; } if (!v.bt) { delete o.btvi; delete o.bten; } return o; }
-const WEB_SVC = { slay: 'f_slay', unstuck: 'f_ket', aby: 'f_aby', prime: 'f_prime', freeze: 'f_dung' };
+const WEB_SVC = { slay: 'f_slay', unstuck: 'f_ket', food: 'f_ket', aby: 'f_aby', prime: 'f_prime', freeze: 'f_dung' };
 async function webChan(env, sid, p, b) {
   if (sid === KT_OWNER) return null; const v = await tuyV(env, 'web'); if (v.bt && p !== '/v1/me') return [{ ok: false, code: 'baotri', message: v.btvi || 'Trang web đang bảo trì. Bạn dùng overlay nhé.' }, 200]; let k = '';
   if (p === '/v1/ippark') k = 'f_cat'; else if (p === '/v1/ipkho' && ['lay', 'ra', 'nhap'].includes(b.op) || p === '/v1/iprestore') k = 'f_kho'; else if (p === '/v1/ipsvc') k = b.k === 'free' ? '' : WEB_SVC[b.k] || ''; else if (p === '/v1/ipprime') k = 'f_prime';
@@ -724,6 +727,22 @@ async function soiQl(env, a) {
   if (op === 'nguoi') { const r = await soiGoi(env, 'nguoi', String(a.sid || '').replace(/\D/g, '').slice(0, 17)); if (!r.ok) return [{ ok: false, message: 'Người này chưa có số nào.' }, 200]; return [{ ok: true, q: String(r.d).split(';').map(Number) }, 200]; }
   return [{ ok: false, message: 'Sai lệnh.' }, 200];
 }
+// ----- Gỡ kẹt, gỡ thức ăn kẹt (31/12 05:26). Luật nằm trong plugin, Trạm chỉ lo Coin và câu trả lời -----
+const GK_CAU = { cho: (n) => 'Dùng lại sau ' + n + ' giây.', danh: (n) => 'Vừa đánh nhau với người chơi, chờ ' + n + ' giây nữa.', ngay: (n) => 'Hôm nay đã dùng hết ' + n + ' lần.', nho: (n) => 'Con này phải từ ' + n + '% trở lên mới dùng được.', khong_con: () => 'Bạn chưa có khủng long trên đảo.', dau_truong: () => 'Đang ở đấu trường, chưa dùng được.', su_kien: () => 'Đang ở sự kiện, chưa dùng được.', kho: () => 'Đang cất hoặc lấy kho. Chờ xong đã.', mau: (n) => 'Máu phải trên ' + n + '%.', luc: (n) => 'Thể lực phải từ ' + n + '%.', boi: () => 'Đang bơi, chưa dùng được.', roi: () => 'Đang bay hoặc đang rơi, chưa dùng được.', chua_ket: (n) => 'Đứng yên thêm ' + n + ' giây rồi bấm lại.', khong_cho: () => 'Chưa tìm được chỗ trống. Thử lại sau vài giây.', dang_dem: (n) => 'Đang gỡ kẹt, còn ' + n + ' giây.', an_co: () => 'Loài ăn cỏ không dùng lệnh này.', khong_co: () => 'Không có xác hay miếng thịt nào ở gần.', xac_nguoi: () => 'Xác của người chơi thì không kéo được.', nang: () => 'Xác này nặng quá, không kéo được.', co_nguoi: () => 'Có người khác đang đứng cạnh thức ăn đó.', tat: () => 'Chức năng này đang tắt.' };
+async function gkGoi(env, sid, v, x) { const r = await vuiGoi(env, sid, 'tuy', 'goi', 'ket', v, ...(x ? [x] : [])); if (!r.ok) return { loi: r.code }; const p = String(r.d).split('^'); return { ma: p[0], a: p[1] || '', b: p[2] || '' }; }
+async function gkLam(env, sid, v) { // v: go | food. null = server game chưa có plugin này, đi đường cũ
+  const f = v === 'food', C = await tuyV(env, 'ket'), gia = Math.round(f ? C.fgia : C.gia) || 0, loi = (q) => [{ ok: false, code: q.ma || q.loi, retry_in: q.ma === 'cho' || q.ma === 'danh' ? Number(q.a) || 0 : undefined, message: q.ma && GK_CAU[q.ma] ? GK_CAU[q.ma](q.a) : 'Server game chưa trả lời. Thử lại sau vài giây.' }, 200], chua = (q) => ['sai', 'chua_cai', 'no_plugin', 'khong_vui', 'tat'].includes(q.loi);
+  if (throttle('gk:' + sid + v, 1200)) return [{ ok: false, message: 'Bấm chậm lại chút.' }, 200]; const rid = Date.now().toString(36) + Math.random().toString(36).slice(2, 7), ten = f ? 'gỡ thức ăn kẹt' : 'gỡ kẹt';
+  if (gia > 0) { const q = await gkGoi(env, sid, 'thu', v); if (q.loi) return chua(q) ? null : loi(q); if (q.ma !== 'duoc') return loi(q); const x = await gdTake(env, sid, gia, ten, 'vnut-gk-' + sid + '-' + rid); if (x) return [{ ok: false, code: 'pay', message: x }, 200]; }
+  const tra = () => gia > 0 ? gdGive(env, sid, gia, 'hoàn tiền ' + ten, 'vnut-gkback-' + sid + '-' + rid) : null, phi = gia > 0 ? ' Trừ ' + gia + ' Coin.' : '', q = await gkGoi(env, sid, v);
+  if (q.loi) { await tra(); return chua(q) ? null : loi(q); }
+  if (q.ma === 'lui') return [{ ok: true, how: 'back', message: 'Đã đưa khủng long lùi về chỗ cũ, ' + (Number(q.a) || 1) + ' giây trước.' + phi }, 200];
+  if (q.ma === 'nang' && !f) return [{ ok: true, how: 'lift', message: 'Đã nâng khủng long lên khỏi chỗ kẹt.' + phi }, 200];
+  if (q.ma === 'keo') return [{ ok: true, how: 'food', message: 'Đã kéo ' + (q.a === '1' ? 'xác' : 'miếng thịt') + ' tới trước mặt.' + phi }, 200];
+  if (q.ma === 'dem') { const n = Number(q.a) || 0; if (gia > 0) (async () => { for (let i = 0; i < 6; i++) { await ctNgu((i ? 4 : n + 2) * 1000); const k = await gkGoi(env, sid, 'kq'); if (k.loi || k.ma === 'dem') continue; if (k.ma === 'lui' || k.ma === 'nang') return; break; } await tra(); })().catch(() => null); return [{ ok: true, how: 'dem', giay: n, message: 'Đứng yên ' + n + ' giây để gỡ kẹt.' + phi }, 200]; }
+  await tra(); return loi(q);
+}
+async function gkQl(env) { const r = await vuiGoi(env, KT_OWNER, 'tuy', 'goi', 'ket', 'ds'); if (!r.ok) return [{ ok: false, code: 'chua_cai', message: ['sai', 'chua_cai'].includes(r.code) ? 'Phần này chưa cài trên server game.' : 'Server game chưa trả lời. Thử lại sau vài giây.' }, 200]; const P = String(r.d).split(';'), h = P[0].split('~'); return [{ ok: true, go: Number(h[0]) || 0, food: Number(h[1]) || 0, L: P.slice(1).filter(Boolean).map((x) => { const q = x.split('~'); return { t: Number(q[0]) || 0, sid: q[1], ten: soiMo(q[2]), v: q[3], ma: q[4], so: q[5] || '' }; }) }, 200]; }
 const TUYP = { luc: 0, ban: 0 };
 async function tuyNhip(env) { // mỗi phút: số nào server game chưa nhận thì gửi lại
   if (TUYP.ban || Date.now() - TUYP.luc < 60e3 || !env.TRAM_LOCAL_HOST || !env.KV) return; TUYP.ban = 1; TUYP.luc = Date.now();
@@ -3547,7 +3566,7 @@ async function qlApi(env, cmd, a, who) {
   if (cmd === 'thu') return tcQl(env, a, who || { own: true });
   if (cmd === 'dv') return dvQl(env, a, who || { own: true }, me);
   if (cmd === 'dn') { if (who && !who.own) return [{ ok: false, message: 'Chỉ chủ server xem được.' }, 200]; const x = await vuiGoi(env, KT_OWNER, 'dn', a.k === 'khung' ? 'khung' : 'tong'); return [x.ok ? { ok: true, d: x.d } : { ok: false, message: String(x.code || 'loi') }, 200]; }
-  if (cmd === 'vui') return vuiQl(env, a); if (cmd === 'giai') return gaQl(env, a); if (cmd === 'bp') return bpQl(env, a); if (cmd === 'ps') return psQl(env, a, who || { own: true }); if (cmd === 'tach') return tachQl(env, a, who || { own: true }); if (cmd === 'luat') return luatQl(env, a, who || { own: true }); if (cmd === 'tuy') return tuyQl(env, a, who || { own: true }); if (cmd === 'soi') return soiQl(env, a); if (cmd === 'buc') return bucQl(env, a, who || { own: true }); if (cmd === 'bang') return bangQl(env, a, who || { own: true }); if (cmd === 'hv') return hvQl(env, a, who || { own: true }); if (cmd === 'skin') return skinQl(env, a, who || { own: true });
+  if (cmd === 'vui') return vuiQl(env, a); if (cmd === 'giai') return gaQl(env, a); if (cmd === 'bp') return bpQl(env, a); if (cmd === 'ps') return psQl(env, a, who || { own: true }); if (cmd === 'tach') return tachQl(env, a, who || { own: true }); if (cmd === 'luat') return luatQl(env, a, who || { own: true }); if (cmd === 'tuy') return tuyQl(env, a, who || { own: true }); if (cmd === 'soi') return soiQl(env, a); if (cmd === 'ket') return gkQl(env); if (cmd === 'buc') return bucQl(env, a, who || { own: true }); if (cmd === 'bang') return bangQl(env, a, who || { own: true }); if (cmd === 'hv') return hvQl(env, a, who || { own: true }); if (cmd === 'skin') return skinQl(env, a, who || { own: true });
   if (cmd === 'voicecfg') {
     const v = [0, 1, 2].includes(+a.muc) ? +a.muc : -1; if (v >= 0) { const c = Object.assign({}, await voCfg(env), { muc: v }); await env.KV.put('voicecfg', JSON.stringify(c)); VOC = { at: Date.now(), v: c }; }
     return [{ ok: true, voice: await voCfg(env) }, 200];
@@ -4773,7 +4792,7 @@ function qlNeed(cmd, a) { // '' = ai vào được app cũng xem được · 'ow
     if (c === 'perf') return 'sys';
     if (c === 'rcon') return op === 'dm' ? 'pl' : op === 'kick' || op === 'ban' ? 'ban' : 'tc'; // 29/12: thông báo, lưu, xoá xác đi theo quyền Trang chính
     if (c === 'cn') return 'own'; // 29/12 19:28 (chủ server): admin chỉ được XEM console; gõ lệnh, Game.ini, cài gói chỉ chủ server
-    if (c === 'rs' || c === 'gapcfg' || c === 'dacfg' || c === 'dacap' || c === 'skr' || c === 'khocfg' || c === 'voicecfg' || c === 'vui' || c === 'giai' || c === 'dt' || c === 'bp' || c === 'tach' || c === 'tuy') return 'srv';
+    if (c === 'rs' || c === 'gapcfg' || c === 'dacfg' || c === 'dacap' || c === 'skr' || c === 'khocfg' || c === 'voicecfg' || c === 'vui' || c === 'giai' || c === 'dt' || c === 'bp' || c === 'tach' || c === 'tuy' || c === 'ket') return 'srv';
     if (c === 'zx' || c === 'pa' || c === 'sa' || c === 'alcfg') return 'map';
     if (c === 'xr' || c === 'xrp' || c === 'bvcfg' || c === 'bvis' || c === 'soi') return 'xr';
     return 'own';
@@ -6184,10 +6203,10 @@ async function ctAi(env, sid, p) {
 // ===== 29/12 18:45, 20:18, 20:21 (chủ server): GÕ /slay !slay /unstuck !unstuck NGAY TRONG KHUNG CHAT CỦA APP =====
 // Khung chat của app đi thẳng lên Trạm, không qua khung chat của game, nên plugin trong game không nghe thấy. Lệnh không đăng cho ai xem, câu trả lời chỉ hiện cho người gõ.
 // Đi chung đường với nút Hạ sát và nút Gỡ kẹt: cùng luật (con từ 50% đang giao tranh thì chưa hạ sát được, gỡ kẹt 3 phút một lần, đang ở đấu trường / sự kiện thì không dùng được).
-const CT_LENH = { slay: 'sl', unstuck: 'un' }, CT_TAT = { at: 0, v: {} };
+const CT_LENH = { slay: 'sl', unstuck: 'un', food: 'un' }, CT_TAT = { at: 0, v: {} };
 function ctLaLenh(t) { // bộ gõ Telex biến "uns" thành "ún" nên bỏ dấu rồi mới so
   const m = /^\s*[\/!\\]\s*([a-z]{3,9})\s*$/.exec(String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase()); if (!m) return '';
-  return /^sl+ay+$/.test(m[1]) ? 'slay' : /^u+n+s?t+u+c?k+$/.test(m[1]) ? 'unstuck' : '';
+  return /^sl+ay+$/.test(m[1]) ? 'slay' : /^u+n+s?t+u+c?k+$/.test(m[1]) ? 'unstuck' : /^f+o+d+$/.test(m[1]) ? 'food' : '';
 }
 async function ctTatLenh(env, k) { // công tắc ở trang Luật trong game (luat.cfg: sl = 0, un = 0 là tắt), nhớ 20 giây
   if (Date.now() - CT_TAT.at > 20e3) { const r = await relayAdm(env, 'GET', '/adm/luat', '', 3500).catch(() => null), j = r && r.json; if (j && j.ok) { CT_TAT.v = j.cfg || {}; CT_TAT.at = Date.now(); } }
@@ -6202,7 +6221,7 @@ async function ctLenh(env, pl, ten) {
     r = g ? g[0] : (await ipSvc(env, pl, { k: ten }))[0];
   } catch (e) { r = null; }
   const m = String((r && r.message) || 'Server chưa trả lời, thử lại sau vài giây.').replace(/\s*[—–]\s*/g, ', ').replace(/([^.!?])$/, '$1.'), cho = (/(\d+) giây/.exec(m) || [])[1];
-  if (r && r.ok) return ctRieng(sid, true, ten === 'slay' ? 'Đã hạ sát con đang chơi. Your dino was slain.' : m + ' You were moved to a free spot.');
+  if (r && r.ok) return ctRieng(sid, true, ten === 'slay' ? 'Đã hạ sát con đang chơi. Your dino was slain.' : m + (ten === 'food' ? ' Food was moved in front of you.' : r.how === 'dem' ? ' Hold still for ' + r.giay + ' s.' : ' You were moved to a free spot.'));
   return ctRieng(sid, false, m + (g ? ' Not available in the arena or an event.' : r && r.lock > 0 ? ' In combat, wait ' + r.lock + ' s.' : /^Dùng lại sau/.test(m) && cho ? ' Try again in ' + cho + ' s.' : /^Vừa đánh nhau/.test(m) && cho ? ' In combat, wait ' + cho + ' s.' : ' It did not work, please try again.'));
 }
 async function ctGui(env, pl, b, ctx) {
@@ -9465,7 +9484,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 177, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 178, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
@@ -10621,6 +10640,7 @@ async function ipSvc(env, pl, b) {
     return [{ ok: true, price: PRIME_PRICE, message: 'Đã cấp Prime · trừ ' + PRIME_PRICE + ' COIN.' }, 200];
   }
   if (k === 'freeze') { const fz = !!(b && b.frozen); return say(await ipApi(env, 'POST', '/commands', { action: 'setgrowth', steamId: sid, frozen: fz }), fz ? 'Đã dừng tăng trưởng.' : 'Đã cho tăng trưởng tiếp.'); }
+  if (k === 'unstuck' || k === 'food') { const g = await gkLam(env, sid, k === 'food' ? 'food' : 'go'); if (g) return g; } // 31/12: goket.lua trên server game, chưa cài thì xuống đường cũ
   if (k === 'unstuck') { // 13/12: GỠ KẸT KIỂU CŨ — trạm chuyển tiếp (v19) nhớ vị trí mọi người 2 giây/lần → đưa khủng long lùi về chỗ chính nó đứng
     // trước khi kẹt (cách chỗ kẹt >= 6 m, game tự tìm chỗ trống); đứng yên suốt 5 phút thì nâng lên 4 m tại chỗ. Không cần điểm dịch chuyển IslePilot.
     let r;
@@ -10631,7 +10651,7 @@ async function ipSvc(env, pl, b) {
     IPSVC_CD.set(key, Date.now());
     return [{ ok: true, how: j.how, message: j.how === 'back' ? 'Đã đưa khủng long lùi về chỗ cũ (' + Math.max(1, Number(j.back_s) || 0) + ' giây trước).' : 'Đã nâng khủng long lên khỏi chỗ kẹt.' }, 200];
   }
-  if (k === 'food') return [{ ok: false, message: 'Server mới chưa có lệnh gỡ thức ăn kẹt.' }, 200];
+  if (k === 'food') return [{ ok: false, message: 'Server game chưa có lệnh gỡ thức ăn kẹt.' }, 200];
   if (k === 'aby') { // 12/12: ô BUFF FULL ABY (thay GỠ THỨC ĂN KẸT) — làm đầy tinh bột / đạm / béo, trừ ABY_PRICE ULTRA; lệnh lỗi → hoàn tiền
     // 14/12: làm đầy bằng plugin trên VPS (trạm chuyển tiếp v28) — IslePilot chỉ còn dự phòng khi trạm chuyển tiếp / plugin chưa sẵn sàng
     { const w = await abyWait(); if (w > 0) return [{ ok: false, code: 'cooldown', retry_in: w, message: 'BUFF FULL ABY miễn phí, 15 phút dùng 1 lần — dùng lại sau ' + (w >= 60 ? Math.ceil(w / 60) + ' phút.' : w + ' giây.') }, 200]; }
