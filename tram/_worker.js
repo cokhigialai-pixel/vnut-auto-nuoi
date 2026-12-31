@@ -1673,7 +1673,7 @@ const PS_HAN = 6 * 3600e3, psTien = (n) => String(Math.round(Number(n) || 0)).re
 async function psMua(env, sid, x, b, ten) {
   const C = await psCfg(env), chu = await daChu(env, sid), db = await psDb(env); if (!psBan(C, x.k) || !(C.mo || chu)) return { ok: false, message: 'Skin này không bán.' }; if (!(Number(b.pv) >= 3)) return { ok: false, message: 'Skin này mua bằng chuyển khoản. Cập nhật app bản mới rồi mua.' };
   const vnd = C.vnd[x.k], ngay = C.ngay[x.k] || 0; if (Number(b.vnd) !== vnd) return Object.assign(await skCuaHang(env, sid), { ok: false, message: 'Giá vừa đổi thành ' + psTien(vnd) + '. Xem lại rồi bấm mua.' });
-  const co = await db.prepare('SELECT * FROM ps_so WHERE sid = ? AND k = ?').bind(sid, x.k).first(); if (co && co.het === 0) return skCuaHang(env, sid, { message: 'Bạn đã có skin này.' }); const G = payCfg(env); if (!G.ready) return { ok: false, message: 'Thanh toán đang bảo trì. Thử lại sau.' };
+  const co = await db.prepare('SELECT * FROM ps_so WHERE sid = ? AND k = ?').bind(sid, x.k).first(); if (co && co.het === 0) return skCuaHang(env, sid, { message: 'Bạn đã có skin này.' }); await ptkNap(env); const G = payCfg(env); if (!G.ready) return { ok: false, message: 'Thanh toán đang bảo trì. Thử lại sau.' };
   const S = await getSec(env); if (S.ban.includes(sid)) return { ok: false, code: 'banned', message: 'Tài khoản này đã bị khoá.' }; const w = throttle('psdon:' + sid, 2e3); if (w) return { ok: false, code: 'too_soon', message: 'Chờ ' + w + ' giây rồi bấm lại.' };
   const cu = await db.prepare('SELECT code FROM ps_don WHERE sid = ? AND k = ? AND vnd = ? AND ngay = ? AND tra = 0 AND at > ? ORDER BY at DESC LIMIT 1').bind(sid, x.k, vnd, ngay, Date.now() - PS_HAN).first(); let o = cu ? await env.KV.get('ord:' + cu.code, 'json') : null; if (o && o.st !== 'pending' && o.st !== 'short') o = null;
   if (!o) { const rn = new Uint32Array(1); crypto.getRandomValues(rn); const code = 'VNUT' + String(10000000 + (rn[0] % 90000000)); o = { kind: 'ps', code, sid, name: nmStr(ten).replace(/[\x00-\x1f<>]/g, '').slice(0, 32), k: x.k, pname: psTenDon(x, ngay), days: ngay, perm: !ngay, vnd, at: Date.now(), st: 'pending', paid: 0 };
@@ -4518,13 +4518,35 @@ async function pvpNear(env, pl, b) {
 // (mặc định: 7 ngày 149.000đ · 30 ngày 399.000đ) · PAY_TEST_VND (tuỳ chọn, chỉ lúc thử: thêm gói 1 ngày giá nhỏ — xoá đi sau khi thử xong).
 const PAY_DEF = [{ days: 1, vnd: 49000 }, { days: 7, vnd: 149000 }, { days: 30, vnd: 399000 }]; // 5/12: gói 1 ngày 49k + 7 ngày 149k + 30 ngày 399k
 const TRIAL_MS = 3600e3; // dùng thử miễn phí 1 giờ — mỗi Steam ID 1 lần, mỗi IP 1 lần / 30 ngày (TRIAL_OFF=1 để tắt)
+// ===== 31/12 18:42 (chủ server): ĐỔI TÀI KHOẢN NHẬN TIỀN (ngân hàng 1) trong trang quản lý =====
+// KV paytk = { dung: tài khoản đang dùng (không có thì lấy PAY_BANK, PAY_ACC, PAY_NAME của Cloudflare), cu: [{ bank, acc, name, den }] tài khoản cũ còn nhận tiền tới lúc nào, moi: tài khoản đang chờ chuyển thử { bank, acc, name, code, at, st, luc } }
+const PTK_VND = 2000, PTK_CU = 30 * 864e5, PTK_NH = ['VietinBank', 'Vietcombank', 'BIDV', 'Agribank', 'MBBank', 'Techcombank', 'ACB', 'VPBank', 'TPBank', 'Sacombank', 'HDBank', 'VIB', 'SHB', 'MSB', 'OCB', 'Eximbank', 'SeABank', 'LPBank', 'KienLongBank', 'NamABank', 'ABBANK', 'BacABank', 'PVcomBank', 'ShinhanBank', 'PublicBank', 'VietABank', 'VietBank', 'BVBank', 'CAKE', 'Ubank', 'Timo']; let PTK = { at: 0, v: {} };
+async function ptkNap(env, moi) { if (!moi && Date.now() - PTK.at < 60e3) return PTK.v; try { const v = env.KV && (await env.KV.get('paytk', 'json')); PTK = { at: Date.now(), v: v && typeof v === 'object' ? v : {} }; } catch (e) {} return PTK.v; }
+const ptkSach = (x) => String(x || '').replace(/[\s.\-]+/g, '').toUpperCase(), ptkGoc = (env) => ({ bank: String(env.PAY_BANK || '').trim(), acc: String(env.PAY_ACC || '').replace(/\s+/g, ''), name: String(env.PAY_NAME || '').trim() });
+const ptkNhan = (env, T) => new Set([(T.dung || ptkGoc(env)).acc, ...((T.cu || []).filter((x) => x.den > Date.now()).map((x) => x.acc))].map(ptkSach).filter(Boolean)); // những số tài khoản mà tiền vào thì tính cho đơn
+async function ptkCmd(env, a, who) { // k.tk { op: xem | moi (bank, acc, name) | dung | bo | lui }
+  if (!who || !who.own) return [{ ok: false, message: 'Chỉ chủ server dùng được mục này.' }, 200]; if (!env.KV) return [{ ok: false, message: 'Trạm chưa có KV.' }, 200];
+  const op = String((a && a.op) || 'xem'), loi = (m) => [{ ok: false, message: m }, 200], T = JSON.parse(JSON.stringify(await ptkNap(env, true))), luu = async () => { await env.KV.put('paytk', JSON.stringify(T)); PTK = { at: Date.now(), v: T }; }, nay = T.dung || ptkGoc(env); let message, noi;
+  if (op === 'moi') {
+    const bank = String(a.bank || ''), acc = ptkSach(a.acc), name = String(a.name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'D').toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 50);
+    if (!PTK_NH.includes(bank)) return loi('Chọn ngân hàng.'); if (!/^[0-9A-Z]{6,24}$/.test(acc)) return loi('Số tài khoản chưa đúng. Chỉ gồm chữ số (tài khoản ảo của SePay có thể có thêm chữ).'); if (name.length < 3) return loi('Nhập tên chủ tài khoản.'); if (acc === ptkSach(nay.acc)) return loi('Đây là tài khoản đang dùng rồi.');
+    const rn = new Uint32Array(1); crypto.getRandomValues(rn); T.moi = { bank, acc, name, code: 'VNUT' + String(10000000 + (rn[0] % 90000000)), at: Date.now(), st: 0 }; await luu(); message = 'Quét mã chuyển thử'; noi = 'nhập tài khoản nhận tiền mới (' + bank + '), chờ chuyển thử';
+  } else if (op === 'dung') { if (!T.moi || !T.moi.st) return loi('Chưa thấy tiền chuyển thử về nên chưa đổi được.'); T.cu = [Object.assign({}, nay, { den: Date.now() + PTK_CU }), ...(T.cu || []).filter((x) => x.den > Date.now() && ptkSach(x.acc) !== ptkSach(nay.acc) && ptkSach(x.acc) !== T.moi.acc)].slice(0, 5); T.dung = { bank: T.moi.bank, acc: T.moi.acc, name: T.moi.name, at: Date.now() }; delete T.moi; await luu(); message = 'Đã đổi'; noi = 'đổi tài khoản nhận tiền sang ' + T.dung.bank; }
+  else if (op === 'bo') { delete T.moi; await luu(); message = 'Đã bỏ'; }
+  else if (op === 'lui') { const c = (T.cu || [])[0]; if (!c || c.den <= Date.now()) return loi('Không còn tài khoản cũ để quay lại.'); T.cu = [Object.assign({}, nay, { den: Date.now() + PTK_CU }), ...T.cu.slice(1)]; T.dung = { bank: c.bank, acc: c.acc, name: c.name, at: Date.now() }; await luu(); message = 'Đã quay lại tài khoản cũ'; noi = 'quay lại tài khoản nhận tiền cũ (' + c.bank + ')'; }
+  else if (op !== 'xem') return loi('Sai lệnh.');
+  const m = T.moi, d = T.dung || ptkGoc(env), des = m ? 'TIENSINHHOAT2027 ' + m.code.slice(4) : ''; return [{ ok: true, message, nh: PTK_NH, dung: { bank: d.bank, acc: d.acc, name: d.name, at: d.at || 0 }, cu: (T.cu || []).filter((x) => x.den > Date.now()).map((x) => ({ bank: x.bank, acc: x.acc, name: x.name, den: x.den })), moi: m ? { bank: m.bank, acc: m.acc, name: m.name, st: m.st, at: m.at, luc: m.luc || 0, vnd: PTK_VND, des, qr: payQr(m, PTK_VND, des) } : null }, 200, noi];
+}
+async function ptkVe(env, T, code, accs) { // tiền chuyển thử đã về tài khoản mới
+  if (!T.moi || T.moi.code !== code || !accs.includes(ptkSach(T.moi.acc))) return false; const V = JSON.parse(JSON.stringify(T)); V.moi.st = 1; V.moi.luc = Date.now(); await env.KV.put('paytk', JSON.stringify(V)); PTK = { at: Date.now(), v: V }; return true;
+}
 function payCfg(env) {
   let pkgs = PAY_DEF;
   try { if (env.PAY_PKGS) { const a = JSON.parse(env.PAY_PKGS); if (Array.isArray(a)) { const L = a.filter((p) => p && Number(p.days) > 0 && Number(p.vnd) >= 1000).map((p) => ({ days: Math.floor(Number(p.days)), vnd: Math.floor(Number(p.vnd)) })); if (L.length) pkgs = L; } } } catch (e) {}
   pkgs = pkgs.slice(0, 6);
   const tv = Math.floor(Number(env.PAY_TEST_VND) || 0);
   if (tv >= 1000) pkgs = pkgs.concat([{ days: 1, vnd: tv, test: true }]);
-  return { bank: String(env.PAY_BANK || '').trim(), acc: String(env.PAY_ACC || '').replace(/\s+/g, ''), name: String(env.PAY_NAME || '').trim(), pkgs, ready: !!(env.KV && env.SEPAY_KEY && env.PAY_BANK && env.PAY_ACC) };
+  const tk = PTK.v.dung || ptkGoc(env); return { bank: tk.bank, acc: tk.acc, name: tk.name, pkgs, ready: !!(env.KV && env.SEPAY_KEY && tk.bank && tk.acc) };
 }
 const b64uOf = (buf) => { const b = new Uint8Array(buf); let x = ''; for (let i = 0; i < b.length; i++) x += String.fromCharCode(b[i]); return btoa(x).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
 let shopMem = null;
@@ -4646,7 +4668,7 @@ async function payHistView(env) { await payBuBang(env);
 // tạo đơn: { sid, name, pkg, cur } — không cần mã kích hoạt (người chưa có mã vẫn mua được); mã cấp ra gắn đúng Steam ID trong đơn
 async function payNew(env, b) {
   // 13/12 tối: mở lại gói Tự Động Nuôi (11/12 khoá cùng các gói khác khi cắt Synstack; cấp mã kích hoạt do Trạm tự ký, không cần Synstack)
-  const C = payCfg(env);
+  await ptkNap(env); const C = payCfg(env);
   if (!C.ready) return [{ ok: false, code: 'off', message: 'Chủ server chưa mở thanh toán tự động.' }, 503];
   const sid = String(b.sid || '');
   if (!/^7656119\d{10}$/.test(sid)) return [{ ok: false, message: 'Steam ID không hợp lệ.' }, 400];
@@ -4664,7 +4686,7 @@ async function payNew(env, b) {
   return await payAlt(env, [{ ok: true, order: code, vnd: pk.vnd, days: pk.days, test: !!pk.test, bank: C.bank, acc: C.acc, holder: C.name, des: code, qr: payQr(C, pk.vnd, code), ttl: 7 * 86400 }, 200], code);
 }
 async function payInfo(env, b) {
-  const C = payCfg(env);
+  await ptkNap(env); const C = payCfg(env);
   let trial = !env.TRIAL_OFF && !!env.KV;
   if (trial && b && /^7656119\d{10}$/.test(String(b.sid || ''))) { try { if (await env.KV.get('trial:' + b.sid)) trial = 'used'; } catch (e) {} }
   return [{ ok: true, ready: C.ready, pkgs: C.pkgs.map((p) => ({ days: p.days, vnd: p.vnd, test: !!p.test })), bank: C.ready ? C.bank : undefined, trial, trial_min: TRIAL_MS / 60e3 }, 200];
@@ -4738,14 +4760,15 @@ async function paySepay(env, req) {
   if (!payEq(key, String(env.SEPAY_KEY))) return R({ success: false, message: 'unauthorized' }, 401);
   let d = null; try { d = await req.json(); } catch (e) { return R({ success: false, message: 'bad json' }, 400); }
   if (!d || String(d.transferType || '').toLowerCase() !== 'in') return R({ success: true });
-  const C = payCfg(env);
+  const T = await ptkNap(env, true), nhan = ptkNhan(env, T);
   const txid = String(d.id || d.referenceCode || '');
   if (txid) { if (await env.KV.get('tx:' + txid)) return R({ success: true, dup: true }); await env.KV.put('tx:' + txid, '1', { expirationTtl: 60 * 86400 }); }
   const amt = Math.floor(Number(d.transferAmount) || 0);
   const pick = (s) => { const m = String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ' ').match(/(?:VNUT|VENATOR|TIENSINHHOAT2027)\s?(\d{8})/); return m ? 'VNUT' + m[1] : ''; }; // 5/12: nội dung CK hiện cho người chơi là TIENSINHHOAT2027 + 8 số của mã đơn
   const code = pick(d.code) || pick(d.content) || pick(d.description);
-  const accs = [d.accountNumber, d.subAccount].filter(Boolean).map((x) => String(x).replace(/\s+/g, '').toUpperCase()); // BIDV qua SePay: tiền vào tài khoản ảo (subAccount, vd 96247TUNGLAM)
-  if (C.acc && accs.length && !accs.includes(C.acc.toUpperCase())) { await payLog(env, { k: 'other_acc', tx: txid, amt, code }); return R({ success: true }); }
+  const accs = [d.accountNumber, d.subAccount].filter(Boolean).map(ptkSach); // BIDV qua SePay: tiền vào tài khoản ảo (subAccount, vd 96247TUNGLAM)
+  if (code && (await ptkVe(env, T, code, accs))) return R({ success: true }); // chuyển thử vào tài khoản mới
+  if (nhan.size && accs.length && !accs.some((x) => nhan.has(x))) { await payLog(env, { k: 'other_acc', tx: txid, amt, code }); return R({ success: true }); }
   if (!code) { await payLog(env, { k: 'no_code', tx: txid, amt, content: String(d.content || '').slice(0, 120) }); return R({ success: true }); }
   await payApply(env, code, txid, amt);
   return R({ success: true });
@@ -5256,6 +5279,7 @@ function memLe(M) { // tổng tiền nếu mua lẻ trong số ngày của Gói 
   const n = (p) => Math.round(p.vnd / p.days * v.days / 1000) * 1000; return n(bp) + n(au) + n(g7) + n(g2);
 }
 async function memInfo(env, b) {
+  await ptkNap(env);
   const M = memCfg(env), sid = String(b.sid || ''), now = Math.floor(Date.now() / 1000), bp = await bpTong(env).catch(() => null); await memRoles(env, M); await tuyV(env, 'kho'); const dh = await tuyV(env, 'dh').catch(() => null); // 31/12 17:17: danh hiệu trong chat của Gói Cao Cấp, chỉ gửi khi đang bật
   const mine = /^7656119\d{10}$/.test(sid) ? (await memListGet(env)).filter((m) => m.sid === sid && m.e > now).map((m) => ({ k: m.k, e: m.e })) : [];
   const le = memLe(M);
@@ -5303,6 +5327,7 @@ async function cpCheck(env, raw, pkg, sid) {
 }
 async function memCoupon(env, b) { const r = await cpCheck(env, b.coupon, b.pkg, String(b.sid || '')); return [r, r.ok ? 200 : 400]; }
 async function memNew(env, b) {
+  await ptkNap(env);
   const M = memCfg(env);
   if (!M.ready) return [{ ok: false, code: 'off', message: 'Chủ server chưa mở bán gói thành viên.' }, 503];
   const sid = String(b.sid || '');
@@ -5993,6 +6018,7 @@ async function ktOwnerCmd(env, cmd, a, who) {
   if (cmd === 'exp') return payExpCmd(env, a);
   if (cmd === 'thu') return payTayCmd(env, a);
   if (cmd === 'alt') return payAltCmd(env, a);
+  if (cmd === 'tk') return ptkCmd(env, a, who);
   if (cmd === 'cf') return cfUse(env, a);
   if (cmd === 'ds') return dsPost(env, a);
   if (cmd === 'dev') return ktPairCmd(env, a);
@@ -7324,7 +7350,7 @@ async function dnBam(env, it, viec) { // người chơi bấm nút trong kênh d
     const [q] = await ppCreate(env, { order: r.order }); if (!q || !q.ok || !q.url) return loi(N('PayPal chưa trả lời. Thử lại sau ít phút.', 'PayPal did not answer. Please try again in a few minutes.'));
     return dsEdit(app, tok, { content: '', embeds: [{ color: 0x2f80ed, title: '$' + q.usd + ' = ' + r.pts + ' Coin', description: N('Bấm nút dưới để trả bằng PayPal hoặc thẻ. Trả xong Coin tự vào ví.', 'Press the button below to pay with PayPal or a card. Coin is added as soon as the payment goes through.') }], components: [{ type: 1, components: [{ type: 2, style: 5, label: N('Trả $' + q.usd, 'Pay $' + q.usd), url: q.url }] }] });
   }
-  const C = payCfg(env); if (!C.ready) return loi(N('Chuyển khoản đang tạm đóng.', 'Bank transfer is closed for now.')); if (await payAltOn(env)) return loi(N('Ngân hàng đang bảo trì. Thử lại sau, hoặc nạp Coin trong app.', 'The bank is under maintenance. Please try again later, or top up in the app.'));
+  await ptkNap(env); const C = payCfg(env); if (!C.ready) return loi(N('Chuyển khoản đang tạm đóng.', 'Bank transfer is closed for now.')); if (await payAltOn(env)) return loi(N('Ngân hàng đang bảo trì. Thử lại sau, hoặc nạp Coin trong app.', 'The bank is under maintenance. Please try again later, or top up in the app.'));
   const m = await dnMa(env, sid); if (!m) return loi(N('Chưa tạo được mã. Thử lại.', 'Could not create the code. Please try again.')); await env.KV.put('dn:' + m, JSON.stringify({ sid, name, uid, at: Date.now(), dapp: app, dtok: tok, dts: Date.now() })); const nd = 'VENATOR ' + m;
   return dsEdit(app, tok, { content: '', embeds: [{ color: 0x57c98a, title: N('💚 Mã ủng hộ của bạn', '💚 Your donation code'), description: N('Quét mã bằng app ngân hàng rồi tự nhập số tiền. Tiền về là Coin tự vào ví Steam `' + cuoi + '`.\nMã này của riêng bạn, lần sau dùng lại được.', 'Scan the code with a Vietnamese banking app and enter the amount. Coin goes to the wallet of Steam `' + cuoi + '`.\nThe code is yours and can be used again.'),
     fields: [{ name: N('Nội dung chuyển khoản', 'Transfer note'), value: '`' + nd + '`', inline: true }, { name: N('Ngân hàng', 'Bank'), value: String(C.bank), inline: true }, { name: N('Số tài khoản', 'Account'), value: '`' + C.acc + '`', inline: true }, { name: N('Chủ tài khoản', 'Account holder'), value: String(C.name || '-'), inline: true }],
@@ -10242,7 +10268,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 196, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 197, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
@@ -13263,7 +13289,7 @@ async function gskState(env, db, sid, me, g) {
   return o;
 }
 async function gskOrder(env, kind, sid, name, g, vnd, extra) {
-  const C = payCfg(env); if (!C.ready || !env.KV) return [{ ok: false, message: 'Thanh toán đang bảo trì — thử lại sau.' }, 200];
+  await ptkNap(env); const C = payCfg(env); if (!C.ready || !env.KV) return [{ ok: false, message: 'Thanh toán đang bảo trì — thử lại sau.' }, 200];
   const S = await getSec(env); if (S.ban.includes(sid)) return [{ ok: false, code: 'banned', message: 'Steam ID này đã bị chủ server khoá.' }, 200];
   const rnd = new Uint32Array(1); crypto.getRandomValues(rnd);
   const code = 'VNUT' + String(10000000 + (rnd[0] % 90000000));
