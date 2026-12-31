@@ -7779,7 +7779,16 @@ async function bxTruoc(env, w) { // top 3 tuần trước (đã chốt). Chưa c
 }
 // 1/1/2027 06:28 (chủ server): SHADOWSPIKE là một loài riêng, đứng đầu danh sách chọn khủng long. Thân là Pteranodon của game, server game đánh dấu từng con (bản ghi kho có ss=1). Công tắc ở trang quản lý → Shadowspike.
 const SS_TEN = 'Shadowspike';
-async function ssApi(env, pl) { const v = await tuyV(env, 'chim'), own = (await getSec(env)).owners.includes(String(pl.s)); return [{ ok: true, mo: v.on === 2 || (v.on === 1 && own) ? 1 : 0 }, 200]; } // POST /v1/ss: người này có thấy Shadowspike trong danh sách không
+const SSN = { at: 0, v: null, cho: null };
+function ssDem(env) { // số Shadowspike đang có trên đảo và giới hạn (hỏi plugin, nhớ 3 giây). null = server game chưa trả lời
+  if (Date.now() - SSN.at < 3000) return Promise.resolve(SSN.v); if (SSN.cho) return SSN.cho;
+  SSN.cho = (async () => { let v = null; try { const r = await vuiGoi(env, KT_OWNER, 'tuy', 'goi', 'chim'), q = r.ok ? String(r.d).split(';').map(Number) : []; if (q.length >= 6 && isFinite(q[4]) && isFinite(q[5])) v = { co: q[4], max: q[5] }; } catch (e) {} if (v || Date.now() - SSN.at > 60e3) SSN.v = v; SSN.at = Date.now(); SSN.cho = null; return SSN.v; })();
+  return SSN.cho;
+}
+async function ssApi(env, pl) { // POST /v1/ss: người này có thấy Shadowspike trong danh sách không, đang có mấy con trên giới hạn mấy con (06:41: đủ thì ô đó ghi Đã đầy)
+  const v = await tuyV(env, 'chim'), own = (await getSec(env)).owners.includes(String(pl.s)), mo = v.on === 2 || (v.on === 1 && own) ? 1 : 0, n = mo ? await ssDem(env) : null;
+  return [Object.assign({ ok: true, mo }, n ? { co: n.co, max: n.max } : mo ? { max: v.n } : {}), 200];
+}
 async function bxApi(env, pl, ctx) { // POST /v1/bxh (đã đăng nhập) hoặc GET /v1/bxh (khách xem trên web: không có phần của mình)
   await bxBang(env); const s = Math.floor(Date.now() / 1000), w = bxW(s), o = await bxTinh(env, w), truoc = await bxTruoc(env, w - 1); if (BX_AV.size && ctx && ctx.waitUntil) ctx.waitUntil(bxAnhNen(env).catch(() => {}));
   const sid = pl ? String(pl.s) : '', me = {}; if (sid) { for (const b in BX_SQL) { const i = o.L[b].findIndex((x) => String(x.sid) === sid); if (i >= 0) me[b] = { h: i + 1, v: Number(o.L[b][i].v) }; } try { const m = await (await gdDb(env)).prepare('SELECT gid FROM gd_m WHERE sid = ?').bind(sid).first(), i = m ? o.L.bang.findIndex((x) => x.id === m.gid) : -1; if (i >= 0) me.bang = { h: i + 1, v: o.L.bang[i].v }; } catch (e) {} }
@@ -9739,7 +9748,7 @@ const IP_BASE = 'https://islepilot.eu/api/v1';
 // Kho cũ vẫn đọc và lấy ra được, hai kho hiện chung một danh sách; con mới cất, con quà, con mua thì vào kho mình.
 // KV khocfg { muc: 0 tắt · 1 chỉ các Steam ID trong chi và chủ server · 2 mọi người, chi: [], da: đã từng bật }.
 const KHO_ID = /^k-[a-z0-9]{5,34}$/, KHO_NHO = new Map(), KHO_CU = new Map(), KHO_CAPM = new Map(), KHO_CAT = 30, KHO_LAY = 5; let KHOC = { at: 0, v: { muc: 0, chi: [], da: 0 } };
-const KHO_LOI = { tat: 'Kho đang tắt để bảo trì.', khong_kho: 'Kho đang tắt để bảo trì.', chua_mo: 'Kho mới chưa mở cho bạn.', sai: 'Mở lại mục Kho rồi thử lại.', dang_kiem: 'Server vừa khởi động lại, kho đang kiểm tra khủng long của bạn. Thử lại sau 1 phút.',
+const KHO_LOI = { ss_day: 'Trên đảo đang đủ Shadowspike rồi. Chờ có chỗ trống rồi lấy ra.', tat: 'Kho đang tắt để bảo trì.', khong_kho: 'Kho đang tắt để bảo trì.', chua_mo: 'Kho mới chưa mở cho bạn.', sai: 'Mở lại mục Kho rồi thử lại.', dang_kiem: 'Server vừa khởi động lại, kho đang kiểm tra khủng long của bạn. Thử lại sau 1 phút.',
   dang_dem: 'Đang cất hoặc lấy một con rồi. Chờ đếm xong.', trung_ma: 'Thử lại.', day: 'Kho đã đầy. Lấy bớt một con ra rồi cất.', khong_con: 'Bạn chưa có khủng long trong game.', dang_bay: 'Tắt chế độ bay admin rồi thử lại.', da_chet: 'Khủng long đã chết.',
   nho: 'Khủng long phải lớn từ 30% mới cất được.', mau: 'Máu phải từ 70% mới cất được.', chay_mau: 'Đang chảy máu, chưa cất được.', bi_giu: 'Đang bị ghim hoặc bị gắp, chưa cất được.', dang_chuyen: 'Kho đang được chuyển. Chờ vài giây rồi mở lại.', khong_co: 'Không còn con này trong kho.', dang_xu_ly: 'Con này đang được xử lý. Thử lại sau vài giây.',
   ban_ghi_hong: 'Kho chưa đọc được con này. Báo admin.', khong_thay: 'Vào game rồi mới lấy ra được.', con_song: 'Bạn đang có khủng long sống. Cất con đó vào kho trước.', con_nho: 'Con đang chơi chưa tới 50%. Lấy con trong kho ra thì con đang chơi sẽ mất.', trung_sinh: 'Bạn đang có khủng long chờ trùng sinh. Chọn xong rồi lấy kho ra.', lop: 'Server chưa có loài này.',
@@ -10303,7 +10312,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 213, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 214, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
