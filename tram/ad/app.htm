@@ -1285,7 +1285,7 @@ html:not(.desk) .fbd{grid-template-columns:minmax(0,1fr) auto;padding:0.625rem 0
       ['srv', 'skn', 'Nhiệm vụ tân thủ', 'srv', { i: 'them', d: 'Việc trên Discord cho người mới, mỗi việc mấy Coin', w: 'nhiem vu tan thu discord the ten boost loi chao coin nguoi moi' }],
       ['srv', 'skg', 'Giới hạn thưởng', 'srv', { i: 'coin', d: 'Mỗi ngày sự kiện cộng tối đa bao nhiêu Coin', w: 'tran thuong moi ngay' }]] },
     { k: 'tc', t: 'Thú cưng', i: 'thu', c: '#F28FB1', P: [['srv', 'tcg', 'Thú cưng', 'own', { i: 'thu', d: 'Giá từng loài, giá cho ăn, nuôi bao lâu thì lớn', w: 'thu cung pet nuoi gia ban coin cho an heo nai de ga tho rua ech khung long con' }]] },
-    { k: 'dt', t: 'Đấu trường', i: 'kiem', P: [['srv', 'dt', 'Đấu trường', 'srv', { i: 'kiem', s: TT.dt, w: 'arena pvp mo tat ai dang o trong con bien mat' }]] },
+    { k: 'dt', t: 'Đấu trường', i: 'kiem', P: [['srv', 'dt', 'Đấu trường', 'srv', { i: 'kiem', s: TT.dt, w: 'arena pvp mo tat ai dang o trong con bien mat luat hoi phuc hoi mau slay ha sat skin mang prime dot bien the luc chay mau gay xuong' }]] },
     { k: 'tg', t: 'Thế giới game', i: 'cay', c: '#8FD16A', P: [
       ['srv', 'luCs', 'Chỉ số từng loài', 'own', { h: 'Khủng long', i: 'gauge', d: 'Máu, đòn đánh, thời gian lớn, hồi sức', w: 'chi so loai mau can nang sat thuong toc do lon len chay mau gay xuong t-rex trice' }],
       ['srv', 'luNd', 'Nhìn đêm', 'own', { i: 'eye', d: 'Cả server và từng loài', w: 'nhin dem night vision ban dem' }],
@@ -1760,7 +1760,7 @@ html:not(.desk) .fbd{grid-template-columns:minmax(0,1fr) auto;padding:0.625rem 0
       case 'dcb': return vBot(); case 'dcdang': return vDang(); case 'dcthem': return vThem();
       case 'find': return vFind();
       case 'srv': return vSrv(); case 'gio': return vGio(); case 'phao': return vPhao(); case 'cs': return vCs(); case 'ini': return vIni(); case 'cgoi': return vGoi(); case 'web': return vWeb(); case 'soi': return vSoi(); case 'ma': return vMa(); case 'mal': return vMal(); case 'mah': return vMah(); case 'voi': return vVoi(); case 'gap': return vMot('gap', 'Gắp khủng long', function (g) { return sec('', rGap(g)); }); case 'set': return vSet();
-      case 'kho': return vMot('kho', 'Kho', function (d) { return sec('', rKho(d)) + tuyVe('kho', [['Chép kho cũ', function () { return khoSec(d); }]]); }); case 'vi': return vMot('vi', 'Ví Coin', function (d) { return sec('', rVi(d)) + viSec(d); }); case 'dt': return vMot('dt', 'Đấu trường', function (d) { return sec('', rDt(d)) + dtSec(d); });
+      case 'kho': return vMot('kho', 'Kho', function (d) { return sec('', rKho(d)) + tuyVe('kho', [['Chép kho cũ', function () { return khoSec(d); }]]); }); case 'vi': return vMot('vi', 'Ví Coin', function (d) { return sec('', rVi(d)) + viSec(d); }); case 'dt': return vMot('dt', 'Đấu trường', function (d) { return sec('', rDt(d)) + tuyVe('dt', null, [['Đang ở trong', function () { return dtSec(d); }]]); });
       case 'gk': return navBar('Gỡ kẹt') + tuyVe('ket');
       case 'cap': return navBar('Mẫu cấp riêng') + capSec(); case 'skr': return navBar('Chống nhái skin') + skrSec(); case 'skt': return vSkt(); case 'skm': return vSkm(); case 'skn': return vSkn(); case 'skg': return vSkg(); case 'goicap': return vGoiCap(); case 'bpm': return vBp(); case 'tach': return vTach(); case 'luCs': return vLuCs(); case 'luNd': return vLuNd(); case 'luTg': return vLuTg(); case 'luTh': return vLuTh(); case 'luCa': return vLuCa(); case 'gabu': return vBu(); case 'hv': return vHv(); case 'snx': return vSnx(); case 'snps': return vSnps(); case 'snch': return vSnch(); case 'tcg': return vTcg(); case 'snba': return vSnba(); case 'snto': return vSnto(); case 'snde': return vSnde(); case 'bhtq': return vBhTq(); case 'bhds': return vBhDs(); case 'bhcd': return vBhCd(); case 'bhpt': return vBhPt(); case 'bhvu': return vBhVu(); case 'bhnk': return vBhNk();
       case 'perf': return vPerf();
@@ -4614,8 +4614,21 @@ html:not(.desk) .fbd{grid-template-columns:minmax(0,1fr) auto;padding:0.625rem 0
       ['Ai được nói', [
         ['lon', 'n', 'Con phải lớn từ', '0 là con nào cũng nói được', '%', 5], ['khoa', 'l', 'Loài không được nói', ''], ['lien', 'n', 'Nói liền một hơi nhiều nhất', '0 là không giới hạn', 'giây', 10], ['lnghi', 'n', 'Nói quá thì bị ngắt trong', '', 'giây', 1], ['gio', 'b', 'Giờ im lặng', 'Trong giờ đó chỉ mình bạn nói được'], ['gt', 'n', 'Im từ', '', 'giờ', 1], ['gd', 'n', 'Tới', '', 'giờ', 1]], 'Chưa có khủng long trên đảo thì không nói được, vì không biết đang đứng ở đâu.'],
       ['Cấm nói', function () { return vcSec(); }]
+    ],
+    dt: [ // 31/12 05:20 (chủ server): bật tắt skin, slay, hồi máu, các luật lệ
+      ['Vào sân', [
+        ['nguoi', 'n', 'Cùng lúc nhiều nhất', '0 là không giới hạn', 'người', 5], ['khoa', 'l', 'Loài không được chọn', ''], ['dbmax', 'n', 'Được chọn nhiều nhất', '', 'đột biến', 1], ['thel', 'n', 'Thể lực phải từ', '0 là không xét', '%', 5], ['mau0', 'n', 'Máu phải từ', '0 là không xét', '%', 5], ['lon0', 'n', 'Con đang chơi phải lớn từ', '0 là con nào cũng vào được', '%', 5],
+        ['danh', 'n', 'Đánh nhau ngoài đảo xong phải chờ', '0 là vào ngay', 'giây', 10], ['nghi', 'n', 'Vừa thoát ra phải chờ', '0 là vào lại ngay', 'giây', 10], ['ngay', 'n', 'Mỗi người mỗi ngày', '0 là không giới hạn', 'lần', 1]]],
+      ['Khủng long', [
+        ['lon', 'n', 'Lớn', 'Dưới 100% thì không có Prime', '%', 5], ['prime', 'b', 'Có Prime', ''], ['rmau', 'n', 'Máu lúc vào', '', '%', 5], ['day', 'n', 'Dạ dày nhiều nhất', '', '%', 5], ['baove', 'n', 'Vừa vào thì không bị đánh trong', '', 'giây', 1], ['xa', 'n', 'Ra cách đối thủ gần nhất', '', 'mét', 10], ['lan', 'n', 'Mỗi lần vào có', '0 là không giới hạn', 'mạng', 1], ['cho', 'n', 'Chết xong bao lâu mới ra con mới', '', 'giây', 1], ['skin', 'b', 'Cho đổi skin trong đấu trường', '']]],
+      ['Hồi phục', [
+        ['hoib', 'b', 'Nút Hồi phục', ''], ['hoi', 'n', 'Dùng lại sau', '', 'giây', 5], ['hoipt', 'n', 'Mỗi lần hồi', '100% là hồi hết máu, thể lực, xương gãy, chảy máu. Dưới 100% thì chỉ cộng máu', '%', 5], ['hoidanh', 'n', 'Vừa mất máu phải chờ', '0 là bấm được ngay', 'giây', 1], ['hoilan', 'n', 'Mỗi mạng hồi được', '0 là không giới hạn', 'lần', 1], ['giethoi', 'n', 'Hạ được một người thì cộng máu', '0 là không cộng', '%', 5], ['tuhoi', 'b', 'Máu tự hồi dần', '']]],
+      ['Luật đánh', [
+        ['slay', 'b', 'Nút Hạ sát', 'Tự cho con của mình chết để ra con khác'], ['ketb', 'b', 'Nút Gỡ kẹt', ''], ['ketcd', 'n', 'Gỡ kẹt dùng lại sau', '', 'giây', 5], ['chay', 'b', 'Có chảy máu', ''], ['gay', 'b', 'Có gãy xương', ''], ['doc', 'b', 'Có trúng độc', ''], ['luc', 'b', 'Thể lực không cạn', ''], ['doi', 'b', 'Có đói khát', ''],
+        ['camg', 'n', 'Vừa mất máu thì chưa được thoát trong', '0 là thoát lúc nào cũng được', 'giây', 5], ['ngoai', 'n', 'Ra khỏi khu đấu bao lâu thì bị loại', '', 'giây', 1], ['phut', 'n', 'Ở trong nhiều nhất', '0 là không giới hạn', 'phút', 5], ['xac', 'n', 'Xác biến mất sau', '', 'giây', 5], ['duoi', 'b', 'Đẩy người ngoài ra khỏi khu đấu trường', '']], 'Trận của giải solo 1v1 chạy luật riêng, không theo trang này.']
     ]
   };
+  var TUYCHUA = { dt: 'Phần chạy trong game của trang này cài sau chung kết giải solo, vì giải đang dùng chung. Đổi số bây giờ vẫn được lưu, cài xong là có tác dụng. Riêng công tắc đổi skin có tác dụng ngay.' };
   // ----- cấm nói voice từng người -----
   function vcTim() { return S.vcT || (S.vcT = { q: '', L: null, ban: 0, p: 60 }); }
   function vcLay(a, xong) { return call('q.voicecam', a || { op: 'xem' }).then(function (r) { var D = S.vc = S.vc || {}; D.tai = 0; D.luc = Date.now(); if (r && r.ok) { D.L = r.L; D.cho = r.cho; D.chua = r.chua; D.loi = ''; if (xong) hud(r.chua ? 'Đã lưu, chờ cài phần trong game' : r.cho ? 'Đã lưu, server game chưa nhận' : xong); } else if (xong) hud((r && r.message) || 'Chưa lưu được', true); else D.loi = (r && r.message) || 'Chưa đọc được.'; tuyLai('voice'); }); }
@@ -4671,7 +4684,7 @@ html:not(.desk) .fbd{grid-template-columns:minmax(0,1fr) auto;padding:0.625rem 0
   function tuyVe(k, them, truoc) { // them: những tab thêm ở cuối, truoc: ở đầu, [tên, hàm vẽ]
     var D = (S.tuy || {})[k]; if (!D || !D.luc || Date.now() - D.luc > 20000) setTimeout(function () { tuyTai(k); }, 0); if (!D || !D.v) return D && D.loi ? gErr(D.loi) : wait_();
     var L = (truoc || []).concat(TUYD[k], them || []), i = (S.tuyN = S.tuyN || {})[k] || 0, g = L[i] || L[0], h = D.loi ? gErr(D.loi) : ''; if (!L[i]) i = 0;
-    if (D.chua) h += '<div class="sec w"><div class="ntc" style="margin:0">Phần chạy trong game của trang này chưa cài. Số vẫn lưu được, cài xong là tự có tác dụng.</div></div>'; else if (D.cho) h += '<div class="sec w"><div class="ntc" style="margin:0">Server game chưa nhận số mới. Mỗi phút tự gửi lại một lần.</div></div>';
+    if (D.chua) h += '<div class="sec w"><div class="ntc" style="margin:0">' + (TUYCHUA[k] || 'Phần chạy trong game của trang này chưa cài. Số vẫn lưu được, cài xong là tự có tác dụng.') + '</div></div>'; else if (D.cho) h += '<div class="sec w"><div class="ntc" style="margin:0">Server game chưa nhận số mới. Mỗi phút tự gửi lại một lần.</div></div>';
     h += '<div class="tuc">' + L.map(function (q, j) { return '<button class="chip' + (j === i ? ' on' : '') + '" data-a="tuyN" data-v="' + k + ':' + j + '">' + q[0] + '</button>'; }).join('') + '</div>';
     if (typeof g[1] === 'function') return h + g[1](); var f = typeof g[2] === 'function' ? g[2](D.v) : g[2] || '', doi = Object.keys(D.g).some(function (x) { return D.v[x] !== D.g[x]; });
     return h + sec('', g[1].map(function (o) { return tuyDong(k, o); }).join(''), f) + (doi ? '<div class="sec w tuv">' + nutH('Đưa cả trang về mặc định', 'tuyR', k) + '</div>' : '');

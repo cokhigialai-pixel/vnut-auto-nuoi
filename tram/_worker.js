@@ -315,9 +315,11 @@ async function dtIn(env, sid, moi) { const v = await dtNow(env, moi); return !!(
 function dtLuc(v, a, b, t) { return !!v && v.ls.some((x) => (x[0] === a || x[0] === b) && t >= x[1] - 15e3 && (!x[2] || t <= x[2] + 15e3)); }
 const DT_MSG = 'Đang ở trong đấu trường. Thoát ra rồi dùng.';
 const DT_NEN = /^\/v1\/(rfsnap|guard|psnap|pfix|restore|danger|giftprime|notify)$/; // app tự gọi nền → trả lời êm, không hiện gì
+const DT_DA = /^(mo|dat|giu|goc|phai|mac|mat|matdoi|cv)$/, gaDangDanh = async (env, sid) => { try { const d = await gaDoc(env); return !!d && [...d.T.values()].some((t) => t.st === 2 && (String(t.a) === sid || String(t.b) === sid)); } catch (e) { return false; } }; // đang đánh trận của giải solo
 const DT_KHOA = /^\/v1\/(feed|mutlive|care|grow|sex|svc|snap|entomb|winheal|refund|autofreeze|tp|ipskin|ipsvc|ipprime|ippark|ipvipmut|ipmerge|iprb|ipg88|the|iprestore)$/;
 async function dtGate(env, sid, path, b) { // null = cho qua
   const nen = DT_NEN.test(path), doi = path === '/v1/gift' || path === '/v1/iprcode';
+  if (path === '/v1/da' && b && !b.thu && DT_DA.test(String(b.op || '')) && (await tuyV(env, 'dt')).skin === 0) { const v = await dtNow(env); return v && v.ds.size && (await dtIn(env, sid)) && !(await gaDangDanh(env, sid)) ? [{ ok: false, code: 'dautruong', message: 'Đấu trường đang tắt đổi skin. Thoát ra rồi đổi.' }, 200] : null; } // 31/12: chủ server tắt đổi skin trong đấu trường
   if (!nen && !DT_KHOA.test(path) && !(doi && b && b.op === 'mut')) return null;
   if (path === '/v1/ipsvc' && b && b.k === 'free') return null; // chỉ xem còn lượt miễn phí không
   const v = await dtNow(env); if (!v || (!v.on && !v.ds.size)) return null;
@@ -649,7 +651,10 @@ const TUY = {
     fon: [0, 0, 1, 1], fchat: [1, 0, 1, 1], fcd: [60, 0, 3600, 1], fxa: [20, 3, 100, 1], floai: [0, 0, 2, 1], fcam: [1, 0, 1, 1], fnguoi: [1, 0, 1, 1], fnang: [0, 0, 20000, 1], fdanh: [0, 0, 900, 1], fngay: [0, 0, 100, 1], fgia: [0, 0, 10000, 1], flon: [0, 0, 100, 1] } },
   // 31/12 05:19 (chủ server): tuỳ chọn voice. Số mặc định = y như máy chủ voice đang chạy. cam0..cam4: ai đang bị cấm nói, "Steam ID giờ hết" (0 = mãi mãi), mỗi khoá 18 người, chỉ q.voicecam sửa
   voice: { ten: 'voice', pl: 'voice', so: { t1b: [1, 0, 1, 1], t1: [8, 1, 1000, 1], t2b: [1, 0, 1, 1], t2: [30, 1, 1000, 1], t3b: [1, 0, 1, 1], t3: [80, 1, 1000, 1], gan: [15, 0, 95, 1], giam: [1, 0, 2, 1], huong: [1, 0, 1, 1], nghe: [8, 0, 32, 1], ai: [0, 0, 3, 1], nhomdao: [0, 0, 1, 1], nhomx: [1, 1, 50, 1], bangdao: [0, 0, 1, 1], bangx: [1, 1, 50, 1], dt: [0, 0, 2, 1], sk: [0, 0, 2, 1], loa: [0, 0, 1, 1],
-    lon: [0, 0, 100, 1], khoa: ['', 'loai', 0, 1], lien: [0, 0, 600, 1], lnghi: [5, 1, 600, 1], gio: [0, 0, 1, 1], gt: [23, 0, 23, 1], gd: [6, 0, 23, 1], cam0: ['', 'cam', 0, 1], cam1: ['', 'cam', 0, 1], cam2: ['', 'cam', 0, 1], cam3: ['', 'cam', 0, 1], cam4: ['', 'cam', 0, 1] } }
+    lon: [0, 0, 100, 1], khoa: ['', 'loai', 0, 1], lien: [0, 0, 600, 1], lnghi: [5, 1, 600, 1], gio: [0, 0, 1, 1], gt: [23, 0, 23, 1], gd: [6, 0, 23, 1], cam0: ['', 'cam', 0, 1], cam1: ['', 'cam', 0, 1], cam2: ['', 'cam', 0, 1], cam3: ['', 'cam', 0, 1], cam4: ['', 'cam', 0, 1] } },
+  // 31/12 05:20 (chủ server): luật đấu trường (dautruong.lua v31). Số mặc định = đang chạy lâu nay. skin chỉ Trạm dùng (dtGate). Trận của giải solo không theo mục này
+  dt: { ten: 'đấu trường', pl: 'dt', so: { nguoi: [0, 0, 200, 1], khoa: ['', 'loai', 0, 1], dbmax: [4, 0, 4, 1], thel: [90, 0, 100, 1], mau0: [0, 0, 100, 1], lon0: [0, 0, 100, 1], danh: [60, 0, 900, 1], nghi: [0, 0, 3600, 1], ngay: [0, 0, 100, 1], lon: [100, 10, 100, 1], prime: [1, 0, 1, 1], rmau: [100, 1, 100, 1], day: [25, 1, 100, 1], baove: [4, 0, 60, 1], xa: [80, 20, 1000, 1], lan: [0, 0, 50, 1], cho: [10, 0, 600, 1], skin: [1, 0, 1, 0],
+    hoib: [1, 0, 1, 1], hoi: [30, 0, 3600, 1], hoipt: [100, 1, 100, 1], hoidanh: [0, 0, 600, 1], hoilan: [0, 0, 100, 1], giethoi: [0, 0, 100, 1], tuhoi: [1, 0, 1, 1], slay: [1, 0, 1, 1], ketb: [1, 0, 1, 1], ketcd: [30, 0, 600, 1], chay: [1, 0, 1, 1], gay: [1, 0, 1, 1], doc: [1, 0, 1, 1], luc: [0, 0, 1, 1], doi: [1, 0, 1, 1], camg: [0, 0, 600, 1], ngoai: [1, 1, 60, 1], phut: [0, 0, 600, 1], xac: [12, 2, 300, 1], duoi: [1, 0, 1, 1] } }
 };
 const TUY_CHU = new Set(['loai', 'cap', 'lso', 'cam']); // kiểu là một chuỗi, không phải số
 const TUY_GOC = (k) => { const o = {}; for (const x in TUY[k].so) o[x] = TUY[k].so[x][0]; return o; };
@@ -9505,7 +9510,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 179, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 180, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
