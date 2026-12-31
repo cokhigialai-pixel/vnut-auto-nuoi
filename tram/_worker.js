@@ -636,13 +636,19 @@ const TUY = {
     laymo: [1, 0, 1, 1], lay: [5, 1, 600, 1], lnam: [0, 0, 10080], lnghi: [0, 0, 1440], lngay: [0, 0, 1000], lchet: [0, 0, 3600, 1], thay: [1, 0, 1, 1], bo: [50, 0, 100, 0.01], noi: [1, 0, 1, 1], lman: [1, 0, 1], chon: [1, 0, 1], phi: [20, 0, 100000], lphi: [0, 0, 100000], lkhoa: ['', 'loai', 0, 1],
     rmau: [100, 5, 100, 0.01, 1], rhuyet: [100, 30, 100, 0.01, 1], rnuoc: [100, 0, 100, 0.01, 1], rdoi: [50, 0, 100, 0.01, 1], rluc: [100, 0, 100, 0.01, 1], roxy: [100, 10, 100, 0.01, 1], rabc: [100, 0, 100, 0.01, 1], rxuong: [1, -1, 1, 1], baove: [0, 0, 120, 1],
     gt: [120, 0, 3600], gtlay: [0, 0, 3600], gtmoi: [1, 0, 1], gtmoilon: [40, 0, 100], cxa: [0, 0, 1000, 100], lxa: [0, 0, 1000, 100], xanhom: [1, 0, 1, 1],
-    slot: [3, 1, 100], slotvip: [9, 0, 100], slotmax: [0, 0, 500], slotloai: [0, 0, 100], dayvan: [1, 0, 1], tenmo: [1, 0, 1], xoamo: [1, 0, 1], nhapmo: [1, 0, 1], sat: [120, 0, 1800, 1], xuong: [60, 1, 600, 1] } }
+    slot: [3, 1, 100], slotvip: [9, 0, 100], slotmax: [0, 0, 500], slotloai: [0, 0, 100], dayvan: [1, 0, 1], tenmo: [1, 0, 1], xoamo: [1, 0, 1], nhapmo: [1, 0, 1], sat: [120, 0, 1800, 1], xuong: [60, 1, 600, 1] } },
+  web: { ten: 'trang web', so: {
+    m_info: [1, 0, 1], m_map: [1, 0, 1], m_quest: [1, 0, 1], m_store: [1, 0, 1], m_auto: [1, 0, 1], m_dt: [1, 0, 1], m_bp: [1, 0, 1], m_guild: [1, 0, 1], m_xh: [1, 0, 1], m_nk: [1, 0, 1], m_gi: [1, 0, 1], m_sk: [1, 0, 1],
+    f_cat: [1, 0, 1], f_kho: [1, 0, 1], f_skin: [1, 0, 1], f_mut: [1, 0, 1], f_nhom: [1, 0, 1], f_pet: [1, 0, 1], f_trung: [1, 0, 1], f_slay: [1, 0, 1], f_ket: [1, 0, 1], f_aby: [1, 0, 1], f_prime: [1, 0, 1], f_dung: [1, 0, 1],
+    s_long: [1, 0, 1], s_cham: [1, 0, 1], s_cay: [1, 0, 1], s_code: [1, 0, 1], x_map: [1, 0, 1], x_gi: [1, 0, 1], x_xh: [1, 0, 1], dnhap: [1, 0, 1], so: [1, 0, 1], tai: [1, 0, 1], dc: [1, 0, 1], hinh: [1, 0, 1], nn: [1, 0, 1], ai: [1, 0, 1], dem: [1, 0, 1],
+    mo: [0, 0, 7], ng: [0, 0, 2], tb: [0, 0, 1], tbvi: ['', 'chu', 160], tben: ['', 'chu', 160], tbmau: [0, 0, 3], tblink: ['', 'chu', 200], bt: [0, 0, 1], btvi: ['', 'chu', 300], bten: ['', 'chu', 300] } }
 };
 const TUY_GOC = (k) => { const o = {}; for (const x in TUY[k].so) o[x] = TUY[k].so[x][0]; return o; };
 const TUYN = {}; for (const k in TUY) TUYN[k] = { at: 0, v: TUY_GOC(k), cho: 0 }; // nhớ trong máy, để chỗ nào không chờ được thì dùng ngay
 function tuyKiem(k, x, v) { // giá trị sạch, hoặc undefined nếu sai
   const g = TUY[k] && TUY[k].so[x]; if (!g) return undefined;
   if (g[1] === 'loai') { const L = [...new Set(String(v == null ? '' : v).split(',').map((q) => q.trim()).filter(Boolean))]; return L.every((q) => LU_LOAI.includes(q)) ? L.join(',') : undefined; }
+  if (g[1] === 'chu') { const c = String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/ {2,}/g, ' ').trim().slice(0, g[2]); return x === 'tblink' && c && !/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(\/[^\s"']*)?$/i.test(c) ? undefined : c; }
   const n = Number(String(v).replace(',', '.')); if (v === '' || v == null || !isFinite(n)) return undefined; if (g[4] && n === -1) return -1;
   if (n < g[1] || n > g[2]) return undefined; const nguyen = Number.isInteger(g[0]) && Number.isInteger(g[1]); return nguyen ? Math.round(n) : Math.round(n * 10) / 10;
 }
@@ -664,17 +670,26 @@ async function tuyGhi(env, k, v, cho) { const g = TUY_GOC(k), o = {}; for (const
 const TUY_SOAT = {};
 async function tuyQl(env, a, who) {
   const op = String((a && a.op) || 'xem'), k = String((a && a.k) || ''); if (!TUY[k]) return [{ ok: false, message: 'Không có mục này.' }, 200]; let noi, chua = 0;
-  const cu = await tuyV(env, k), khuon = {}; for (const x in TUY[k].so) if (TUY[k].so[x][1] !== 'loai') khuon[x] = [TUY[k].so[x][1], TUY[k].so[x][2]]; const ra = () => ({ ok: true, k, v: TUYN[k].v, g: TUY_GOC(k), b: khuon, cho: TUYN[k].cho, chua: chua || (TUY_SOAT[k] && TUY_SOAT[k].chua) || 0 });
+  const cu = await tuyV(env, k), khuon = {}; for (const x in TUY[k].so) if (TUY[k].so[x][1] !== 'loai') khuon[x] = TUY[k].so[x][1] === 'chu' ? [0, TUY[k].so[x][2]] : [TUY[k].so[x][1], TUY[k].so[x][2]]; const ra = () => ({ ok: true, k, v: TUYN[k].v, g: TUY_GOC(k), b: khuon, cho: TUYN[k].cho, chua: chua || (TUY_SOAT[k] && TUY_SOAT[k].chua) || 0 });
   if (op === 'dat' || op === 'goc') {
     const d = op === 'goc' ? TUY_GOC(k) : a.d && typeof a.d === 'object' ? a.d : {}, v = Object.assign({}, cu), L = [];
-    for (const x of Object.keys(d).slice(0, 120)) { const y = tuyKiem(k, x, d[x]); if (y === undefined) { const g = TUY[k].so[x]; return [{ ok: false, kh: x, message: !g ? 'Không có ô này.' : g[1] === 'loai' ? 'Có loài server chưa nhận.' : 'Chỉ nhận số từ ' + g[1] + ' tới ' + g[2] + '.' }, 200]; } if (v[x] !== y) { v[x] = y; L.push(x); } }
+    for (const x of Object.keys(d).slice(0, 120)) { const y = tuyKiem(k, x, d[x]); if (y === undefined) { const g = TUY[k].so[x]; return [{ ok: false, kh: x, message: !g ? 'Không có ô này.' : g[1] === 'loai' ? 'Có loài server chưa nhận.' : x === 'tblink' ? 'Link phải bắt đầu bằng https://' : 'Chỉ nhận số từ ' + g[1] + ' tới ' + g[2] + '.' }, 200]; } if (v[x] !== y) { v[x] = y; L.push(x); } }
     if (!L.length) return [ra(), 200]; const r = await tuyDay(env, k, v, L); chua = r === -1 ? 1 : 0; await tuyGhi(env, k, v, r !== 1); TUY_SOAT[k] = { at: Date.now(), chua };
-    noi = 'đổi ' + TUY[k].ten + ': ' + (op === 'goc' ? 'về mặc định' : L.slice(0, 6).map((x) => x + ' ' + cu[x] + ' → ' + v[x]).join(', '));
+    noi = 'đổi ' + TUY[k].ten + ': ' + (op === 'goc' ? 'về mặc định' : L.slice(0, 6).map((x) => x + ' ' + String(cu[x]).slice(0, 60) + ' → ' + String(v[x]).slice(0, 60)).join(', '));
   } else if (op === 'xem') { // soát với số server game đang dùng, lệch thì gửi lại
     const S = TUY_SOAT[k]; if (TUY[k].xem && (!S || Date.now() - S.at > 30e3)) { TUY_SOAT[k] = { at: Date.now(), chua: S ? S.chua : 0 }; const g = await TUY[k].xem(env).catch(() => null);
       if (g === -1) TUY_SOAT[k].chua = 1; else if (g) { TUY_SOAT[k].chua = 0; const L = Object.keys(TUY[k].so).filter((x) => TUY[k].so[x][3] && g[x] != null && (TUY[k].so[x][1] === 'loai' ? g[x] !== tuySo(k, x, cu[x]) : Math.abs(Number(g[x]) - Number(tuySo(k, x, cu[x]))) > 1e-3)); if (L.length) { const r = await tuyDay(env, k, cu, L); if ((r === 1) === !!TUYN[k].cho) await tuyGhi(env, k, cu, r !== 1); } else if (TUYN[k].cho) await tuyGhi(env, k, cu, 0); } }
   } else return [{ ok: false, message: 'Sai lệnh.' }, 200];
   return [ra(), 200, noi];
+}
+// ----- Trang web (31/12 05:20): trang nhận danh sách mục đang ẩn qua /v1/online, máy chủ cũng chặn luôn lệnh của chức năng đang ẩn khi gọi từ web. App không bị ảnh hưởng.
+async function webRa(env) { const v = await tuyV(env, 'web'), g = TUY_GOC('web'), o = {}; for (const k in v) if (v[k] !== g[k] && k !== 'dem') o[k] = v[k]; if (!v.tb) { delete o.tbvi; delete o.tben; delete o.tbmau; delete o.tblink; } if (!v.bt) { delete o.btvi; delete o.bten; } return o; }
+const WEB_SVC = { slay: 'f_slay', unstuck: 'f_ket', aby: 'f_aby', prime: 'f_prime', freeze: 'f_dung' };
+async function webChan(env, sid, p, b) {
+  if (sid === KT_OWNER) return null; const v = await tuyV(env, 'web'); if (v.bt && p !== '/v1/me') return [{ ok: false, code: 'baotri', message: v.btvi || 'Trang web đang bảo trì. Bạn dùng overlay nhé.' }, 200]; let k = '';
+  if (p === '/v1/ippark') k = 'f_cat'; else if (p === '/v1/ipkho' && ['lay', 'ra', 'nhap'].includes(b.op) || p === '/v1/iprestore') k = 'f_kho'; else if (p === '/v1/ipsvc') k = b.k === 'free' ? '' : WEB_SVC[b.k] || ''; else if (p === '/v1/ipprime') k = 'f_prime';
+  else if (p === '/v1/da' || p === '/v1/ipskin') k = 'f_skin'; else if (p === '/v1/ipvipmut') k = 'f_mut'; else if (p === '/v1/iprcode') k = 's_code'; else if (p === '/v1/shop' && b.op === 'buy') { const i = String(b.id || ''); k = /^pl_/.test(i) ? 's_cay' : /^vd_/.test(i) || /^\d+$/.test(i) ? 's_long' : 's_cham'; if (!v.m_store) k = 'm_store'; }
+  return k && !v[k] ? [{ ok: false, code: 'webtat', message: 'Chức năng này trên web đang tắt. Bạn dùng trong overlay nhé.' }, 200] : null;
 }
 const TUYP = { luc: 0, ban: 0 };
 async function tuyNhip(env) { // mỗi phút: số nào server game chưa nhận thì gửi lại
@@ -7074,7 +7089,7 @@ export default {
       }
       if ((isApp && pth === '/launcher') || pth === '/tai/launcher') return Response.redirect(url.origin + '/tai', 302); // 9/12: bỏ Launcher Synstack (Spamhaus), về trang hướng dẫn
     }
-    if (url.pathname === '/v1/xem' && req.method === 'POST') { if (origin !== WEB_MOI) return new Response(null, { status: 204 }); try { return await lwNhan(env, req, origin); } catch (e) { return new Response(null, { status: 204, headers: cors(origin) }); } } // 31/12 02:33: đếm lượt truy cập website
+    if (url.pathname === '/v1/xem' && req.method === 'POST') { if (origin !== WEB_MOI) return new Response(null, { status: 204 }); try { if (!(await tuyV(env, 'web')).dem) return new Response(null, { status: 204, headers: cors(origin) }); return await lwNhan(env, req, origin); } catch (e) { return new Response(null, { status: 204, headers: cors(origin) }); } } // 31/12 02:33: đếm lượt truy cập website
     if (url.pathname === '/v1/ping') return out({ ok: true, v: V, ready: !!env.SQM_KEY }, 200, origin);
     if (Date.now() - fixNmAt > 10 * 60e3) { try { ctx.waitUntil(fixBadNames(env).catch(() => {})); } catch (e) {} } // 7/12: sửa tên [object Object]
     if (!annDone) { try { ctx.waitUntil(annTick(env).catch(() => {})); } catch (e) {} } // 7/12: thông báo hẹn giờ
@@ -7167,7 +7182,7 @@ export default {
     }
     if (req.method === 'GET' && url.pathname === '/v1/online') {
       try { if (ctx && ctx.waitUntil && !/pages\.dev$/i.test(url.hostname)) ctx.waitUntil(dcFeedBg(env).catch(() => {})); } catch (e) {} // chỉ Trạm trên VPS chạy bot (bản Cloudflare cũ không chạy → không đăng trùng) // 20/12: bot Discord — tin hạ gục vào #killfeed
-      try { const v0 = await onlineNow(env), bn = await baitOnline(env), dn = baitMem.d || 0, v = bn + dn > 0 && v0 && v0.n != null ? Object.assign({}, v0, { n: v0.n + bn + dn, real: v0.n + dn }) : v0; if (/^[12]$/.test(url.searchParams.get('av') || '')) { let av = [], gx = null, xs = null; try { av = await onlineAv(env, url.searchParams.get('av') === '2' ? 2 : 1); } catch (e) {} try { gdBg(env, ctx); gx = await gdOnlineTags(env); } catch (e) {} try { xs = await xsOnline(env); } catch (e) {} let rs = null; try { rs = await rsOnline(env); } catch (e) {} return out(Object.assign({}, v, { av, gt: gx ? gx.gt : [], gw: gx ? gx.gw : [], xs, rs }), 200, origin); } return out(v, 200, origin); } catch (e) { return out({ ok: false, message: String(e && e.message || e).slice(0, 80) }, 200, origin); }
+      try { const v0 = await onlineNow(env), bn = await baitOnline(env), dn = baitMem.d || 0, v = bn + dn > 0 && v0 && v0.n != null ? Object.assign({}, v0, { n: v0.n + bn + dn, real: v0.n + dn }) : v0; if (/^[12]$/.test(url.searchParams.get('av') || '')) { let av = [], gx = null, xs = null; try { av = await onlineAv(env, url.searchParams.get('av') === '2' ? 2 : 1); } catch (e) {} try { gdBg(env, ctx); gx = await gdOnlineTags(env); } catch (e) {} try { xs = await xsOnline(env); } catch (e) {} let rs = null; try { rs = await rsOnline(env); } catch (e) {} let w; if (webGoc(url)) try { w = await webRa(env); } catch (e) {} return out(Object.assign({}, v, { av, gt: gx ? gx.gt : [], gw: gx ? gx.gw : [], xs, rs, w }), 200, origin); } return out(v, 200, origin); } catch (e) { return out({ ok: false, message: String(e && e.message || e).slice(0, 80) }, 200, origin); }
     }
     if (req.method === 'GET' && url.pathname === '/v1/rconok') {
       if (env.RCON_PASS) { try { const t = await rconQuery(env, 0x40, ''); return out({ ok: true, direct: true, bytes: t.length, n: (t.match(/7656119\d{10}/g) || []).length }, 200, origin); } catch (e) { return out({ ok: false, direct: true, message: String(e && e.message || e).slice(0, 120) }, 200, origin); } }
@@ -7231,6 +7246,7 @@ export default {
     if (S.paused) return out({ ok: false, code: 'paused', message: 'Trạm đang tạm dừng (chủ server bảo trì).' }, 503, origin);
     { const g = await autoGate(env, pl, S, url.pathname); if (g) return out(g[0], g[1], origin); } // z35: hết 5 ngày dùng thử
     try { const g = await dtGate(env, String(pl.s), url.pathname, b) || await vuiGate(env, String(pl.s), url.pathname, b); if (g) return out(g[0], g[1], origin); } catch (e) {} // 23/12: đang ở trong đấu trường
+    if (webGoc(url)) try { const g = await webChan(env, String(pl.s), url.pathname, b); if (g) return out(g[0], g[1], origin); } catch (e) {} // 31/12: chức năng đang ẩn trên web
     if (url.pathname === '/v1/chat') { // 24/12: khung chat trong game ↔ Discord
       if (!ctOn(env)) return out({ ok: false, code: 'off', message: 'Chat đang tắt.' }, 200, origin);
       if (b.op === 'live') return ctLive(env, pl, b, ctx, origin);
@@ -9416,7 +9432,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 174, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 175, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }

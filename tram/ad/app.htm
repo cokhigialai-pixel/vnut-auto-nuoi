@@ -631,7 +631,7 @@ html.desk .row.tap:hover .t1{color:var(--acc)}html.desk .row.tap:hover .chev{col
 .seg button.on{background:var(--acc)!important;color:var(--acct)!important}
 .seg.s3{margin:0;flex:none;max-width:none}.seg.s3 button{flex:none;font-size:0.9688rem;padding:0 1.0625rem;color:#B3C3CA;background:#1C272D}
 .stp{border:0;gap:3px;height:2.25rem}.stp button{background:var(--btn);border:0!important;color:var(--lab);font-weight:700}.stp button:hover{background:var(--btnh)}
-.tuc{display:flex;flex-wrap:wrap;gap:0.4375rem;margin:0 0 0.5rem}.tus{display:flex;align-items:center;gap:3px;flex:none}.tus button{width:2.375rem;height:2.375rem;border:0;background:var(--btn);color:var(--lab);font:700 1.125rem/1 var(--f);flex:none}.tus button:hover{background:var(--btnh)}.tus input{width:5.5rem;height:2.375rem;border:0;background:var(--cell);color:var(--lab);text-align:center;font:600 0.9688rem var(--f);outline:none;padding:0 0.25rem}.tus input::placeholder{color:var(--lab2);font-weight:500;font-size:0.8125rem}.tus input:focus{outline:2px solid var(--acc);outline-offset:-2px}.tus em{font-style:normal;color:var(--lab2);min-width:2.75rem;padding-left:0.4375rem;font-size:0.9375rem}
+.tut .tx{width:100%}.tut .fld{background:var(--cell);padding:0.625rem 0.875rem;margin-top:0.4375rem;min-height:2.625rem}.tuc{display:flex;flex-wrap:wrap;gap:0.4375rem;margin:0 0 0.5rem}.tus{display:flex;align-items:center;gap:3px;flex:none}.tus button{width:2.375rem;height:2.375rem;border:0;background:var(--btn);color:var(--lab);font:700 1.125rem/1 var(--f);flex:none}.tus button:hover{background:var(--btnh)}.tus input{width:5.5rem;height:2.375rem;border:0;background:var(--cell);color:var(--lab);text-align:center;font:600 0.9688rem var(--f);outline:none;padding:0 0.25rem}.tus input::placeholder{color:var(--lab2);font-weight:500;font-size:0.8125rem}.tus input:focus{outline:2px solid var(--acc);outline-offset:-2px}.tus em{font-style:normal;color:var(--lab2);min-width:2.75rem;padding-left:0.4375rem;font-size:0.9375rem}
 .tug{border:0;background:none;color:var(--acc);font:inherit;padding:0;cursor:pointer}.tug:hover{text-decoration:underline}.tuv{display:flex;justify-content:flex-end}
 .chip{border:0!important;background:var(--cell);color:#B3C3CA;font:700 0.875rem/1 var(--f);height:2.25rem;padding:0 0.875rem}.chip:hover{background:var(--fill2)}.chip.on{background:var(--acc);color:var(--acct)}
 .chips{padding:1.25rem 0 0}
@@ -1333,7 +1333,7 @@ html:not(.desk) .fbd{grid-template-columns:minmax(0,1fr) auto;padding:0.625rem 0
       ['kt', 'ktnh2', 'Ngân hàng 2', 'money', { i: 'bank', d: 'Đơn chuyển vào ngân hàng 2, duyệt bằng tay', w: 'bao tri duyet tay' }],
       ['srv', 'vi', 'Ví Coin', 'srv', { i: 'ví', d: 'Ví của mọi người, soát sổ và chuyển nốt ví cũ', s: TT.vi, w: 'ultra tien vi so vi soat so chuyen not mo tat' }],
       ['kt', 'ktult', 'Lịch sử Coin', 'ult', { i: 'so', d: 'Coin bạn và admin đã cộng, trừ cho người chơi', w: 'ultra lich su cong tru' }]] },
-    { k: 'web', t: 'Lượt truy cập', i: 'gauge', c: '#7CD4FF', P: [['srv', 'web', 'Lượt truy cập', 'own', { i: 'gauge', w: 'luot truy cap website web khach vao trang thong ke theo ngay tuan thang' }]] }, // 31/12 02:33
+    { k: 'web', t: 'Trang web', i: 'gauge', c: '#7CD4FF', P: [['srv', 'web', 'Trang web', 'own', { i: 'gauge', w: 'an hien bat tat tab muc chuc nang tren web thong bao bao tri dang nhap luot truy cap website web khach vao trang thong ke theo ngay tuan thang' }]] }, // 31/12 02:33
     { k: 'cg', t: 'Chống gian lận', i: 'shield', c: '#FF6459', P: [
       ['cg', 'cgb', 'Bằng chứng', 'xr', { i: 'shield', w: 'hack esp anh' }], ['cg', 'cgm', '…', 'xr', { i: 'may2' }], ['cg', 'cgl', '…', 'xr', { i: 'chuong' }], ['cg', 'xr', '…', 'xr', { i: 'eye' }], ['cg', 'cgv', '…', 'xr', { i: 'dau' }], ['map', 'map:sa3', 'Chọn con hiện', 'xr', { i: 'map' }], ['map', 'map:sa2', 'Tiếng kêu', 'xr', { i: 'loa' }]] },
     { k: 'gio', t: 'Khởi động lại', i: 'clock', P: [['srv', 'gio', 'Khởi động lại', 'srv', { i: 'clock', w: 'restart reset moc gio lich bao truoc dem nguoc canh bao khoi dong lai theo gio tu dong' }]] },
@@ -4474,8 +4474,9 @@ html:not(.desk) .fbd{grid-template-columns:minmax(0,1fr) auto;padding:0.625rem 0
     if (k === 'ngay') return (i === 0 ? 'Hôm nay' : i === 1 ? 'Hôm qua' : LWT[new Date(d + 'T00:00:00Z').getUTCDay()]) + ', ' + lwNg(d); if (k === 'tuan') return (i === 0 ? 'Tuần này, ' : i === 1 ? 'Tuần trước, ' : '') + lwNg(d) + ' tới ' + lwNg(d, 6);
     return (i === 0 ? 'Tháng này, ' : i === 1 ? 'Tháng trước, ' : 'Tháng ') + Number(d.slice(5, 7)) + '/' + d.slice(0, 4); }
   function lwHon(L, i) { var a = L[i], b = L[i + 1]; if (!b || !b[1]) return ''; var p = Math.round((a[1] - b[1]) / b[1] * 100); return i === 0 ? '' : '<span class="' + (p > 0 ? 'green' : p < 0 ? 'red' : 'sub') + '">' + (p > 0 ? '+' : p < 0 ? '−' : '') + Math.abs(p) + '%</span>'; } // kỳ đang chạy chưa đủ thì không so
-  function vWeb() {
-    var D = S.lw, k = S.lwK || 'ngay', h = navBar('Lượt truy cập', { right: '<button class="nbtn" data-a="lwR">Tải lại</button>' }) + '<div class="lt">Lượt truy cập website</div>';
+  function vWeb() { var dau = !((S.tuyN || {}).web > 0); return navBar('Trang web', dau ? { right: '<button class="nbtn" data-a="lwR">Tải lại</button>' } : undefined) + '<div class="lt">Trang web</div>' + tuyVe('web', null, [['Lượt truy cập', lwThan]]); }
+  function lwThan() {
+    var D = S.lw, k = S.lwK || 'ngay', h = '';
     if (!D) return h + '<div class="empty">' + (S.lwErr ? esc(S.lwErr) : spinSvg().replace('class="spin"', 'class="spin" style="margin:0 auto"')) + '</div>';
     h += '<div class="lsub">Một lượt là một lần vào venator.asia, mở lại trong 30 phút vẫn là một lượt. Khách là số máy khác nhau.' + (D.tu ? ' Bắt đầu đếm từ ' + hm(D.tu) + ' ngày ' + lwNg(D.ngay[D.ngay.length - 1] && new Date(D.tu + 252e5).toISOString().slice(0, 10)) + '.' : '') + '</div>';
     if (!D.tu) return h + '<div class="empty">Chưa có ai vào website từ lúc bắt đầu đếm.</div>';
@@ -4529,7 +4530,7 @@ html:not(.desk) .fbd{grid-template-columns:minmax(0,1fr) auto;padding:0.625rem 0
     }).join('')) + '</div></div>';
   }
   // ---------- 31/12 05:16 (chủ server: "cho ta nhiều thật nhiều cái tùy chọn"): TUỲ CHỌN TỪNG MỤC. S.tuy[mục] = trả lời của q.tuy: v đang dùng, g mặc định, b khuôn ----------
-  // Mỗi dòng: [khoá, kiểu, tên, câu phụ, đơn vị hoặc danh sách lựa chọn, bước cộng trừ]. Kiểu: b bật tắt · n số · e số, để trống = như lúc cất · c chọn một · l danh sách loài
+  // Mỗi dòng: [khoá, kiểu, tên, câu phụ, đơn vị hoặc danh sách lựa chọn, bước cộng trừ]. Kiểu: b bật tắt · n số · e số, để trống = như lúc cất · c chọn một · s chọn một trong nhiều · l danh sách loài · t một dòng chữ
   var TUYD = {
     kho: [
       ['Cất vào', [
@@ -4551,24 +4552,38 @@ html:not(.desk) .fbd{grid-template-columns:minmax(0,1fr) auto;padding:0.625rem 0
         ['slot', 'n', 'Mỗi người có sẵn', 'Gói Garage cộng thêm vào số này', 'chỗ', 1], ['slotvip', 'n', 'Gói Cao Cấp cộng thêm', '', 'chỗ', 1], ['slotmax', 'n', 'Nhiều nhất mỗi người', '0 là không chặn. Người mua nhiều gói hơn số này cũng chỉ được bằng đây', 'chỗ', 5], ['slotloai', 'n', 'Mỗi loài cất tối đa', '0 là không giới hạn', 'con', 1], ['dayvan', 'b', 'Kho đầy vẫn đổi được con đang chơi lấy con trong kho', '']], function (v) { return 'Bây giờ: không mua gói có ' + v.slot + ' chỗ, Garage 2 có ' + (v.slot + 2) + ', Garage 7 có ' + (v.slot + 7) + ', Garage 17 có ' + (v.slot + 17) + ', Gói Cao Cấp có ' + (v.slot + v.slotvip) + '.'; }],
       ['Khác', [
         ['tenmo', 'b', 'Cho đặt tên con trong kho', ''], ['xoamo', 'b', 'Cho xoá con trong kho', ''], ['nhapmo', 'b', 'Cho nhập con trong kho vào con đang chơi', ''], ['sat', 'n', 'Khoá kho trước giờ khởi động lại', '', 'giây', 30], ['xuong', 'n', 'Xác con vừa cất biến mất sau', '', 'giây', 10]]]
+    ],
+    web: [ // 31/12 05:20 (chủ server): "ta có thể bật tắt các cái tab, các cái chức năng gì ở trên web, ẩn hiện các thứ"
+      ['Mục trên web', [
+        ['m_info', 'b', 'Khủng long', ''], ['m_map', 'b', 'Bản đồ', ''], ['m_quest', 'b', 'Nhiệm vụ', ''], ['m_store', 'b', 'Cửa hàng', ''], ['m_bp', 'b', 'Battle Pass', ''], ['m_guild', 'b', 'Bang hội', ''], ['m_xh', 'b', 'Xếp hạng', ''], ['m_nk', 'b', 'Nhật ký', ''], ['m_dt', 'b', 'Đấu trường', ''], ['m_auto', 'b', 'Tự động nuôi', ''],
+        ['m_gi', 'b', 'Giải đấu', 'Chỉ hiện khi đang có giải'], ['m_sk', 'b', 'Sự kiện', 'Chỉ hiện khi đang mở một sự kiện']], 'Chỉ ẩn trên web. Trong overlay vẫn đủ hết. Đổi xong thì trang người ta đang mở tự theo trong một phút.'],
+      ['Trang Khủng long', [
+        ['f_cat', 'b', 'Gửi kho', ''], ['f_kho', 'b', 'Kho khủng long', 'Tắt thì trên web không lấy con nào ra được'], ['f_skin', 'b', 'Ngoại hình', ''], ['f_mut', 'b', 'Đột biến', ''], ['f_nhom', 'b', 'Nhóm', ''], ['f_pet', 'b', 'Thú cưng', ''], ['f_trung', 'b', 'Tổ trứng', ''], ['f_slay', 'b', 'Hạ sát', ''], ['f_ket', 'b', 'Gỡ kẹt', ''], ['f_aby', 'b', 'Buff full ABY', ''], ['f_prime', 'b', 'Cấp Prime', ''], ['f_dung', 'b', 'Dừng tăng trưởng', '']], 'Tắt cái nào thì nút đó biến mất trên web, gọi lệnh thẳng cũng không được.'],
+      ['Cửa hàng', [['s_long', 'b', 'Mua khủng long', ''], ['s_cham', 'b', 'Mua đồ chăm sóc', 'Nước, thể lực, dinh dưỡng, chữa xương'], ['s_cay', 'b', 'Mua thực vật', ''], ['s_code', 'b', 'Nhập code nhận quà', '']]],
+      ['Khách chưa đăng nhập', [['dnhap', 'b', 'Cho đăng nhập bằng Steam', ''], ['x_map', 'b', 'Khách xem được bản đồ', ''], ['x_gi', 'b', 'Khách xem được giải đấu', ''], ['x_xh', 'b', 'Khách xem được xếp hạng', ''], ['so', 'b', 'Hiện số người đang chơi', ''], ['tai', 'b', 'Nút Tải overlay', ''], ['dc', 'b', 'Nút Discord', ''], ['hinh', 'b', 'Hình khủng long', '']]],
+      ['Thông báo', [['tb', 'b', 'Hiện thông báo trên web', 'Nằm ở cột menu, trên điện thoại nằm sát thanh dưới. Người xem bấm × là ẩn'], ['tbvi', 't', 'Chữ tiếng Việt', '', 'Ví dụ: Tối nay 21 giờ có sự kiện vòng bo'], ['tben', 't', 'Chữ tiếng Anh', 'Để trống thì người dùng tiếng Anh thấy chữ tiếng Việt', ''], ['tblink', 't', 'Bấm vào thì mở link', 'Để trống nếu không cần', 'https://'], ['tbmau', 'c', 'Màu', '', [[0, 'Xanh'], [1, 'Lá'], [2, 'Vàng'], [3, 'Đỏ']]],
+        ['bt', 'b', 'Bảo trì trang web', 'Ai vào web cũng chỉ thấy câu bên dưới. Bạn vẫn vào được, overlay không bị ảnh hưởng'], ['btvi', 't', 'Câu bảo trì tiếng Việt', 'Để trống thì dùng câu có sẵn', ''], ['bten', 't', 'Câu bảo trì tiếng Anh', '', '']]],
+      ['Chung', [['mo', 's', 'Trang mở đầu tiên', '', [[0, 'Khủng long'], [1, 'Bản đồ'], [2, 'Cửa hàng'], [3, 'Battle Pass'], [4, 'Nhiệm vụ'], [5, 'Bang hội'], [6, 'Tự động nuôi'], [7, 'Nhật ký']]], ['ng', 'c', 'Ngôn ngữ lúc mới vào', 'Ai tự bấm VN hoặc EN thì theo người đó', [[0, 'Theo máy'], [1, 'Tiếng Việt'], [2, 'Tiếng Anh']]], ['nn', 'b', 'Nút đổi VN, EN', ''], ['ai', 'b', 'Phím F4 mở trợ lý AI', ''], ['dem', 'b', 'Đếm lượt truy cập', 'Tắt thì trang Lượt truy cập đứng số']]]
     ]
   };
   var tuyH = {}, tuySo = function (v) { return String(v).replace('.', ','); };
   function tuyTai(k) { var D = (S.tuy = S.tuy || {})[k] = S.tuy[k] || {}; if (D.tai) return; D.tai = 1; return call('q.tuy', { op: 'xem', k: k }).then(function (r) { D.tai = 0; tuyNhan(k, r); tuyLai(k); }); }
   function tuyNhan(k, r) { var D = S.tuy[k]; D.luc = Date.now(); if (r && r.ok) { D.loi = ''; D.g = r.g; D.b = r.b; D.cho = r.cho; D.chua = r.chua; D.v = Object.assign({}, r.v, D.dangGui || {}, D.gui || {}); } else D.loi = (r && r.message) || 'Chưa đọc được.'; return !!(r && r.ok); }
   function tuyLai(k) { var f = document.activeElement; if (f && f.getAttribute && f.getAttribute('data-tuy') && f.value !== f.defaultValue) return; if (!document.querySelector('.sheet')) refresh(); } // đang gõ dở một ô thì khoan vẽ lại
-  function tuyChu(o, v) { return o[1] === 'b' ? v ? 'bật' : 'tắt' : o[1] === 'c' ? (o[4].filter(function (q) { return q[0] === v; })[0] || ['', v])[1] : o[1] === 'l' ? v ? v.split(',').map(luL).join(', ') : 'không có loài nào' : o[1] === 'e' && v === -1 ? 'như lúc cất' : tuySo(v) + (o[4] === '%' ? '%' : ' ' + o[4]); }
+  function tuyChu(o, v) { return o[1] === 'b' ? v ? 'bật' : 'tắt' : o[1] === 't' ? v || 'để trống' : o[1] === 'c' || o[1] === 's' ? (o[4].filter(function (q) { return q[0] === v; })[0] || ['', v])[1] : o[1] === 'l' ? v ? v.split(',').map(luL).join(', ') : 'không có loài nào' : o[1] === 'e' && v === -1 ? 'như lúc cất' : tuySo(v) + (o[4] === '%' ? '%' : ' ' + o[4]); }
   function tuyDong(k, o) {
     var D = S.tuy[k], x = o[0], v = D.v[x], id = k + ':' + x, s = o[3] || '', r;
     if (o[1] === 'b') r = swH(v, 'tuyB', id); else if (o[1] === 'c') r = '<div class="seg s3">' + o[4].map(function (q) { return '<button data-a="tuyC" data-v="' + id + ':' + q[0] + '"' + (q[0] === v ? ' class="on"' : '') + '>' + q[1] + '</button>'; }).join('') + '</div>';
+    else if (o[1] === 's') r = '<select class="fld rt" style="flex:0 1 auto" data-tuy="' + id + '" aria-label="' + esc(o[2]) + '">' + o[4].map(function (q) { return '<option value="' + q[0] + '"' + (q[0] === v ? ' selected' : '') + '>' + q[1] + '</option>'; }).join('') + '</select>';
+    else if (o[1] === 't') return '<div class="row tur tut"><div class="bd"><div class="tx"><div class="t1">' + o[2] + '</div>' + (s ? '<div class="t2">' + s + '</div>' : '') + '<input class="fld" data-tuy="' + id + '" data-k2="tuy:' + id + '" maxlength="' + D.b[x][1] + '" placeholder="' + esc(o[4] || '') + '" autocomplete="off" value="' + esc(v) + '" aria-label="' + esc(o[2]) + '"></div></div></div>';
     else if (o[1] === 'l') { r = nutH(v ? v.split(',').length + ' loài' : 'Chọn loài', 'tuyL', id); if (v) s = v.split(',').map(luL).join(', '); }
     else r = '<span class="tus"><button data-a="tuyT" data-v="' + id + ':-1" aria-label="Bớt">−</button><input inputmode="decimal" data-tuy="' + id + '" data-k2="tuy:' + id + '" value="' + (v === -1 ? '' : tuySo(v)) + '"' + (o[1] === 'e' ? ' placeholder="Như lúc cất"' : '') + ' aria-label="' + esc(o[2]) + '"><button data-a="tuyT" data-v="' + id + ':1" aria-label="Thêm">+</button><em>' + o[4] + '</em></span>';
     if (v !== D.g[x] && D.g[x] != null) s += (s ? '. ' : '') + '<button class="tug" data-a="tuyG" data-v="' + id + '">Mặc định ' + esc(tuyChu(o, D.g[x])) + '</button>';
     return '<div class="row tur"><div class="bd"><div class="tx"><div class="t1">' + o[2] + '</div>' + (s ? '<div class="t2">' + s + '</div>' : '') + '</div>' + r + '</div></div>';
   }
-  function tuyVe(k, them) { // them: những tab thêm ở cuối, [tên, hàm vẽ]
+  function tuyVe(k, them, truoc) { // them: những tab thêm ở cuối, truoc: ở đầu, [tên, hàm vẽ]
     var D = (S.tuy || {})[k]; if (!D || !D.luc || Date.now() - D.luc > 20000) setTimeout(function () { tuyTai(k); }, 0); if (!D || !D.v) return D && D.loi ? gErr(D.loi) : wait_();
-    var L = TUYD[k].concat(them || []), i = (S.tuyN = S.tuyN || {})[k] || 0, g = L[i] || L[0], h = D.loi ? gErr(D.loi) : ''; if (!L[i]) i = 0;
+    var L = (truoc || []).concat(TUYD[k], them || []), i = (S.tuyN = S.tuyN || {})[k] || 0, g = L[i] || L[0], h = D.loi ? gErr(D.loi) : ''; if (!L[i]) i = 0;
     if (D.chua) h += '<div class="sec w"><div class="ntc" style="margin:0">Phần chạy trong game của trang này chưa cài. Số vẫn lưu được, cài xong là tự có tác dụng.</div></div>'; else if (D.cho) h += '<div class="sec w"><div class="ntc" style="margin:0">Server game chưa nhận số mới. Mỗi phút tự gửi lại một lần.</div></div>';
     h += '<div class="tuc">' + L.map(function (q, j) { return '<button class="chip' + (j === i ? ' on' : '') + '" data-a="tuyN" data-v="' + k + ':' + j + '">' + q[0] + '</button>'; }).join('') + '</div>';
     if (typeof g[1] === 'function') return h + g[1](); var f = typeof g[2] === 'function' ? g[2](D.v) : g[2] || '', doi = Object.keys(D.g).some(function (x) { return D.v[x] !== D.g[x]; });
@@ -4584,7 +4599,7 @@ html:not(.desk) .fbd{grid-template-columns:minmax(0,1fr) auto;padding:0.625rem 0
     });
   }
   function tuyNhap(e) { // gõ xong một ô số
-    var id = e.getAttribute('data-tuy').split(':'), k = id[0], x = id[1], o = tuyO(k, x), D = S.tuy[k], b = D.b[x], w = e.value.replace(',', '.').trim(); if (w === '' && o[1] === 'e') { if (D.v[x] !== -1) tuyDat(k, x, -1); return; }
+    var id = e.getAttribute('data-tuy').split(':'), k = id[0], x = id[1], o = tuyO(k, x), D = S.tuy[k], b = D.b[x], w = e.value.replace(',', '.').trim(); if (o[1] === 't') { w = e.value.trim(); if (w !== D.v[x]) tuyDat(k, x, w, 0); return; } if (o[1] === 's') { if (+w !== D.v[x]) tuyDat(k, x, +w); return; } if (w === '' && o[1] === 'e') { if (D.v[x] !== -1) tuyDat(k, x, -1); return; }
     var n = Number(w); if (w === '' || !isFinite(n) || n < b[0] || n > b[1]) { hud('Ô này nhận số từ ' + tuySo(b[0]) + ' tới ' + tuySo(b[1]), true); e.value = D.v[x] === -1 ? '' : tuySo(D.v[x]); return; } if (n !== D.v[x]) tuyDat(k, x, n);
   }
   function tuyBam(a, v) {
