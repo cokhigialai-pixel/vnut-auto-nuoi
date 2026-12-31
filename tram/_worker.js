@@ -10165,7 +10165,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 192, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 193, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
@@ -12181,6 +12181,18 @@ async function gaThuXem(env) { // trận thử tới đâu rồi; xong thì gi�
 }
 // ---- chủ server: xem trận, sửa kết quả, đánh lại, loại người, tạm dừng ----
 function gaQlTran(d) { const N = (s) => { const x = d.ng.get(String(s)); return x ? { sid: String(x.sid), ten: x.ten } : { sid: String(s), ten: String(s).slice(-4) }; }; return [...d.T.values()].sort((x, z) => x.st % 3 - z.st % 3 || z.id - x.id).slice(0, 160).map((t) => ({ id: t.id, o: t.o, vong: gaOTen(d, t.o)[0], a: N(t.a), b: N(t.b), st: t.st, han: t.han, sa: t.sa ? 1 : 0, sb: t.sb ? 1 : 0, san: t.san, kq: t.kq, ly: t.ly, va: t.va, vb: t.vb, ct: t.ct, xg: t.xg, song: GAN.song.get(t.o) || null })); }
+// 31/12 17:55: ô nào nhận người thắng của ô này ('' = không còn ô sau)
+function gaOSau(d, o) {
+  const y = gaCay(d); if (o === 'h' || y.P <= 1) return ''; if (o[0] === 'v') { const [c, j] = o.slice(1).split('.').map(Number); return c + 1 < y.C ? 'v' + (c + 1) + '.' + (j >> 1) : ''; }
+  const i = Number(o.slice(1)), s = i <= y.t ? i : 2 * y.t + 1 - i; return o[0] === 'a' && 2 * y.t + 1 - s <= y.P ? 'b' + s : 'v0.' + (y.o.indexOf(s) >> 1);
+}
+const gaKqO = (d, o) => { if (!o) return 0; if (o[0] === 'b') return (d.kq.l2 || {})[o.slice(1)] || 0; const [c, j] = o.slice(1).split('.').map(Number); return ((d.kq.v || [])[c] || [])[j] || 0; };
+// Sửa kết quả trận t: ô sau đã tự đi tiếp mà không đánh (người kia vắng hoặc bị loại) thì phải mở lại cho máy xét lại. Trả câu từ chối nếu ô sau nữa đã đi tiếp
+function gaMoSau(d, t) {
+  const co = (o) => [...d.T.values()].some((x) => x.o === o), y = gaCay(d), n = gaOSau(d, t.o), banKet = t.o[0] === 'v' && y.C >= 2 && Number(t.o.slice(1).split('.')[0]) === y.C - 2;
+  if (n && gaKqO(d, n) && !co(n)) { const m = gaOSau(d, n); if (m && (co(m) || gaKqO(d, m)) || (n[0] === 'v' && Number(n.slice(1).split('.')[0]) === y.C - 2 && (co('h') || (d.kq.h && d.kq.h.th)))) return 'Vòng sau đã đi tiếp rồi, không sửa trận này được nữa.'; if (n[0] === 'b') delete d.kq.l2[n.slice(1)]; else { const [c, j] = n.slice(1).split('.').map(Number); d.kq.v[c][j] = 0; } }
+  if (banKet && d.kq.h && d.kq.h.th && !co('h')) { delete d.kq.h; delete d.kq.ba; } return '';
+}
 async function gaQlMay(env, db, g, a) { // { op: nghi | dd | loai | thang | lai | batdau | bogio }
   const op = String(a.op), sid = String(a.sid || ''), lenh = []; if (op === 'dd') return gaDiemDanh(env, db, sid, 1);
   const r = await gaKhoa(async () => {
@@ -12188,8 +12200,8 @@ async function gaQlMay(env, db, g, a) { // { op: nghi | dd | loai | thang | lai 
     if (op === 'nghi') { d.kq.nghi = a.v ? 1 : 0; return luu(); }
     if (op === 'loai') { if (!d.ng.has(sid)) return 'Người này không có trong giải.'; if (st === 0) return 'Đang nhận đăng ký, bấm Gỡ tên là được.'; const L = new Set(d.kq.loai || []); if (a.v === 0) L.delete(sid); else L.add(sid); d.kq.loai = [...L]; if (a.v !== 0) for (const t of d.T.values()) if (t.st === 2 && (t.a === sid || t.b === sid)) lenh.push(['huy', gaMa(d.g, t)]); return luu(); }
     if (op === 'batdau') { if (st !== 1 && st !== 3) return st ? 'Đang chạy rồi.' : 'Chốt cặp trước đã.'; const k = st === 1 ? 'so' : 'trong', n = Date.now(); delete d.kq.thieu; d.g[k] = Math.min(d.g[k], n); await db.batch([db.prepare('UPDATE ga_g SET ' + k + ' = ? WHERE id = ?').bind(d.g[k], d.g.id), ...gaLuu(db, d)]); GAM.at = 0; const x = await gaMoi(env, db, d.g.id), y = st === 1 ? await gaMoSo(db, x) : await gaMoTrong(db, x); GAM.at = 0; return y === 'thieu' ? 'Chưa đủ người điểm danh.' : ''; }
-    const t = [...d.T.values()].find((x) => x.id === Number(a.t)); if (!t) return 'Không có trận này.'; if (st !== 2 && st !== 4) return 'Chỉ sửa được lúc giải đang chạy.';
-    const sauDo = [...d.T.values()].some((x) => x.id > t.id && x.o !== t.o && (x.st >= 2 || x.st === 1) && [t.a, t.b].some((s) => s === x.a || s === x.b)); if (sauDo) return 'Một trong hai người đã được gọi vào trận sau, không sửa trận này được nữa.';
+    const t = [...d.T.values()].find((x) => x.id === Number(a.t)); if (!t) return 'Không có trận này.'; if (st === 3 && op === 'lai') return 'Vòng loại xong rồi nên không cho đánh lại được. Đổi người thắng thì được.'; if (st !== 2 && st !== 4 && st !== 3) return 'Chỉ sửa được lúc giải đang chạy.';
+    const sauDo = [...d.T.values()].some((x) => x.id > t.id && x.o !== t.o && (x.st >= 2 || x.st === 1) && [t.a, t.b].some((s) => s === x.a || s === x.b)); if (sauDo) return 'Một trong hai người đã được gọi vào trận sau, không sửa trận này được nữa.'; if (op === 'thang' && ![1, 2, 3].includes(Number(a.w))) return 'Chưa chọn người thắng.'; if ((op === 'thang' || op === 'lai') && t.st === 3) { const x = gaMoSau(d, t); if (x) return x; }
     if (op === 'thang') { const w = Number(a.w); if (![1, 2, 3].includes(w)) return 'Chưa chọn người thắng.'; if (t.st === 2) lenh.push(['huy', gaMa(d.g, t)]); t.st = 3; gaDatO(d, t.o, w, t.a, t.b); return luu([db.prepare("UPDATE ga_t SET st = 3, kq = ?, ly = 'chu', xg = ? WHERE id = ?").bind(w, Date.now(), t.id)]); }
     if (op === 'lai') { if (t.st === 2) lenh.push(['huy', gaMa(d.g, t)]); if (t.st === 3) { const v = d.kq; if (t.o[0] === 'a') { const c = d.L[Number(t.o.slice(1)) - 1]; c.th = 0; c.doi = 1; } else if (t.o[0] === 'b') delete v.l2[t.o.slice(1)]; else if (t.o === 'h') { delete v.h; delete v.ba; } else { const [c, j] = t.o.slice(1).split('.').map(Number); v.v[c][j] = 0; } }
       return luu([db.prepare("UPDATE ga_t SET st = 1, lan = lan + 1, goi = ?, han = ?, sa = 0, sb = 0, san = 0, bd = 0, kq = 0, va = 0, vb = 0, ly = 'lai' WHERE id = ?").bind(Date.now(), Date.now() + GA_GOI, t.id)]); }
