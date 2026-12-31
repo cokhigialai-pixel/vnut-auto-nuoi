@@ -641,14 +641,19 @@ const TUY = {
     m_info: [1, 0, 1], m_map: [1, 0, 1], m_quest: [1, 0, 1], m_store: [1, 0, 1], m_auto: [1, 0, 1], m_dt: [1, 0, 1], m_bp: [1, 0, 1], m_guild: [1, 0, 1], m_xh: [1, 0, 1], m_nk: [1, 0, 1], m_gi: [1, 0, 1], m_sk: [1, 0, 1],
     f_cat: [1, 0, 1], f_kho: [1, 0, 1], f_skin: [1, 0, 1], f_mut: [1, 0, 1], f_nhom: [1, 0, 1], f_pet: [1, 0, 1], f_trung: [1, 0, 1], f_slay: [1, 0, 1], f_ket: [1, 0, 1], f_aby: [1, 0, 1], f_prime: [1, 0, 1], f_dung: [1, 0, 1],
     s_long: [1, 0, 1], s_cham: [1, 0, 1], s_cay: [1, 0, 1], s_code: [1, 0, 1], x_map: [1, 0, 1], x_gi: [1, 0, 1], x_xh: [1, 0, 1], dnhap: [1, 0, 1], so: [1, 0, 1], tai: [1, 0, 1], dc: [1, 0, 1], hinh: [1, 0, 1], nn: [1, 0, 1], ai: [1, 0, 1], dem: [1, 0, 1],
-    mo: [0, 0, 7], ng: [0, 0, 2], tb: [0, 0, 1], tbvi: ['', 'chu', 160], tben: ['', 'chu', 160], tbmau: [0, 0, 3], tblink: ['', 'chu', 200], bt: [0, 0, 1], btvi: ['', 'chu', 300], bten: ['', 'chu', 300] } }
+    mo: [0, 0, 7], ng: [0, 0, 2], tb: [0, 0, 1], tbvi: ['', 'chu', 160], tben: ['', 'chu', 160], tbmau: [0, 0, 3], tblink: ['', 'chu', 200], bt: [0, 0, 1], btvi: ['', 'chu', 300], bten: ['', 'chu', 300] } },
+  // cap = những cặp loài không được chung nhóm, mỗi cặp 2 chữ cái; rieng = số riêng từng loài, chữ cái + số. Chữ cái = thứ tự trong LU_LOAI (a = Allosaurus), nhomluat.lua dùng đúng thứ tự này
+  nhom: { ten: 'luật nhóm', pl: 'nhom', so: { max: [100, 2, 100, 1], kieu: [0, 0, 2, 1], solo: ['', 'loai', 0, 1], moi: [0, 0, 100, 1], rieng: ['', 'lso', 0, 1], sl: [0, 0, 24, 1], cap: ['', 'cap', 0, 1], kbang: [0, 0, 1, 1], lon: [0, 0, 100, 1], nghi: [0, 0, 3600, 1], danh: [0, 0, 900, 1], gan: [15, 1, 200, 1], vuot: [0, 0, 1, 1] } }
 };
+const TUY_CHU = new Set(['loai', 'cap', 'lso']); // kiểu là một chuỗi, không phải số
 const TUY_GOC = (k) => { const o = {}; for (const x in TUY[k].so) o[x] = TUY[k].so[x][0]; return o; };
 const TUYN = {}; for (const k in TUY) TUYN[k] = { at: 0, v: TUY_GOC(k), cho: 0 }; // nhớ trong máy, để chỗ nào không chờ được thì dùng ngay
 function tuyKiem(k, x, v) { // giá trị sạch, hoặc undefined nếu sai
   const g = TUY[k] && TUY[k].so[x]; if (!g) return undefined;
   if (g[1] === 'loai') { const L = [...new Set(String(v == null ? '' : v).split(',').map((q) => q.trim()).filter(Boolean))]; return L.every((q) => LU_LOAI.includes(q)) ? L.join(',') : undefined; }
   if (g[1] === 'chu') { const c = String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/ {2,}/g, ' ').trim().slice(0, g[2]); return x === 'tblink' && c && !/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(\/[^\s"']*)?$/i.test(c) ? undefined : c; }
+  if (g[1] === 'cap') { const c = String(v == null ? '' : v); if (!/^([a-x]{2})*$/.test(c)) return undefined; const L = new Set(); for (let i = 0; i < c.length; i += 2) { const a = c[i], b = c[i + 1]; if (a !== b) L.add(a < b ? a + b : b + a); } const r = [...L].sort().join(''); return r.length > 560 ? undefined : r; }
+  if (g[1] === 'lso') { const c = String(v == null ? '' : v); if (!/^([a-x]\d{1,3})*$/.test(c)) return undefined; const o = {}; for (const m of c.matchAll(/([a-x])(\d+)/g)) if (+m[2] > 0 && +m[2] <= 100) o[m[1]] = +m[2]; return Object.keys(o).sort().map((k) => k + o[k]).join(''); }
   const n = Number(String(v).replace(',', '.')); if (v === '' || v == null || !isFinite(n)) return undefined; if (g[4] && n === -1) return -1;
   if (n < g[1] || n > g[2]) return undefined; const nguyen = Number.isInteger(g[0]) && Number.isInteger(g[1]); return nguyen ? Math.round(n) : Math.round(n * 10) / 10;
 }
@@ -657,7 +662,7 @@ async function tuyV(env, k) { // giá trị đang dùng của một mục
   try { const j = await env.KV.get('tuy:' + k, 'json'), v = TUY_GOC(k); for (const x in (j && j.v) || {}) { const y = tuyKiem(k, x, j.v[x]); if (y !== undefined) v[x] = y; } M.v = v; M.cho = j && j.cho ? 1 : 0; M.at = Date.now(); if (TUY[k].nap) TUY[k].nap(v); } catch (e) { M.at = Date.now() - 7e3; }
   return M.v;
 }
-const tuySo = (k, x, v) => { const g = TUY[k].so[x]; return g[1] === 'loai' ? String(v) : String(Math.round((g[4] && v === -1 ? -1 : v * g[3]) * 1e4) / 1e4); };
+const tuySo = (k, x, v) => { const g = TUY[k].so[x]; return TUY_CHU.has(g[1]) ? String(v) : String(Math.round((g[4] && v === -1 ? -1 : v * g[3]) * 1e4) / 1e4); };
 async function tuyDay(env, k, v, L) { // gửi xuống server game. L: những khoá cần gửi. 1 = nhận rồi · 0 = chưa trả lời · -1 = server game chưa có phần này
   L = (L || Object.keys(TUY[k].so)).filter((x) => TUY[k].so[x][3]); if (!L.length) return 1; let c = '';
   const gui = async (t) => { const r = await TUY[k].gui(env, t); return r.ok ? 1 : r.code === 'sai' || r.code === 'khong_kho' || r.code === 'no_plugin' ? -1 : 0; };
@@ -666,19 +671,24 @@ async function tuyDay(env, k, v, L) { // gửi xuống server game. L: những k
 }
 TUY.kho.gui = (env, t) => khoGoi(env, KT_OWNER, 'luat', t);
 TUY.kho.xem = async (env) => { const r = await khoGoi(env, KT_OWNER, 'luat'); if (!r.ok) return r.code === 'sai' ? -1 : null; const o = {}; for (const x of String(r.d).replace(/^luat\^/, '').split(';')) { const i = x.indexOf(' '); if (i > 0) o[x.slice(0, i)] = x.slice(i + 1); } return o; };
+// mục nằm trong tuy.lua: trả lời "k v;k v^bản của plugin", bản 0 = số đã giữ trên server game nhưng plugin dùng nó chưa cài
+for (const k in TUY) if (TUY[k].pl) { const p = TUY[k].pl, doc = (r) => { const i = String(r.d).lastIndexOf('^'); TUY[k].trong = i < 0 || String(r.d).slice(i + 1) === '0'; return i < 0 ? String(r.d) : String(r.d).slice(0, i); };
+  TUY[k].gui = async (env, t) => { const r = await khoGoi(env, KT_OWNER, 'tuy', 'dat', p, t); if (r.ok) doc(r); else if (r.code === 'khong_tuy') r.code = 'no_plugin'; return r; };
+  TUY[k].xem = async (env) => { const r = await khoGoi(env, KT_OWNER, 'tuy', 'xem', p); if (!r.ok) return r.code === 'sai' || r.code === 'khong_tuy' ? -1 : null; const o = {}; for (const x of TUY_GOC2(k)) o[x[0]] = x[1]; for (const x of doc(r).split(';')) { const i = x.indexOf(' '); if (i > 0) o[x.slice(0, i)] = x.slice(i + 1); } return o; }; }
+function TUY_GOC2(k) { return Object.keys(TUY[k].so).filter((x) => TUY[k].so[x][3]).map((x) => [x, tuySo(k, x, TUY[k].so[x][0])]); } // khoá nào plugin chưa có trong tệp thì nó đang dùng số mặc định
 async function tuyGhi(env, k, v, cho) { const g = TUY_GOC(k), o = {}; for (const x in v) if (v[x] !== g[x]) o[x] = v[x]; await env.KV.put('tuy:' + k, JSON.stringify({ v: o, cho: cho ? 1 : 0 })); TUYN[k] = { at: Date.now(), v, cho: cho ? 1 : 0 }; if (TUY[k].nap) TUY[k].nap(v); }
 const TUY_SOAT = {};
 async function tuyQl(env, a, who) {
   const op = String((a && a.op) || 'xem'), k = String((a && a.k) || ''); if (!TUY[k]) return [{ ok: false, message: 'Không có mục này.' }, 200]; let noi, chua = 0;
-  const cu = await tuyV(env, k), khuon = {}; for (const x in TUY[k].so) if (TUY[k].so[x][1] !== 'loai') khuon[x] = TUY[k].so[x][1] === 'chu' ? [0, TUY[k].so[x][2]] : [TUY[k].so[x][1], TUY[k].so[x][2]]; const ra = () => ({ ok: true, k, v: TUYN[k].v, g: TUY_GOC(k), b: khuon, cho: TUYN[k].cho, chua: chua || (TUY_SOAT[k] && TUY_SOAT[k].chua) || 0 });
+  const cu = await tuyV(env, k), khuon = {}; for (const x in TUY[k].so) if (!TUY_CHU.has(TUY[k].so[x][1])) khuon[x] = TUY[k].so[x][1] === 'chu' ? [0, TUY[k].so[x][2]] : [TUY[k].so[x][1], TUY[k].so[x][2]]; const ra = () => ({ ok: true, k, v: TUYN[k].v, g: TUY_GOC(k), b: khuon, cho: TUYN[k].cho, chua: chua || (TUY_SOAT[k] && TUY_SOAT[k].chua) || 0 });
   if (op === 'dat' || op === 'goc') {
     const d = op === 'goc' ? TUY_GOC(k) : a.d && typeof a.d === 'object' ? a.d : {}, v = Object.assign({}, cu), L = [];
     for (const x of Object.keys(d).slice(0, 120)) { const y = tuyKiem(k, x, d[x]); if (y === undefined) { const g = TUY[k].so[x]; return [{ ok: false, kh: x, message: !g ? 'Không có ô này.' : g[1] === 'loai' ? 'Có loài server chưa nhận.' : x === 'tblink' ? 'Link phải bắt đầu bằng https://' : 'Chỉ nhận số từ ' + g[1] + ' tới ' + g[2] + '.' }, 200]; } if (v[x] !== y) { v[x] = y; L.push(x); } }
-    if (!L.length) return [ra(), 200]; const r = await tuyDay(env, k, v, L); chua = r === -1 ? 1 : 0; await tuyGhi(env, k, v, r !== 1); TUY_SOAT[k] = { at: Date.now(), chua };
+    if (!L.length) return [ra(), 200]; const r = await tuyDay(env, k, v, L); chua = r === -1 || TUY[k].trong ? 1 : 0; await tuyGhi(env, k, v, r !== 1); TUY_SOAT[k] = { at: Date.now(), chua };
     noi = 'đổi ' + TUY[k].ten + ': ' + (op === 'goc' ? 'về mặc định' : L.slice(0, 6).map((x) => x + ' ' + String(cu[x]).slice(0, 60) + ' → ' + String(v[x]).slice(0, 60)).join(', '));
   } else if (op === 'xem') { // soát với số server game đang dùng, lệch thì gửi lại
     const S = TUY_SOAT[k]; if (TUY[k].xem && (!S || Date.now() - S.at > 30e3)) { TUY_SOAT[k] = { at: Date.now(), chua: S ? S.chua : 0 }; const g = await TUY[k].xem(env).catch(() => null);
-      if (g === -1) TUY_SOAT[k].chua = 1; else if (g) { TUY_SOAT[k].chua = 0; const L = Object.keys(TUY[k].so).filter((x) => TUY[k].so[x][3] && g[x] != null && (TUY[k].so[x][1] === 'loai' ? g[x] !== tuySo(k, x, cu[x]) : Math.abs(Number(g[x]) - Number(tuySo(k, x, cu[x]))) > 1e-3)); if (L.length) { const r = await tuyDay(env, k, cu, L); if ((r === 1) === !!TUYN[k].cho) await tuyGhi(env, k, cu, r !== 1); } else if (TUYN[k].cho) await tuyGhi(env, k, cu, 0); } }
+      if (g === -1) TUY_SOAT[k].chua = 1; else if (g) { TUY_SOAT[k].chua = TUY[k].trong ? 1 : 0; const L = Object.keys(TUY[k].so).filter((x) => TUY[k].so[x][3] && g[x] != null && (TUY_CHU.has(TUY[k].so[x][1]) ? g[x] !== tuySo(k, x, cu[x]) : Math.abs(Number(g[x]) - Number(tuySo(k, x, cu[x]))) > 1e-3)); if (L.length) { const r = await tuyDay(env, k, cu, L); if ((r === 1) === !!TUYN[k].cho) await tuyGhi(env, k, cu, r !== 1); } else if (TUYN[k].cho) await tuyGhi(env, k, cu, 0); } }
   } else return [{ ok: false, message: 'Sai lệnh.' }, 200];
   return [ra(), 200, noi];
 }
@@ -9432,7 +9442,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 175, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 176, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
@@ -10874,7 +10884,7 @@ function dbTo(d) { // bung=…;cai=…;minh=x,y,z;to=1;cho=x,y,z;ma;me;bo;chu;nh
   return R;
 }
 // 27/12 12:43: bảng NHÓM (GROUP của game). Lệnh đi chung việc "to" của trạm chuyển tiếp: nhom'<việc>'<số>. k = số nhỏ plugin đặt thay cho Steam ID, app không thấy Steam ID của ai.
-const NH_LOI = { khong_thay_nguoi: 'Danh sách vừa đổi. Tìm lại tên rồi bấm.', khong_quyen: 'Chỉ trưởng nhóm mới làm được.', nguoi_vang: 'Người này đang không ở trong game.', khong_nhan: 'Người này đang tắt nhận lời mời.', cung_nhom: 'Người này đã ở trong nhóm của bạn.', nhom_day: 'Nhóm đã đủ người.',
+const NH_LOI = { khong_thay_nguoi: 'Danh sách vừa đổi. Tìm lại tên rồi bấm.', khong_quyen: 'Chỉ trưởng nhóm mới làm được.', nguoi_vang: 'Người này đang không ở trong game.', khong_nhan: 'Người này đang tắt nhận lời mời.', cung_nhom: 'Người này đã ở trong nhóm của bạn.', nhom_day: 'Nhóm đã đủ người.', nl_day: 'Nhóm đã đủ người.', nl_solo: 'Loài này không vào nhóm được.', nl_loai: 'Chỉ cùng loài mới chung nhóm được.', nl_an: 'Ăn thịt và ăn cỏ không chung nhóm được.', nl_doi: 'Hai loài này không chung nhóm được.', nl_soloai: 'Nhóm đã đủ con của loài này.', nl_khacloai: 'Nhóm đã đủ số loài.', nl_kbang: 'Khác loài thì phải cùng bang hội mới chung nhóm được.', nl_nho: 'Con này còn nhỏ, chưa vào nhóm được.', nl_nghi: 'Vừa rời nhóm. Chờ một lát rồi vào lại.', nl_danh: 'Đang đánh nhau, chưa vào nhóm được.',
   da_moi: 'Bạn vừa mời người này. Chờ trả lời.', moi_nhieu: 'Bạn mời nhiều quá. Chờ 1 phút rồi mời tiếp.', moi_day: 'Người này đang có nhiều lời mời. Thử lại sau.', het_moi: 'Lời mời đã hết hạn.', mot_minh: 'Bạn đang không ở chung nhóm với ai.', khong_app: 'Người này chưa mở app bản mới. Đứng cạnh họ rồi giữ phím 2 để mời.', vua_tc: 'Người này vừa từ chối. Chờ 1 phút rồi mời lại.', sai: 'Máy chủ game chưa có phần này. Thử lại sau.', khong_an: 'Game chưa nhận. Thử lại.' };
 const nhTen = (x) => String(x || '?').split('^').join('|'); // tên hay có dấu | : plugin gửi bằng ^
 function nhDoc(d) { // mo;an;mx;k;vt;n;m1=k~tên~vai~loài~lớn~có mặt;l1=k~tên~còn giây (lời mời tới mình);d1=k~tên~còn giây (mình đã mời)

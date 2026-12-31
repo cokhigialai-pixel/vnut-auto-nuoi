@@ -631,7 +631,7 @@ html.desk .row.tap:hover .t1{color:var(--acc)}html.desk .row.tap:hover .chev{col
 .seg button.on{background:var(--acc)!important;color:var(--acct)!important}
 .seg.s3{margin:0;flex:none;max-width:none}.seg.s3 button{flex:none;font-size:0.9688rem;padding:0 1.0625rem;color:#B3C3CA;background:#1C272D}
 .stp{border:0;gap:3px;height:2.25rem}.stp button{background:var(--btn);border:0!important;color:var(--lab);font-weight:700}.stp button:hover{background:var(--btnh)}
-.tut .tx{width:100%}.tut .fld{background:var(--cell);padding:0.625rem 0.875rem;margin-top:0.4375rem;min-height:2.625rem}.tuc{display:flex;flex-wrap:wrap;gap:0.4375rem;margin:0 0 0.5rem}.tus{display:flex;align-items:center;gap:3px;flex:none}.tus button{width:2.375rem;height:2.375rem;border:0;background:var(--btn);color:var(--lab);font:700 1.125rem/1 var(--f);flex:none}.tus button:hover{background:var(--btnh)}.tus input{width:5.5rem;height:2.375rem;border:0;background:var(--cell);color:var(--lab);text-align:center;font:600 0.9688rem var(--f);outline:none;padding:0 0.25rem}.tus input::placeholder{color:var(--lab2);font-weight:500;font-size:0.8125rem}.tus input:focus{outline:2px solid var(--acc);outline-offset:-2px}.tus em{font-style:normal;color:var(--lab2);min-width:2.75rem;padding-left:0.4375rem;font-size:0.9375rem}
+.nlg button{position:relative}.nlg u{position:absolute;right:0.375rem;top:0.375rem;text-decoration:none;font:700 0.6875rem/1.25rem var(--f);min-width:1.25rem;padding:0 0.3125rem;text-align:center;background:var(--btn);color:var(--lab);box-sizing:border-box}.nlg.cam button.on{box-shadow:inset 0 0 0 2px var(--red);background:var(--cell)}.nlg.cam button.on u{background:var(--red);color:#0C1215}.nls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:2.5rem}.nls .row .bd>img,.nls .row .bd>svg,.nls .row .bd>.di{width:2.5rem;height:2.5rem;flex:none;margin-right:0.75rem}.nls .tus input{width:4.5rem}html:not(.desk) .nls{grid-template-columns:minmax(0,1fr)}.tut .tx{width:100%}.tut .fld{background:var(--cell);padding:0.625rem 0.875rem;margin-top:0.4375rem;min-height:2.625rem}.tuc{display:flex;flex-wrap:wrap;gap:0.4375rem;margin:0 0 0.5rem}.tus{display:flex;align-items:center;gap:3px;flex:none}.tus button{width:2.375rem;height:2.375rem;border:0;background:var(--btn);color:var(--lab);font:700 1.125rem/1 var(--f);flex:none}.tus button:hover{background:var(--btnh)}.tus input{width:5.5rem;height:2.375rem;border:0;background:var(--cell);color:var(--lab);text-align:center;font:600 0.9688rem var(--f);outline:none;padding:0 0.25rem}.tus input::placeholder{color:var(--lab2);font-weight:500;font-size:0.8125rem}.tus input:focus{outline:2px solid var(--acc);outline-offset:-2px}.tus em{font-style:normal;color:var(--lab2);min-width:2.75rem;padding-left:0.4375rem;font-size:0.9375rem}
 .tug{border:0;background:none;color:var(--acc);font:inherit;padding:0;cursor:pointer}.tug:hover{text-decoration:underline}.tuv{display:flex;justify-content:flex-end}
 .chip{border:0!important;background:var(--cell);color:#B3C3CA;font:700 0.875rem/1 var(--f);height:2.25rem;padding:0 0.875rem}.chip:hover{background:var(--fill2)}.chip.on{background:var(--acc);color:var(--acct)}
 .chips{padding:1.25rem 0 0}
@@ -1301,7 +1301,7 @@ html:not(.desk) .fbd{grid-template-columns:minmax(0,1fr) auto;padding:0.625rem 0
       ['srv', 'bhvu', 'Vùng', 'own', { i: 'vung', d: 'Các bang tranh nhau giữ một chỗ trên bản đồ', w: 'vung bang tranh lanh tho chiem' }],
       ['srv', 'bhnk', 'Nhật ký', 'own', { i: 'so', d: 'Mọi bang đã làm gì, lúc nào', w: 'nhat ky lich su bang' }]] },
     { k: 'lmd', t: 'Liên minh', i: 'vong', P: [['lm', 'lm', 'Liên minh', 'watch', { i: 'vong', s: TT.lm, w: 'giam sat bat tay hai nhom di chung danh ho do lien minh' }]] },
-    { k: 'dgd', t: 'Nhóm đông', i: 'nhom', P: [['lm', 'dg', 'Nhóm đông', 'watch', { i: 'nhom', s: TT.dg, w: 'giam sat tu tap nhieu nguoi dung chung mot cho' }]] },
+    { k: 'dgd', t: 'Nhóm đông', i: 'nhom', P: [['lm', 'dg', 'Nhóm đông', 'watch', { i: 'nhom', s: TT.dg, w: 'giam sat tu tap nhieu nguoi dung chung mot cho luat nhom gioi han loai group cung loai may con moi nhom' }]] },
     { k: 'kho', t: 'Kho', i: 'box', P: [['srv', 'kho', 'Kho', 'srv', { i: 'box', s: TT.kho, w: 'gara garage kho khung long chep cat lay mo tat luat kho slot so cho cooldown cho bao lau dem nguoc mau the luc da day nuoc khoang cach giao tranh phi coin' }]] },
     { k: 'voi', t: 'Voice', i: 'mic', P: [['srv', 'voi', 'Voice', 'srv', { i: 'mic', w: 'voice chat noi chuyen mic mo tat' }]] },
     { k: 'dcb', t: 'Bot Discord', i: 'bot', P: [['srv', 'dcb', 'Bot Discord', 'own', { i: 'bot', w: 'discord bot nhiem vu kenh quyen chat killfeed ticket donate giveaway mimu' }]], // 29/12 17:37
@@ -3004,7 +3004,7 @@ html:not(.desk) .fbd{grid-template-columns:minmax(0,1fr) auto;padding:0.625rem 0
       return '<div class="row tap" data-a="lmrep" data-v="' + esc(r.id) + '"><div class="ico" style="color:' + (r.p >= 16 ? IC.red : r.p >= 12 ? IC.orange : IC.blue) + '">' + I.link + '</div><div class="bd"><div class="tx"><div class="t1">' + nw + esc(r.a) + '</div><div class="t2" style="color:var(--lab)">+ ' + esc(r.b) + '</div><div class="t3">' + r.p + ' điểm, ' + r.ev + ' lần, ' + (r.na + r.nb) + ' người, ' + esc(tm(r.at * 1000)) + '</div></div>' + I.chev + '</div></div>';
     }).join('') : (S.lm ? '<div class="empty">Chưa có báo cáo nào.</div>' : wait_()));
   }
-  function vDg() { return navBar('Nhóm đông') + vDgSec(); }
+  function vDg() { return navBar('Nhóm đông') + tuyVe('nhom', null, [['Giám sát', vDgSec]]); }
 
   // z159 (13/12 23:04): NHÓM ĐÔNG — ≥ N người đứng / đi sát nhau liên tục 2 phút → cả server được báo trong app; người ở gần được báo riêng.
   // Nhật ký từ trạm chuyển tiếp (GET /adm/dg): nhóm đang có + 100 nhóm gần nhất, bấm vào xem thành viên + đường đi trên bản đồ.
@@ -4564,8 +4564,35 @@ html:not(.desk) .fbd{grid-template-columns:minmax(0,1fr) auto;padding:0.625rem 0
       ['Thông báo', [['tb', 'b', 'Hiện thông báo trên web', 'Nằm ở cột menu, trên điện thoại nằm sát thanh dưới. Người xem bấm × là ẩn'], ['tbvi', 't', 'Chữ tiếng Việt', '', 'Ví dụ: Tối nay 21 giờ có sự kiện vòng bo'], ['tben', 't', 'Chữ tiếng Anh', 'Để trống thì người dùng tiếng Anh thấy chữ tiếng Việt', ''], ['tblink', 't', 'Bấm vào thì mở link', 'Để trống nếu không cần', 'https://'], ['tbmau', 'c', 'Màu', '', [[0, 'Xanh'], [1, 'Lá'], [2, 'Vàng'], [3, 'Đỏ']]],
         ['bt', 'b', 'Bảo trì trang web', 'Ai vào web cũng chỉ thấy câu bên dưới. Bạn vẫn vào được, overlay không bị ảnh hưởng'], ['btvi', 't', 'Câu bảo trì tiếng Việt', 'Để trống thì dùng câu có sẵn', ''], ['bten', 't', 'Câu bảo trì tiếng Anh', '', '']]],
       ['Chung', [['mo', 's', 'Trang mở đầu tiên', '', [[0, 'Khủng long'], [1, 'Bản đồ'], [2, 'Cửa hàng'], [3, 'Battle Pass'], [4, 'Nhiệm vụ'], [5, 'Bang hội'], [6, 'Tự động nuôi'], [7, 'Nhật ký']]], ['ng', 'c', 'Ngôn ngữ lúc mới vào', 'Ai tự bấm VN hoặc EN thì theo người đó', [[0, 'Theo máy'], [1, 'Tiếng Việt'], [2, 'Tiếng Anh']]], ['nn', 'b', 'Nút đổi VN, EN', ''], ['ai', 'b', 'Phím F4 mở trợ lý AI', ''], ['dem', 'b', 'Đếm lượt truy cập', 'Tắt thì trang Lượt truy cập đứng số']]]
+    ],
+    nhom: [ // 31/12 05:24 (chủ server): giới hạn nhóm giữa các loài
+      ['Luật nhóm', [
+        ['kieu', 'c', 'Ai chung nhóm được với ai', 'Ăn tạp đi chung được với cả hai bên', [[0, 'Loài nào cũng được'], [1, 'Chỉ cùng loài'], [2, 'Cùng kiểu ăn']]], ['max', 'n', 'Mỗi nhóm nhiều nhất', '', 'người', 5], ['moi', 'n', 'Mỗi loài nhiều nhất', '0 là không giới hạn. Muốn riêng từng loài thì qua mục Mỗi loài mấy con', 'con', 1], ['sl', 'n', 'Nhiều nhất mấy loài khác nhau', '0 là không giới hạn', 'loài', 1],
+        ['solo', 'l', 'Loài không được vào nhóm', ''], ['kbang', 'b', 'Khác loài thì phải cùng bang hội', ''], ['lon', 'n', 'Con vào nhóm phải lớn từ', '0 là con nào cũng được', '%', 5], ['nghi', 'n', 'Rời nhóm xong bao lâu mới vào nhóm khác', '0 là vào ngay', 'giây', 30], ['danh', 'n', 'Đánh nhau xong bao lâu mới vào nhóm được', '0 là không xét', 'giây', 10],
+        ['gan', 'n', 'Giữ phím 2 mời người trong vòng', '', 'mét', 5], ['vuot', 'c', 'Nhóm đang có mà vượt luật', 'Đưa ra thì người vào nhóm sau cùng phải ra trước', [[0, 'Để yên'], [1, 'Đưa ra']]]], 'Áp dụng cho mọi cách vào nhóm: phím 2, bảng Nhóm trong app, lời mời trong game, cùng bang tự vào chung nhóm.'],
+      ['Loài nào đi với loài nào', function () { return nlCap(); }],
+      ['Mỗi loài mấy con', function () { return nlSo(); }]
     ]
   };
+  // chữ cái của từng loài: đúng thứ tự LU_LOAI trên Trạm và nhomluat.lua trên server game, loài mới chỉ thêm vào cuối
+  var NLL = ['Allosaurus', 'Austroraptor', 'Baryonyx', 'Beipiaosaurus', 'Carnotaurus', 'Ceratosaurus', 'Deinosuchus', 'Diabloceratops', 'Dilophosaurus', 'Dryosaurus', 'Gallimimus', 'Herrerasaurus', 'Hypsilophodon', 'Kentrosaurus', 'Maiasaura', 'Omniraptor', 'Oviraptor', 'Pachycephalosaurus', 'Pteranodon', 'Stegosaurus', 'Tenontosaurus', 'Triceratops', 'Troodon', 'Tyrannosaurus'], nlC = function (l) { return String.fromCharCode(97 + NLL.indexOf(l)); };
+  function nlDoi() { var c = String(S.tuy.nhom.v.cap || ''), o = {}; for (var i = 0; i < c.length; i += 2) o[c[i] + c[i + 1]] = o[c[i + 1] + c[i]] = 1; return o; }
+  function nlCap() { // chọn một loài ở trên, bấm loài ở dưới để cấm hoặc cho đi chung
+    var A0 = S.nlA && NLL.indexOf(S.nlA) >= 0 ? S.nlA : 'Tyrannosaurus', D = nlDoi(), a = nlC(A0), n = NLL.filter(function (l) { return D[a + nlC(l)]; }).length, dem = {}; NLL.forEach(function (l) { dem[l] = NLL.filter(function (m) { return D[nlC(l) + nlC(m)]; }).length; });
+    return sec('Chọn một loài', '<div class="spg nlg">' + NLL.map(function (l) { return '<button data-a="nlA" data-v="' + l + '" class="' + (l === A0 ? 'on' : '') + '">' + di(l, l) + '<span>' + esc(luL(l)) + '</span>' + (dem[l] ? '<u>' + dem[l] + '</u>' : '') + '</button>'; }).join('') + '</div>') +
+      sec(esc(luL(A0)) + (n ? ' đang bị cấm chung nhóm với ' + n + ' loài' : ' đi chung được với mọi loài'), '<div class="spg nlg cam">' + NLL.filter(function (l) { return l !== A0; }).map(function (l) { var c = D[a + nlC(l)]; return '<button data-a="nlB" data-v="' + l + '" class="' + (c ? 'on' : '') + '" aria-pressed="' + !!c + '">' + di(l, l) + '<span>' + esc(luL(l)) + '</span>' + (c ? '<u>Cấm</u>' : '') + '</button>'; }).join('') + '</div><div class="tuv sec w" style="margin-top:0.875rem">' + nutH('Cấm với tất cả', 'nlH', '1') + ' ' + nutH('Cho đi với tất cả', 'nlH', '0') + '</div>', 'Bấm vào một loài để cấm, bấm lần nữa để cho lại. Hai con cùng loài luôn chung nhóm được.');
+  }
+  function nlBam(a, v) {
+    var D = S.tuy && S.tuy.nhom; if (a === 'nlA') { S.nlA = v; return refresh(); } if (!D || !D.v) return; var A0 = S.nlA || 'Tyrannosaurus', x = nlC(A0), o = nlDoi(), dat = function (l, c) { var y = nlC(l); if (c) o[x + y] = o[y + x] = 1; else { delete o[x + y]; delete o[y + x]; } };
+    if (a === 'nlB') dat(v, !o[x + nlC(v)]); else NLL.forEach(function (l) { if (l !== A0) dat(l, v === '1'); });
+    tuyDat('nhom', 'cap', Object.keys(o).filter(function (k) { return k[0] < k[1]; }).sort().join(''));
+  }
+  function nlSoO() { var o = {}; String(S.tuy.nhom.v.rieng || '').replace(/([a-x])(\d+)/g, function (m, c, n) { o[c] = +n; }); return o; }
+  function nlSo() { // số riêng từng loài, để trống = theo số chung
+    var o = nlSoO(), ch = S.tuy.nhom.v.moi; return sec('', '<div class="nls">' + NLL.map(function (l) { var c = nlC(l), v = o[c]; return '<div class="row tur"><div class="bd">' + di(l, l) + '<div class="tx"><div class="t1">' + esc(luL(l)) + '</div></div><span class="tus"><button data-a="nlS" data-v="' + c + ':-1" aria-label="Bớt">−</button><input inputmode="numeric" data-nls="' + c + '" data-k2="nls:' + c + '" value="' + (v || '') + '" placeholder="' + (ch || 'Tự do') + '" aria-label="' + esc(luL(l)) + '"><button data-a="nlS" data-v="' + c + ':1" aria-label="Thêm">+</button><em>con</em></span></div></div>'; }).join('') + '</div>', 'Ô trống là theo số chung ở mục Luật nhóm' + (ch ? ', đang là ' + ch + ' con mỗi loài.' : ', đang không giới hạn.'));
+  }
+  function nlSoDat(c, n) { var o = nlSoO(); if (n > 0) o[c] = Math.min(100, n); else delete o[c]; tuyDat('nhom', 'rieng', Object.keys(o).sort().map(function (k) { return k + o[k]; }).join('')); }
+  document.addEventListener('change', function (e) { var c = e.target.getAttribute && e.target.getAttribute('data-nls'); if (!c) return; var w = e.target.value.trim(), n = Math.round(Number(w)); if (w && !(n >= 0 && n <= 100)) { hud('Ô này nhận số từ 1 tới 100', true); e.target.value = nlSoO()[c] || ''; return; } nlSoDat(c, w ? n : 0); });
   var tuyH = {}, tuySo = function (v) { return String(v).replace('.', ','); };
   function tuyTai(k) { var D = (S.tuy = S.tuy || {})[k] = S.tuy[k] || {}; if (D.tai) return; D.tai = 1; return call('q.tuy', { op: 'xem', k: k }).then(function (r) { D.tai = 0; tuyNhan(k, r); tuyLai(k); }); }
   function tuyNhan(k, r) { var D = S.tuy[k]; D.luc = Date.now(); if (r && r.ok) { D.loi = ''; D.g = r.g; D.b = r.b; D.cho = r.cho; D.chua = r.chua; D.v = Object.assign({}, r.v, D.dangGui || {}, D.gui || {}); } else D.loi = (r && r.message) || 'Chưa đọc được.'; return !!(r && r.ok); }
@@ -5417,7 +5444,7 @@ html:not(.desk) .fbd{grid-template-columns:minmax(0,1fr) auto;padding:0.625rem 0
     if (a === 'kq' || a === 'mq' || a === 'bG' || a === 'viA' || a === 'viN' || a === 'viU' || a === 'goiQ' || a === 'petQ' || a === 'bpQ' || a === 'bpCN' || a === 'goiU' || a === 'goiDc' || a === 'bpF' || a === 'luF') return;
     if (xrClick(a, v, b)) return; // 15/12: trang mở rộng xr
     if ((a.slice(0, 2) === 'cg' || a === 'pdetCg') && cgClick(a, v, b)) return; // 25/12: chống gian lận
-    if (a.slice(0, 3) === 'tuy') return tuyBam(a, v); if (plClick(a, v, b) || gClick(a, v, b)) return; // 23/12: hồ sơ người chơi, quà và cửa hàng, admin
+    if (a.slice(0, 3) === 'tuy') return tuyBam(a, v); if (a === 'nlA' || a === 'nlB' || a === 'nlH') return nlBam(a, v); if (a === 'nlS') { var q9 = v.split(':'); return nlSoDat(q9[0], (nlSoO()[q9[0]] || 0) + +q9[1]); } if (plClick(a, v, b) || gClick(a, v, b)) return; // 23/12: hồ sơ người chơi, quà và cửa hàng, admin
     switch (a) {
       case 'steam': return steamLogin();
       case 'tab': case 'ft': return moFt(v);
