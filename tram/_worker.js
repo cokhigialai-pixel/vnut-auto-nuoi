@@ -721,7 +721,7 @@ async function tuyV(env, k) { // giá trị đang dùng của một mục
 const tuySo = (k, x, v) => { const g = TUY[k].so[x]; return TUY_CHU.has(g[1]) ? String(v) : String(Math.round((g[4] && v === -1 ? -1 : v * g[3]) * 1e4) / 1e4); };
 async function tuyDay(env, k, v, L) { // gửi xuống server game. L: những khoá cần gửi. 1 = nhận rồi · 0 = chưa trả lời · -1 = server game chưa có phần này
   L = (L || Object.keys(TUY[k].so)).filter((x) => TUY[k].so[x][3]); if (!L.length) return 1; let c = '';
-  const gui = async (t) => { const r = await TUY[k].gui(env, t); return r.ok ? 1 : r.code === 'sai' || r.code === 'khong_kho' || r.code === 'no_plugin' ? -1 : 0; };
+  const gui = async (t) => { const r = await TUY[k].gui(env, / $/.test(t) ? t + ';' : t); return r.ok ? 1 : r.code === 'sai' || r.code === 'khong_kho' || r.code === 'no_plugin' ? -1 : 0; };
   for (const x of L) { const y = x + ' ' + tuySo(k, x, v[x]); if (c && c.length + y.length > 560) { const r = await gui(c); if (r !== 1) return r; c = ''; } c += (c ? ';' : '') + y; }
   return gui(c);
 }
@@ -1043,7 +1043,7 @@ async function choQl(env, a) { // trang quản lý: { op: ds | huy } đấu giá
 // ===== 31/12 (mục 37, 38, 39 chủ server đã duyệt): LỆNH CHAT TỰ TẠO, CẤM CHAT, DANH HIỆU TRƯỚC TÊN =====
 // Lệnh: khung chat của app thì Trạm trả lời thẳng; khung chat của game thì chat.lua xếp hàng, Trạm 1,5 giây lấy một lần rồi gửi câu trả lời về. Câu trả lời chỉ người gõ thấy.
 // KV lcds = [{ k: tên lệnh, vi, en, on, vip }]. KV dhds = { Steam ID: { t: danh hiệu, n: tên } }.
-const LC_CO = { lenh: ['lenh', 'help', 'commands'], playtime: ['playtime', 'giochoi'], lifetime: ['lifetime', 'doisong'], online: ['online'], restart: ['restart', 'khoidong'], coin: ['coin', 'vi'] }, LC_CAM = new Set(['slay', 'unstuck', 'food', 'kill', 'admin', 'ban', 'kick']), LCN = { at: 0, dang: 0, n: 0, loi: '' }, LC_G = new Map(); let LCD = { at: 0, v: null };
+const LC_CO = { lenh: ['lenh', 'help', 'commands'], playtime: ['playtime', 'giochoi'], lifetime: ['lifetime', 'doisong'], online: ['online'], restart: ['restart', 'khoidong'], coin: ['coin', 'vi'] }, LC_CAM = new Set(['slay', 'unstuck', 'food', 'nha', 'spit', 'kill', 'admin', 'ban', 'kick']), LCN = { at: 0, dang: 0, n: 0, loi: '' }, LC_G = new Map(); let LCD = { at: 0, v: null };
 async function lcDs(env) { if (LCD.v && Date.now() - LCD.at < 20e3) return LCD.v; let v = LCD.v; try { const j = await env.KV.get('lcds', 'json'); v = Array.isArray(j) ? j.filter((x) => x && /^[a-z0-9]{2,20}$/.test(x.k)) : []; } catch (e) {} LCD = { at: Date.now(), v: v || [] }; return LCD.v; }
 const lcBo = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase(); // bộ gõ tiếng Việt hay thêm dấu vào tên lệnh
 async function lcTenDs(env, C) { const L = []; for (const k in LC_CO) if (C[k]) L.push(...LC_CO[k]); for (const x of await lcDs(env)) if (x.on && !L.includes(x.k)) L.push(x.k); return L; }
@@ -7005,10 +7005,17 @@ async function ctAi(env, sid, p) {
 // ===== 29/12 18:45, 20:18, 20:21 (chủ server): GÕ /slay !slay /unstuck !unstuck NGAY TRONG KHUNG CHAT CỦA APP =====
 // Khung chat của app đi thẳng lên Trạm, không qua khung chat của game, nên plugin trong game không nghe thấy. Lệnh không đăng cho ai xem, câu trả lời chỉ hiện cho người gõ.
 // Đi chung đường với nút Hạ sát và nút Gỡ kẹt: cùng luật (con từ 50% đang giao tranh thì chưa hạ sát được, gỡ kẹt 3 phút một lần, đang ở đấu trường / sự kiện thì không dùng được).
-const CT_LENH = { slay: 'sl', unstuck: 'un', food: 'un' }, CT_TAT = { at: 0, v: {} };
+const CT_LENH = { slay: 'sl', unstuck: 'un', food: 'un', nha: 'un' }, CT_TAT = { at: 0, v: {} };
+const CT_MOTA = { slay: ['Hạ sát con đang chơi', 'Kill your dinosaur'], unstuck: ['Gỡ kẹt, ra chỗ trống gần đó', 'Get unstuck, move to a free spot'], food: ['Kéo thức ăn kẹt tới trước mặt', 'Pull stuck food in front of you'], nha: ['Nhả thức ăn kẹt trong miệng', 'Spit out food stuck in your mouth'], lenh: ['Xem các lệnh', 'List of commands'], playtime: ['Bạn đã chơi bao lâu', 'How long you have played'], lifetime: ['Con đang chơi sống bao lâu', 'How long your dinosaur has lived'], online: ['Số người đang chơi', 'Players online'], restart: ['Giờ khởi động lại', 'Time to the next restart'], coin: ['Xem ví có bao nhiêu Coin', 'Check your Coin'] };
+async function ctDsLenh(env) { // 1/1 04:09 (chủ server): khung lệnh nằm trên khung chat của app. Chỉ kê những lệnh đang bật, trang quản lý tắt hay thêm lệnh nào là khung đổi theo
+  const sl = await ctTatLenh(env, 'sl'), un = await ctTatLenh(env, 'un'), [K, C, T] = await Promise.all([tuyV(env, 'ket'), tuyV(env, 'chat'), lcDs(env)]), L = [], them = (k) => L.push({ k, vi: CT_MOTA[k][0], en: CT_MOTA[k][1] }), gon = (x) => [...String(x || '').replace(/\{[a-z]+\}/g, '…')].slice(0, 80).join('');
+  if (!sl) them('slay'); if (!un && K.on) them('unstuck'); if (!un && (K.fon || K.mon)) them('food'); if (!un && K.mon) them('nha');
+  if (C.app) { for (const k in LC_CO) if (C[k]) them(k); for (const x of T) if (x.on) L.push({ k: x.k, vi: gon(x.vi), en: gon(x.en || x.vi) }); }
+  return L.slice(0, 12);
+}
 function ctLaLenh(t) { // bộ gõ Telex biến "uns" thành "ún" nên bỏ dấu rồi mới so
   const m = /^\s*[\/!\\]\s*([a-z]{3,9})\s*$/.exec(String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase()); if (!m) return '';
-  return /^sl+ay+$/.test(m[1]) ? 'slay' : /^u+n+s?t+u+c?k+$/.test(m[1]) ? 'unstuck' : /^f+o+d+$/.test(m[1]) ? 'food' : '';
+  return /^sl+ay+$/.test(m[1]) ? 'slay' : /^u+n+s?t+u+c?k+$/.test(m[1]) ? 'unstuck' : /^f+o+d+$/.test(m[1]) ? 'food' : /^(n+h+a+|s+p+i+t+)$/.test(m[1]) ? 'nha' : '';
 }
 async function ctTatLenh(env, k) { // công tắc ở trang Luật trong game (luat.cfg: sl = 0, un = 0 là tắt), nhớ 20 giây
   if (Date.now() - CT_TAT.at > 20e3) { const r = await relayAdm(env, 'GET', '/adm/luat', '', 3500).catch(() => null), j = r && r.json; if (j && j.ok) { CT_TAT.v = j.cfg || {}; CT_TAT.at = Date.now(); } }
@@ -7019,11 +7026,11 @@ async function ctLenh(env, pl, ten) {
   const sid = String(pl.s); let r = null, g = null;
   try {
     if (await ctTatLenh(env, CT_LENH[ten])) return ctRieng(sid, false, 'Lệnh /' + ten + ' đang tắt. This command is off.');
-    g = await dtGate(env, sid, '/v1/ipsvc', { k: ten }) || await vuiGate(env, sid, '/v1/ipsvc', { k: ten });
-    r = g ? g[0] : (await ipSvc(env, pl, { k: ten }))[0];
+    const k = ten === 'nha' ? 'mouth' : ten; g = await dtGate(env, sid, '/v1/ipsvc', { k }) || await vuiGate(env, sid, '/v1/ipsvc', { k });
+    r = g ? g[0] : (await ipSvc(env, pl, { k }))[0];
   } catch (e) { r = null; }
-  const m = String((r && r.message) || 'Server chưa trả lời, thử lại sau vài giây.').replace(/\s*[—–]\s*/g, ', ').replace(/([^.!?])$/, '$1.'), cho = (/(\d+) giây/.exec(m) || [])[1];
-  if (r && r.ok) return ctRieng(sid, true, ten === 'slay' ? 'Đã hạ sát con đang chơi. Your dino was slain.' : m + (ten === 'food' ? ' Food was moved in front of you.' : r.how === 'dem' ? ' Hold still for ' + r.giay + ' s.' : ' You were moved to a free spot.'));
+  const m = String((r && r.message) || 'Server chưa trả lời, thử lại sau vài giây.').replace('bấm lại', 'gõ lại').replace(/\s*[—–]\s*/g, ', ').replace(/([^.!?])$/, '$1.'), cho = (/(\d+) giây/.exec(m) || [])[1];
+  if (r && r.ok) return ctRieng(sid, true, ten === 'slay' ? 'Đã hạ sát con đang chơi. Your dino was slain.' : m + (r.how === 'mouth' ? ' Mouth cleared. If you still cannot bite or eat, type it again.' : ten === 'food' ? ' Food was moved in front of you.' : r.how === 'dem' ? ' Hold still for ' + r.giay + ' s.' : ' You were moved to a free spot.'));
   return ctRieng(sid, false, m + (g ? ' Not available in the arena or an event.' : r && r.lock > 0 ? ' In combat, wait ' + r.lock + ' s.' : /^Dùng lại sau/.test(m) && cho ? ' Try again in ' + cho + ' s.' : /^Vừa đánh nhau/.test(m) && cho ? ' In combat, wait ' + cho + ' s.' : ' It did not work, please try again.'));
 }
 async function ctGui(env, pl, b, ctx) {
@@ -7058,7 +7065,7 @@ function ctLive(env, pl, b, ctx, origin) {
     let from = b.ep === CT.ep ? Math.max(0, Math.floor(Number(b.after)) || 0) : 0, den = Date.now() + 110e3, nhip = Date.now(), dut = false; w.closed.then(() => { dut = true; }, () => { dut = true; }); // app đóng đường → thôi ngay
     try {
       CT.live.set(ma, Date.now()); await ctPoll(env); for (let i = 0; i < 40 && !CT.ch && CT.busyAt; i++) await ctNgu(100);
-      await ghi(JSON.stringify({ ok: true, ep: CT.ep, now: Date.now(), ten: CT.ten, kenh: !!CT.ch }));
+      const ln = await Promise.race([ctDsLenh(env).catch(() => null), ctNgu(1500)]); await ghi(JSON.stringify({ ok: true, ep: CT.ep, now: Date.now(), ten: CT.ten, kenh: !!CT.ch, lenh: ln || undefined }));
       while (Date.now() < den && !dut) {
         CT.live.set(ma, Date.now()); ctPoll(env).catch(() => {});
         const R = CT.L.filter((x) => x.n > from && (!x.rieng || (x.rieng === sid && Date.now() - x.at < 60e3)));
@@ -10293,7 +10300,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 207, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 208, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
