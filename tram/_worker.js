@@ -654,9 +654,12 @@ const TUY = {
     lon: [0, 0, 100, 1], khoa: ['', 'loai', 0, 1], lien: [0, 0, 600, 1], lnghi: [5, 1, 600, 1], gio: [0, 0, 1, 1], gt: [23, 0, 23, 1], gd: [6, 0, 23, 1], cam0: ['', 'cam', 0, 1], cam1: ['', 'cam', 0, 1], cam2: ['', 'cam', 0, 1], cam3: ['', 'cam', 0, 1], cam4: ['', 'cam', 0, 1] } },
   // 31/12 05:20 (chủ server): luật đấu trường (dautruong.lua v31). Số mặc định = đang chạy lâu nay. skin chỉ Trạm dùng (dtGate). Trận của giải solo không theo mục này
   dt: { ten: 'đấu trường', pl: 'dt', so: { nguoi: [0, 0, 200, 1], khoa: ['', 'loai', 0, 1], dbmax: [4, 0, 4, 1], thel: [90, 0, 100, 1], mau0: [0, 0, 100, 1], lon0: [0, 0, 100, 1], danh: [60, 0, 900, 1], nghi: [0, 0, 3600, 1], ngay: [0, 0, 100, 1], lon: [100, 10, 100, 1], prime: [1, 0, 1, 1], rmau: [100, 1, 100, 1], day: [25, 1, 100, 1], baove: [4, 0, 60, 1], xa: [80, 20, 1000, 1], lan: [0, 0, 50, 1], cho: [10, 0, 600, 1], skin: [1, 0, 1, 0],
-    hoib: [1, 0, 1, 1], hoi: [30, 0, 3600, 1], hoipt: [100, 1, 100, 1], hoidanh: [0, 0, 600, 1], hoilan: [0, 0, 100, 1], giethoi: [0, 0, 100, 1], tuhoi: [1, 0, 1, 1], slay: [1, 0, 1, 1], ketb: [1, 0, 1, 1], ketcd: [30, 0, 600, 1], chay: [1, 0, 1, 1], gay: [1, 0, 1, 1], doc: [1, 0, 1, 1], luc: [0, 0, 1, 1], doi: [1, 0, 1, 1], camg: [0, 0, 600, 1], ngoai: [1, 1, 60, 1], phut: [0, 0, 600, 1], xac: [12, 2, 300, 1], duoi: [1, 0, 1, 1] } }
+    hoib: [1, 0, 1, 1], hoi: [30, 0, 3600, 1], hoipt: [100, 1, 100, 1], hoidanh: [0, 0, 600, 1], hoilan: [0, 0, 100, 1], giethoi: [0, 0, 100, 1], tuhoi: [1, 0, 1, 1], slay: [1, 0, 1, 1], ketb: [1, 0, 1, 1], ketcd: [30, 0, 600, 1], chay: [1, 0, 1, 1], gay: [1, 0, 1, 1], doc: [1, 0, 1, 1], luc: [0, 0, 1, 1], doi: [1, 0, 1, 1], camg: [0, 0, 600, 1], ngoai: [1, 1, 60, 1], phut: [0, 0, 600, 1], xac: [12, 2, 300, 1], duoi: [1, 0, 1, 1] } },
+  // 31/12 05:34 (chủ server): vùng an toàn, tắt sát thương trước giờ khởi động lại, bảo vệ người vừa ra đảo (antoan.lua). Mặc định tắt hết. z1..z12: "c,mở,x,y,bán kính" hoặc "p,mở,x1,y1,x2,y2,…" (mét), zn: tên vùng, chỉ Trạm giữ
+  at: { ten: 'an toàn', pl: 'at', so: { zb: [0, 0, 1, 1], zai: [0, 0, 1, 1], zra: [1, 0, 1, 1], zvua: [60, 0, 900, 1], zlon: [100, 1, 100, 1], zphut: [0, 0, 600, 1], zcam: [0, 0, 1, 1], zbao: [1, 0, 1, 1], kb: [0, 0, 1, 1], kbp: [5, 1, 30, 1], kbai: [1, 0, 1, 1], kbbao: [1, 0, 1, 1], ms: [0, 0, 1, 1], msg: [15, 0, 1800, 1], vsg: [15, 0, 600, 1], msai: [1, 0, 1, 1], msbo: [1, 0, 1, 1], mslon: [100, 1, 100, 1], msbao: [1, 0, 1, 1],
+    z1: ['', 'vung', 0, 1], zn1: ['', 'chu', 40, 0], z2: ['', 'vung', 0, 1], zn2: ['', 'chu', 40, 0], z3: ['', 'vung', 0, 1], zn3: ['', 'chu', 40, 0], z4: ['', 'vung', 0, 1], zn4: ['', 'chu', 40, 0], z5: ['', 'vung', 0, 1], zn5: ['', 'chu', 40, 0], z6: ['', 'vung', 0, 1], zn6: ['', 'chu', 40, 0], z7: ['', 'vung', 0, 1], zn7: ['', 'chu', 40, 0], z8: ['', 'vung', 0, 1], zn8: ['', 'chu', 40, 0], z9: ['', 'vung', 0, 1], zn9: ['', 'chu', 40, 0], z10: ['', 'vung', 0, 1], zn10: ['', 'chu', 40, 0], z11: ['', 'vung', 0, 1], zn11: ['', 'chu', 40, 0], z12: ['', 'vung', 0, 1], zn12: ['', 'chu', 40, 0] } }
 };
-const TUY_CHU = new Set(['loai', 'cap', 'lso', 'cam']); // kiểu là một chuỗi, không phải số
+const TUY_CHU = new Set(['loai', 'cap', 'lso', 'cam', 'vung']); // kiểu là một chuỗi, không phải số
 const TUY_GOC = (k) => { const o = {}; for (const x in TUY[k].so) o[x] = TUY[k].so[x][0]; return o; };
 const TUYN = {}; for (const k in TUY) TUYN[k] = { at: 0, v: TUY_GOC(k), cho: 0 }; // nhớ trong máy, để chỗ nào không chờ được thì dùng ngay
 function tuyKiem(k, x, v) { // giá trị sạch, hoặc undefined nếu sai
@@ -664,6 +667,7 @@ function tuyKiem(k, x, v) { // giá trị sạch, hoặc undefined nếu sai
   if (g[1] === 'loai') { const L = [...new Set(String(v == null ? '' : v).split(',').map((q) => q.trim()).filter(Boolean))]; return L.every((q) => LU_LOAI.includes(q)) ? L.join(',') : undefined; }
   if (g[1] === 'chu') { const c = String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/ {2,}/g, ' ').trim().slice(0, g[2]); return x === 'tblink' && c && !/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(\/[^\s"']*)?$/i.test(c) ? undefined : c; }
   if (g[1] === 'cam') { const c = String(v == null ? '' : v); return /^(7656119\d{10} \d{1,11}(,7656119\d{10} \d{1,11}){0,17})?$/.test(c) ? c : undefined; }
+  if (g[1] === 'vung') { const c = String(v == null ? '' : v), q = c.split(','); return c === '' || /^c,[01],-?\d{1,5},-?\d{1,5},\d{1,4}$/.test(c) && +q[4] >= 5 && +q[4] <= 3000 || /^p,[01](,-?\d{1,5}){6,32}$/.test(c) && q.length % 2 === 0 ? c : undefined; }
   if (g[1] === 'cap') { const c = String(v == null ? '' : v); if (!/^([a-x]{2})*$/.test(c)) return undefined; const L = new Set(); for (let i = 0; i < c.length; i += 2) { const a = c[i], b = c[i + 1]; if (a !== b) L.add(a < b ? a + b : b + a); } const r = [...L].sort().join(''); return r.length > 560 ? undefined : r; }
   if (g[1] === 'lso') { const c = String(v == null ? '' : v); if (!/^([a-x]\d{1,3})*$/.test(c)) return undefined; const o = {}; for (const m of c.matchAll(/([a-x])(\d+)/g)) if (+m[2] > 0 && +m[2] <= 100) o[m[1]] = +m[2]; return Object.keys(o).sort().map((k) => k + o[k]).join(''); }
   const n = Number(String(v).replace(',', '.')); if (v === '' || v == null || !isFinite(n)) return undefined; if (g[4] && n === -1) return -1;
@@ -689,13 +693,14 @@ for (const k in TUY) if (TUY[k].pl) { const p = TUY[k].pl, doc = (r) => { const 
   TUY[k].xem = async (env) => { const r = await vuiGoi(env, KT_OWNER, 'tuy', 'xem', p); if (!r.ok) return r.code === 'sai' ? -1 : null; const o = {}; for (const x of TUY_GOC2(k)) o[x[0]] = x[1]; for (const x of doc(r).split(';')) { const i = x.indexOf(' '); if (i > 0) o[x.slice(0, i)] = x.slice(i + 1); } return o; }; }
 function TUY_GOC2(k) { return Object.keys(TUY[k].so).filter((x) => TUY[k].so[x][3]).map((x) => [x, tuySo(k, x, TUY[k].so[x][0])]); } // khoá nào plugin chưa có trong tệp thì nó đang dùng số mặc định
 async function tuyGhi(env, k, v, cho) { const g = TUY_GOC(k), o = {}; for (const x in v) if (v[x] !== g[x]) o[x] = v[x]; await env.KV.put('tuy:' + k, JSON.stringify({ v: o, cho: cho ? 1 : 0 })); TUYN[k] = { at: Date.now(), v, cho: cho ? 1 : 0 }; if (TUY[k].nap) TUY[k].nap(v); }
+const tuyBoVung = (k, o) => { const r = {}; for (const x in o) if (!TUY[k].so[x] || TUY[k].so[x][1] !== 'vung' && !/^zn\d+$/.test(x)) r[x] = o[x]; return r; }; // "về mặc định" không xoá vùng đã vẽ
 const TUY_SOAT = {}, tuyBoCam = (k, o) => { const r = {}; for (const x in o) if (!TUY[k].so[x] || TUY[k].so[x][1] !== 'cam') r[x] = o[x]; return r; };
 async function tuyQl(env, a, who) {
   const op = String((a && a.op) || 'xem'), k = String((a && a.k) || ''); if (!TUY[k]) return [{ ok: false, message: 'Không có mục này.' }, 200]; let noi, chua = 0;
   const cu = await tuyV(env, k), khuon = {}; for (const x in TUY[k].so) if (!TUY_CHU.has(TUY[k].so[x][1])) khuon[x] = TUY[k].so[x][1] === 'chu' ? [0, TUY[k].so[x][2]] : [TUY[k].so[x][1], TUY[k].so[x][2]]; const ra = () => ({ ok: true, k, v: tuyBoCam(k, TUYN[k].v), g: tuyBoCam(k, TUY_GOC(k)), b: khuon, cho: TUYN[k].cho, chua: chua || (TUY_SOAT[k] && TUY_SOAT[k].chua) || 0 });
   if (op === 'dat' || op === 'goc') {
-    const d = op === 'goc' ? tuyBoCam(k, TUY_GOC(k)) : a.d && typeof a.d === 'object' ? tuyBoCam(k, a.d) : {}, v = Object.assign({}, cu), L = [];
-    for (const x of Object.keys(d).slice(0, 120)) { const y = tuyKiem(k, x, d[x]); if (y === undefined) { const g = TUY[k].so[x]; return [{ ok: false, kh: x, message: !g ? 'Không có ô này.' : g[1] === 'loai' ? 'Có loài server chưa nhận.' : x === 'tblink' ? 'Link phải bắt đầu bằng https://' : 'Chỉ nhận số từ ' + g[1] + ' tới ' + g[2] + '.' }, 200]; } if (v[x] !== y) { v[x] = y; L.push(x); } }
+    const d = op === 'goc' ? tuyBoVung(k, tuyBoCam(k, TUY_GOC(k))) : a.d && typeof a.d === 'object' ? tuyBoCam(k, a.d) : {}, v = Object.assign({}, cu), L = [];
+    for (const x of Object.keys(d).slice(0, 120)) { const y = tuyKiem(k, x, d[x]); if (y === undefined) { const g = TUY[k].so[x]; return [{ ok: false, kh: x, message: !g ? 'Không có ô này.' : g[1] === 'loai' ? 'Có loài server chưa nhận.' : g[1] === 'vung' ? 'Vùng vẽ chưa đúng, vẽ lại giúp.' : x === 'tblink' ? 'Link phải bắt đầu bằng https://' : 'Chỉ nhận số từ ' + g[1] + ' tới ' + g[2] + '.' }, 200]; } if (v[x] !== y) { v[x] = y; L.push(x); } }
     if (!L.length) return [ra(), 200]; const r = await tuyDay(env, k, v, L); chua = r === -1 || TUY[k].trong ? 1 : 0; await tuyGhi(env, k, v, r !== 1); TUY_SOAT[k] = { at: Date.now(), chua };
     noi = 'đổi ' + TUY[k].ten + ': ' + (op === 'goc' ? 'về mặc định' : L.slice(0, 6).map((x) => x + ' ' + String(cu[x]).slice(0, 60) + ' → ' + String(v[x]).slice(0, 60)).join(', '));
   } else if (op === 'xem') { // soát với số server game đang dùng, lệch thì gửi lại
@@ -770,9 +775,20 @@ async function voThem(env, sid) { // gửi kèm vé voice cho app: tầm nghe đ
   const v = await tuyV(env, 'voice').catch(() => null); if (!v) return {}; const c = voCamDs(v)[sid], r = {}; if (v.t1 !== 8 || v.t2 !== 30 || v.t3 !== 80 || !v.t1b || !v.t2b || !v.t3b) r.vt = [v.t1b ? v.t1 : 0, v.t2b ? v.t2 : 0, v.t3b ? v.t3 : 0]; if (c !== undefined && (!c || c * 1000 > Date.now())) r.vc = c; return r;
 }
 const TUYP = { luc: 0, ban: 0 };
+// giờ khởi động lại sắp tới (lịch hằng ngày, hoặc lúc chủ server bấm ở bảng Nguồn) → antoan.lua để tắt sát thương đúng lúc
+let ATK = { luc: 0, gui: -1 };
+async function atKd(env, ep) {
+  const v = await tuyV(env, 'at'); if (!v.kb || (!ep && Date.now() - ATK.luc < 55e3)) return; ATK.luc = Date.now();
+  try { const [a, b] = await Promise.all(['/adm/rs', '/adm/nguon'].map((p) => relayAdm(env, 'GET', p, '', 6000).then((r) => (r && r.json) || {}, () => ({})))), nay = Date.now() / 1000, L = []; if (a.ok && a.on && Number(a.next) > nay - 60) L.push(Number(a.next)); if (b.ok && b.hen && Number(b.luc) > nay - 60) L.push(Number(b.luc));
+    if (!L.length) return; const n = Math.round(Math.min(...L)); if (n === ATK.gui && Date.now() - (ATK.guiLuc || 0) < 600e3) return; const r = await vuiGoi(env, KT_OWNER, 'tuy', 'goi', 'at', 'kd ' + n); if (r.ok) { ATK.gui = n; ATK.guiLuc = Date.now(); } } catch (e) {}
+}
+async function atQl(env) { // trang An toàn: đang che ai, đã chặn bao nhiêu cú
+  const r = await vuiGoi(env, KT_OWNER, 'tuy', 'goi', 'at', 'tt'); if (!r.ok) return [{ ok: false, code: 'chua_cai', message: ['sai', 'chua_cai'].includes(r.code) ? 'Phần này chưa cài trên server game.' : 'Server game chưa trả lời. Thử lại sau vài giây.' }, 200];
+  const q = String(r.d).split(';'); return [{ ok: true, chan: Number(q[0]) || 0, lot: Number(q[1]) || 0, kb: Number(q[2]) || 0, con: Number(q[3]) || 0, n: Number(q[4]) || 0, L: q.slice(5).filter(Boolean).map((x) => { const y = x.split('~'); return { sid: y[0], v: y[1], con: Number(y[2]) || 0, ten: soiMo(y[3] || '') }; }) }, 200];
+}
 async function tuyNhip(env) { // mỗi phút: số nào server game chưa nhận thì gửi lại
   if (TUYP.ban || Date.now() - TUYP.luc < 60e3 || !env.TRAM_LOCAL_HOST || !env.KV) return; TUYP.ban = 1; TUYP.luc = Date.now();
-  try { for (const k in TUY) { const v = await tuyV(env, k); if (TUYN[k].cho && TUY[k].gui && (await tuyDay(env, k, v)) === 1) { await tuyGhi(env, k, v, 0); if (TUY_SOAT[k]) TUY_SOAT[k].chua = 0; } } } catch (e) {} finally { TUYP.ban = 0; }
+  try { for (const k in TUY) { const v = await tuyV(env, k); if (TUYN[k].cho && TUY[k].gui && (await tuyDay(env, k, v)) === 1) { await tuyGhi(env, k, v, 0); if (TUY_SOAT[k]) TUY_SOAT[k].chua = 0; } } } catch (e) {} finally { TUYP.ban = 0; } await atKd(env).catch(() => null);
 }
 // ===== 29/12 05:59 (chủ server, 6 hình): CHỈ SỐ TỪNG LOÀI, NHÌN ĐÊM, LUẬT TRONG GAME. q.luat { op: 'xem' | 'dat' | 'cho', d: { khoá: giá trị } } =====
 // Trạm chuyển tiếp ghi vào luat.cfg, plugin chiso.lua / luat.lua / buc.lua trong game đọc lại 5 giây một lần. Chỉ chủ server (qlNeed trả 'own').
@@ -3527,7 +3543,7 @@ async function qlApi(env, cmd, a, who) {
     if (who && !who.own) return [{ ok: false, message: 'Chỉ chủ server dùng được mục này.' }, 200];
     const op = String(a.op || ''); if (!op) return R('GET', '/adm/nguon'); if (!/^(lai|tat|huy|bat)$/.test(op)) return [{ ok: false, message: 'Không có lệnh này.' }, 200];
     const ph = Number(a.phut); if ((op === 'lai' || op === 'tat') && ![0, 1, 5, 10, 30].includes(ph)) return [{ ok: false, message: 'Chọn báo trước mấy phút.' }, 200];
-    return R('POST', '/adm/nguon', 'op=' + op + '\nphut=' + (op === 'lai' || op === 'tat' ? ph : '') + '\nai=chu', 9000);
+    const kq = await R('POST', '/adm/nguon', 'op=' + op + '\nphut=' + (op === 'lai' || op === 'tat' ? ph : '') + '\nai=chu', 9000); setTimeout(() => { atKd(env, 1).catch(() => null); }, 500); return kq; // vừa hẹn hoặc huỷ: báo cho phần tắt sát thương
   }
   if (cmd === 'zx') {
     if (!a.set) return R('GET', '/adm/zx');
@@ -3592,7 +3608,7 @@ async function qlApi(env, cmd, a, who) {
   if (cmd === 'thu') return tcQl(env, a, who || { own: true });
   if (cmd === 'dv') return dvQl(env, a, who || { own: true }, me);
   if (cmd === 'dn') { if (who && !who.own) return [{ ok: false, message: 'Chỉ chủ server xem được.' }, 200]; const x = await vuiGoi(env, KT_OWNER, 'dn', a.k === 'khung' ? 'khung' : 'tong'); return [x.ok ? { ok: true, d: x.d } : { ok: false, message: String(x.code || 'loi') }, 200]; }
-  if (cmd === 'vui') return vuiQl(env, a); if (cmd === 'giai') return gaQl(env, a); if (cmd === 'bp') return bpQl(env, a); if (cmd === 'ps') return psQl(env, a, who || { own: true }); if (cmd === 'tach') return tachQl(env, a, who || { own: true }); if (cmd === 'luat') return luatQl(env, a, who || { own: true }); if (cmd === 'tuy') return tuyQl(env, a, who || { own: true }); if (cmd === 'soi') return soiQl(env, a); if (cmd === 'ket') return gkQl(env); if (cmd === 'voicecam') return voCamQl(env, a); if (cmd === 'buc') return bucQl(env, a, who || { own: true }); if (cmd === 'bang') return bangQl(env, a, who || { own: true }); if (cmd === 'hv') return hvQl(env, a, who || { own: true }); if (cmd === 'skin') return skinQl(env, a, who || { own: true });
+  if (cmd === 'vui') return vuiQl(env, a); if (cmd === 'giai') return gaQl(env, a); if (cmd === 'bp') return bpQl(env, a); if (cmd === 'ps') return psQl(env, a, who || { own: true }); if (cmd === 'tach') return tachQl(env, a, who || { own: true }); if (cmd === 'luat') return luatQl(env, a, who || { own: true }); if (cmd === 'tuy') return tuyQl(env, a, who || { own: true }); if (cmd === 'soi') return soiQl(env, a); if (cmd === 'at') return atQl(env); if (cmd === 'ket') return gkQl(env); if (cmd === 'voicecam') return voCamQl(env, a); if (cmd === 'buc') return bucQl(env, a, who || { own: true }); if (cmd === 'bang') return bangQl(env, a, who || { own: true }); if (cmd === 'hv') return hvQl(env, a, who || { own: true }); if (cmd === 'skin') return skinQl(env, a, who || { own: true });
   if (cmd === 'voicecfg') {
     const v = [0, 1, 2].includes(+a.muc) ? +a.muc : -1; if (v >= 0) { const c = Object.assign({}, await voCfg(env), { muc: v }); await env.KV.put('voicecfg', JSON.stringify(c)); VOC = { at: Date.now(), v: c }; }
     return [{ ok: true, voice: await voCfg(env) }, 200];
@@ -4818,7 +4834,7 @@ function qlNeed(cmd, a) { // '' = ai vào được app cũng xem được · 'ow
     if (c === 'perf') return 'sys';
     if (c === 'rcon') return op === 'dm' ? 'pl' : op === 'kick' || op === 'ban' ? 'ban' : 'tc'; // 29/12: thông báo, lưu, xoá xác đi theo quyền Trang chính
     if (c === 'cn') return 'own'; // 29/12 19:28 (chủ server): admin chỉ được XEM console; gõ lệnh, Game.ini, cài gói chỉ chủ server
-    if (c === 'rs' || c === 'gapcfg' || c === 'dacfg' || c === 'dacap' || c === 'skr' || c === 'khocfg' || c === 'voicecfg' || c === 'vui' || c === 'giai' || c === 'dt' || c === 'bp' || c === 'tach' || c === 'tuy' || c === 'ket' || c === 'voicecam') return 'srv';
+    if (c === 'rs' || c === 'gapcfg' || c === 'dacfg' || c === 'dacap' || c === 'skr' || c === 'khocfg' || c === 'voicecfg' || c === 'vui' || c === 'giai' || c === 'dt' || c === 'bp' || c === 'tach' || c === 'tuy' || c === 'ket' || c === 'at' || c === 'voicecam') return 'srv';
     if (c === 'zx' || c === 'pa' || c === 'sa' || c === 'alcfg') return 'map';
     if (c === 'xr' || c === 'xrp' || c === 'bvcfg' || c === 'bvis' || c === 'soi') return 'xr';
     return 'own';
@@ -9510,7 +9526,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 180, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 181, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
