@@ -688,11 +688,13 @@ const TUY = {
     rsuc: [130, 50, 300, 1], rch: [1, 0, 1, 1], rben: [120, 100, 300, 1], rbt: [1, 0, 1, 1], rbk: [5, 1, 20, 1, 0, 1], rbg: [15, 1, 120, 1], rbc: [0, 0, 600, 1], rbl: [80, 0, 100, 1], rbh: [2, 1, 5, 1, 0, 1], rla: [1, 0, 1, 1], rlg: [43, 5, 44, 1], rlt: [0.4, 0, 2, 1], tct: [1, 0, 1, 1], tcc: [0, 0, 1, 1, 0, 1], tdo: [50, 0, 100, 1], the: [1, 0, 1, 1], tgi: [1, 0, 1, 1] } },
   // 31/12 15:11 (chủ server): ăn thì hồi máu (anco.lua v5, eatheal.lua v2). cmau, tmau -1 = đúng bằng phần bao tử vừa lên. mon: số riêng từng món "fba3-15" = quả chuối 3% bao tử, 15% máu, bỏ trống = theo số chung
   an: { ten: 'ăn hồi máu', pl: 'an', so: { on: [1, 0, 1, 1], cay: [5, 0, 100, 1, 0, 1], trai: [5, 0, 100, 1, 0, 1], cmau: [-1, 0, 100, 1, 1, 1], tmau: [-1, 0, 100, 1, 1, 1], dung: [0, 0, 1, 1], hoi: [1, 0, 1, 1], thit: [100, 0, 1000, 1], co: [100, 0, 1000, 1], day: [0, 0, 1, 1], tl: [0, 0, 100, 1, 0, 1], nuoc: [0, 0, 100, 1, 0, 1], dl: [0, 0, 900, 1], tran: [0, 0, 1000, 1], bao: [1, 0, 1, 1], mon: ['', 'mon', 0, 1] } },
+  // 31/12 20:17 tới 21:20 (chủ server): ai chọn Pteranodon là ra hình mới luôn (hinhloai.lua), không bán. on 0 = như game gốc. mao, mo: kiểu mào, kiểu mỏ (0 để nguyên). mau, st, luc: máu lúc lớn 100%, sát thương mỗi phát, nhân thể lực (hinhloai gửi cho chiso.lua v3)
+  chim: { ten: 'Pteranodon', pl: 'chim', so: { on: [0, 0, 1, 1], co: [5, 0.5, 6, 1], canh: [1.5, 0.8, 2.2, 1], chan: [1.5, 1, 3, 1], mao: [3, 0, 4, 1], mo: [3, 0, 5, 1], den: [1, 0, 1, 1], cam: [32, 4, 60, 1], mau: [5000, 10, 50000, 1], st: [500, 1, 10000, 1], luc: [2, 0.5, 10, 1], di: [2.5, 1, 3.4, 1], n: [30, 0, 80, 1], xa: [250, 30, 600, 1] } },
   // 31/12 05:34 (chủ server): vùng an toàn, tắt sát thương trước giờ khởi động lại, bảo vệ người vừa ra đảo (antoan.lua). Mặc định tắt hết. z1..z12: "c,mở,x,y,bán kính" hoặc "p,mở,x1,y1,x2,y2,…" (mét), zn: tên vùng, chỉ Trạm giữ
   at: { ten: 'an toàn', pl: 'at', so: { zb: [0, 0, 1, 1], zai: [0, 0, 1, 1], zra: [1, 0, 1, 1], zvua: [60, 0, 900, 1], zlon: [100, 1, 100, 1], zphut: [0, 0, 600, 1], zcam: [0, 0, 1, 1], zbao: [1, 0, 1, 1], kb: [0, 0, 1, 1], kbp: [5, 1, 30, 1], kbai: [1, 0, 1, 1], kbbao: [1, 0, 1, 1], ms: [0, 0, 1, 1], msg: [15, 0, 1800, 1], vsg: [15, 0, 600, 1], msai: [1, 0, 1, 1], msbo: [1, 0, 1, 1], mslon: [100, 1, 100, 1], msbao: [1, 0, 1, 1],
     z1: ['', 'vung', 0, 1], zn1: ['', 'chu', 40, 0], z2: ['', 'vung', 0, 1], zn2: ['', 'chu', 40, 0], z3: ['', 'vung', 0, 1], zn3: ['', 'chu', 40, 0], z4: ['', 'vung', 0, 1], zn4: ['', 'chu', 40, 0], z5: ['', 'vung', 0, 1], zn5: ['', 'chu', 40, 0], z6: ['', 'vung', 0, 1], zn6: ['', 'chu', 40, 0], z7: ['', 'vung', 0, 1], zn7: ['', 'chu', 40, 0], z8: ['', 'vung', 0, 1], zn8: ['', 'chu', 40, 0], z9: ['', 'vung', 0, 1], zn9: ['', 'chu', 40, 0], z10: ['', 'vung', 0, 1], zn10: ['', 'chu', 40, 0], z11: ['', 'vung', 0, 1], zn11: ['', 'chu', 40, 0], z12: ['', 'vung', 0, 1], zn12: ['', 'chu', 40, 0] } }
 };
-const TUY_CHUNHA = new Set(['tt', 'cg', 'tiepte', 'gtt', 'hai', 'an']); // trang chỉ chủ server mở được
+const TUY_CHUNHA = new Set(['tt', 'cg', 'tiepte', 'gtt', 'hai', 'an', 'chim']); // trang chỉ chủ server mở được
 const TUY_CHU = new Set(['loai', 'cap', 'lso', 'cam', 'vung', 'an', 'lgio', 'mon']); // kiểu là một chuỗi, không phải số
 const TUY_MON = 'fba fco fja fma fpa fog fme fpu fca fbr ba co ja ma pa og me pu ca br mr as rc az cr vi ag sc fi tr fw su ch ru ju wr wv rf rr'.split(' '); // đúng mã trong anco.lua, thứ tự trên trang
 const TUY_GOC = (k) => { const o = {}; for (const x in TUY[k].so) o[x] = TUY[k].so[x][0]; return o; };
@@ -10284,7 +10286,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 198, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 199, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
