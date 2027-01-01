@@ -3930,6 +3930,7 @@ async function meInfo(env, pl) {
     let mx = sv ? (nm(sv.maxHealth) || nm(sv.healthMax) || nm(sv.max_health) || nm(sv.MaxHealth) || (sv.health && typeof sv.health === 'object' ? nm(sv.health) : null)) : null;
     if (mx) live.hpmax = Math.round(mx);
   } catch (e) {}
+  if (live && live.species === 'Pteranodon') { live.ss = (await ssLa(env, sid, live.species)) ? 1 : 0; if (live.ss) live.sst = (await tuyV(env, 'chim').catch(() => ({}))).st; } // app 9.68 trở lên: con đang chơi là Shadowspike, lực cắn bao nhiêu
   await kfP;
   const death = kfMem.rows.find((r) => r.victim_sid === sid) || null;
   return [{ ok: true, now: Math.floor(Date.now() / 1000), char: kfMem.chars[sid] || null, death, live, rerr: rerr || undefined, rdiag: rdiag || undefined }, 200];
@@ -7792,6 +7793,9 @@ function ssDs(env) { // Steam ID những người đang chơi Shadowspike (hỏi
   return SSD.cho;
 }
 // 1/1/2027 07:44 (chủ server: "khóa không cho người chơi chỉnh sửa skin con loài này"): đang chơi Shadowspike thì không đổi được màu, hoa văn, mắt, kích thước, không mặc skin bang, skin cửa hàng. Công tắc khda ở trang Shadowspike.
+// 1/1/2027 07:53 (chủ server: "làm ra con mới thì phải làm theo kiểu mới"): chỗ nào gọi tên con đang chơi của một người thì hỏi hàm này, con Shadowspike ra đúng tên Shadowspike. Lệnh gửi xuống game vẫn dùng tên thân là Pteranodon.
+const ssLa = async (env, sid, sp) => { try { return /^(BP_)?Pteranodon(_C)?$/.test(String(sp || '')) && (await ssDs(env)).has(String(sid)); } catch (e) { return false; } };
+const ssTen = async (env, sid, sp) => ((await ssLa(env, sid, sp)) ? SS_TEN : sp);
 const SS_KHOA = 'Shadowspike có bộ giáp riêng nên không đổi skin được. Shadowspike has its own armor, so its skin is locked.';
 async function ssKhoa(env, sid) { try { const v = await tuyV(env, 'chim'); return !!(v.on && v.khda) && (await ssDs(env)).has(String(sid)); } catch (e) { return false; } }
 async function ssApi(env, pl, b) { // POST /v1/ss: người này có thấy Shadowspike trong danh sách không, đang có mấy con trên giới hạn mấy con (06:41: đủ thì ô đó ghi Đã đầy)
@@ -8594,8 +8598,8 @@ async function autoFreeze(env, pl, b) {
   }
   if (res.startsWith('fail')) { last.delete('af:' + sid); return [{ ok: false, message: res.slice(5) }, 502]; }
   await useAdd(env, 'afreeze', sid);
-  await paidAdd(env, sid, { k: 'afreeze', w: 'tự khoá tăng trưởng ở ' + AF_PCT + '%: ' + L.species, f: 0, r: res, a: r.data && r.data.id });
-  return [{ ok: true, code: 'done', species: L.species, growth: Math.round(L.growth * 10) / 10, left: Math.max(0, AF_DAY - used - 1) }, 200];
+  await paidAdd(env, sid, { k: 'afreeze', w: 'tự khoá tăng trưởng ở ' + AF_PCT + '%: ' + (await ssTen(env, sid, L.species)), f: 0, r: res, a: r.data && r.data.id });
+  return [{ ok: true, code: 'done', species: await ssTen(env, sid, L.species), growth: Math.round(L.growth * 10) / 10, left: Math.max(0, AF_DAY - used - 1) }, 200];
 }
 
 // ===== 7/12: THÔNG BÁO HẸN GIỜ — bot VNUT Tram đăng vào kênh thông báo của server Discord đúng giờ hẹn (1 lần).
@@ -10011,7 +10015,7 @@ async function khoCat(env, sid, ctx, doi) { // doi: mã con sắp lấy ra ngay 
   const r = await khoGoi(env, sid, 'cat', ma, con, KHO_ID.test(String(doi || '')) ? String(doi) : ''); // doi: lấy đúng con đó ngay sau khi cất thì không mất phí
   if (!r.ok) { let h = 0; if (thu && r.xa) khoTheo(env, sid, 'cat', ma, q.cat, ctx, null); else if (thu) h = await kpHoan(env, { khoa: thu.khoa, sid, tien: thu.tien }).catch(() => 0); return [{ ok: false, code: r.code, hoan: h || undefined, message: khoBao(r.code, q) + (h ? ' Đã trả lại ' + h + ' Coin.' : '') }, 200]; }
   const giay = Number(String(r.d).split('^')[1]) || KHO_CAT; khoTheo(env, sid, 'cat', ma, giay, ctx, live && !live.loi ? live : null);
-  return [{ ok: true, minh: 1, viec: 'cat', id: ma, dem: giay, sp: live && !live.loi ? live.sp : '', g: live && !live.loi ? live.g : null, message: 'Đứng yên ' + giay + ' giây để cất khủng long vào kho.' }, 200];
+  return [{ ok: true, minh: 1, viec: 'cat', id: ma, dem: giay, sp: live && !live.loi ? live.ten || live.sp : '', g: live && !live.loi ? live.g : null, message: 'Đứng yên ' + giay + ' giây để cất khủng long vào kho.' }, 200];
 }
 // ===== 27/12 18:05, 18:07 (chủ server): LẤY TỪ KHO NGAY Ở MÀN CHỌN KHỦNG LONG = 20 ULTRA MỘT LẦN, ra được ở mọi điểm. Đang chơi mà lấy ra ở mục Kho thì không mất phí. =====
 // Thu trước, giao sau, không ra được thì hoàn đủ. Plugin kho trên server là nơi phân xử có con đang sống hay không: chưa trả phí mà không có con nào → can_phi, đã trả phí mà đang có con → co_con (hoàn).
@@ -10323,7 +10327,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 224, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 225, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
@@ -10595,7 +10599,7 @@ async function ipPrime(env, pl) {
     conds.push({ key: m[0], state: done ? 'met' : bad ? 'failed' : 'unmet', count: it.progress ?? it.count ?? null, cap: it.goal ?? it.target ?? it.cap ?? null });
   }
   const D = r.data && typeof r.data === 'object' ? (r.data.player && typeof r.data.player === 'object' ? r.data.player : r.data) : {}; // con đang chơi lúc đọc (app so với con hiện tại — đổi con thì bỏ dữ liệu cũ)
-  return [{ ok: true, path, conds, score, blocked, sp: String(D.species || ''), g: Number(D.growth), at: Date.now(), raw }, 200];
+  return [{ ok: true, path, conds, score, blocked, sp: String(D.species || ''), ss: (await ssLa(env, sid, D.species)) ? 1 : undefined, g: Number(D.growth), at: Date.now(), raw }, 200];
 }
 // z41: kho đọc nhiều (mọi app hỏi liên tục) → nhớ 8 giây; máy chủ báo quá tải (429) / lỗi → trả bản đọc được gần nhất thay vì "KHO ĐANG TẮT"
 const GAR_MEM = new Map();
@@ -10926,7 +10930,7 @@ async function ipG88(env, pl, b) {
   if (b && b.peek) {
     let cur = null;
     try { const r0 = await ipGetC(env, '/players/' + sid, 30e3, 300e3), P0 = r0.data && (r0.data.data || r0.data.player || r0.data), ms = P0 && ((P0.dino && P0.dino.mutationSlots) || P0.mutationSlots); if (ms && Array.isArray(ms.active)) cur = ms.active.slice(0, 4).map((x) => { const t = String(x || '').trim(); return t && !/^none$/i.test(t) ? t : ''; }); } catch (e) {}
-    return [{ ok: true, n, vip: !!vip, species: L ? L.species : '', growth: L ? L.growth : null, cur: cur || ['', '', '', ''] }, 200];
+    return [{ ok: true, n, vip: !!vip, species: L ? await ssTen(env, sid, L.species) : '', growth: L ? L.growth : null, cur: cur || ['', '', '', ''] }, 200];
   }
   if (!n) return [{ ok: false, code: 'none', message: 'Bạn chưa có THẺ LỚN 88% — nhận ở hàng Premium cấp ' + G88_LVS.join(', ') + ' của Battle Pass.' }, 200];
   if (!L || !isFinite(L.growth)) return [{ ok: false, code: 'no_dino', message: 'Chưa thấy khủng long đang chơi — vào game với khủng long còn sống rồi thử lại.' }, 200];
@@ -10949,8 +10953,8 @@ async function ipG88(env, pl, b) {
     const rm = await mutGhi(env, sid, { active: out, parent: S0.parent, elderA: S0.elderA, elderB: S0.elderB }, { con: lv ? lv.con : '' }); // gửi đủ 16 ô: ô cha mẹ / tổ tiên giữ nguyên
     mOk = rm.status >= 200 && rm.status < 300 && !(rm.data && rm.data.error); if (!mOk) mMsg = ipErr(rm);
   }
-  await paidAdd(env, sid, { k: 'g88', w: 'dùng THẺ LỚN 88%: ' + L.species + ' ' + Math.round(L.growth) + '% → ' + P + '%' + (raw.some(Boolean) ? ' + đột biến ' + raw.filter(Boolean).join(', ') : ''), f: 0 });
-  return [{ ok: true, n: own ? 99 : Math.max(0, n - 1), message: 'Đã đưa ' + L.species + ' lên ' + P + '%' + (raw.some(Boolean) ? (mOk ? ' và ghi đột biến đã chọn.' : ' — chưa ghi được đột biến (' + mMsg + ').') : '.') }, 200];
+  const tenL = await ssTen(env, sid, L.species); await paidAdd(env, sid, { k: 'g88', w: 'dùng THẺ LỚN 88%: ' + tenL + ' ' + Math.round(L.growth) + '% → ' + P + '%' + (raw.some(Boolean) ? ' + đột biến ' + raw.filter(Boolean).join(', ') : ''), f: 0 });
+  return [{ ok: true, n: own ? 99 : Math.max(0, n - 1), message: 'Đã đưa ' + tenL + ' lên ' + P + '%' + (raw.some(Boolean) ? (mOk ? ' và ghi đột biến đã chọn.' : ' — chưa ghi được đột biến (' + mMsg + ').') : '.') }, 200];
 }
 // ===== 15/12 01:31 (chủ server): NHẬP KHỦNG LONG TRONG KHO VÀO CON ĐANG CHƠI =====
 // Chọn 1 con CÙNG LOÀI trong kho → đột biến của con kho điền vào các ô CÒN TRỐNG của con đang chơi (cùng nhóm ô: chính / cha mẹ / tổ tiên),
@@ -11043,7 +11047,7 @@ const rbOkR = (r) => r && r.status >= 200 && r.status < 300 && !(r.data && (r.da
 // { loi } = máy chủ game chưa trả lời được (khác với null = không có con nào đang chơi)
 async function rbLiveM(env, sid) {
   const j = await dbGoi(env, sid, 'xem', ''); if (!j.ok) return j.code === 'khong_con' ? null : { loi: j.code || 'timeout', cho: Number(j.retry_in) || 0 };
-  const x = dbDoc(j.d); return x ? dbLive(x) : { loi: 'doc_loi' };
+  const x = dbDoc(j.d); return x ? Object.assign(dbLive(x), { ten: await ssTen(env, sid, x.loai) }) : { loi: 'doc_loi' }; // ten: tên để ghi ra (Shadowspike), sp: thân của game
 }
 const dbLive = (x) => ({ sp: x.loai, g: x.g, con: x.con, gen: x.doi, pr: x.pr, tuoi: x.tuoi, S: { active: x.m.slice(0, 4), parent: x.m.slice(4, 8), elderA: x.m.slice(8, 12), elderB: x.m.slice(12, 16) } });
 const MUT_CU = new Set(['no_plugin', 'timeout', 'sai', 'tat', 'chua_mo', 'io', 'loi']); // plugin chưa lên / chưa có bản mới → đi đường cũ để người chơi không bị mất đột biến
@@ -11138,7 +11142,7 @@ async function rbState(env, sid) {
     const n = nho != null && Date.now() - gm.at < 60e3 ? nho : ((await rbGarIds(env, sid)) || { length: null }).length; let cap = 0; try { cap = await garCap(env, sid); } catch (e) {}
     k = { at: Date.now(), n, cap: cap > 0 ? cap : null }; if (n != null) { if (RB_ST.size > 2000) RB_ST.clear(); RB_ST.set(sid, k); }
   }
-  return Object.assign(base, { live: { species: live.sp, growth: live.g, gen: live.gen, genSure: true, tpl: !!rbTpl(sh.list, live.sp) || (await khoMinh(env, sid)), m: live.S }, gar: { n: k.n, cap: k.cap } });
+  return Object.assign(base, { live: { species: live.sp, ss: live.ten === SS_TEN ? 1 : undefined, growth: live.g, gen: live.gen, genSure: true, tpl: !!rbTpl(sh.list, live.sp) || (await khoMinh(env, sid)), m: live.S }, gar: { n: k.n, cap: k.cap } });
 }
 async function ipRb(env, pl, b) {
   const sid = String(pl.s), op = String((b && b.op) || 'state');
@@ -11160,13 +11164,13 @@ async function ipRb(env, pl, b) {
     if (!j.ok) { last.delete('rb:' + sid); return [{ ok: false, code: j.code || 'loi', retry_in: Number(j.retry_in) || undefined, message: 'Chưa trùng sinh được. ' + (DB_LOI[j.code] || 'Máy chủ game đang bận. Thử lại.') }, 200]; }
     const moi = dbDoc(j.d), co = moi ? moi.m.slice(0, 4).filter(Boolean).map((y) => y.toLowerCase()) : null;
     try { await new Promise((z) => setTimeout(z, 600)); await relayFill(env, sid, ['diet', 'hunger', 'thirst']); } catch (e) {}
-    await paidAdd(env, sid, { k: 'rebirth', w: 'tự động trùng sinh: ' + live.sp + ' F' + gen + ' → F' + (gen + 1) + ' · về ' + RB_GROW + '%' + (act.length ? ' · đột biến mới: ' + act.join(', ') : ''), f: 0 });
+    await paidAdd(env, sid, { k: 'rebirth', w: 'tự động trùng sinh: ' + (live.ten || live.sp) + ' F' + gen + ' → F' + (gen + 1) + ' · về ' + RB_GROW + '%' + (act.length ? ' · đột biến mới: ' + act.join(', ') : ''), f: 0 });
     // 20/12 (chủ server): cái nào game không nhận thì báo rõ tên (plugin trả về đúng các ô sau khi ghi)
     const skipped = plan.filter((y) => !act.includes(y)), miss = co ? act.filter((y) => !co.includes(y.toLowerCase())) : [];
     const got = act.filter((y) => !miss.includes(y));
     if (skipped.length || miss.length) { try { await paidAdd(env, sid, { k: 'rbmiss', w: 'tự động trùng sinh · THIẾU ở đời F' + (gen + 1) + (skipped.length ? ' · bỏ vì con đang mang sẵn: ' + skipped.join(', ') : '') + (miss.length ? ' · game không nhận: ' + miss.join(', ') : ''), f: 0 }); } catch (e) {} }
-    return [{ ok: true, code: 'done', species: live.sp, from: gen, to: gen + 1, growth: RB_GROW, muts: got, skipped, miss,
-      message: 'Đã trùng sinh ' + live.sp + ' lên đời F' + (gen + 1) + ' — về ' + RB_GROW + '%' + (got.length ? ', cộng ' + got.length + ' đột biến đời mới.' : '.')
+    return [{ ok: true, code: 'done', species: live.ten || live.sp, from: gen, to: gen + 1, growth: RB_GROW, muts: got, skipped, miss,
+      message: 'Đã trùng sinh ' + (live.ten || live.sp) + ' lên đời F' + (gen + 1) + ' — về ' + RB_GROW + '%' + (got.length ? ', cộng ' + got.length + ' đột biến đời mới.' : '.')
         + (skipped.length ? ' Bỏ qua vì con này đang mang sẵn: ' + skipped.join(', ') + '.' : '') + (miss.length ? ' Game không nhận: ' + miss.join(', ') + '.' : '') }, 200];
   }
   if (op === 'cycle') {
@@ -11176,13 +11180,14 @@ async function ipRb(env, pl, b) {
     const at = Math.max(RB_AT, Math.min(100, Math.round(Number(b && b.at)) || RB_AT)); // 20/12: người chơi chọn mức cất kho 88–100% (mặc định 88), lấy ra đúng mức đó
     if (live.g < at - 0.5) return [{ ok: false, code: 'not_grown', gen, growth: live.g, message: 'Đời F' + stop + ' cần lên ' + at + '% — đang ' + Math.floor(live.g) + '%.' }, 200];
     if (await khoMinh(env, sid)) { // kho mình: ghi sổ con cũ rồi cho người chơi vào thẳng con mới, không phải chết, không mua con mẫu
-      const loai = khoLoai(X); if (!loai) return [{ ok: false, code: 'no_sp', message: 'Server chưa có loài ' + X + '.' }, 200];
+      const laSS = live.ten === SS_TEN; if (spKeyT(X) === spKeyT(SS_TEN) && !laSS) return [{ ok: false, code: 'no_sp', message: 'Chỉ khi đang chơi Shadowspike thì trùng sinh mới ra Shadowspike. Chọn loài khác cho con mới.' }, 200];
+      const loai = spKeyT(X) === spKeyT(SS_TEN) ? 'Pteranodon' : khoLoai(X), tenMoi = laSS && loai === 'Pteranodon' ? SS_TEN : loai; if (!loai) return [{ ok: false, code: 'no_sp', message: 'Server chưa có loài ' + X + '.' }, 200];
       const w = throttle('rb:' + sid, 30e3); if (w) return [{ ok: false, code: 'too_soon', retry_in: w, message: 'Thử lại sau ' + w + ' giây.' }, 429];
       const [cap, cu] = await Promise.all([khoCap(env, sid), khoCu(env, sid)]), con = cap - cu.L.length, ma = khoMa();
       const r = con <= 0 ? { ok: false, code: 'day' } : await khoGoi(env, sid, 'xoay', ma, con, loai, '-', RB_GROW, [0, 1, 2, 3].map((i) => plan[i] || '').join(',')); await garDrop(sid);
       if (!r.ok) { last.delete('rb:' + sid); return [{ ok: false, code: r.code === 'day' ? 'gar_full' : r.code, message: r.code === 'day' ? 'Kho của bạn không đủ chỗ chứa.' : khoBao(r.code) }, 200]; }
-      try { await rfPut(env, sid, null, true); } catch (e) {} await paidAdd(env, sid, { k: 'rbcycle', w: 'tự động trùng sinh · xoay vòng: ' + live.sp + ' F' + gen + ' ' + Math.round(live.g) + '% (' + mgCount(live.S) + ' đột biến) vào kho → chơi ' + loai + ' ' + RB_GROW + '%', f: 0 });
-      return [{ ok: true, code: 'done', kept: { species: live.sp, gen, growth: Math.round(live.g), muts: mgCount(live.S), id: ma }, now: { species: loai, growth: RB_GROW, gen: 0, muts: plan }, message: 'Đã đưa ' + live.sp + ' F' + gen + ' vào kho và bắt đầu ' + loai + ' ' + RB_GROW + '% đời F0.' }, 200];
+      try { await rfPut(env, sid, null, true); } catch (e) {} await paidAdd(env, sid, { k: 'rbcycle', w: 'tự động trùng sinh · xoay vòng: ' + (live.ten || live.sp) + ' F' + gen + ' ' + Math.round(live.g) + '% (' + mgCount(live.S) + ' đột biến) vào kho → chơi ' + tenMoi + ' ' + RB_GROW + '%', f: 0 });
+      return [{ ok: true, code: 'done', kept: { species: live.ten || live.sp, gen, growth: Math.round(live.g), muts: mgCount(live.S), id: ma }, now: { species: tenMoi, growth: RB_GROW, gen: 0, muts: plan }, message: 'Đã đưa ' + (live.ten || live.sp) + ' F' + gen + ' vào kho và bắt đầu ' + tenMoi + ' ' + RB_GROW + '% đời F0.' }, 200];
     }
     const sh = await ipShopDinos(env), it = rbTpl(sh.list, live.sp);
     if (!it) return [{ ok: false, code: 'no_tpl', species: live.sp, message: 'Shop khủng long chưa có con mẫu ' + live.sp + ' nên chưa đưa được con này vào kho — báo admin thêm loài này.' }, 200];
