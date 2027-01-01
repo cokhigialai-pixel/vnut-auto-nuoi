@@ -7805,6 +7805,10 @@ function rgDs(env) { // Steam ID → kiểu rồng (1 tới 8) của người đ
   return RGD.cho;
 }
 const rgLa = async (env, sid, sp) => { try { return /^(BP_)?Pteranodon(_C)?$/.test(String(sp || '')) ? (await rgDs(env)).get(String(sid)) || 0 : 0; } catch (e) { return 0; } };
+async function rgGiu(env, sid, k) { // lấy Venadragon từ kho ra: con đó kiểu nào thì trang Venadragon đổi sang kiểu đó, để nó ra đúng con rồng lúc cất. Chỉ tài khoản chủ server
+  if (!(k >= 1 && k <= 8) || !(await getSec(env)).owners.includes(String(sid))) return; const cu = await tuyV(env, 'rong'); if (cu.ban === k) return;
+  const v = Object.assign({}, cu, { ban: k }), r = await tuyDay(env, 'rong', v, ['ban']); await tuyGhi(env, 'rong', v, r !== 1); RGD.at = 0;
+}
 const thanCua = (n) => (n === SS_TEN || n === RG_TEN ? 'Pteranodon' : n); // tên thân của game: lệnh gửi xuống game dùng tên này
 const ssTen = async (env, sid, sp) => ((await rgLa(env, sid, sp)) ? RG_TEN : (await ssLa(env, sid, sp)) ? SS_TEN : sp);
 const SS_KHOA = 'Shadowspike có bộ giáp riêng nên không đổi skin được. Shadowspike has its own armor, so its skin is locked.';
@@ -10079,7 +10083,7 @@ async function khoLay(env, sid, id, ctx, diem, thay, man) { // thay: đang chơi
     if (r.xa) { khoTheo(env, sid, 'lay', id, q.lay, ctx, null); return [{ ok: false, code: r.code, message: 'Server chưa trả lời. Khủng long không ra thì ' + gia + ' Coin tự về ví sau khoảng 1 phút.' }, 200]; } // không chắc lệnh đã tới chưa
     const h = await kpHoan(env, { khoa: thu.khoa, sid, tien: gia }).catch(() => 0); return [{ ok: false, code: r.code, hoan: h, message: khoBao(r.code, q) + (h ? ' Đã trả lại ' + h + ' Coin.' : '') }, 200];
   }
-  const giay = Number(String(r.d).split('^')[1]) || KHO_LAY, tim = (q) => ((q && q.L) || []).find((y) => y.ma === id); const x = tim(KHO_NHO.get(sid)) || tim(await khoDs(env, sid).catch(() => null)); khoTheo(env, sid, 'lay', id, giay, ctx, x ? { sp: x.r.loai, g: Math.round(Number(x.r.lon) * 100), gen: khoDoi(x.r), doi: khoDoi(x.r) > (Number(x.r.sd) || 0) ? khoDoi(x.r) : 0 } : null);
+  const giay = Number(String(r.d).split('^')[1]) || KHO_LAY, tim = (q) => ((q && q.L) || []).find((y) => y.ma === id); const x = tim(KHO_NHO.get(sid)) || tim(await khoDs(env, sid).catch(() => null)); if (x && Number(x.r.rg) > 0) { const w = rgGiu(env, sid, Number(x.r.rg)).catch(() => {}); if (ctx && ctx.waitUntil) ctx.waitUntil(w); else await w; } khoTheo(env, sid, 'lay', id, giay, ctx, x ? { sp: x.r.loai, g: Math.round(Number(x.r.lon) * 100), gen: khoDoi(x.r), doi: khoDoi(x.r) > (Number(x.r.sd) || 0) ? khoDoi(x.r) : 0 } : null);
   return [{ ok: true, minh: 1, viec: 'lay', id, dem: giay, sp: x ? x.r.loai : '', g: x ? Math.round(Number(x.r.lon) * 100) : null, message: giay + ' giây nữa vào khủng long.' }, 200];
 }
 async function rfKho(env, sid, s) { // khôi phục khi chết (Gói Cao Cấp): 1 = con đó đang nằm trong kho của mình (cất chứ không phải chết), -1 = chưa đọc được kho, 0 = không có
@@ -10340,7 +10344,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 234, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 235, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
