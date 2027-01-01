@@ -10330,7 +10330,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 229, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 230, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
@@ -10648,7 +10648,7 @@ const GAR_ROLE = new Map();
 async function garSo(env) { if (!env.KV) return []; if (!dgVip.L || Date.now() - dgVip.at > 60e3) dgVip = { at: Date.now(), L: await memListGet(env) }; return dgVip.L; }
 function garTuGoi(L, sid, vt, co) { // vt = có vai trò Gói Cao Cấp, co = các vai trò Discord đang có (null = chưa biết)
   const now = Math.floor(Date.now() / 1000), A = (L || []).filter((m) => m && m.sid === sid && !m.off && Number(m.e) > now), vip = vt || A.some((m) => m.k === 'vip'); let cu = 0, them = 0;
-  for (const m of A) { const n = Number((/^g(\d+)$/.exec(String(m.k)) || [])[1]) || 0; if (!n || (m.src === 'free15' && !(co && co.includes(String(m.rid))))) continue; if (Number(m.add) > 0) them += Number(m.add); else cu = Math.max(cu, vip && n === 11 ? 2 : n); }
+  for (const m of A) { const n = Number((/^g(\d+)$/.exec(String(m.k)) || [])[1]) || 0; if (!n || (m.src === 'free15' && co && !co.includes(String(m.rid)))) continue; if (Number(m.add) > 0) them += Number(m.add); else cu = Math.max(cu, vip && n === 11 ? 2 : n); }
   return GAR_BASE + cu + them + (vip ? GAR_ROLE_CAP.vip - GAR_BASE : 0);
 }
 async function garCap(env, sid) {
