@@ -10327,7 +10327,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 225, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 226, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
@@ -12118,8 +12118,9 @@ async function gaChot(db, gid) { // đóng đăng ký: người lẻ được gh
 async function gaApi(env, pl, b) {
   const sid = String(pl.s), op = String((b && b.op) || 'xem'), C = await gaCfg(env); if (!(await gaThay(env, sid))) return [{ ok: false, code: 'chua_mo', message: 'Giải đấu chưa mở.' }, 200];
   if (op === 'minh') return gaMinhApi(env, sid);
+  if (op === 'live') return gaLive(env, sid);
   const w = op === 'co' || op === 'xem' ? 0 : throttle('giai:' + op + ':' + sid, { bo: 8000 }[op] || 1200); if (w) return [{ ok: false, code: 'too_soon', retry_in: w, message: 'Chậm lại một chút, thử lại sau ' + w + ' giây.' }, 200];
-  if (op === 'co') { const d = await gaXem(env); return [{ ok: true, co: d ? 1 : 0 }, 200]; }
+  if (op === 'co') { const d = await gaXem(env); return [{ ok: true, co: d ? 1 : 0, ...((await gaAdm(env, sid).catch(() => false)) ? { adm: 1 } : {}) }, 200]; } // adm: app hiện mục Live giải đấu cho chủ server và admin
   const xem = (d, them) => [Object.assign({ ok: true, now: Date.now() }, d ? { giai: Object.assign(gaPub(d), { minh: gaMinhDay(d, sid) }) } : { trong: 1 }, them || {}), 200], loi = (m, d, code) => { const r = xem(d); r[0].ok = false; r[0].code = code || 'khong'; r[0].message = m; return r; };
   if (op === 'xem') { const d = await gaXem(env); if (d && b.v && b.v === gaPub(d).ban) return [{ ok: true, now: Date.now(), nhu: 1 }, 200]; return xem(d); }
   if (op === 'dd' || op === 'san') { const db = await gaDb(env), m = op === 'dd' ? await gaDiemDanh(env, db, sid) : await gaSanSang(env, db, sid, b), d = await gaDocMoi(env); return m ? loi(m, d) : xem(d); }
@@ -12290,7 +12291,7 @@ async function gaNhipLam(env) {
   if (st === 5) { if (now - (d.kq.xong || 0) < 600e3) { await gaTraCoin(env, db, gid); if (now - (GAN.moLai || 0) > 60e3) { GAN.moLai = now; await vuiGoi(env, KT_OWNER, 'gd', 'khoa', 0); } } return; }
   if (st === 1) { if (now >= d.g.so + 15e3 && !d.kq.nghi && !d.kq.thieu) await gaKhoa(async () => { const x = await gaMoi(env, db, gid); if (x.g.st === 1 && Date.now() >= x.g.so + 15e3) await gaMoSo(db, x); GAM.at = 0; }); return; }
   if (st === 3) { await gaTraCoin(env, db, gid); if (now >= d.g.trong + 15e3 && !d.kq.nghi && !d.kq.thieu) await gaKhoa(async () => { const x = await gaMoi(env, db, gid); if (x.g.st === 3 && Date.now() >= x.g.trong + 15e3) await gaMoTrong(db, x); GAM.at = 0; }); return; }
-  if (st !== 2 && st !== 4) return; const tat = await gaGanTat(env), S = await gaHoiGame(env); GAN.game = S.ok ? { ok: 1, khoa: S.khoa, san: S.san, dt: S.dt } : S; const L = await gaKhoa(() => gaXuLy(env, db, gid, S, tat)); if (L && L.length) await gaLamLenh(env, db, gid, L); await gaTraCoin(env, db, gid);
+  if (st !== 2 && st !== 4) return; const tat = await gaGanTat(env), S = await gaHoiGame(env); GAN.songAt = Date.now(); GAN.game = S.ok ? { ok: 1, khoa: S.khoa, san: S.san, dt: S.dt } : S; const L = await gaKhoa(() => gaXuLy(env, db, gid, S, tat)); if (L && L.length) await gaLamLenh(env, db, gid, L); await gaTraCoin(env, db, gid);
 }
 async function gaNhip(env) { // tối đa 2 giây một lượt, không chạy chồng
   const now = Date.now(); if (now - GAN.at < 2000 || (GAN.dang && now - GAN.tu < 40e3)) return; GAN.at = GAN.tu = now; GAN.dang = true; try { await gaNhipLam(env); GAN.n++; } catch (e) { GAN.hong++; GAN.loi = String((e && e.stack) || e).slice(0, 400); } finally { GAN.dang = false; GAN.lau = Date.now() - now; }
@@ -12319,6 +12320,35 @@ function gaBao(d) {
   return r;
 }
 async function gaMinhApi(env, sid) { const d = await gaXem(env), m = d ? gaMinhDay(d, sid) : null; return [{ ok: true, now: Date.now(), nhip: gaNhipHoi(d, m), gd: d ? gaGd(d) : '', nghi: d && d.kq.nghi ? 1 : 0, m, bao: gaBao(d) }, 200]; }
+// ===== 1/1/2027 15:01 (chủ server): KHUNG LIVE CHO ADMIN. App của admin hỏi 2 giây một lần lúc khung đang bật. Máu và từng cú trúng theo phần tư giây thì app lấy ở kênh xem đấu trường (sa, sc), ở đây lo phần của giải:
+// đang đánh, sắp đấu, vừa xong, tới đâu rồi. Người chơi thường hỏi thì từ chối. Chỉ gửi tên và 6 số cuối của mã Steam (đủ để app khớp với kênh xem đấu trường). =====
+const gaAdm = async (env, sid) => sid === KT_OWNER || (await qlAdms(env)).some((q) => q && q.sid === sid && !q.off);
+let GLV = { at: 0, r: null };
+function gaKe(d, o, sid) { // người thắng ô o vào vòng nào, gặp ai: { v, doi } · doi '' + thang = vào thẳng · cap = hai người còn đang tranh chỗ đó
+  const y = gaCay(d), n = gaOSau(d, o), N = (s) => { const x = s && d.ng.get(String(s)); return x ? x.ten : ''; }; if (!n) return null; const v = gaOTen(d, n), ra = (x, a, b) => (x ? { v, doi: N(x) } : x === '' ? { v, doi: '', thang: 1 } : a && b ? { v, doi: '', cap: [N(a), N(b)] } : { v, doi: '' });
+  const cap = (k) => { const c = d.L[k - 1]; return c ? [c.a, c.b] : []; }; if (n[0] === 'b') { const s = Number(n.slice(1)), i = Number(o.slice(1)), k = i === s ? 2 * y.t + 1 - s : s; return ra(y.th(k), ...cap(k)); }
+  const [c, j] = n.slice(1).split('.').map(Number), k = String(y.ai(c, 2 * j) || '') === String(sid) ? 2 * j + 1 : 2 * j, x = y.ai(c, k); if (x !== null) return ra(x);
+  if (c) return ra(x, y.ai(c - 1, 2 * k), y.ai(c - 1, 2 * k + 1)); const s = y.o[k], q = 2 * y.t + 1 - s; return q > y.P ? ra(x, ...cap(s)) : ra(x, y.th(s), y.th(q));
+}
+async function gaLive(env, sid) {
+  if (!(await gaAdm(env, sid))) return [{ ok: false, code: 'khong_quyen', message: 'Phần này chỉ dành cho admin.' }, 200]; const now = Date.now(); if (GLV.r && now - GLV.at < 900) return [Object.assign({}, GLV.r, { now }), 200];
+  const d = await gaXem(env), r = { ok: true, now, gd: d ? gaGd(d) : '', dang: [], sap: [], xong: [] }, l = (v) => String(v || '').split('|')[0];
+  const th = await gaThuXem(env).catch(() => null), P = (s) => { const x = d && d.ng.get(String(s)); return { s: String(s).slice(-6), t: x ? x.ten : '' }; };
+  if (th) r.thu = { san: th.san, a: Object.assign(P(th.a), { l: th.la }), b: Object.assign(P(th.b), { l: th.lb }), st: th.st, ...(th.con != null ? { con: th.con } : {}), ...(th.hp ? { hp: th.hp } : {}), ...(th.st === 'xong' ? { kq: th.kq, ly: th.ly, lau: th.lau } : {}), id: GAN.tran ? GAN.tran.id : '' };
+  if (d) {
+    const g = d.g, L = [...d.T.values()], tuoi = Math.max(0, Math.min(6, (now - (GAN.songAt || now)) / 1000)), y = gaCay(d), them = (a, b, v) => { if (a && b && r.sap.length < 10) r.sap.push({ a: P(a), b: P(b), v }); };
+    r.bd = g.st <= 1 ? g.so : g.st === 3 ? g.trong : 0; r.n = d.pub.n; r.nghi = d.kq.nghi ? 1 : 0;
+    r.dang = L.filter((t) => t.st === 2).sort((a, b) => a.bd - b.bd).map((t) => { const x = GAN.song.get(t.o); return { id: t.id + '.' + t.lan, v: gaOTen(d, t.o), san: t.san, a: Object.assign(P(t.a), { l: l(t.la) }), b: Object.assign(P(t.b), { l: l(t.lb) }), ...(gaLaCk(d, t.o) ? { ck: [t.va, t.vb] } : {}), st: x ? x.st : 'vao', ...(x ? { con: Math.max(0, Math.round((x.con - (x.st === 'danh' ? tuoi : 0)) * 10) / 10), hp: x.hp } : {}) }; });
+    for (const t of L.filter((x) => x.st === 1).sort((a, b) => (b.sa && b.sb ? 1 : 0) - (a.sa && a.sb ? 1 : 0) || a.goi - b.goi || a.id - b.id)) r.sap.push({ a: Object.assign(P(t.a), { l: l(t.la) }), b: Object.assign(P(t.b), { l: l(t.lb) }), v: gaOTen(d, t.o), goi: 1, sa: t.sa ? 1 : 0, sb: t.sb ? 1 : 0, han: t.han, ...(gaLaCk(d, t.o) ? { ck: [t.va, t.vb] } : {}) });
+    if (g.st === 2 || g.st === 4) for (const [o, a, b] of gaViec(d).O) { if (!d.T.has(o)) them(a, b, gaOTen(d, o)); } else if (g.st < 2) for (const c of d.L) them(c.a, c.b, gaOTen(d, 'a1')); else if (g.st === 3) for (let j = 0; j < y.t / 2; j++) them(y.ai(0, 2 * j), y.ai(0, 2 * j + 1), gaOTen(d, 'v0.' + j));
+    r.sap = r.sap.slice(0, 10);
+    r.xong = L.filter((t) => t.st === 3).sort((a, b) => b.xg - a.xg || b.id - a.id).slice(0, 8).map((t) => { const w = t.kq === 1 ? t.a : t.kq === 2 ? t.b : '', c = String(t.ct || '').split('|').map(Number); return { id: t.id + '.' + t.lan, v: gaOTen(d, t.o), san: t.san, a: Object.assign(P(t.a), { l: l(t.la) }), b: Object.assign(P(t.b), { l: l(t.lb) }), kq: t.kq, ly: t.ly, xg: t.xg, ...(c.length === 3 && c.every(isFinite) ? { lau: c[0], hp: [c[1], c[2]] } : {}), ...(gaLaCk(d, t.o) ? { ck: [t.va, t.vb], vd: 1 } : t.o === 'h' ? { ba: 1 } : {}), ...(w ? { ke: gaKe(d, t.o, w) } : {}) }; });
+    const so1 = d.L.filter((c) => c.th).length + Object.keys(d.kq.l2 || {}).length, V = d.kq.v || [], so2 = V.reduce((n, a) => n + (a || []).filter(Boolean).length, 0) + (d.kq.h && d.kq.h.th ? 1 : 0);
+    if (g.st < 3) r.tien = [so1, y.P + Math.max(0, y.P - y.t)]; else r.tien = [so2, y.t - 1 + (y.C >= 1 ? 1 : 0)];
+    if (g.st === 5) { const N = (s) => { const x = s && d.ng.get(String(s)); return x ? x.ten : ''; }; r.hang = [N(d.kq.vd), N(d.kq.nhi), N(d.kq.ba)]; }
+  }
+  GLV = { at: now, r }; return [r, 200];
+}
 async function gaDiemDanh(env, db, sid, chu) { // chu = chủ server điểm danh hộ, trước giờ cũng được
   const d0 = await gaXem(env); if (!d0) return 'Chưa có giải nào.'; const d = await gaMoi(env, db, d0.g.id), ng = chu ? (d.g.st <= 1 ? 1 : d.g.st === 3 ? 2 : 0) : gaDdMo(d); if (!d.ng.has(sid)) return 'Bạn chưa đăng ký giải này.'; if ((d.kq.loai || []).includes(sid)) return 'Bạn đã bị loại khỏi giải.';
   if (!ng) return d.g.st >= 2 && d.g.st !== 3 ? 'Đã hết giờ điểm danh.' : 'Chưa tới giờ điểm danh.'; if (ng === 2 && !gaCoMat2(d).has(sid)) return 'Bạn không còn trong giải.';
