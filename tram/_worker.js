@@ -1107,7 +1107,7 @@ const gnBang = (env) => GN_B || (GN_B = env.DB.batch(["CREATE TABLE IF NOT EXIST
 const gnSo = (v, a, b) => Math.max(a, Math.min(b, Math.round(Number(v) || 0)));
 function gnSach(x) {
   if (!x || typeof x !== 'object' || !/^gn_[a-z0-9]{4,16}$/.test(String(x.id || ''))) return null;
-  const con = (Array.isArray(x.con) ? x.con : []).slice(0, GN_MAX).map((c) => { const sp = khoLoai(c && c.sp); if (!sp) return null; const S = mgSlots((c && c.m) || {}), m = {}; for (const k of MG_GRP) m[k] = S[k].map((t) => (/^[A-Za-z][A-Za-z \-]{1,39}$/.test(t) && !mutGo([t]) ? t : '')); return { sp, g: gnSo(c.g, 1, 100), gen: gnSo(c.gen, 0, 3), prime: c.prime ? 1 : 0, sex: c.sex === 'f' || c.sex === 'm' ? c.sex : '', m }; }).filter(Boolean); if (!con.length) return null;
+  const con = (Array.isArray(x.con) ? x.con : []).slice(0, GN_MAX).map((c) => { const sp = khoLoai(c && c.sp); if (!sp) return null; const S = mgSlots((c && c.m) || {}), m = {}; for (const k of MG_GRP) m[k] = S[k].map((t) => (/^[A-Za-z][A-Za-z \-]{1,39}$/.test(t) && !mutGo([t]) && !mutSai(sp, [t]).length ? t : '')); return { sp, g: gnSo(c.g, 1, 100), gen: gnSo(c.gen, 0, 3), prime: c.prime ? 1 : 0, sex: c.sex === 'f' || c.sex === 'm' ? c.sex : '', m }; }).filter(Boolean); if (!con.length) return null;
   return { id: x.id, ten: tthSach(x.ten, 40) || 'Gói ' + con.length + ' khủng long', gia: gnSo(x.gia, 0, 1e6), on: x.on ? 1 : 0, moi: gnSo(x.moi, 0, 1000), tong: gnSo(x.tong, 0, 1e6), het: gnSo(x.het, 0, 4e9), vip: x.vip ? 1 : 0, con };
 }
 async function gnDs(env, moi) { if (!moi && GNC.v && Date.now() - GNC.at < 20e3) return GNC.v; let v = GNC.v; try { const j = await env.KV.get('gnds', 'json'); v = (Array.isArray(j) ? j : []).map(gnSach).filter(Boolean); } catch (e) {} GNC = { at: Date.now(), v: v || [] }; return GNC.v; }
@@ -1984,7 +1984,7 @@ async function shopBuyIP(env, sid, own, it, b) {
     // 19/12 22:39 (chủ server): người mua TỰ CHỌN đột biến (đúng số ô của con trong cửa hàng). Con vào kho vẫn mang bộ mặc định;
     // lấy ra chơi rồi bấm CỘNG ĐỘT BIẾN (ô NHẬP CODE) là đổi sang bộ đã chọn — dùng chung hàng chờ của khủng long nhận từ code.
     let pickS = null;
-    if (it.nm >= 4 && (it.vd || (Array.isArray(b && b.m) && b.m.some(Boolean)))) { const go = mutGo(b && b.m); if (go) { last.delete('shop:' + sid); return [{ ok: false, message: go }, 400]; } pickS = rcdSlots(b && b.m, it.nm); if (!pickS) { last.delete('shop:' + sid); return [{ ok: false, message: 'Chọn đủ ' + it.nm + ' đột biến (trong mỗi nhóm ô không chọn trùng).' }, 400]; } }
+    if (it.nm >= 4 && (it.vd || (Array.isArray(b && b.m) && b.m.some(Boolean)))) { const go = mutGo(b && b.m) || mutSaiBao((it.mau || it).sp, b && b.m); if (go) { last.delete('shop:' + sid); return [{ ok: false, message: go }, 400]; } pickS = rcdSlots(b && b.m, it.nm); if (!pickS) { last.delete('shop:' + sid); return [{ ok: false, message: 'Chọn đủ ' + it.nm + ' đột biến (trong mỗi nhóm ô không chọn trùng).' }, 400]; } }
     const fee = it.vd && own ? 0 : it.price;
     if (fee > 0) {
       const bal = await ipBal(env, sid);
@@ -2143,7 +2143,7 @@ async function shopApi(env, pl, b) {
   } else {
     const g = Object.assign({}, it.g);
     if (it.cat === 'dino') {
-      const M = Array.isArray(b.muts) ? b.muts.slice(0, 4) : [], seen = new Set(), own4 = [null, null, null, null], go = mutGo(M); if (go) { last.delete('shop:' + sid); return [{ ok: false, message: go }, 400]; }
+      const M = Array.isArray(b.muts) ? b.muts.slice(0, 4) : [], seen = new Set(), own4 = [null, null, null, null], go = mutGo(M) || mutSaiBao(it.sp, M); if (go) { last.delete('shop:' + sid); return [{ ok: false, message: go }, 400]; }
       for (let i = 0; i < M.length; i++) { const n = String(M[i] || '').trim(); if (!n) continue; if (!SHOP_MUTS.includes(n) || seen.has(n)) { last.delete('shop:' + sid); return [{ ok: false, message: 'Đột biến không hợp lệ: ' + n.slice(0, 40) }, 400]; } seen.add(n); own4[i] = n; }
       g.sex = Math.random() < 0.5 ? 'male' : 'female'; delete g.entomb;
       if (seen.size) g.mutations = own4;
@@ -2312,10 +2312,24 @@ function rcdSlots(m, nm) { // N tên theo thứ tự ô → { active, parent, el
 }
 // 28/12 12:55 (chủ server): lúc tạo code chọn một trong hai: ĐẶT SẴN đột biến (rc.bo = bộ 16 ô), hoặc người chơi tự chọn như trước.
 // Bộ đặt sẵn có đột biến chỉ loài ăn thịt / ăn cỏ mang được → người chơi chỉ thấy những loài mang được hết bộ đó. Loại (đọc từ game 23/12): 0 ăn thịt · 1 ăn cỏ · 3 ăn thịt + ăn tạp · 4 ăn cỏ + ăn tạp · không ghi = mọi loài
-const RCD_LOAI = { 'Hemomania': 0, 'Accelerated Prey Drive': 0, 'Osteophagic': 0, 'Hematophagy': 0, 'Hypermetabolic Inanition': 3, 'Cannibalistic': 3, 'Augmented Tapetum': 3, 'Truculency': 1, 'Photosynthetic Regeneration': 1, 'Hypervigilance': 1, 'Xerocole Adaptation': 1, 'Barometric Sensitivity': 4 };
+const RCD_LOAI = { 'Hemomania': 0, 'Accelerated Prey Drive': 0, 'Osteophagic': 0, 'Hematophagy': 0, 'Hypermetabolic Inanition': 3, 'Cannibalistic': 3, 'Augmented Tapetum': 3, 'Truculency': 1, 'Photosynthetic Regeneration': 1, 'Hypervigilance': 1, 'Xerocole Adaptation': 1, 'Barometric Sensitivity': 4, 'Social Behavior': 4, 'Tactile Endurance': 4 };
+// 2/1/2027 (chủ server 05:43: "loài nào thì chỉ cộng được cái đột biến của loài đấy"): hỏi lại chính game (bản 0.22.198, hàm GetAvailableLifecycleMutations trên từng loài trong 23 loài, server thử, bài tn1001):
+//   9 loài ăn cỏ và 3 loài ăn tạp (Gallimimus, Beipiaosaurus, Oviraptor) ra CÙNG một danh sách; 11 loài ăn thịt ra cùng một danh sách, riêng Ceratosaurus và Deinosuchus không có Cannibalistic.
+//   Vậy loại 0 và 3 = chỉ loài ăn thịt · loại 1 và 4 = loài ăn cỏ và ăn tạp · không ghi = mọi loài. (Bảng 23/12 cho loại 3 cả ăn tạp và không cho ăn tạp loại 1: chưa đúng với game, sửa ở đây.)
+const RCD_LOAI_K = Object.fromEntries(Object.entries(RCD_LOAI).map(([k, v]) => [k.toLowerCase(), [k, v]]));
+function mutSai(sp, L) { // những đột biến trong L mà loài sp không mang được (trả tên chuẩn của game). Con đang có sẵn thì KHÔNG đụng tới, chỉ dùng để chặn lúc cộng mới
+  const thit = rcdAn(sp) === 'c', o = [];
+  for (const x of Array.isArray(L) ? L : []) { const q = RCD_LOAI_K[String(x == null ? '' : x).trim().toLowerCase()]; if (!q) continue;
+    if ((q[1] === 0 || q[1] === 3) !== thit || (q[0] === 'Cannibalistic' && /^(deinosuchus|ceratosaurus)/i.test(String(sp || '')))) { if (!o.includes(q[0])) o.push(q[0]); } }
+  return o;
+}
+function mutSaiBao(sp, L, ten) { // câu báo cho người chơi, '' = mang được hết
+  const s = mutSai(sp, L); if (!s.length) return ''; const a = rcdAn(sp), thit = a === 'c', t = String(ten || sp || 'Loài này'), dong = thit ? s.filter((x) => x === 'Cannibalistic') : [], kia = s.filter((x) => !dong.includes(x));
+  return (kia.length ? t + ' là loài ' + (thit ? 'ăn thịt' : a === 'o' ? 'ăn tạp, game xếp chung với loài ăn cỏ' : 'ăn cỏ') + ', không mang được đột biến của loài ' + (thit ? 'ăn cỏ' : 'ăn thịt') + ': ' + kia.join(', ') + '. ' : '') + (dong.length ? t + ' vốn đã ăn thịt đồng loại nên không dùng được Cannibalistic. ' : '') + 'Chọn đột biến khác.';
+}
 const rcdAn = (sp) => { const k = String(sp || '').toLowerCase().replace(/[^a-z]/g, ''); return /^(triceratops|stegosaurus|diabloceratops|kentrosaurus|maiasaura|tenontosaurus|pachycephalosaurus|dryosaurus|hypsilophodon)/.test(k) ? 'h' : /^(gallimimus|beipiaosaurus|oviraptor)/.test(k) ? 'o' : 'c'; };
 const rcdTen = (S) => RCD_GRP.flatMap(([k]) => (S && S[k]) || []).filter((x) => x && !/^none$/i.test(x));
-function rcdMang(sp, S) { const a = rcdAn(sp), ok = { 0: 'c', 1: 'h', 3: 'co', 4: 'ho' }; return rcdTen(S).every((x) => { const t = RCD_LOAI[x]; return (t === undefined || ok[t].includes(a)) && !(x === 'Cannibalistic' && /^(deinosuchus|ceratosaurus)/i.test(String(sp || ''))); }); }
+function rcdMang(sp, S) { return !mutSai(sp, rcdTen(S)).length; }
 function rcdBo(m) { // bộ chủ server gửi lên { active, parent, elderA, elderB } → { m: đủ 16 ô, n: số đột biến }; sai thì null
   if (!m || typeof m !== 'object') return null; const out = {}; let n = 0;
   for (const [k, c] of RCD_GRP) { const g = (Array.isArray(m[k]) ? m[k] : []).slice(0, c).map((x) => String(x || '').trim()).map((x) => (/^none$/i.test(x) ? '' : x)), d = g.filter(Boolean); if (new Set(d).size !== d.length || d.some((x) => !SHOP_MUTS.includes(x))) return null; while (g.length < c) g.push(''); n += d.length; out[k] = g.map((x) => x || 'None'); }
@@ -2331,7 +2345,7 @@ async function rcDino(env, sid, b, code, C, uk, un) {
   if (!b.sp && san) return [{ ok: true, need: 'dino', code, nm: 0, n: nm, bo: san.m, pr: C.pr === 0 ? 0 : 1, list: list.map((x) => ({ id: x.id, sp: x.sp, name: x.name, growth: x.growth })), muts: [], message: 'Chọn loài. Con này có sẵn ' + nm + ' đột biến.' }, 200]; // app tới 9.51 thấy nm = 0 thì chỉ hỏi loài
   if (!b.sp) return [{ ok: true, need: 'dino', code, nm, list: list.map((x) => ({ id: x.id, sp: x.sp, name: x.name, growth: x.growth })), muts: SHOP_MUTS, message: 'Chọn loài và ' + nm + ' đột biến cho khủng long của bạn.' }, 200];
   const it = list.find((x) => x.id === String(b.sp)); if (!it) return [{ ok: false, message: 'Loài này không còn trong Shop — chọn loài khác.' }, 404];
-  if (!san) { const go = mutGo(b.m); if (go) return [{ ok: false, message: go }, 400]; }
+  if (!san) { const go = mutGo(b.m) || mutSaiBao(it.sp, b.m); if (go) return [{ ok: false, message: go }, 400]; } else if (!rcdMang(it.sp, san.m)) return [{ ok: false, message: mutSaiBao(it.sp, rcdTen(san.m)) || 'Loài này không mang được bộ đột biến của code. Chọn loài khác.' }, 400];
   const S = san ? san.m : rcdSlots(b.m, nm); if (!S) return [{ ok: false, message: 'Chọn đủ ' + nm + ' đột biến (trong mỗi nhóm ô không chọn trùng).' }, 400];
   await env.KV.put(uk, String(un + 1), { expirationTtl: 400 * 86400 }); // giữ lượt trước — bấm 2 lần không nhận 2 con
   const oid = 'vnrcd:' + code + ':' + sid + (un ? ':' + (un + 1) : ''), undo = async () => { try { if (un) await env.KV.put(uk, String(un), { expirationTtl: 400 * 86400 }); else await env.KV.delete(uk); } catch (e) {} };
@@ -8544,7 +8558,7 @@ async function ipVipMut(env, pl, b) {
   for (let g = 0; g < 4; g++) { const grp = out.slice(g * 4, g * 4 + 4); if (grp.some((x, i) => x && grp.some((y, j) => j !== i && y && k(y) === k(x)))) return [{ ok: false, message: 'Có 2 ô trùng cùng một đột biến trong cùng một hàng.' }, 200]; }
   const chg = out.map((x, i) => i).filter((i) => k(out[i]) !== k(cur16[i]));
   if (!chg.length) return [{ ok: false, message: 'Chưa đổi ô nào — chọn đột biến mới cho ít nhất 1 ô.' }, 200];
-  { const go = mutGo(chg.map((i) => out[i])); if (go) return [{ ok: false, message: go }, 200]; }
+  { const go = mutGo(chg.map((i) => out[i])) || mutSaiBao(L.sp, chg.map((i) => out[i])); if (go) return [{ ok: false, message: go }, 200]; }
   if (chg.some((i) => !cur16[i])) return [{ ok: false, code: 'o_trong', message: DB_LOI.o_trong }, 200]; // 27/12 03:24 (chủ server): chỉ đổi ô đang có đột biến
   const w = throttle('vipmut:' + sid, 8e3); if (w) return [{ ok: false, code: 'too_soon', retry_in: w, message: 'Thử lại sau ' + w + ' giây.' }, 429];
   const r = await mutGhi(env, sid, { active: out.slice(0, 4), parent: out.slice(4, 8), elderA: out.slice(8, 12), elderB: out.slice(12, 16) });
@@ -9870,7 +9884,9 @@ async function khoGiao(env, sid, it, k, key) {
   k = k || {}; if (!it || !khoLoai(it.sp)) return { ok: false, message: KHO_LOI.lop }; if (!(await khoMinh(env, sid))) return { ok: false, message: KHO_LOI.tat };
   const [a, b, cap] = await Promise.all([khoDs(env, sid), khoCu(env, sid).catch(() => ({ L: [] })), khoCap(env, sid)]); if (!a) return { ok: false, message: KHO_LOI.timeout };
   if (a.L.length + ((b && b.L) || []).length >= cap) return { ok: false, day: 1, cap, message: KHO_LOI.day }; // kho cũ bên kia không đọc được thì chỉ đếm kho mình, không chặn
-  const r = await khoThem(env, sid, { sp: it.sp, g: k.g || it.growth || 88, m: k.m || it.S || { active: it.muts || [] }, st: k.st || 0, pr: k.pr == null ? it.prime : k.pr, sex: k.sex }, khoMa(key));
+  const M0 = mgSlots(k.m || it.S || { active: it.muts || [] }), saiK = new Set(mutSai(it.sp, MG_GRP.flatMap((g) => M0[g])).map((x) => x.toLowerCase())); // 2/1: con MỚI giao (mua, code, quà, admin tặng) không mang đột biến sai loài. Các chỗ gọi đã báo rõ cho người chơi từ trước, đây là chặn lần cuối
+  if (saiK.size) for (const g of MG_GRP) M0[g] = M0[g].map((x) => (saiK.has(String(x).toLowerCase()) ? '' : x));
+  const r = await khoThem(env, sid, { sp: it.sp, g: k.g || it.growth || 88, m: M0, st: k.st || 0, pr: k.pr == null ? it.prime : k.pr, sex: k.sex }, khoMa(key));
   try { await garDrop(sid); } catch (e) {} return r.ok ? { ok: true, id: r.id } : { ok: false, code: r.code, message: r.message };
 }
 const khoLoai = (s) => XAC_SP.find((n) => spKeyT(n) === spKeyT(s)) || '';
@@ -10344,7 +10360,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 239, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 240, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
@@ -10972,7 +10988,7 @@ async function ipG88(env, pl, b) {
   const raw = Array.isArray(b && b.muts) ? b.muts.slice(0, 4).map((x) => String(x || '').trim()) : [];
   while (raw.length < 4) raw.push('');
   if (raw.some((x) => x && !/^[A-Za-z][A-Za-z '\-]{1,39}$/.test(x))) return [{ ok: false, message: 'Tên đột biến không hợp lệ.' }, 400];
-  { const go = mutGo(raw); if (go) return [{ ok: false, message: go }, 400]; }
+  { const go = mutGo(raw) || mutSaiBao(L.species, raw); if (go) return [{ ok: false, message: go }, 400]; }
   const k = (x) => String(x || '').toLowerCase().replace(/[^a-z]/g, ''), seen = {};
   for (const x of raw) { if (!x) continue; if (seen[k(x)]) return [{ ok: false, message: 'Một đột biến bị chọn 2 lần.' }, 400]; seen[k(x)] = 1; }
   const w = throttle('g88:' + sid, 20e3); if (w) return [{ ok: false, code: 'too_soon', retry_in: w, message: 'Thử lại sau ' + w + ' giây.' }, 429];
@@ -11177,6 +11193,16 @@ async function rbState(env, sid) {
   }
   return Object.assign(base, { live: { species: live.sp, ss: live.ten === SS_TEN ? 1 : undefined, rg: live.ten === RG_TEN ? 1 : undefined, growth: live.g, gen: live.gen, genSure: true, tpl: !!rbTpl(sh.list, live.sp) || (await khoMinh(env, sid)), m: live.S }, gar: { n: k.n, cap: k.cap } });
 }
+async function rbF0(env, sid, live, P0) { // cộng bộ đột biến đời F0 vào các ô chính còn trống của con đang chơi → { ok, added, miss, sai, het, S }
+  const S = live.S, sai = mutSai(live.sp, P0), saiK = new Set(sai.map((y) => y.toLowerCase())), low = [].concat(S.active, S.parent, S.elderA, S.elderB).filter(Boolean).map((y) => String(y).toLowerCase());
+  const act = S.active.slice(0, 4).map((y) => y || ''); while (act.length < 4) act.push(''); const added = []; let het = false;
+  for (const y of P0) { const k = y.toLowerCase(); if (saiK.has(k) || low.includes(k)) continue; const i = act.findIndex((x) => !x); if (i < 0) { het = true; break; } act[i] = y; low.push(k); added.push(y); }
+  if (!added.length) return { ok: true, added, miss: [], sai, het, S };
+  const rm = await mutGhi(env, sid, { active: act, parent: S.parent, elderA: S.elderA, elderB: S.elderB }, { con: live.con });
+  if (!rbOkR(rm)) return { ok: false, code: rm.code || 'loi', added: [], miss: [], sai, het, S };
+  const co = rm.d && Array.isArray(rm.d.m) ? rm.d.m.slice(0, 4).filter(Boolean).map((y) => y.toLowerCase()) : null, miss = co ? added.filter((y) => !co.includes(y.toLowerCase())) : []; // plugin trả lại đúng các ô sau khi ghi: cái nào game không nhận thì báo tên
+  return { ok: true, added: added.filter((y) => !miss.includes(y)), miss, sai, het, S: Object.assign({}, S, { active: rm.d && Array.isArray(rm.d.m) ? rm.d.m.slice(0, 4) : act }) };
+}
 async function ipRb(env, pl, b) {
   const sid = String(pl.s), op = String((b && b.op) || 'state');
   if (op === 'state') return [await rbState(env, sid), 200]; RB_ST.delete(sid);
@@ -11187,11 +11213,25 @@ async function ipRb(env, pl, b) {
   const plan = rbNames(b && b.plan);
   { const L = await cbtLock(env, sid); if (L.s > 0) return [{ ok: false, code: 'COMBAT', lock: L.s, message: cbtMsg(L) }, 200]; }
   const gen = live.gen;
+  // 2/1/2027 (chủ server 05:43: "cái đời F0 ấy thì người chơi phản ánh là nó không có tự động cộng đột biến"): bộ đột biến đời F0 trước đây chỉ được cộng cho con MỚI sinh ra sau khi xoay vòng.
+  // Con đang chơi ở đời F0 (con đầu tiên lúc bật, con chọn từ game) không được cộng. Op 'f0' (app từ 9.71 gọi): cộng bộ F0 vào các ô CÒN TRỐNG của con đang chơi, ô đã có thì giữ nguyên.
+  if (op === 'f0') {
+    if (gen !== 0) return [{ ok: true, code: 'khong_f0', gen, muts: [] }, 200];
+    if (!plan.length) return [{ ok: true, code: 'trong', gen, muts: [] }, 200];
+    const w0 = throttle('rbf0:' + sid, 8e3); if (w0) return [{ ok: false, code: 'too_soon', retry_in: w0, message: 'Thử lại sau ' + w0 + ' giây.' }, 429];
+    const f = await rbF0(env, sid, live, plan), ten = live.ten || live.sp;
+    if (!f.ok) return [{ ok: false, code: f.code, message: 'Chưa cộng được đột biến đời F0. ' + (DB_LOI[f.code] || 'Máy chủ game đang bận. Thử lại.') }, 200];
+    if (f.added.length || f.miss.length || f.sai.length) { try { await paidAdd(env, sid, { k: 'rbf0', w: 'tự động trùng sinh · cộng đột biến đời F0 cho con đang chơi (' + ten + ' ' + Math.round(live.g) + '%): ' + (f.added.join(', ') || 'không cái nào') + (f.sai.length ? ' · không hợp loài: ' + f.sai.join(', ') : '') + (f.miss.length ? ' · game không nhận: ' + f.miss.join(', ') : ''), f: 0 }); } catch (e) {} }
+    return [{ ok: true, code: f.added.length ? 'done' : 'du', gen: 0, species: ten, muts: f.added, miss: f.miss, sai: f.sai, het: f.het,
+      message: (f.added.length ? 'Đã cộng ' + f.added.length + ' đột biến đời F0 cho ' + ten + ': ' + f.added.join(', ') + '.' : '') + (f.sai.length ? ' ' + mutSaiBao(live.sp, f.sai, ten) : '') + (f.miss.length ? ' Game không nhận: ' + f.miss.join(', ') + '.' : '') }, 200];
+  }
   if (op === 'rebirth') {
     if (gen >= RB_MAX) return [{ ok: false, code: 'max', gen, message: 'Khủng long đã ở đời F' + RB_MAX + ' — không trùng sinh thêm.' }, 200];
     if (live.g < 99.5) return [{ ok: false, code: 'not_grown', gen, growth: live.g, message: 'Cần lớn đủ 100% mới trùng sinh — đang ' + Math.floor(live.g) + '%.' }, 200];
     const w = throttle('rb:' + sid, 30e3); if (w) return [{ ok: false, code: 'too_soon', retry_in: w, message: 'Thử lại sau ' + w + ' giây.' }, 429];
-    const S = live.S, low = S.active.concat(S.parent, S.elderA).filter(Boolean).map((y) => y.toLowerCase()), act = plan.filter((y) => !low.includes(y.toLowerCase())); // game không cho 1 đột biến nằm ở 2 ô
+    if (gen === 0 && b && Array.isArray(b.plan0)) { try { const f0 = await rbF0(env, sid, live, rbNames(b.plan0)); if (f0.ok && f0.added.length) await new Promise((z) => setTimeout(z, 1200)); } catch (e) {} } // 2/1: app 9.71 gửi kèm bộ F0 → con F0 đang chơi được cộng đủ trước khi dồn ô (plugin đòi cách nhau 1 giây)
+    const saiL = mutSai(live.sp, plan), saiK = new Set(saiL.map((y) => y.toLowerCase())); // 2/1: đột biến không hợp loài thì bỏ ô đó, vẫn trùng sinh
+    const S = live.S, low = S.active.concat(S.parent, S.elderA).filter(Boolean).map((y) => y.toLowerCase()), act = plan.filter((y) => !low.includes(y.toLowerCase()) && !saiK.has(y.toLowerCase())); // game không cho 1 đột biến nằm ở 2 ô
     // plugin dồn 16 ô, cộng 4 đột biến đời mới, đặt số đời và 25% trong 1 lần; hỏng ở bước nào thì tự trả con vật về y như cũ
     const j = await dbGoi(env, sid, 'to', 'nuoi;' + gen + ';' + live.con + ';' + [0, 1, 2, 3].map((i) => act[i] || '-').join(','));
     if (!j.ok) { last.delete('rb:' + sid); return [{ ok: false, code: j.code || 'loi', retry_in: Number(j.retry_in) || undefined, message: 'Chưa trùng sinh được. ' + (DB_LOI[j.code] || 'Máy chủ game đang bận. Thử lại.') }, 200]; }
@@ -11199,12 +11239,12 @@ async function ipRb(env, pl, b) {
     try { await new Promise((z) => setTimeout(z, 600)); await relayFill(env, sid, ['diet', 'hunger', 'thirst']); } catch (e) {}
     await paidAdd(env, sid, { k: 'rebirth', w: 'tự động trùng sinh: ' + (live.ten || live.sp) + ' F' + gen + ' → F' + (gen + 1) + ' · về ' + RB_GROW + '%' + (act.length ? ' · đột biến mới: ' + act.join(', ') : ''), f: 0 });
     // 20/12 (chủ server): cái nào game không nhận thì báo rõ tên (plugin trả về đúng các ô sau khi ghi)
-    const skipped = plan.filter((y) => !act.includes(y)), miss = co ? act.filter((y) => !co.includes(y.toLowerCase())) : [];
+    const skipped = plan.filter((y) => !act.includes(y) && !saiK.has(y.toLowerCase())), miss = co ? act.filter((y) => !co.includes(y.toLowerCase())) : [];
     const got = act.filter((y) => !miss.includes(y));
-    if (skipped.length || miss.length) { try { await paidAdd(env, sid, { k: 'rbmiss', w: 'tự động trùng sinh · THIẾU ở đời F' + (gen + 1) + (skipped.length ? ' · bỏ vì con đang mang sẵn: ' + skipped.join(', ') : '') + (miss.length ? ' · game không nhận: ' + miss.join(', ') : ''), f: 0 }); } catch (e) {} }
-    return [{ ok: true, code: 'done', species: live.ten || live.sp, from: gen, to: gen + 1, growth: RB_GROW, muts: got, skipped, miss,
+    if (skipped.length || miss.length || saiL.length) { try { await paidAdd(env, sid, { k: 'rbmiss', w: 'tự động trùng sinh · THIẾU ở đời F' + (gen + 1) + (skipped.length ? ' · bỏ vì con đang mang sẵn: ' + skipped.join(', ') : '') + (saiL.length ? ' · bỏ vì không hợp loài: ' + saiL.join(', ') : '') + (miss.length ? ' · game không nhận: ' + miss.join(', ') : ''), f: 0 }); } catch (e) {} }
+    return [{ ok: true, code: 'done', species: live.ten || live.sp, from: gen, to: gen + 1, growth: RB_GROW, muts: got, skipped: skipped.concat(saiL), miss, sai: saiL, // skipped gồm cả cái sai loài để app cũ cũng hiện dấu nhắc
       message: 'Đã trùng sinh ' + (live.ten || live.sp) + ' lên đời F' + (gen + 1) + ' — về ' + RB_GROW + '%' + (got.length ? ', cộng ' + got.length + ' đột biến đời mới.' : '.')
-        + (skipped.length ? ' Bỏ qua vì con này đang mang sẵn: ' + skipped.join(', ') + '.' : '') + (miss.length ? ' Game không nhận: ' + miss.join(', ') + '.' : '') }, 200];
+        + (skipped.length ? ' Bỏ qua vì con này đang mang sẵn: ' + skipped.join(', ') + '.' : '') + (saiL.length ? ' ' + mutSaiBao(live.sp, saiL, live.ten || live.sp) : '') + (miss.length ? ' Game không nhận: ' + miss.join(', ') + '.' : '') }, 200];
   }
   if (op === 'cycle') {
     const X = String((b && b.species) || '').trim(); if (!/^[A-Za-z]{3,30}$/.test(X)) return [{ ok: false, code: 'no_sp', message: 'Chưa chọn loài cho con mới.' }, 200];
@@ -11217,10 +11257,12 @@ async function ipRb(env, pl, b) {
       const loai = spKeyT(X) === spKeyT(SS_TEN) || spKeyT(X) === spKeyT(RG_TEN) ? 'Pteranodon' : khoLoai(X), tenMoi = loai === 'Pteranodon' ? live.ten === RG_TEN ? RG_TEN : laSS ? SS_TEN : loai : loai; if (!loai) return [{ ok: false, code: 'no_sp', message: 'Server chưa có loài ' + X + '.' }, 200];
       const w = throttle('rb:' + sid, 30e3); if (w) return [{ ok: false, code: 'too_soon', retry_in: w, message: 'Thử lại sau ' + w + ' giây.' }, 429];
       const [cap, cu] = await Promise.all([khoCap(env, sid), khoCu(env, sid)]), con = cap - cu.L.length, ma = khoMa();
-      const r = con <= 0 ? { ok: false, code: 'day' } : await khoGoi(env, sid, 'xoay', ma, con, loai, '-', RB_GROW, [0, 1, 2, 3].map((i) => plan[i] || '').join(',')); await garDrop(sid);
+      const saiM = mutSai(loai, plan), planM = plan.filter((y) => !saiM.includes(y) && !saiM.some((z) => z.toLowerCase() === y.toLowerCase())); // 2/1: con mới không nhận đột biến sai loài của nó
+      if (con > 0 && gen === 0 && plan.length) { try { const f0 = await rbF0(env, sid, live, plan); if (f0.ok && f0.added.length) { live.S = f0.S; await new Promise((z) => setTimeout(z, 1200)); } } catch (e) {} } // 2/1: cất kho ngay ở đời F0 thì con đang chơi cũng được cộng bộ F0 trước khi cất (app cũ cũng được)
+      const r = con <= 0 ? { ok: false, code: 'day' } : await khoGoi(env, sid, 'xoay', ma, con, loai, '-', RB_GROW, [0, 1, 2, 3].map((i) => planM[i] || '').join(',')); await garDrop(sid);
       if (!r.ok) { last.delete('rb:' + sid); return [{ ok: false, code: r.code === 'day' ? 'gar_full' : r.code, message: r.code === 'day' ? 'Kho của bạn không đủ chỗ chứa.' : khoBao(r.code) }, 200]; }
       try { await rfPut(env, sid, null, true); } catch (e) {} await paidAdd(env, sid, { k: 'rbcycle', w: 'tự động trùng sinh · xoay vòng: ' + (live.ten || live.sp) + ' F' + gen + ' ' + Math.round(live.g) + '% (' + mgCount(live.S) + ' đột biến) vào kho → chơi ' + tenMoi + ' ' + RB_GROW + '%', f: 0 });
-      return [{ ok: true, code: 'done', kept: { species: live.ten || live.sp, gen, growth: Math.round(live.g), muts: mgCount(live.S), id: ma }, now: { species: tenMoi, growth: RB_GROW, gen: 0, muts: plan }, message: 'Đã đưa ' + (live.ten || live.sp) + ' F' + gen + ' vào kho và bắt đầu ' + tenMoi + ' ' + RB_GROW + '% đời F0.' }, 200];
+      return [{ ok: true, code: 'done', kept: { species: live.ten || live.sp, gen, growth: Math.round(live.g), muts: mgCount(live.S), id: ma }, now: { species: tenMoi, growth: RB_GROW, gen: 0, muts: planM }, sai: saiM, message: 'Đã đưa ' + (live.ten || live.sp) + ' F' + gen + ' vào kho và bắt đầu ' + tenMoi + ' ' + RB_GROW + '% đời F0.' + (saiM.length ? ' ' + mutSaiBao(loai, saiM, tenMoi) : '') }, 200];
     }
     const sh = await ipShopDinos(env), it = rbTpl(sh.list, live.sp);
     if (!it) return [{ ok: false, code: 'no_tpl', species: live.sp, message: 'Shop khủng long chưa có con mẫu ' + live.sp + ' nên chưa đưa được con này vào kho — báo admin thêm loài này.' }, 200];
@@ -12625,7 +12667,7 @@ async function giftApi(env, pl, b) {
   if (b && Array.isArray(b.muts) && b.muts.some(Boolean)) {
     m = b.muts.slice(0, 4).map((x) => String(x || '').trim()); while (m.length < 4) m.push('');
     if (m.some((x) => x && !/^[A-Za-z][A-Za-z '\-]{1,39}$/.test(x))) return [{ ok: false, message: 'Tên đột biến không hợp lệ.' }, 400];
-    { const go = mutGo(m); if (go) return [{ ok: false, message: go }, 400]; }
+    { const go = mutGo(m) || mutSaiBao(it.sp, m); if (go) return [{ ok: false, message: go }, 400]; }
     if (m.some((x, i) => x && m.findIndex((y) => giftK(y) === giftK(x)) !== i)) return [{ ok: false, message: 'Mỗi đột biến chỉ chọn 1 lần.' }, 400];
   }
   const w = throttle('gift:' + sid, 1500); if (w) return [{ ok: false, code: 'too_soon', retry_in: w, message: 'Chờ ' + w + ' giây rồi nhận tiếp.' }, 429];
