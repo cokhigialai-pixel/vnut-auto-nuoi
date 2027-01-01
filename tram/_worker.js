@@ -4245,7 +4245,7 @@ async function qlApi(env, cmd, a, who) {
   }
   if (cmd === 'goi') { const t = one(a.t).slice(0, 40); if (t && !/^[a-z0-9-]{3,30}$/.test(t)) return [{ ok: false, message: 'Sai tên gói.' }, 400]; if (a.op === 'dc' || a.op === 'dcx' || a.op === 'dce') return gbdApi(env, a, t, () => R('GET', '/adm/goi', '', 40000)); if (a.cai) return /^tin-/.test(t) ? [{ ok: false, message: 'Dòng này chỉ là tin cập nhật, không có gì để cài.' }, 200] : R('POST', '/adm/goi', 't=' + t, 90000); if (a.op === 'bc' && t) return R('GET', '/adm/goi?op=bc&t=' + t, '', 40000); return gbdThem(env, await R('GET', '/adm/goi' + (a.op === 'moi' ? '?op=moi' : ''), '', 40000)); }
   if (cmd === 'st') { const tc = a && a.tc && (!who || who.own || who.p.tc), so = (v, m) => Math.max(0, Math.min(m, Math.floor(Number(v) || 0))); const [x, k, vu, uv, my, nk] = await Promise.all([R('GET', '/adm/st'), khoSt(env).catch(() => null), vuiSt(env).catch(() => null), viSt(env).catch(() => null), tc ? R('GET', '/adm/may') : null, tc ? R('GET', '/adm/nk?k=' + (a.k === 'goc' ? 'goc' : 'de') + '&sau=' + so(a.sau, 1e15) + (a.ht ? '&ht=1' : '') + '&n=' + (so(a.n, 1500) || 300) + '&q=' + qu) : null]); if (x[0] && x[0].ok !== false) { if (my) x[0].may = my[0]; if (nk) x[0].nk = nk[0]; if (k) x[0].kho = k; if (uv) x[0].vi = uv; x[0].voice = await voCfg(env); if (vu) x[0].vui = vu; if (!who || who.own) x[0].ma = maNhanh(env); } return x; } // FPS máy chủ (fps) do trạm chuyển tiếp v46 trả kèm
-  if (cmd === 'pl') { const x = await R('GET', '/adm/pl?dt=1'); /* 25/12: kèm người trong đấu trường */ if (who && !who.own && !who.p.map && x[0] && Array.isArray(x[0].p)) x[0].p = x[0].p.map((q) => Object.assign({}, q, { x: null, y: null })); return x; } // 23/12: admin chưa có quyền bản đồ → không thấy vị trí
+  if (cmd === 'pl') { const x = await R('GET', '/adm/pl?dt=1'); if (x[0] && Array.isArray(x[0].p) && x[0].p.some((q) => q && /Pteranodon/.test(String(q.c || '')))) { const ss = await ssDs(env); x[0].p = x[0].p.map((q) => q && ss.has(String(q.s)) && /Pteranodon/.test(String(q.c || '')) ? Object.assign({}, q, { c: SS_TEN, ss: 1 }) : q); } /* 25/12: kèm người trong đấu trường */ if (who && !who.own && !who.p.map && x[0] && Array.isArray(x[0].p)) x[0].p = x[0].p.map((q) => Object.assign({}, q, { x: null, y: null })); return x; } // 23/12: admin chưa có quyền bản đồ → không thấy vị trí
   if (cmd === 'lm') return R('GET', '/adm/lm' + (a.id ? '?id=' + encodeURIComponent(one(a.id).slice(0, 40)) : ''));
   if (cmd === 'dg') return R('GET', '/adm/dg' + (a.id ? '?id=' + encodeURIComponent(one(a.id).slice(0, 40)) : '')); // z159: nhật ký nhóm đông (trạm chuyển tiếp v26)
   if (cmd === 'rcon') {
@@ -10320,7 +10320,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 221, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 222, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }

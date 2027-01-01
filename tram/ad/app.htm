@@ -2441,7 +2441,8 @@ html:not(.desk) .fbd{grid-template-columns:minmax(0,1fr) auto;padding:0.625rem 0
   S.plF = 'on'; S.plX = ''; S.ptab = 'dino'; S.psid = ''; S.pp = {}; S.pgar = {}; S.pdie = {}; S.pwarn = {}; S.pgen = {}; S.plogs = {}; S.hold = {}; S.bd = {}; S.tags = {}; S.dsel = {}; S.mq = '';
   var PN = {}, SIDR = /^7656119\d{10}$/;
   var PTABS = [['dino', 'Khủng long'], ['mut', 'Đột biến'], ['gar', 'Kho'], ['die', 'Đã chết'], ['vi', 'Ví và gói'], ['log', 'Nhật ký']];
-  var DPIC = {}; 'Allosaurus,Austroraptor,Baryonyx,Beipiaosaurus,Carnotaurus,Ceratosaurus,Deinosuchus,Diabloceratops,Dilophosaurus,Dryosaurus,Gallimimus,Herrerasaurus,Hypsilophodon,Kentrosaurus,Maiasaura,Omniraptor,Oviraptor,Pachycephalosaurus,Pteranodon,Stegosaurus,Tenontosaurus,Triceratops,Troodon,Tyrannosaurus'.split(',').forEach(function (k) { DPIC[k.toLowerCase()] = k; });
+  var DPIC = {}; 'Allosaurus,Austroraptor,Baryonyx,Beipiaosaurus,Carnotaurus,Ceratosaurus,Deinosuchus,Diabloceratops,Dilophosaurus,Dryosaurus,Gallimimus,Herrerasaurus,Hypsilophodon,Kentrosaurus,Maiasaura,Omniraptor,Oviraptor,Pachycephalosaurus,Pteranodon,Shadowspike,Stegosaurus,Tenontosaurus,Triceratops,Troodon,Tyrannosaurus'.split(',').forEach(function (k) { DPIC[k.toLowerCase()] = k; });
+  function spC(sid, c) { var r = plOn(sid); return r && r.ss && spk(c) === 'Pteranodon' ? 'Shadowspike' : c; } // 07:28: người đang chơi Shadowspike thì ghi đúng tên và hình (thân của nó là Pteranodon của game)
   function spk(c) { return String(c || '').replace(/^BP_/, '').replace(/_C$/, ''); }
   function dimg(c) { var k = DPIC[spk(c).toLowerCase()]; return k ? '<img src="/ql/d/' + k + '.webp" alt="" loading="lazy" decoding="async">' : ''; }
   function di(c, n, st) { return '<span class="di"' + (st ? ' style="' + st + '"' : '') + '>' + (dimg(c) || '<span class="q">' + esc((String(n || '?').trim()[0] || '?').toUpperCase()) + '</span>') + '</span>'; }
@@ -2636,7 +2637,7 @@ html:not(.desk) .fbd{grid-template-columns:minmax(0,1fr) auto;padding:0.625rem 0
   function dCard(sid, d) {
     var g = S.pgen[sid], x = [];
     if (d.sex) x.push(d.sex === 'f' ? 'Cái' : 'Đực'); if (g && g.n != null) x.push('đời F' + g.n);
-    return '<div class="dc"><div class="im">' + (dimg(d.sp) || di('', sp(d.sp))) + '</div><div class="nm"><span>' + esc(sp(d.sp)) + '</span><b>' + (d.g != null ? Math.round(d.g) + '%' : '…') + '</b></div><div class="meter" style="height:0.875rem;margin:0.25rem 0 0"><i style="width:' + (d.g || 0) + '%"></i></div>' +
+    return '<div class="dc"><div class="im">' + (dimg(spC(sid, d.sp)) || di('', sp(d.sp))) + '</div><div class="nm"><span>' + esc(sp(spC(sid, d.sp))) + '</span><b>' + (d.g != null ? Math.round(d.g) + '%' : '…') + '</b></div><div class="meter" style="height:0.875rem;margin:0.25rem 0 0"><i style="width:' + (d.g || 0) + '%"></i></div>' +
       '<div class="ex">' + (x.length ? '<span>' + esc(cap(x.join(', '))) + '</span>' : '') + (d.prime ? '<span class="pr">Prime</span>' : '') + (d.wt ? '<span>' + n0(d.wt) + ' kg</span>' : '') + '</div></div>';
   }
   // gửi 1 lệnh cho người đang xem, xong thì đọc lại hồ sơ
