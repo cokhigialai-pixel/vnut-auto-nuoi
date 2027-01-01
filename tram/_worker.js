@@ -456,7 +456,7 @@ async function xcNhip(env, now) {
 }
 async function xcDs(env, sid) {
   await xcBang(env); const L = ((await env.DB.prepare('SELECT * FROM xc WHERE sid = ? ORDER BY at DESC LIMIT 60').bind(sid).all()).results || []).map((x) => { const d = lnDino(x.rec), q = lnDoc(x.rec); if (!d || (!x.ke && Number(q.lon) < 0.5 && Number(q.mau) > 0.95)) return null; // con nhỏ mất lúc máu đầy, không ai hạ: người chơi bỏ để lấy con khác
-     return { id: x.id, species: q.ss === '1' ? SS_TEN : d.species, growth: d.growth, gender: d.gender, isPrimeElder: d.isPrimeElder, generation: d.generation, mutationSlots: d.mutationSlots, diedAt: new Date(Number(x.at)).toISOString(), cause: x.ke ? 'Combat' : '', killer: x.ke ? { steamId: x.ke, name: x.ket, species: x.kel } : null, nguyen: 1 }; }).filter(Boolean);
+     return { id: x.id, species: q.ss === '1' ? SS_TEN : Number(q.rg) > 0 ? RG_TEN : d.species, growth: d.growth, gender: d.gender, isPrimeElder: d.isPrimeElder, generation: d.generation, mutationSlots: d.mutationSlots, diedAt: new Date(Number(x.at)).toISOString(), cause: x.ke ? 'Combat' : '', killer: x.ke ? { steamId: x.ke, name: x.ket, species: x.kel } : null, nguyen: 1 }; }).filter(Boolean);
   if ((await tachCfg(env)).cu) { const r = await ipApi0(env, 'GET', '/players/' + sid + '/deaths').catch(() => null), gio = (x) => qlT(ipPick(x, ['diedAt', 'at', 'createdAt', 'time', 'timestamp', 'date'])); if (r && r.status === 200) for (const x of qlArr(r.data, ['deaths', 'data', 'items'])) { const t = gio(x); if (x && typeof x === 'object' && t && !L.some((y) => Math.abs(Date.parse(y.diedAt) - t) < 90e3)) L.push(x); } }
   return L;
 }
@@ -690,11 +690,12 @@ const TUY = {
   an: { ten: 'ăn hồi máu', pl: 'an', so: { on: [1, 0, 1, 1], cay: [5, 0, 100, 1, 0, 1], trai: [5, 0, 100, 1, 0, 1], cmau: [-1, 0, 100, 1, 1, 1], tmau: [-1, 0, 100, 1, 1, 1], dung: [0, 0, 1, 1], hoi: [1, 0, 1, 1], thit: [100, 0, 1000, 1], co: [100, 0, 1000, 1], day: [0, 0, 1, 1], tl: [0, 0, 100, 1, 0, 1], nuoc: [0, 0, 100, 1, 0, 1], dl: [0, 0, 900, 1], tran: [0, 0, 1000, 1], bao: [1, 0, 1, 1], mon: ['', 'mon', 0, 1] } },
   // 31/12 20:17 tới 21:20 (chủ server): ai chọn Pteranodon là ra hình mới luôn (hinhloai.lua), không bán. on 0 = như game gốc. mao, mo: kiểu mào, kiểu mỏ (0 để nguyên). mau, st, luc: máu lúc lớn 100%, sát thương mỗi phát, nhân thể lực (hinhloai gửi cho chiso.lua v3)
   chim: { ten: 'Shadowspike', pl: 'chim', so: { on: [0, 0, 2, 1], vu: [1, 0, 1, 1], vuda: [1, 0, 1, 1], co: [5, 0.5, 6, 1], canh: [1.5, 0.8, 2.2, 1], chan: [1.5, 1, 3, 1], mao: [3, 0, 4, 1], mo: [3, 0, 5, 1], den: [1, 0, 1, 1], cam: [32, 4, 60, 1], mau: [5000, 10, 50000, 1], st: [500, 1, 10000, 1], luc: [2, 0.5, 10, 1], di: [1.5, 1, 1.5, 1], roi: [1, 0, 1, 1], n: [15, 0, 80, 1], xa: [250, 30, 600, 1], xa2: [120, 20, 600, 1], kh: [1, 0, 1, 1], kx: [300, 50, 800, 1], lao: [3000, 0, 50000, 1], lar: [1, 0, 20, 1], cd: [30, 0, 99, 1], lx: [150, 40, 500, 1], lm: [20, 0, 100, 1], hut: [50, 0, 200, 1], hutl: [30, 0, 100, 1], phan: [100, 0, 500, 1], dm: [1, 0, 1, 1], keu: [1, 0, 9, 1], keut: [2000, 200, 8000, 1], kev: [100, 10, 300, 1], lon: [-1, 1, 3000, 1, 1], khda: [1, 0, 1, 1] } },
+  rong: { ten: 'Venadragon', pl: 'rong', so: { ban: [0, 0, 8, 1], co: [5, 1, 12, 1], cam: [30, 0, 120, 1], camz: [8, -20, 80, 1], vo: [1, 0, 2, 1], xa: [600, 100, 3000, 1], keu: [1, 0, 10, 1], keu2: [5, 0, 10, 1], keu3: [7, 0, 10, 1], keu4: [6, 0, 10, 1], keut: [2500, 200, 8000, 1], kev: [100, 10, 300, 1], vot: [1, 0, 3, 1] } }, // 1/1/2027 18:01: con rồng riêng của chủ server, chỉ tài khoản chủ biến thành được (danh sách nằm trong rong.cfg trên server game)
   // 31/12 05:34 (chủ server): vùng an toàn, tắt sát thương trước giờ khởi động lại, bảo vệ người vừa ra đảo (antoan.lua). Mặc định tắt hết. z1..z12: "c,mở,x,y,bán kính" hoặc "p,mở,x1,y1,x2,y2,…" (mét), zn: tên vùng, chỉ Trạm giữ
   at: { ten: 'an toàn', pl: 'at', so: { zb: [0, 0, 1, 1], zai: [0, 0, 1, 1], zra: [1, 0, 1, 1], zvua: [60, 0, 900, 1], zlon: [100, 1, 100, 1], zphut: [0, 0, 600, 1], zcam: [0, 0, 1, 1], zbao: [1, 0, 1, 1], kb: [0, 0, 1, 1], kbp: [5, 1, 30, 1], kbai: [1, 0, 1, 1], kbbao: [1, 0, 1, 1], ms: [0, 0, 1, 1], msg: [15, 0, 1800, 1], vsg: [15, 0, 600, 1], msai: [1, 0, 1, 1], msbo: [1, 0, 1, 1], mslon: [100, 1, 100, 1], msbao: [1, 0, 1, 1],
     z1: ['', 'vung', 0, 1], zn1: ['', 'chu', 40, 0], z2: ['', 'vung', 0, 1], zn2: ['', 'chu', 40, 0], z3: ['', 'vung', 0, 1], zn3: ['', 'chu', 40, 0], z4: ['', 'vung', 0, 1], zn4: ['', 'chu', 40, 0], z5: ['', 'vung', 0, 1], zn5: ['', 'chu', 40, 0], z6: ['', 'vung', 0, 1], zn6: ['', 'chu', 40, 0], z7: ['', 'vung', 0, 1], zn7: ['', 'chu', 40, 0], z8: ['', 'vung', 0, 1], zn8: ['', 'chu', 40, 0], z9: ['', 'vung', 0, 1], zn9: ['', 'chu', 40, 0], z10: ['', 'vung', 0, 1], zn10: ['', 'chu', 40, 0], z11: ['', 'vung', 0, 1], zn11: ['', 'chu', 40, 0], z12: ['', 'vung', 0, 1], zn12: ['', 'chu', 40, 0] } }
 };
-const TUY_CHUNHA = new Set(['tt', 'cg', 'tiepte', 'gtt', 'hai', 'an', 'chim']); // trang chỉ chủ server mở được
+const TUY_CHUNHA = new Set(['tt', 'cg', 'tiepte', 'gtt', 'hai', 'an', 'chim', 'rong']); // trang chỉ chủ server mở được
 const TUY_CHU = new Set(['loai', 'cap', 'lso', 'cam', 'vung', 'an', 'lgio', 'mon']); // kiểu là một chuỗi, không phải số
 const TUY_MON = 'fba fco fja fma fpa fog fme fpu fca fbr ba co ja ma pa og me pu ca br mr as rc az cr vi ag sc fi tr fw su ch ru ju wr wv rf rr'.split(' '); // đúng mã trong anco.lua, thứ tự trên trang
 const TUY_GOC = (k) => { const o = {}; for (const x in TUY[k].so) o[x] = TUY[k].so[x][0]; return o; };
@@ -3935,7 +3936,7 @@ async function meInfo(env, pl) {
     let mx = sv ? (nm(sv.maxHealth) || nm(sv.healthMax) || nm(sv.max_health) || nm(sv.MaxHealth) || (sv.health && typeof sv.health === 'object' ? nm(sv.health) : null)) : null;
     if (mx) live.hpmax = Math.round(mx);
   } catch (e) {}
-  if (live && live.species === 'Pteranodon') { live.ss = (await ssLa(env, sid, live.species)) ? 1 : 0; if (live.ss) live.sst = (await tuyV(env, 'chim').catch(() => ({}))).st; } // app 9.68 trở lên: con đang chơi là Shadowspike, lực cắn bao nhiêu
+  if (live && live.species === 'Pteranodon') { const rg = await rgLa(env, sid, live.species); if (rg) live.rg = rg; live.ss = !rg && (await ssLa(env, sid, live.species)) ? 1 : 0; if (live.ss) live.sst = (await tuyV(env, 'chim').catch(() => ({}))).st; } // app 9.68 trở lên: con đang chơi là Shadowspike, lực cắn bao nhiêu
   await kfP;
   const death = kfMem.rows.find((r) => r.victim_sid === sid) || null;
   return [{ ok: true, now: Math.floor(Date.now() / 1000), char: kfMem.chars[sid] || null, death, live, rerr: rerr || undefined, rdiag: rdiag || undefined }, 200];
@@ -4251,7 +4252,7 @@ async function qlApi(env, cmd, a, who) {
   }
   if (cmd === 'goi') { const t = one(a.t).slice(0, 40); if (t && !/^[a-z0-9-]{3,30}$/.test(t)) return [{ ok: false, message: 'Sai tên gói.' }, 400]; if (a.op === 'dc' || a.op === 'dcx' || a.op === 'dce') return gbdApi(env, a, t, () => R('GET', '/adm/goi', '', 40000)); if (a.cai) return /^tin-/.test(t) ? [{ ok: false, message: 'Dòng này chỉ là tin cập nhật, không có gì để cài.' }, 200] : R('POST', '/adm/goi', 't=' + t, 90000); if (a.op === 'bc' && t) return R('GET', '/adm/goi?op=bc&t=' + t, '', 40000); return gbdThem(env, await R('GET', '/adm/goi' + (a.op === 'moi' ? '?op=moi' : ''), '', 40000)); }
   if (cmd === 'st') { const tc = a && a.tc && (!who || who.own || who.p.tc), so = (v, m) => Math.max(0, Math.min(m, Math.floor(Number(v) || 0))); const [x, k, vu, uv, my, nk] = await Promise.all([R('GET', '/adm/st'), khoSt(env).catch(() => null), vuiSt(env).catch(() => null), viSt(env).catch(() => null), tc ? R('GET', '/adm/may') : null, tc ? R('GET', '/adm/nk?k=' + (a.k === 'goc' ? 'goc' : 'de') + '&sau=' + so(a.sau, 1e15) + (a.ht ? '&ht=1' : '') + '&n=' + (so(a.n, 1500) || 300) + '&q=' + qu) : null]); if (x[0] && x[0].ok !== false) { if (my) x[0].may = my[0]; if (nk) x[0].nk = nk[0]; if (k) x[0].kho = k; if (uv) x[0].vi = uv; x[0].voice = await voCfg(env); if (vu) x[0].vui = vu; if (!who || who.own) x[0].ma = maNhanh(env); } return x; } // FPS máy chủ (fps) do trạm chuyển tiếp v46 trả kèm
-  if (cmd === 'pl') { const x = await R('GET', '/adm/pl?dt=1'); if (x[0] && Array.isArray(x[0].p) && x[0].p.some((q) => q && /Pteranodon/.test(String(q.c || '')))) { const ss = await ssDs(env); x[0].p = x[0].p.map((q) => q && ss.has(String(q.s)) && /Pteranodon/.test(String(q.c || '')) ? Object.assign({}, q, { c: SS_TEN, ss: 1 }) : q); } /* 25/12: kèm người trong đấu trường */ if (who && !who.own && !who.p.map && x[0] && Array.isArray(x[0].p)) x[0].p = x[0].p.map((q) => Object.assign({}, q, { x: null, y: null })); return x; } // 23/12: admin chưa có quyền bản đồ → không thấy vị trí
+  if (cmd === 'pl') { const x = await R('GET', '/adm/pl?dt=1'); if (x[0] && Array.isArray(x[0].p) && x[0].p.some((q) => q && /Pteranodon/.test(String(q.c || '')))) { const [ss, rg] = await Promise.all([ssDs(env), rgDs(env)]); x[0].p = x[0].p.map((q) => { if (!q || !/Pteranodon/.test(String(q.c || ''))) return q; const s = String(q.s); return rg.has(s) ? Object.assign({}, q, { c: RG_TEN, rg: rg.get(s) }) : ss.has(s) ? Object.assign({}, q, { c: SS_TEN, ss: 1 }) : q; }); } /* 25/12: kèm người trong đấu trường */ if (who && !who.own && !who.p.map && x[0] && Array.isArray(x[0].p)) x[0].p = x[0].p.map((q) => Object.assign({}, q, { x: null, y: null })); return x; } // 23/12: admin chưa có quyền bản đồ → không thấy vị trí
   if (cmd === 'lm') return R('GET', '/adm/lm' + (a.id ? '?id=' + encodeURIComponent(one(a.id).slice(0, 40)) : ''));
   if (cmd === 'dg') return R('GET', '/adm/dg' + (a.id ? '?id=' + encodeURIComponent(one(a.id).slice(0, 40)) : '')); // z159: nhật ký nhóm đông (trạm chuyển tiếp v26)
   if (cmd === 'rcon') {
@@ -7796,7 +7797,16 @@ function ssDs(env) { // Steam ID những người đang chơi Shadowspike (hỏi
 // 1/1/2027 07:44 (chủ server: "khóa không cho người chơi chỉnh sửa skin con loài này"): đang chơi Shadowspike thì không đổi được màu, hoa văn, mắt, kích thước, không mặc skin bang, skin cửa hàng. Công tắc khda ở trang Shadowspike.
 // 1/1/2027 07:53 (chủ server: "làm ra con mới thì phải làm theo kiểu mới"): chỗ nào gọi tên con đang chơi của một người thì hỏi hàm này, con Shadowspike ra đúng tên Shadowspike. Lệnh gửi xuống game vẫn dùng tên thân là Pteranodon.
 const ssLa = async (env, sid, sp) => { try { return /^(BP_)?Pteranodon(_C)?$/.test(String(sp || '')) && (await ssDs(env)).has(String(sid)); } catch (e) { return false; } };
-const ssTen = async (env, sid, sp) => ((await ssLa(env, sid, sp)) ? SS_TEN : sp);
+// 1/1/2027 19:37 (chủ server: "Tên này sử dụng chung cho cả hai loài luôn", "tên của nó thay đổi luôn cả cái tên ở trong game"): VENADRAGON, con rồng của riêng chủ server. Thân vẫn là Pteranodon của game, plugin rong.lua biết ai đang là rồng. Mọi chỗ ghi tên con đang chơi đi qua ssTen nên ra đúng tên này.
+const RG_TEN = 'Venadragon', RGD = { at: 0, L: null, cho: null };
+function rgDs(env) { // Steam ID → kiểu rồng (1 tới 8) của người đang là rồng, nhớ 5 giây. Trang Venadragon đang tắt thì khỏi hỏi server game
+  if (RGD.L && Date.now() - RGD.at < 5000) return Promise.resolve(RGD.L); if (RGD.cho) return RGD.cho;
+  RGD.cho = (async () => { let L = new Map(); try { if ((await tuyV(env, 'rong')).ban > 0) { const r = await vuiGoi(env, KT_OWNER, 'tuy', 'goi', 'rong', 'ds'); if (r.ok) for (const m of String(r.d).matchAll(/(7656119\d{10})=([1-8])/g)) L.set(m[1], Number(m[2])); else if (RGD.L) L = RGD.L; } } catch (e) {} RGD.L = L; RGD.at = Date.now(); RGD.cho = null; return L; })();
+  return RGD.cho;
+}
+const rgLa = async (env, sid, sp) => { try { return /^(BP_)?Pteranodon(_C)?$/.test(String(sp || '')) ? (await rgDs(env)).get(String(sid)) || 0 : 0; } catch (e) { return 0; } };
+const thanCua = (n) => (n === SS_TEN || n === RG_TEN ? 'Pteranodon' : n); // tên thân của game: lệnh gửi xuống game dùng tên này
+const ssTen = async (env, sid, sp) => ((await rgLa(env, sid, sp)) ? RG_TEN : (await ssLa(env, sid, sp)) ? SS_TEN : sp);
 const SS_KHOA = 'Shadowspike có bộ giáp riêng nên không đổi skin được. Shadowspike has its own armor, so its skin is locked.';
 async function ssKhoa(env, sid) { try { const v = await tuyV(env, 'chim'); return !!(v.on && v.khda) && (await ssDs(env)).has(String(sid)); } catch (e) { return false; } }
 async function ssApi(env, pl, b) { // POST /v1/ss: người này có thấy Shadowspike trong danh sách không, đang có mấy con trên giới hạn mấy con (06:41: đủ thì ô đó ghi Đã đầy)
@@ -8431,7 +8441,7 @@ async function rfPut(env, sid, v, kv) {
 // Danh sách của IslePilot chậm tới 15 giây: vừa sinh con mới mà vẫn thấy con cũ 100% → trả "nothing", app bỏ cuộc, không hỏi gì. Đọc thẳng còn đủ 16 ô đột biến + Prime đúng lúc đó.
 async function rfLive(env, sid) {
   const j = await dbGoi(env, sid, 'xem', '');
-  if (j.ok) { const x = dbDoc(j.d); if (x && isFinite(x.g)) { const o = (a, b) => x.m.slice(a, b).map((t) => t || null); if (x.loai === 'Pteranodon' && Date.now() - SSD.at > 1000) SSD.at = 0; /* vừa ra đảo: hỏi lại ngay, không dùng danh sách cũ 5 giây */ return { species: x.loai === 'Pteranodon' && (await ssDs(env)).has(sid) ? SS_TEN : x.loai, growth: x.g, muts: { own: o(0, 4), parent: o(4, 8), elder: o(8, 16) }, prime: x.pr, frozen: null }; } }
+  if (j.ok) { const x = dbDoc(j.d); if (x && isFinite(x.g)) { const o = (a, b) => x.m.slice(a, b).map((t) => t || null); if (x.loai === 'Pteranodon' && Date.now() - SSD.at > 1000) SSD.at = 0; /* vừa ra đảo: hỏi lại ngay, không dùng danh sách cũ 5 giây */ return { species: await ssTen(env, sid, x.loai), growth: x.g, muts: { own: o(0, 4), parent: o(4, 8), elder: o(8, 16) }, prime: x.pr, frozen: null }; } }
   else if (j.code === 'khong_con' || j.code === 'dautruong') return null; // chưa có con sống / đang mượn con đấu trường
   return liveDino(env, sid); // plugin chưa chạy (server vừa khởi động lại) → như cũ
 }
@@ -8558,7 +8568,7 @@ async function rfIp(env, sid, s, L, used) {
   let g = RF_LEN, gOk = false, mOk = false; const fixed = {};
   let rg = await relayEnt(env, sid, -1, g); if (!rg.ok) { await new Promise((z) => setTimeout(z, 2500)); rg = await relayEnt(env, sid, -1, g); }
   if (rg.ok) { try { await new Promise((z) => setTimeout(z, 600)); await relayFill(env, sid, ['diet', 'hunger', 'thirst']); } catch (e) {} } else { rg = await relayGrow(env, sid, RF_PCT); if (rg.ok) g = RF_PCT; } // lệnh lên 100% trục trặc → ít nhất vẫn được 88%, Trạm canh 10 phút tự nâng tiếp
-  gOk = !!rg.ok; if (gOk) try { await rbGuardAdd(env, sid, s.species === SS_TEN ? 'Pteranodon' : s.species, RF_LEN); } catch (e) {} // RCON chỉ biết thân là Pteranodon
+  gOk = !!rg.ok; if (gOk) try { await rbGuardAdd(env, sid, thanCua(s.species), RF_LEN); } catch (e) {} // RCON chỉ biết thân là Pteranodon
   fixed.growth = gOk ? { to: g } : { error: String(rg.message || '').slice(0, 60) };
   const slot = (a, n) => { const o = (Array.isArray(a) ? a : []).slice(0, n).map((x) => (x && String(x).trim()) || 'None'); while (o.length < n) o.push('None'); return o; };
   const own4 = slot(s.muts && s.muts.own, 4), par4 = slot(s.muts && s.muts.parent, 4), el = (s.muts && Array.isArray(s.muts.elder) ? s.muts.elder : []), elA = slot(el.slice(0, 4), 4), elB = slot(el.slice(4, 8), 4);
@@ -9839,7 +9849,7 @@ async function khoCu(env, sid) { // kho cũ: nhớ 45 giây, vừa cất / lấy
 // 30/12 18:48 (chủ server): lấy ra khỏi kho là đầy máu, đầy nước, đầy thể lực, đầy α β γ, hết chảy máu, lành xương, riêng dạ dày 50% (kho.lua v10 lo) → trong kho hiện đúng cái sẽ nhận được
 const khoIp = (x) => { // bản ghi của mình → đúng dạng máy chủ kho cũ trả, để mọi chỗ đang đọc kho dùng y như trước
   const r = x.r, q = TUYN.kho.v, ra = (v, k) => (v >= 0 ? v : r[k] == null ? 100 : Math.round(Number(r[k]) * 100)), n = (k) => Number(r[k]) || 0, db = String(r.db || '').split(','), g4 = (i) => [0, 1, 2, 3].map((j) => db[i + j] || 'None');
-  return { id: x.ma, minh: 1, tt: x.tt, name: x.ten || '', species: r.ss === '1' ? SS_TEN : r.loai, gender: r.cai === '1' ? 'female' : 'male', growth: Math.round(n('lon') * 1000) / 1000, isPrimeElder: r.prime === '1' || String(r.dk || '')[10] === '1', mutations: g4(0), mutationSlots: { active: g4(0), parent: g4(4), elderA: g4(8), elderB: g4(12) }, parkedAt: new Date(x.at * 1000).toISOString(),
+  return { id: x.ma, minh: 1, tt: x.tt, name: x.ten || '', species: r.ss === '1' ? SS_TEN : Number(r.rg) > 0 ? RG_TEN : r.loai, gender: r.cai === '1' ? 'female' : 'male', growth: Math.round(n('lon') * 1000) / 1000, isPrimeElder: r.prime === '1' || String(r.dk || '')[10] === '1', mutations: g4(0), mutationSlots: { active: g4(0), parent: g4(4), elderA: g4(8), elderB: g4(12) }, parkedAt: new Date(x.at * 1000).toISOString(),
     gen: khoDoi(r), health: ra(q.rmau, 'mau'), stamina: ra(q.rluc, 'luc'), hunger: ra(q.rdoi, 'doi'), thirst: ra(q.rnuoc, 'khat'), xuong: ['gd', 'gt', 'gc'].map((k) => (q.rxuong > 0 ? 100 : ra(-1, k))), da: r.da ? 1 : 0, vt: r.x && r.y ? [Math.round(n('x')), Math.round(n('y'))] : undefined };
 };
 async function khoCap(env, sid) { return Math.max(0, (await khoCap0(env, sid)) - (await choDem(env, sid))); } // con đang gửi bán ở chợ vẫn chiếm chỗ
@@ -10330,7 +10340,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 232, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 233, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
@@ -10522,11 +10532,11 @@ async function clFromRelay(env, sid) {
   let r; try { r = await relayAdm(env, 'GET', '/adm/feed?sid=' + sid, '', 3000); } catch (e) { RFEED_DOWN = Date.now(); return null; }
   const j = r && r.json; if (!j || !j.ok || !Array.isArray(j.mine)) { RFEED_DOWN = Date.now(); return null; }
   const now = Date.now(), sk = now - (Number(j.now) || now), nm = j.nm || {};
-  const ss = j.mine.slice(0, 30).some((h) => /Pteranodon/.test(String((nm[String(h.a || '') === sid ? String(h.v || '') : String(h.a || '')] || [])[1] || ''))) ? await ssDs(env) : null; // 1/1 07:24: người đang chơi Shadowspike thì ghi đúng tên loài
+  const ss = j.mine.slice(0, 30).some((h) => /Pteranodon/.test(String((nm[String(h.a || '') === sid ? String(h.v || '') : String(h.a || '')] || [])[1] || ''))) ? await ssDs(env) : null, rgs = ss ? await rgDs(env) : null; // 1/1 07:24: người đang chơi Shadowspike thì ghi đúng tên loài
   const events = j.mine.slice(0, 30).map((h) => {
     const dealt = String(h.a || '') === sid, o = dealt ? String(h.v || '') : String(h.a || ''), O = nm[o] || ['', '', ''];
     return { dir: dealt ? 'dealt' : 'taken', amount: Number(h.d) || 0, fatal: !!h.k, ts: Math.floor(((Number(h.t) || now - sk) + sk) / 1000), hp_after: null, hp_max: null, kind: null,
-      other: { name: String(O[0] || ''), species: ss && ss.has(o) && ipSp(O[1] || '') === 'Pteranodon' ? SS_TEN : ipSp(O[1] || ''), growth: O[2] ? ipGr(O[2]) : null } };
+      other: { name: String(O[0] || ''), species: ss && ipSp(O[1] || '') === 'Pteranodon' ? (rgs.has(o) ? RG_TEN : ss.has(o) ? SS_TEN : 'Pteranodon') : ipSp(O[1] || ''), growth: O[2] ? ipGr(O[2]) : null } };
   });
   const v = { ok: true, server_now: Math.floor(now / 1000), events, src: 'vps' };
   try { await c.put(ck, new Response(JSON.stringify({ at: now, v }), { headers: { 'Cache-Control': 'max-age=60', 'content-type': 'application/json' } })); } catch (e) {}
@@ -10602,7 +10612,7 @@ async function ipPrime(env, pl) {
     conds.push({ key: m[0], state: done ? 'met' : bad ? 'failed' : 'unmet', count: it.progress ?? it.count ?? null, cap: it.goal ?? it.target ?? it.cap ?? null });
   }
   const D = r.data && typeof r.data === 'object' ? (r.data.player && typeof r.data.player === 'object' ? r.data.player : r.data) : {}; // con đang chơi lúc đọc (app so với con hiện tại — đổi con thì bỏ dữ liệu cũ)
-  return [{ ok: true, path, conds, score, blocked, sp: String(D.species || ''), ss: (await ssLa(env, sid, D.species)) ? 1 : undefined, g: Number(D.growth), at: Date.now(), raw }, 200];
+  return [{ ok: true, path, conds, score, blocked, sp: String(D.species || ''), ss: (await ssLa(env, sid, D.species)) ? 1 : undefined, rg: (await rgLa(env, sid, D.species)) || undefined, g: Number(D.growth), at: Date.now(), raw }, 200];
 }
 // z41: kho đọc nhiều (mọi app hỏi liên tục) → nhớ 8 giây; máy chủ báo quá tải (429) / lỗi → trả bản đọc được gần nhất thay vì "KHO ĐANG TẮT"
 const GAR_MEM = new Map();
@@ -11161,7 +11171,7 @@ async function rbState(env, sid) {
     const n = nho != null && Date.now() - gm.at < 60e3 ? nho : ((await rbGarIds(env, sid)) || { length: null }).length; let cap = 0; try { cap = await garCap(env, sid); } catch (e) {}
     k = { at: Date.now(), n, cap: cap > 0 ? cap : null }; if (n != null) { if (RB_ST.size > 2000) RB_ST.clear(); RB_ST.set(sid, k); }
   }
-  return Object.assign(base, { live: { species: live.sp, ss: live.ten === SS_TEN ? 1 : undefined, growth: live.g, gen: live.gen, genSure: true, tpl: !!rbTpl(sh.list, live.sp) || (await khoMinh(env, sid)), m: live.S }, gar: { n: k.n, cap: k.cap } });
+  return Object.assign(base, { live: { species: live.sp, ss: live.ten === SS_TEN ? 1 : undefined, rg: live.ten === RG_TEN ? 1 : undefined, growth: live.g, gen: live.gen, genSure: true, tpl: !!rbTpl(sh.list, live.sp) || (await khoMinh(env, sid)), m: live.S }, gar: { n: k.n, cap: k.cap } });
 }
 async function ipRb(env, pl, b) {
   const sid = String(pl.s), op = String((b && b.op) || 'state');
@@ -11200,7 +11210,7 @@ async function ipRb(env, pl, b) {
     if (live.g < at - 0.5) return [{ ok: false, code: 'not_grown', gen, growth: live.g, message: 'Đời F' + stop + ' cần lên ' + at + '% — đang ' + Math.floor(live.g) + '%.' }, 200];
     if (await khoMinh(env, sid)) { // kho mình: ghi sổ con cũ rồi cho người chơi vào thẳng con mới, không phải chết, không mua con mẫu
       const laSS = live.ten === SS_TEN; if (spKeyT(X) === spKeyT(SS_TEN) && !laSS) return [{ ok: false, code: 'no_sp', message: 'Chỉ khi đang chơi Shadowspike thì trùng sinh mới ra Shadowspike. Chọn loài khác cho con mới.' }, 200];
-      const loai = spKeyT(X) === spKeyT(SS_TEN) ? 'Pteranodon' : khoLoai(X), tenMoi = laSS && loai === 'Pteranodon' ? SS_TEN : loai; if (!loai) return [{ ok: false, code: 'no_sp', message: 'Server chưa có loài ' + X + '.' }, 200];
+      const loai = spKeyT(X) === spKeyT(SS_TEN) || spKeyT(X) === spKeyT(RG_TEN) ? 'Pteranodon' : khoLoai(X), tenMoi = loai === 'Pteranodon' ? live.ten === RG_TEN ? RG_TEN : laSS ? SS_TEN : loai : loai; if (!loai) return [{ ok: false, code: 'no_sp', message: 'Server chưa có loài ' + X + '.' }, 200];
       const w = throttle('rb:' + sid, 30e3); if (w) return [{ ok: false, code: 'too_soon', retry_in: w, message: 'Thử lại sau ' + w + ' giây.' }, 429];
       const [cap, cu] = await Promise.all([khoCap(env, sid), khoCu(env, sid)]), con = cap - cu.L.length, ma = khoMa();
       const r = con <= 0 ? { ok: false, code: 'day' } : await khoGoi(env, sid, 'xoay', ma, con, loai, '-', RB_GROW, [0, 1, 2, 3].map((i) => plan[i] || '').join(',')); await garDrop(sid);
