@@ -456,7 +456,7 @@ async function xcNhip(env, now) {
 }
 async function xcDs(env, sid) {
   await xcBang(env); const L = ((await env.DB.prepare('SELECT * FROM xc WHERE sid = ? ORDER BY at DESC LIMIT 60').bind(sid).all()).results || []).map((x) => { const d = lnDino(x.rec), q = lnDoc(x.rec); if (!d || (!x.ke && Number(q.lon) < 0.5 && Number(q.mau) > 0.95)) return null; // con nhỏ mất lúc máu đầy, không ai hạ: người chơi bỏ để lấy con khác
-     return { id: x.id, species: d.species, growth: d.growth, gender: d.gender, isPrimeElder: d.isPrimeElder, generation: d.generation, mutationSlots: d.mutationSlots, diedAt: new Date(Number(x.at)).toISOString(), cause: x.ke ? 'Combat' : '', killer: x.ke ? { steamId: x.ke, name: x.ket, species: x.kel } : null, nguyen: 1 }; }).filter(Boolean);
+     return { id: x.id, species: q.ss === '1' ? SS_TEN : d.species, growth: d.growth, gender: d.gender, isPrimeElder: d.isPrimeElder, generation: d.generation, mutationSlots: d.mutationSlots, diedAt: new Date(Number(x.at)).toISOString(), cause: x.ke ? 'Combat' : '', killer: x.ke ? { steamId: x.ke, name: x.ket, species: x.kel } : null, nguyen: 1 }; }).filter(Boolean);
   if ((await tachCfg(env)).cu) { const r = await ipApi0(env, 'GET', '/players/' + sid + '/deaths').catch(() => null), gio = (x) => qlT(ipPick(x, ['diedAt', 'at', 'createdAt', 'time', 'timestamp', 'date'])); if (r && r.status === 200) for (const x of qlArr(r.data, ['deaths', 'data', 'items'])) { const t = gio(x); if (x && typeof x === 'object' && t && !L.some((y) => Math.abs(Date.parse(y.diedAt) - t) < 90e3)) L.push(x); } }
   return L;
 }
@@ -8423,7 +8423,7 @@ async function rfPut(env, sid, v, kv) {
 // Danh sách của IslePilot chậm tới 15 giây: vừa sinh con mới mà vẫn thấy con cũ 100% → trả "nothing", app bỏ cuộc, không hỏi gì. Đọc thẳng còn đủ 16 ô đột biến + Prime đúng lúc đó.
 async function rfLive(env, sid) {
   const j = await dbGoi(env, sid, 'xem', '');
-  if (j.ok) { const x = dbDoc(j.d); if (x && isFinite(x.g)) { const o = (a, b) => x.m.slice(a, b).map((t) => t || null); return { species: x.loai, growth: x.g, muts: { own: o(0, 4), parent: o(4, 8), elder: o(8, 16) }, prime: x.pr, frozen: null }; } }
+  if (j.ok) { const x = dbDoc(j.d); if (x && isFinite(x.g)) { const o = (a, b) => x.m.slice(a, b).map((t) => t || null); if (x.loai === 'Pteranodon' && Date.now() - SSD.at > 1000) SSD.at = 0; /* vừa ra đảo: hỏi lại ngay, không dùng danh sách cũ 5 giây */ return { species: x.loai === 'Pteranodon' && (await ssDs(env)).has(sid) ? SS_TEN : x.loai, growth: x.g, muts: { own: o(0, 4), parent: o(4, 8), elder: o(8, 16) }, prime: x.pr, frozen: null }; } }
   else if (j.code === 'khong_con' || j.code === 'dautruong') return null; // chưa có con sống / đang mượn con đấu trường
   return liveDino(env, sid); // plugin chưa chạy (server vừa khởi động lại) → như cũ
 }
@@ -8550,7 +8550,7 @@ async function rfIp(env, sid, s, L, used) {
   let g = RF_LEN, gOk = false, mOk = false; const fixed = {};
   let rg = await relayEnt(env, sid, -1, g); if (!rg.ok) { await new Promise((z) => setTimeout(z, 2500)); rg = await relayEnt(env, sid, -1, g); }
   if (rg.ok) { try { await new Promise((z) => setTimeout(z, 600)); await relayFill(env, sid, ['diet', 'hunger', 'thirst']); } catch (e) {} } else { rg = await relayGrow(env, sid, RF_PCT); if (rg.ok) g = RF_PCT; } // lệnh lên 100% trục trặc → ít nhất vẫn được 88%, Trạm canh 10 phút tự nâng tiếp
-  gOk = !!rg.ok; if (gOk) try { await rbGuardAdd(env, sid, s.species, RF_LEN); } catch (e) {}
+  gOk = !!rg.ok; if (gOk) try { await rbGuardAdd(env, sid, s.species === SS_TEN ? 'Pteranodon' : s.species, RF_LEN); } catch (e) {} // RCON chỉ biết thân là Pteranodon
   fixed.growth = gOk ? { to: g } : { error: String(rg.message || '').slice(0, 60) };
   const slot = (a, n) => { const o = (Array.isArray(a) ? a : []).slice(0, n).map((x) => (x && String(x).trim()) || 'None'); while (o.length < n) o.push('None'); return o; };
   const own4 = slot(s.muts && s.muts.own, 4), par4 = slot(s.muts && s.muts.parent, 4), el = (s.muts && Array.isArray(s.muts.elder) ? s.muts.elder : []), elA = slot(el.slice(0, 4), 4), elB = slot(el.slice(4, 8), 4);
@@ -10320,7 +10320,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 222, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 223, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
