@@ -689,7 +689,7 @@ const TUY = {
   // 31/12 15:11 (chủ server): ăn thì hồi máu (anco.lua v5, eatheal.lua v2). cmau, tmau -1 = đúng bằng phần bao tử vừa lên. mon: số riêng từng món "fba3-15" = quả chuối 3% bao tử, 15% máu, bỏ trống = theo số chung
   an: { ten: 'ăn hồi máu', pl: 'an', so: { on: [1, 0, 1, 1], cay: [5, 0, 100, 1, 0, 1], trai: [5, 0, 100, 1, 0, 1], cmau: [-1, 0, 100, 1, 1, 1], tmau: [-1, 0, 100, 1, 1, 1], dung: [0, 0, 1, 1], hoi: [1, 0, 1, 1], thit: [100, 0, 1000, 1], co: [100, 0, 1000, 1], day: [0, 0, 1, 1], tl: [0, 0, 100, 1, 0, 1], nuoc: [0, 0, 100, 1, 0, 1], dl: [0, 0, 900, 1], tran: [0, 0, 1000, 1], bao: [1, 0, 1, 1], mon: ['', 'mon', 0, 1] } },
   // 31/12 20:17 tới 21:20 (chủ server): ai chọn Pteranodon là ra hình mới luôn (hinhloai.lua), không bán. on 0 = như game gốc. mao, mo: kiểu mào, kiểu mỏ (0 để nguyên). mau, st, luc: máu lúc lớn 100%, sát thương mỗi phát, nhân thể lực (hinhloai gửi cho chiso.lua v3)
-  chim: { ten: 'Shadowspike', pl: 'chim', so: { on: [0, 0, 2, 1], vu: [1, 0, 1, 1], vuda: [1, 0, 1, 1], co: [5, 0.5, 6, 1], canh: [1.5, 0.8, 2.2, 1], chan: [1.5, 1, 3, 1], mao: [3, 0, 4, 1], mo: [3, 0, 5, 1], den: [1, 0, 1, 1], cam: [32, 4, 60, 1], mau: [5000, 10, 50000, 1], st: [500, 1, 10000, 1], luc: [2, 0.5, 10, 1], di: [1.5, 1, 1.5, 1], roi: [1, 0, 1, 1], n: [15, 0, 80, 1], xa: [250, 30, 600, 1], xa2: [120, 20, 600, 1], kh: [1, 0, 1, 1], kx: [300, 50, 800, 1], lao: [3000, 0, 50000, 1], lar: [1, 0, 20, 1], cd: [30, 0, 99, 1], lx: [150, 40, 500, 1], lm: [20, 0, 100, 1], hut: [50, 0, 200, 1], hutl: [30, 0, 100, 1], phan: [100, 0, 500, 1], dm: [1, 0, 1, 1], keu: [1, 0, 9, 1], keut: [2000, 200, 8000, 1], kev: [100, 10, 300, 1], lon: [-1, 1, 3000, 1, 1] } },
+  chim: { ten: 'Shadowspike', pl: 'chim', so: { on: [0, 0, 2, 1], vu: [1, 0, 1, 1], vuda: [1, 0, 1, 1], co: [5, 0.5, 6, 1], canh: [1.5, 0.8, 2.2, 1], chan: [1.5, 1, 3, 1], mao: [3, 0, 4, 1], mo: [3, 0, 5, 1], den: [1, 0, 1, 1], cam: [32, 4, 60, 1], mau: [5000, 10, 50000, 1], st: [500, 1, 10000, 1], luc: [2, 0.5, 10, 1], di: [1.5, 1, 1.5, 1], roi: [1, 0, 1, 1], n: [15, 0, 80, 1], xa: [250, 30, 600, 1], xa2: [120, 20, 600, 1], kh: [1, 0, 1, 1], kx: [300, 50, 800, 1], lao: [3000, 0, 50000, 1], lar: [1, 0, 20, 1], cd: [30, 0, 99, 1], lx: [150, 40, 500, 1], lm: [20, 0, 100, 1], hut: [50, 0, 200, 1], hutl: [30, 0, 100, 1], phan: [100, 0, 500, 1], dm: [1, 0, 1, 1], keu: [1, 0, 9, 1], keut: [2000, 200, 8000, 1], kev: [100, 10, 300, 1], lon: [-1, 1, 3000, 1, 1], khda: [1, 0, 1, 1] } },
   // 31/12 05:34 (chủ server): vùng an toàn, tắt sát thương trước giờ khởi động lại, bảo vệ người vừa ra đảo (antoan.lua). Mặc định tắt hết. z1..z12: "c,mở,x,y,bán kính" hoặc "p,mở,x1,y1,x2,y2,…" (mét), zn: tên vùng, chỉ Trạm giữ
   at: { ten: 'an toàn', pl: 'at', so: { zb: [0, 0, 1, 1], zai: [0, 0, 1, 1], zra: [1, 0, 1, 1], zvua: [60, 0, 900, 1], zlon: [100, 1, 100, 1], zphut: [0, 0, 600, 1], zcam: [0, 0, 1, 1], zbao: [1, 0, 1, 1], kb: [0, 0, 1, 1], kbp: [5, 1, 30, 1], kbai: [1, 0, 1, 1], kbbao: [1, 0, 1, 1], ms: [0, 0, 1, 1], msg: [15, 0, 1800, 1], vsg: [15, 0, 600, 1], msai: [1, 0, 1, 1], msbo: [1, 0, 1, 1], mslon: [100, 1, 100, 1], msbao: [1, 0, 1, 1],
     z1: ['', 'vung', 0, 1], zn1: ['', 'chu', 40, 0], z2: ['', 'vung', 0, 1], zn2: ['', 'chu', 40, 0], z3: ['', 'vung', 0, 1], zn3: ['', 'chu', 40, 0], z4: ['', 'vung', 0, 1], zn4: ['', 'chu', 40, 0], z5: ['', 'vung', 0, 1], zn5: ['', 'chu', 40, 0], z6: ['', 'vung', 0, 1], zn6: ['', 'chu', 40, 0], z7: ['', 'vung', 0, 1], zn7: ['', 'chu', 40, 0], z8: ['', 'vung', 0, 1], zn8: ['', 'chu', 40, 0], z9: ['', 'vung', 0, 1], zn9: ['', 'chu', 40, 0], z10: ['', 'vung', 0, 1], zn10: ['', 'chu', 40, 0], z11: ['', 'vung', 0, 1], zn11: ['', 'chu', 40, 0], z12: ['', 'vung', 0, 1], zn12: ['', 'chu', 40, 0] } }
@@ -7791,6 +7791,9 @@ function ssDs(env) { // Steam ID những người đang chơi Shadowspike (hỏi
   SSD.cho = (async () => { try { const r = await vuiGoi(env, KT_OWNER, 'tuy', 'goi', 'chim', 'ds'); if (r.ok) SSD.L = new Set(String(r.d).split(',').filter((x) => /^\d{17}$/.test(x))); } catch (e) {} SSD.at = Date.now(); SSD.cho = null; return SSD.L || new Set(); })();
   return SSD.cho;
 }
+// 1/1/2027 07:44 (chủ server: "khóa không cho người chơi chỉnh sửa skin con loài này"): đang chơi Shadowspike thì không đổi được màu, hoa văn, mắt, kích thước, không mặc skin bang, skin cửa hàng. Công tắc khda ở trang Shadowspike.
+const SS_KHOA = 'Shadowspike có bộ giáp riêng nên không đổi skin được. Shadowspike has its own armor, so its skin is locked.';
+async function ssKhoa(env, sid) { try { const v = await tuyV(env, 'chim'); return !!(v.on && v.khda) && (await ssDs(env)).has(String(sid)); } catch (e) { return false; } }
 async function ssApi(env, pl, b) { // POST /v1/ss: người này có thấy Shadowspike trong danh sách không, đang có mấy con trên giới hạn mấy con (06:41: đủ thì ô đó ghi Đã đầy)
   const v = await tuyV(env, 'chim'), own = (await getSec(env)).owners.includes(String(pl.s)), mo = v.on === 2 || (v.on === 1 && own) ? 1 : 0;
   if (b && b.la) return [{ ok: true, mo, la: v.on && (await ssDs(env)).has(String(pl.s)) ? 1 : 0, st: v.st }, 200]; // trang Khủng long: con đang chơi có phải Shadowspike không
@@ -10320,7 +10323,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 223, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 224, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
@@ -11550,11 +11553,11 @@ function daDoc(s) { // chuỗi plugin: bIsFemale;biến thể;hoạ tiết;chủ
   return { f: a[0] === '1' ? 1 : 0, v: Number(a[1]) || 0, p: Number(a[2]) || 0, t: Number(a[3]) || 0, c, ma: a[14], cls: a[15], con: a[16] };
 }
 async function daGoi(env, sid, v, d) {
-  if (!env.RCON_PASS) return { ok: false, code: 'relay' };
+  if (!env.RCON_PASS) return { ok: false, code: 'relay' }; if (v !== 'xem' && !(v === 'phai' && d === 'tat') && (await ssKhoa(env, sid))) return { ok: false, code: 'ss_khoa' };
   try { const r = await relayAdm(env, 'POST', '/adm/da', 'sid=' + sid + '\nv=' + v + '\nd=' + (d || ''), 4000), j = r && r.json; return j && typeof j === 'object' ? j : { ok: false, code: 'relay' }; } catch (e) { return { ok: false, code: 'relay' }; }
 }
 const daCu = (c) => /^(chua_mo|no_plugin|not_found|relay|tat|bad_sig)$/.test(String(c || '')); // chưa dùng được đường mới
-const DA_LOI = { khong_con: 'Chưa thấy khủng long đang sống của bạn trên đảo.', khac_con: 'Bạn đã đổi sang con khác. Mở lại bảng màu.', timeout: 'Máy chủ chưa trả lời. Thử lại.', day: 'Đang có quá nhiều người dùng phai màu. Thử lại sau.', dautruong: DT_MSG };
+const DA_LOI = { khong_con: 'Chưa thấy khủng long đang sống của bạn trên đảo.', khac_con: 'Bạn đã đổi sang con khác. Mở lại bảng màu.', timeout: 'Máy chủ chưa trả lời. Thử lại.', day: 'Đang có quá nhiều người dùng phai màu. Thử lại sau.', dautruong: DT_MSG, ss_khoa: SS_KHOA };
 function daHong(j) { const c = String((j && j.code) || 'loi'); return daCu(c) ? { ok: false, code: 'cu', message: 'Bảng màu đang bảo trì.' } : { ok: false, code: c, message: DA_LOI[c] || 'Chưa đổi được da. Thử lại.' }; }
 const daPlusMem = new Map();
 async function daPlus(env, sid) { // có gói Skin Nâng Cao / Gói Cao Cấp (hoặc chủ server) → biến thể, hoạ tiết, chủ đề, phai màu, kiểu màu, nhập mã
@@ -11694,6 +11697,7 @@ async function daCapKem(env, sid, K, cls) { // mẫu sẵn đã cấp riêng + m
 }
 async function daApi(env, pl, b) {
   if (b && b.thu) return tcDaApi(env, pl, b); // 30/12: bảng màu đang mở cho thú cưng
+  if (/^(mo|dat|giu|phai|mac|mat|matdoi|mthu|kt|cv)$/.test(String((b && b.op) || '')) && !(b.op === 'phai' && b.tat) && !(b.op === 'cv' && !Number(b.ms)) && (await ssKhoa(env, pl.s))) return [{ ok: false, code: b.op === 'mo' ? 'dautruong' : 'ss_khoa', message: SS_KHOA }, 200]; // app 9.67 trở xuống chỉ hiện đúng câu của Trạm khi code = dautruong
   const sid = String(pl.s), op = String((b && b.op) || ''), plus0 = await daPlus(env, sid), bang = b && b.bang && (op === 'mo' || op === 'dat') ? await daBang(env, sid) : 0, plus = plus0 || !!bang; let M = DAS.get(sid); if (/^(ch|mua|mac|mat|matdoi|kt|cv|don|mthu|mtx)$/.test(op)) return [await skApi(env, pl, b, op), 200]; if (op === 'mo') psvDat(sid, b, op); const SKX = /^(dat|giu|phai)$/.test(op) ? await skCfg(env) : null; // bang: chỉ lúc xem thử trên con đang chơi (mở, đổi màu); giữ da / phai màu vẫn theo gói của chính người đó
   if (op === 'mo') {
     const j = await daGoi(env, sid, 'xem', ''); if (!j.ok) return [daHong(j), 200];
@@ -11828,7 +11832,7 @@ async function daAp(env, sid, p) {
     const d = [typeof p.female === 'boolean' ? (p.female ? '1' : '0') : '-', so(p.variation, 20), so(p.pattern, 5), so(p.theme, 20)].concat(DA_KEY.map((k, i) => { const m = daMau((p.x && p.x[k]) || p[k], true, i); return m ? m.map((z) => z.toFixed(4)).join(',') : '-'; })).join(';');
     const j = await daGoi(env, sid, 'dat', d);
     if (j.ok) return { status: 200, data: { ok: true, nguon: 'vnut' } };
-    if (j.code === 'khong_con') return { status: 409, data: { error: 'PLAYER_OFFLINE', message: DA_LOI.khong_con } };
+    if (j.code === 'khong_con') return { status: 409, data: { error: 'PLAYER_OFFLINE', message: DA_LOI.khong_con } }; if (j.code === 'ss_khoa') return { status: 409, data: { error: SS_KHOA } };
   }
   if (p.x) { p = Object.assign({}, p); delete p.x; }
   return ipApi(env, 'POST', '/players/' + sid + '/skin/apply', { payload: p });
