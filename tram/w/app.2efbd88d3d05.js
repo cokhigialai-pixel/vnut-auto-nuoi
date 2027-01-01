@@ -2,3 +2,4 @@ window.__VNUT_I18N_EN||(window.__VNUT_I18N_EN={},"🦖 MỞ AUTO NUÔI\nĐÃ B�
 
 }catch(e){console.error("VNUT",e)}};if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",run);else run()})();
 window.__vnwMo&&window.__vnwMo();
+//b2
