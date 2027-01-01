@@ -6073,7 +6073,7 @@ async function ktMemCmd(env, a) {
   const M = memCfg(env), sid = String(a.sid || '').trim(), P = M.pkgs.find((p) => p.k === String(a.k || ''));
   if (a.op === 'list') { // gói còn hạn (của 1 người, hoặc tất cả)
     const L = await memListGet(env), now = Math.floor(Date.now() / 1000);
-    return [{ ok: true, list: L.filter((x) => !x.off && x.e > now && (!sid || x.sid === sid)).map((x) => ({ sid: x.sid, k: x.k, name: (M.pkgs.find((p) => p.k === x.k) || {}).name || qlPkg(x.k), e: x.e, man: x.man ? 1 : 0 })).sort((x, y) => y.e - x.e) }, 200];
+    return [{ ok: true, list: L.filter((x) => !x.off && x.e > now && (!sid || x.sid === sid)).map((x) => ({ sid: x.sid, k: x.k, name: (M.pkgs.find((p) => p.k === x.k) || {}).name || qlPkg(x.k), e: x.e, man: x.man ? 1 : 0, qua: x.src ? String(x.src).split(':')[0] : undefined, add: x.add || undefined })).sort((x, y) => y.e - x.e) }, 200];
   }
   if (a.op === 'bu') { // 1/1/2027: đơn đã trả tiền có quà +2 chỗ (Tự động nuôi 30 ngày, Gói Cao Cấp từ 30/12) mà lúc đó hết mức nên chưa cộng được → cộng bù, hạn tính từ ngày trả tiền. lam = 1 mới cộng
     const t = Math.floor(Date.now() / 1000), ra = [], da = new Set();
@@ -10330,7 +10330,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 228, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 229, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
@@ -10643,11 +10643,12 @@ const GAR_ROLE = new Map();
 // 1/1/2027 16:17, 16:22 (chủ server: "nó mua gói cao cấp mà sao lại không được cộng thêm slot" · "slot cũ thì hạn vẫn giữ như cũ, không để hạn giống slot trong gói mới"):
 // SỐ CHỖ TÍNH THẲNG TỪ SỔ GÓI: mức có sẵn + từng gói Garage còn hạn + phần của Gói Cao Cấp còn hạn (9 chỗ, trang Luật kho). Gói nào hết hạn thì chỉ mất đúng phần của gói đó. Không phụ thuộc vai trò Discord nữa.
 //  Dòng có add = gói cộng riêng, mua hay tặng từ lúc này. Dòng cũ ghi theo MỨC TỔNG (g4, g9, g19, g34… đã gồm gói trước nó) nên chỉ lấy mức cao nhất.
-//  Mức cũ g11 do quà Tự động nuôi cộng cho người có Gói Cao Cấp = 9 chỗ của gói + 2 chỗ quà → còn Gói Cao Cấp thì chỉ tính 2 chỗ quà.
+//  Mức cũ g11 của người có Gói Cao Cấp = 9 chỗ của gói + 2 chỗ (quà Tự động nuôi hoặc mua thêm Garage 2) → còn Gói Cao Cấp thì chỉ tính 2 chỗ đó.
+//  Quà 2 chỗ lần đầu vào app (free15) vẫn như trước: phải còn vai trò trong Discord. Gói mua hay được tặng thì có chỗ kể cả khi đã thoát Discord.
 async function garSo(env) { if (!env.KV) return []; if (!dgVip.L || Date.now() - dgVip.at > 60e3) dgVip = { at: Date.now(), L: await memListGet(env) }; return dgVip.L; }
-function garTuGoi(L, sid, vt) {
+function garTuGoi(L, sid, vt, co) { // vt = có vai trò Gói Cao Cấp, co = các vai trò Discord đang có (null = chưa biết)
   const now = Math.floor(Date.now() / 1000), A = (L || []).filter((m) => m && m.sid === sid && !m.off && Number(m.e) > now), vip = vt || A.some((m) => m.k === 'vip'); let cu = 0, them = 0;
-  for (const m of A) { const n = Number((/^g(\d+)$/.exec(String(m.k)) || [])[1]) || 0; if (!n) continue; if (Number(m.add) > 0) them += Number(m.add); else cu = Math.max(cu, vip && n === 11 && m.src ? 2 : n); }
+  for (const m of A) { const n = Number((/^g(\d+)$/.exec(String(m.k)) || [])[1]) || 0; if (!n || (m.src === 'free15' && !(co && co.includes(String(m.rid))))) continue; if (Number(m.add) > 0) them += Number(m.add); else cu = Math.max(cu, vip && n === 11 ? 2 : n); }
   return GAR_BASE + cu + them + (vip ? GAR_ROLE_CAP.vip - GAR_BASE : 0);
 }
 async function garCap(env, sid) {
@@ -10656,7 +10657,7 @@ async function garCap(env, sid) {
     if (!hong) { // vai trò Discord: chỉ còn cho gói gắn tay không có trong sổ, và vai trò bang được tặng chỗ
       const uid = ((await khoMinh(env, sid)) && (await dcLinked(env, sid))) || (env.ISLEPILOT_API_KEY ? await ipDiscordOf(env, sid) : '');
       if (!c || c.uid !== uid || Date.now() - c.at > 300e3) { // nhớ 5 phút mỗi người (đổi Discord thì tính lại ngay)
-        let rc = 0, vip = false;
+        let rc = 0, vip = false, co = [];
         if (/^\d{15,21}$/.test(uid)) {
           const M = memCfg(env); await memRoles(env, M); await garStackLoad(env);
           const r = await dc(env, 'GET', '/guilds/' + M.guild + '/members/' + uid);
@@ -10664,15 +10665,15 @@ async function garCap(env, sid) {
           else {
             const have = r.ok && r.j && Array.isArray(r.j.roles) ? r.j.roles.map(String) : [];
             if (r.ok) { try { await vtMot(env, sid, uid, have); } catch (e) { VT.loi = String((e && e.message) || e).slice(0, 80); } } // 27/12: thoát Discord vào lại bị mất vai trò của gói còn hạn → gắn lại
-            for (const pk of M.pkgs) if (pk.role && GAR_ROLE_CAP[pk.k] && have.includes(String(pk.role))) { rc = Math.max(rc, GAR_ROLE_CAP[pk.k]); if (pk.k === 'vip') vip = true; }
+            co = have; for (const pk of M.pkgs) if (pk.role && GAR_ROLE_CAP[pk.k] && have.includes(String(pk.role))) { rc = Math.max(rc, GAR_ROLE_CAP[pk.k]); if (pk.k === 'vip') vip = true; }
             for (const id in GAR_ROLE_EXTRA) if (have.includes(id)) rc = Math.max(rc, GAR_ROLE_EXTRA[id]);
             for (const x of GAR_CLAN) if (Date.now() < x.until) { try { const db = await gdDb(env), g = await db.prepare("SELECT role FROM gd_g WHERE dead = 0 AND tag = ? AND role <> ''").bind(x.tag).first(); if (g && have.includes(String(g.role))) rc = Math.max(rc, x.cap); } catch (e) {} }
           }
         }
-        if (!hong) { c = { at: Date.now(), uid, rc, vip }; if (GAR_ROLE.size > 5000) GAR_ROLE.clear(); GAR_ROLE.set(sid, c); }
+        if (!hong) { c = { at: Date.now(), uid, rc, vip, co }; if (GAR_ROLE.size > 5000) GAR_ROLE.clear(); GAR_ROLE.set(sid, c); }
       }
     }
-    let t = Math.max(garTuGoi(L, sid, !!(c && c.vip)), (c && c.rc) || 0);
+    let t = Math.max(garTuGoi(L, sid, !!(c && c.vip), c ? c.co : null), (c && c.rc) || 0);
     if (hong && !c) { let v = KHO_CAPM.get(sid) || 0; if (!v && env.KV) { try { v = Number(await env.KV.get('khocap:' + sid)) || 0; } catch (e) {} } t = Math.max(t, v); } // chưa hỏi được Discord lần nào: dùng thêm số đọc được lần trước
     return q.slotmax > 0 ? Math.min(q.slotmax, t) : t;
   } catch (e) { return 0; }
