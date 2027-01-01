@@ -10320,7 +10320,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 220, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 221, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
@@ -10512,10 +10512,11 @@ async function clFromRelay(env, sid) {
   let r; try { r = await relayAdm(env, 'GET', '/adm/feed?sid=' + sid, '', 3000); } catch (e) { RFEED_DOWN = Date.now(); return null; }
   const j = r && r.json; if (!j || !j.ok || !Array.isArray(j.mine)) { RFEED_DOWN = Date.now(); return null; }
   const now = Date.now(), sk = now - (Number(j.now) || now), nm = j.nm || {};
+  const ss = j.mine.slice(0, 30).some((h) => /Pteranodon/.test(String((nm[String(h.a || '') === sid ? String(h.v || '') : String(h.a || '')] || [])[1] || ''))) ? await ssDs(env) : null; // 1/1 07:24: người đang chơi Shadowspike thì ghi đúng tên loài
   const events = j.mine.slice(0, 30).map((h) => {
     const dealt = String(h.a || '') === sid, o = dealt ? String(h.v || '') : String(h.a || ''), O = nm[o] || ['', '', ''];
     return { dir: dealt ? 'dealt' : 'taken', amount: Number(h.d) || 0, fatal: !!h.k, ts: Math.floor(((Number(h.t) || now - sk) + sk) / 1000), hp_after: null, hp_max: null, kind: null,
-      other: { name: String(O[0] || ''), species: ipSp(O[1] || ''), growth: O[2] ? ipGr(O[2]) : null } };
+      other: { name: String(O[0] || ''), species: ss && ss.has(o) && ipSp(O[1] || '') === 'Pteranodon' ? SS_TEN : ipSp(O[1] || ''), growth: O[2] ? ipGr(O[2]) : null } };
   });
   const v = { ok: true, server_now: Math.floor(now / 1000), events, src: 'vps' };
   try { await c.put(ck, new Response(JSON.stringify({ at: now, v }), { headers: { 'Cache-Control': 'max-age=60', 'content-type': 'application/json' } })); } catch (e) {}
