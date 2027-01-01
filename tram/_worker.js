@@ -739,6 +739,11 @@ const tuyBoVung = (k, o) => { const r = {}; for (const x in o) if (!TUY[k].so[x]
 const TUY_SOAT = {}, tuyBoCam = (k, o) => { const r = {}; for (const x in o) if (!TUY[k].so[x] || (TUY[k].so[x][1] !== 'cam' && TUY[k].so[x][1] !== 'an')) r[x] = o[x]; return r; };
 async function tuyQl(env, a, who) {
   const op = String((a && a.op) || 'xem'), k = String((a && a.k) || ''); if (!TUY[k]) return [{ ok: false, message: 'Không có mục này.' }, 200]; let noi, chua = 0;
+  if (op === 'tra' && k === 'chim') { // 1/1/2027 15:45 (chủ server: trùng sinh lên F1 thì biến về chim thường): trả lại Shadowspike cho con Pteranodon người đó đang chơi, giữ nguyên độ lớn, số đời, đột biến (hinhloai.lua v37)
+    const s = String((a && a.sid) || ''); if (!who || !who.own) return [{ ok: false, message: 'Chỉ chủ server làm được.' }, 200]; if (!/^7656119\d{10}$/.test(s)) return [{ ok: false, message: 'Chưa chọn người.' }, 200];
+    const r = await vuiGoi(env, KT_OWNER, 'tuy', 'goi', 'chim', 'tra,' + s); SSD.at = 0; if (!r.ok) return [{ ok: false, code: r.code, message: r.code === 'khong_thay' ? 'Người này đang không chơi Pteranodon.' : 'Server game chưa nhận. Thử lại.' }, 200];
+    return [{ ok: true, dang: r.d === 'dang_la' ? 1 : 0 }, 200, r.d === 'dang_la' ? undefined : 'trả lại Shadowspike cho ' + s];
+  }
   const cu = await tuyV(env, k), khuon = {}; for (const x in TUY[k].so) if (!TUY_CHU.has(TUY[k].so[x][1]) || TUY[k].so[x][1] === 'lgio') khuon[x] = /^(chu|lgio)$/.test(TUY[k].so[x][1]) ? [0, TUY[k].so[x][2]] : [TUY[k].so[x][1], TUY[k].so[x][2]]; const ra = () => ({ ok: true, k, v: tuyBoCam(k, TUYN[k].v), g: tuyBoCam(k, TUY_GOC(k)), b: khuon, cho: TUYN[k].cho, chua: chua || (TUY_SOAT[k] && TUY_SOAT[k].chua) || 0 });
   if (op === 'dat' || op === 'goc') {
     const d = op === 'goc' ? tuyBoVung(k, tuyBoCam(k, TUY_GOC(k))) : a.d && typeof a.d === 'object' ? tuyBoCam(k, a.d) : {}, v = Object.assign({}, cu), L = [];
@@ -10327,7 +10332,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 226, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 227, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
@@ -11825,7 +11830,7 @@ async function dbApi(env, pl, b) {
     { const C = await cbtLock(env, sid).catch(() => ({ s: 0 })); if (C.s > 0) return hong({ code: 'combat', retry_in: C.s }); }
     const j = await dbGoi(env, sid, 'tsinh', f + ';' + con); if (!j.ok) return hong(j); const x = dbDoc(j.d); RB_ST.delete(sid);
     try { await new Promise((z) => setTimeout(z, 600)); await relayFill(env, sid, ['diet', 'hunger', 'thirst']); } catch (e) {} // vừa đổi độ lớn thì mức tối đa đổi theo → làm đầy luôn (như tự động trùng sinh)
-    await paidAdd(env, sid, { k: 'rebirth', w: 'trùng sinh: ' + (x ? x.loai : '') + ' F' + f + ' → F' + (f + 1) + ' · về 25%', f: 0 });
+    await paidAdd(env, sid, { k: 'rebirth', w: 'trùng sinh: ' + (x ? await ssTen(env, sid, x.loai) : '') + ' F' + f + ' → F' + (f + 1) + ' · về 25%', f: 0 });
     return [{ ok: true, d: x }, 200];
   }
   return [{ ok: false, message: 'Sai lệnh.' }, 400];
