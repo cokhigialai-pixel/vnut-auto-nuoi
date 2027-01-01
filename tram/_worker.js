@@ -4831,27 +4831,18 @@ async function payApply(env, code, txid, amt) {
 // 16/12 16:33 (chủ server): GÓI TỰ ĐỘNG NUÔI 30 NGÀY TẶNG +2 SLOT GARA — cộng dồn trên số slot đang có (3 → 5, 5 → 7, 7 → 9, 9 → 11, 11 → 13),
 // trong 30 ngày tính từ lúc thanh toán; hết hạn tự gỡ vai trò như gói gara (về mức cũ). Chỉ đơn mua từ 16/12 16:40 trở đi.
 // Cấp bằng đúng vai trò Discord của mức kế tiếp (giống mua thêm Garage 2), ghi vào danh sách gói thành viên để tự gỡ khi hết hạn.
-async function garBonus(env, o, code, days, src) {
+async function garBonus(env, o, code, days, src, het) { // het = hạn đã biết (cộng bù cho đơn cũ), bỏ trống = tính từ bây giờ
   days = days || 30; await tuyV(env, 'kho');
-  const M = memCfg(env); await memRoles(env, M); await garStackLoad(env);
-  const uid = String(o.uid || (await ipDiscordOf(env, o.sid)) || '');
-  if (!/^\d{15,21}$/.test(uid)) { o.gbErr = 'chưa liên kết Discord'; return; }
-  const mem = await dc(env, 'GET', '/guilds/' + M.guild + '/members/' + uid);
-  if (!mem.ok) { o.gbErr = 'không đọc được Discord (' + mem.st + ')'; return; }
-  const have = mem.j && Array.isArray(mem.j.roles) ? mem.j.roles.map(String) : [], cur = Math.max(garCapOfRoles(M, have), o.k === 'vip' ? GAR_ROLE_CAP.vip : 0);
-  let k = '', rid = '';
-  if (cur === GAR_BASE) { const g2 = M.pkgs.find((x) => x.k === 'g2'); if (g2 && g2.role) { k = 'g2'; rid = String(g2.role); } }
-  else { const lv = GAR_STACK.find((x) => x.cap === cur + 2); if (lv && lv.rid && lv.on) { k = lv.k; rid = lv.rid; } }
-  if (!rid) { o.gbErr = 'đang ' + cur + ' chỗ — không có mức ' + (cur + 2) + ' chỗ để cộng'; return; }
-  const now = Math.floor(Date.now() / 1000), L = await memListGet(env);
-  let m = L.find((x) => x.sid === o.sid && x.k === k && !x.off);
-  const e = Math.max(now, m ? Number(m.e) || 0 : 0) + days * 86400;
-  if (m) { m.e = e; m.uid = uid; } else { m = { sid: o.sid, uid, k, rid, e, src: src || ('auto30:' + code) }; L.push(m); }
-  await env.KV.put('memlist', JSON.stringify(L));
-  const r = await memRole(env, uid, rid, true);
+  const M = memCfg(env); await memRoles(env, M);
+  const uid = String(o.uid || (await dcLinked(env, o.sid).catch(() => '')) || (await ipDiscordOf(env, o.sid)) || ''), coDc = /^\d{15,21}$/.test(uid);
+  if (!coDc && src === 'free15') { o.gbErr = 'chưa liên kết Discord'; return; } // quà lần đầu vào app: vẫn cần liên kết Discord như trước
+  const g2 = M.pkgs.find((x) => x.k === 'g2'), rid = g2 && g2.role ? String(g2.role) : '', cur = (await garCap(env, o.sid)) || GAR_BASE, now = Math.floor(Date.now() / 1000), L = await memListGet(env), ma = src || ('auto30:' + code);
+  let m = code ? L.find((x) => x.sid === o.sid && x.src === ma && !x.off) : null; const e = m ? Number(m.e) : het || now + days * 86400; // 1/1/2027: +2 chỗ là một dòng riêng, hết đúng hạn của nó
+  if (!m) { m = { sid: o.sid, uid: coDc ? uid : '', k: 'g2', rid, e, add: 2, src: ma }; L.push(m); await env.KV.put('memlist', JSON.stringify(L)); dgVip.at = 0; }
+  const r = coDc && rid ? await memRole(env, uid, rid, true) : { ok: true };
   try { GAR_ROLE.delete(o.sid); } catch (x) {}
-  o.gb = { from: cur, to: cur + 2, k, e };
-  if (!r.ok) o.gbErr = 'chưa gán được vai trò Discord (' + r.st + ') — Trạm gán lại ở vòng quét';
+  o.gb = { from: cur, to: cur + 2, k: 'g2', e };
+  if (!r.ok) o.gbErr = 'chưa gán được vai trò Discord (' + r.st + '), số chỗ vẫn có';
 }
 
 // 19/12 22:24 (chủ server): NGƯỜI ĐĂNG NHẬP APP LẦN ĐẦU được MIỄN PHÍ +2 slot gara 15 ngày (1 lần / tài khoản Steam).
@@ -4886,7 +4877,7 @@ const MEM_DEF = [
   { k: 'g17', name: 'Gói Mở Rộng Garage 17', vnd: 499000, days: 30, role: '1578818075849916626', rname: /garage\s*17/i, perks: ['+17 chỗ gara (tổng 20 chỗ)'] }, // vai trò tìm theo tên "Gói Garage 17"
   { k: 'skin', name: 'Skin Nâng Cao', vnd: 299000, days: 30, role: '1572474835345481850', off: true, perks: ['Mở khoá đủ tuỳ chỉnh tab NGOẠI HÌNH trong app: biến thể, hoạ tiết, chủ đề, vùng phai màu, nhập mã skin'] }, // 14/12: đặc quyền theo app
   { k: 'bp', name: 'Battle Pass Premium', vnd: 999000, days: 30, role: '1572474748737159270', perks: ['Mở hàng thưởng Premium của Battle Pass'] },
-  { k: 'vip', name: 'Gói Cao Cấp + Battle Pass + Tự động nuôi', vnd: 1599000, days: 30, role: '1572475523026653304', perks: ['Battle Pass Premium', 'Tự động nuôi 30 ngày: treo máy khủng long vẫn ăn, uống và lớn lên', 'Skin Nâng Cao: mở khoá đủ Skin Studio (biến thể, hoạ tiết, chủ đề, vùng phai màu, nhập mã skin)', 'Gara chứa tổng 12 khủng long', '+20% COIN thưởng (nhiệm vụ, rương nhiệm vụ, bang hội, top trò chơi tuần)', 'Đổi đột biến miễn phí: 3 lượt mỗi ngày, mỗi lượt đổi được cả 4 ô đột biến chính của khủng long đang chơi', 'Cảnh báo nguy hiểm: Trợ lý AI nhắc ngay khi có khủng long lạ tới gần trong vòng 500 m (đồng đội đi cùng không bị báo mãi)', 'Khôi phục khủng long khi chết (giao tranh hay môi trường), mọi đời F0 → F3: spawn lại con non cùng loài → lên 100% và nhận lại toàn bộ đột biến cũ, 5 lần/ngày', 'Tự khoá tăng trưởng khi khủng long đạt 100% (tối đa 5 lần/ngày)', 'Mỗi ngày nhận 1 THẺ LỚN 88%: chọn đột biến rồi đưa khủng long đang chơi lên 88%', 'Mỗi ngày nhận 4 khủng long miễn phí bản 88%'] }, // 13/12: viết lại theo đúng những gì chạy trên server mới
+  { k: 'vip', name: 'Gói Cao Cấp + Battle Pass + Tự động nuôi', vnd: 1599000, days: 30, role: '1572475523026653304', perks: ['Battle Pass Premium', 'Tự động nuôi 30 ngày: treo máy khủng long vẫn ăn, uống và lớn lên', 'Skin Nâng Cao: mở khoá đủ Skin Studio (biến thể, hoạ tiết, chủ đề, vùng phai màu, nhập mã skin)', 'Thêm 9 chỗ gara, cộng vào số bạn đang có', '+20% COIN thưởng (nhiệm vụ, rương nhiệm vụ, bang hội, top trò chơi tuần)', 'Đổi đột biến miễn phí: 3 lượt mỗi ngày, mỗi lượt đổi được cả 4 ô đột biến chính của khủng long đang chơi', 'Cảnh báo nguy hiểm: Trợ lý AI nhắc ngay khi có khủng long lạ tới gần trong vòng 500 m (đồng đội đi cùng không bị báo mãi)', 'Khôi phục khủng long khi chết (giao tranh hay môi trường), mọi đời F0 → F3: spawn lại con non cùng loài → lên 100% và nhận lại toàn bộ đột biến cũ, 5 lần/ngày', 'Tự khoá tăng trưởng khi khủng long đạt 100% (tối đa 5 lần/ngày)', 'Mỗi ngày nhận 1 THẺ LỚN 88%: chọn đột biến rồi đưa khủng long đang chơi lên 88%', 'Mỗi ngày nhận 4 khủng long miễn phí bản 88%'] }, // 13/12: viết lại theo đúng những gì chạy trên server mới
 ];
 // ===== 6/12: NẠP ULTRA — 1.000đ = 1 ULTRA (điểm Synstack 'points'), gói lớn có thưởng; tiền về Trạm tự cộng điểm vào ví theo Steam ID (không cần Discord)
 const ULTRA_DEF = [
@@ -5194,6 +5185,8 @@ async function memRoles(env, M) {
 }
 async function memRole(env, uid, rid, add) { const M = memCfg(env); return dc(env, add ? 'PUT' : 'DELETE', '/guilds/' + M.guild + '/members/' + uid + '/roles/' + rid); }
 async function memListGet(env) { try { return (await env.KV.get('memlist', 'json')) || []; } catch (e) { return []; } }
+// một người có thể có nhiều dòng cùng một gói Garage (mỗi dòng một hạn): gia hạn thì cộng vào dòng mua (không phải quà) còn hạn lâu nhất
+function memChon(L, sid, k) { const now = Math.floor(Date.now() / 1000), A = L.filter((x) => x && x.sid === sid && x.k === k && !x.off); return A.sort((x, y) => (y.e > now ? 1 : 0) - (x.e > now ? 1 : 0) || (x.src ? 1 : 0) - (y.src ? 1 : 0) || y.e - x.e)[0]; }
 let memSweptAt = 0;
 async function memSweep(env) {
   if (!env.KV || !env.DISCORD_BOT_TOKEN || Date.now() - memSweptAt < 60e3) return;
@@ -5312,7 +5305,7 @@ function memLe(M) { // tổng tiền nếu mua lẻ trong số ngày của Gói 
 async function memInfo(env, b) {
   await ptkNap(env);
   const M = memCfg(env), sid = String(b.sid || ''), now = Math.floor(Date.now() / 1000), bp = await bpTong(env).catch(() => null); await memRoles(env, M); await tuyV(env, 'kho'); const dh = await tuyV(env, 'dh').catch(() => null); // 31/12 17:17: danh hiệu trong chat của Gói Cao Cấp, chỉ gửi khi đang bật
-  const mine = /^7656119\d{10}$/.test(sid) ? (await memListGet(env)).filter((m) => m.sid === sid && m.e > now).map((m) => ({ k: m.k, e: m.e })) : [];
+  const mine = /^7656119\d{10}$/.test(sid) ? (await memListGet(env)).filter((m) => m.sid === sid && m.e > now).sort((x, y) => (x.src ? 1 : 0) - (y.src ? 1 : 0) || y.e - x.e).map((m) => ({ k: m.k, e: m.e })) : [];
   const le = memLe(M);
   return [{ ok: true, ready: M.ready, pkgs: M.pkgs.filter((p) => !p.off).map((p) => ({ k: p.k, name: p.name, vnd: p.vnd, days: p.days, perks: p.perks || [], on: !!p.role, le: p.k === 'vip' && le > p.vnd ? le : undefined })), ultra: M.C.ready && (env.ISLEPILOT_API_KEY || env.SQM_KEY) && (await ultraOn(env)) ? ULTRA_DEF : [], ultraMode: (await ultraAuto(env)) ? 'auto' : 'owner', mine, bp: bp || undefined, dh: dh && dh.on && dh.vb && dh.vt ? { t: dh.vt, dc: dh.dc ? 1 : 0 } : undefined, gar: { b: GAR_BASE, g2: GAR_ROLE_CAP.g2, g7: GAR_ROLE_CAP.g7, g17: GAR_ROLE_CAP.g17, vip: GAR_ROLE_CAP.vip } }, 200];
 }
@@ -5401,17 +5394,10 @@ async function memNew(env, b) {
   // 30/12 22:23 (chủ server): đang có đúng gói đó mà mua lại là GIA HẠN: cộng ngày mới vào ngày còn lại, số chỗ giữ nguyên. Muốn cộng thêm chỗ như trước thì bấm nút "Thêm slot" (app gửi them = 1)
   const han = /^g\d+$/.test(pk.k) && Number(b.them) !== 1 && (await memListGet(env)).some((m) => m.sid === sid && m.k === pk.k && !m.off && Number(m.e) > Date.now() / 1000);
   let stack = null;
-  if (!han && /^g\d+$/.test(pk.k) && GAR_ROLE_CAP[pk.k]) {
-    await garStackLoad(env);
-    const have = mem.j && Array.isArray(mem.j.roles) ? mem.j.roles.map(String) : [], cur = garCapOfRoles(M, have), get = GAR_ROLE_CAP[pk.k];
-    // 20/12 14:43 (chủ server): MỌI gói gara đều cộng dồn — đang có chỗ mua thêm thì + đúng số chỗ của gói (20 + Garage 17 → 37, 10 + Garage 7 → 17, 5 + Garage 2 → 7…)
-    const add = get - GAR_BASE;
-    if (cur > GAR_BASE && add > 0) {
-      const lv = GAR_STACK.find((x) => x.cap === cur + add);
-      if (lv && lv.rid && lv.on) stack = { k: lv.k, rid: lv.rid, from: cur, to: lv.cap };
-      else if (lv) return [{ ok: false, code: 'soon', message: 'Mức ' + lv.cap + ' chỗ gara đang được cài đặt — bạn thử lại sau ít phút nhé.' }, 409];
-      else return [{ ok: false, code: 'gar_have', message: 'Bạn đang có ' + cur + ' chỗ gara. Mua thêm ' + pk.name + ' sẽ thành ' + (cur + add) + ' chỗ — mức này chưa được mở, nhắn chủ server để mở rồi mua (chưa tạo đơn, bạn không mất tiền).' }, 409];
-    } else if (cur > get) return [{ ok: false, code: 'gar_have', message: 'Bạn đang có ' + cur + ' chỗ gara. ' + pk.name + ' chỉ cho tổng ' + get + ' chỗ nên không cộng thêm được — chọn gói lớn hơn nhé.' }, 409];
+  if (!han && /^g\d+$/.test(pk.k) && GAR_ROLE_CAP[pk.k]) { // 1/1/2027: gói nào cũng cộng đúng số chỗ của nó lên số đang có, tính hạn riêng, không cần mức hay vai trò riêng nữa
+    const q = await tuyV(env, 'kho'), add = Number(pk.k.slice(1)), cur = (await garCap(env, sid)) || GAR_BASE;
+    if (q.slotmax > 0 && cur + add > q.slotmax) return [{ ok: false, code: 'gar_have', message: 'Bạn đang có ' + cur + ' chỗ gara. Mỗi người nhiều nhất ' + q.slotmax + ' chỗ nên chưa mua thêm gói này được (chưa tạo đơn, bạn không mất tiền).' }, 409];
+    stack = { add, from: cur, to: cur + add };
   }
   const rnd = new Uint32Array(1); crypto.getRandomValues(rnd);
   const code = 'VNUT' + String(10000000 + (rnd[0] % 90000000));
@@ -5421,7 +5407,7 @@ async function memNew(env, b) {
   const ord = { kind: 'mem', code, sid, uid, name, k: pk.k, pname: pk.name, rid: pk.role, days: pk.days, vnd, at: Date.now(), st: 'pending', paid: 0 };
   if (pk.k === 'vip') ord.nuoi = 1; // 30/12 22:19 (chủ server): Gói Cao Cấp có sẵn Tự động nuôi. Đơn tạo trước lúc này không có cờ nên giữ đúng quyền lợi cũ
   if (han) ord.pname = pk.name + ' · gia hạn thêm ' + pk.days + ' ngày';
-  if (stack) { ord.sk = stack.k; ord.srid = stack.rid; ord.pname = pk.name + ' · cộng dồn: ' + stack.from + ' → tổng ' + stack.to + ' chỗ'; } // sk / srid = quyền lợi thật được cấp (giá, mã giảm giá, PayPal vẫn theo gói đã bấm mua)
+  if (stack) { ord.add = stack.add; if (stack.from > GAR_BASE) ord.pname = pk.name + ' · cộng dồn: ' + stack.from + ' → tổng ' + stack.to + ' chỗ'; } // add = số chỗ gói này cộng thêm trong đúng hạn của nó
   if (cp) { ord.cp = cp.code; ord.base = cp.base; ord.usd = cp.usd; }
   await env.KV.put('ord:' + code, JSON.stringify(ord), { expirationTtl: 7 * 86400 });
   const des = 'TIENSINHHOAT2027 ' + code.slice(4);
@@ -5442,12 +5428,12 @@ async function memPaid(env, o, code, txid, amt) {
   }
   const now = Math.floor(Date.now() / 1000), L = await memListGet(env);
   const ek = o.sk || o.k, erid = o.srid || o.rid; // 16/12: đơn cộng dồn gara ghi vào mức được cấp (g4 = 7 slot, g6 = 9, g8 = 11, g10 = 13), không phải gói đã bấm mua
-  let m = L.find((x) => x.sid === o.sid && x.k === ek && !x.off);
-  const base = Math.max(now, m ? Number(m.e) || 0 : 0);
+  let m = o.add ? L.find((x) => x.sid === o.sid && x.dh === code && !x.off) : memChon(L, o.sid, ek); // add = gói Garage cộng riêng: luôn là một dòng mới có hạn riêng, không đụng hạn của gói cũ
+  const base = Math.max(now, m && !o.add ? Number(m.e) || 0 : 0);
   o.e = base + o.days * 86400; o.st = 'paid'; o.paidAt = Date.now();
-  if (m) { m.e = o.e; m.uid = o.uid; } else { m = { sid: o.sid, uid: o.uid, k: ek, rid: erid, e: o.e }; L.push(m); }
-  await env.KV.put('memlist', JSON.stringify(L));
-  if (o.sk) { try { GAR_ROLE.delete(o.sid); } catch (e) {} } // app hỏi lại số slot ngay, không chờ hết 5 phút nhớ tạm
+  if (m) { m.e = o.e; m.uid = o.uid; } else { m = { sid: o.sid, uid: o.uid, k: ek, rid: erid, e: o.e }; if (o.add) { m.add = o.add; m.dh = code; } L.push(m); }
+  await env.KV.put('memlist', JSON.stringify(L)); dgVip.at = 0;
+  try { GAR_ROLE.delete(o.sid); } catch (e) {} // app hỏi lại số slot ngay, không chờ hết 5 phút nhớ tạm
   await memGrant(env, o); if (o.nuoi) await vipNuoi(env, o, code);
   await env.KV.put('ord:' + code, JSON.stringify(o), { expirationTtl: 30 * 86400 });
   await payLog(env, { k: 'mem_paid', tx: txid, amt, code, sid: o.sid, name: o.name, pk: o.k, sk: o.sk, e: o.e, err: o.err });
@@ -6089,6 +6075,16 @@ async function ktMemCmd(env, a) {
     const L = await memListGet(env), now = Math.floor(Date.now() / 1000);
     return [{ ok: true, list: L.filter((x) => !x.off && x.e > now && (!sid || x.sid === sid)).map((x) => ({ sid: x.sid, k: x.k, name: (M.pkgs.find((p) => p.k === x.k) || {}).name || qlPkg(x.k), e: x.e, man: x.man ? 1 : 0 })).sort((x, y) => y.e - x.e) }, 200];
   }
+  if (a.op === 'bu') { // 1/1/2027: đơn đã trả tiền có quà +2 chỗ (Tự động nuôi 30 ngày, Gói Cao Cấp từ 30/12) mà lúc đó hết mức nên chưa cộng được → cộng bù, hạn tính từ ngày trả tiền. lam = 1 mới cộng
+    const t = Math.floor(Date.now() / 1000), ra = [], da = new Set();
+    for (const h of (await payHistGet(env)) || []) {
+      if (!h || (h.k !== 'paid' && !(h.k === 'mem_paid' && h.pk === 'vip')) || !h.code || da.has(h.code) || Number(h.at) < Date.parse('2026-12-16T16:40:00+07:00')) continue; da.add(h.code);
+      const o = await env.KV.get('ord:' + h.code, 'json'); if (!o || o.st !== 'paid' || o.gb || o.test) continue; const vip = o.kind === 'mem'; if (vip ? !(o.nuoi && Number(o.days) >= 30) : Number(o.days) !== 30) continue;
+      const e = Math.floor(Number(o.paidAt || h.at) / 1000) + Number(o.days) * 86400; if (e <= t) continue; ra.push({ s: String(o.sid).slice(-4), k: vip ? 'vip' : 'nuoi', e, ly: o.gbErr || '' });
+      if (Number(a.lam) === 1) { delete o.gbErr; await garBonus(env, o, h.code, o.days, vip ? 'vip30:' + h.code : '', e); await env.KV.put('ord:' + h.code, JSON.stringify(o), { expirationTtl: 30 * 86400 }); }
+    }
+    return [{ ok: true, L: ra }, 200, Number(a.lam) === 1 && ra.length ? 'cộng bù 2 chỗ kho cho ' + ra.length + ' đơn' : undefined];
+  }
   if (!/^7656119\d{10}$/.test(sid)) return [{ ok: false, message: 'Steam ID không đúng (17 số, bắt đầu 7656119).' }, 200];
   if (!P) return [{ ok: false, message: 'Chưa chọn gói.' }, 200];
   const day = String(a.until || ''), e = /^\d{4}-\d{2}-\d{2}$/.test(day) ? Math.floor(Date.parse(day + 'T23:59:59+07:00') / 1000) : NaN, now = Math.floor(Date.now() / 1000);
@@ -6099,12 +6095,12 @@ async function ktMemCmd(env, a) {
     try { const r = await ipApi(env, 'GET', '/players/' + sid), d = r.data && (r.data.player || r.data.data || r.data); const x = d && (d.discordId || d.discord_id || (d.discord && (d.discord.id || d.discord.userId)) || d.discordUserId); if (x) uid = String(x); } catch (x) {}
   }
   if (!/^\d{16,21}$/.test(uid)) return [{ ok: false, message: 'Người chơi chưa liên kết Discord — nhập Discord ID của họ.' }, 200];
-  const L = await memListGet(env); let m = L.find((x) => x.sid === sid && x.k === P.k && !x.off);
-  if (m) { m.e = e; m.uid = uid; m.rid = P.role; } else { m = { sid, uid, k: P.k, rid: P.role, e, man: 1 }; L.push(m); }
-  await env.KV.put('memlist', JSON.stringify(L)); dgVip.at = 0;
+  const L = await memListGet(env), laG = /^g(\d+)$/.exec(P.k); let m = memChon(L, sid, P.k); if (m && laG && m.src) m = null; // dòng quà +2 chỗ giữ nguyên, gói tặng tay là dòng riêng
+  if (m) { m.e = e; m.uid = uid; m.rid = P.role; } else { m = { sid, uid, k: P.k, rid: P.role, e, man: 1 }; if (laG) m.add = Number(laG[1]); L.push(m); }
+  await env.KV.put('memlist', JSON.stringify(L)); dgVip.at = 0; try { GAR_ROLE.delete(sid); } catch (x) {}
   const r = P.role ? await memRole(env, uid, P.role, true) : { ok: false, st: 0 };
   // 22/12: gói có slot kho mà tài khoản chưa liên kết Discord bên Kho → máy chủ kho chưa tính slot (vẫn 3) → báo chủ server
-  let garNo = ''; if (GAR_ROLE_CAP[P.k] && env.ISLEPILOT_API_KEY) { const gd = await ipDiscordOf(env, sid, true); if (gd === '') garNo = 'Người này CHƯA liên kết Discord ở Kho nên slot vẫn là 3 — bảo họ mở Kho trong app, bấm LIÊN KẾT DISCORD 1 lần.'; else if (gd && gd !== uid) garNo = 'Discord liên kết ở Kho KHÁC Discord nhận gói nên chưa cộng slot.'; }
+  let garNo = ''; if (GAR_ROLE_CAP[P.k] && env.ISLEPILOT_API_KEY && !(await khoMinh(env, sid).catch(() => true))) { const gd = await ipDiscordOf(env, sid, true); if (gd === '') garNo = 'Người này CHƯA liên kết Discord ở Kho nên slot vẫn là 3 — bảo họ mở Kho trong app, bấm LIÊN KẾT DISCORD 1 lần.'; else if (gd && gd !== uid) garNo = 'Discord liên kết ở Kho KHÁC Discord nhận gói nên chưa cộng slot.'; }
   let nuoi = 0; if (P.k === 'vip') try { const cu = Number(await env.KV.get('lice:' + sid)) || 0; if (cu >= e) nuoi = cu; else { const lic = await shopIssue(env, sid, String(a.name || '').slice(0, 32), e); await env.KV.put('lice:' + sid, String(e)); await env.KV.put('licc:' + sid, lic); try { payMineMem.delete(sid); } catch (x) {} nuoi = e; } } catch (x) {} // 30/12: Gói Cao Cấp có sẵn Tự động nuôi, tới cùng ngày hết hạn
   await payLog(env, { k: 'mem_manual', sid, pk: P.k, e, uid, err: r.ok ? undefined : 'Discord ' + r.st });
   return [{ ok: true, sid, k: P.k, name: P.name, e, uid, nuoi: nuoi || undefined, role: !!r.ok, garErr: garNo, roleErr: (r.ok ? '' : 'Chưa gán được vai trò Discord (mã ' + r.st + ') — quyền lợi trong app vẫn có.') + (garNo ? (r.ok ? '' : ' · ') + garNo : '') }, 200];
@@ -9414,8 +9410,10 @@ async function payUndo(env, code, why) {
   if (!o) return { ok: false, message: 'Không thấy đơn ' + code + '.' };
   if (o.st !== 'paid') return { ok: false, message: 'Đơn ' + code + ' chưa kích hoạt (' + o.st + ') — không cần huỷ.' };
   const now = Math.floor(Date.now() / 1000); let note = '';
+  try { const L = await memListGet(env), q = L.find((x) => x && x.sid === o.sid && (x.src === 'vip30:' + code || x.src === 'auto30:' + code) && !x.off); if (q && q.e > now) { q.e = now - 1; await env.KV.put('memlist', JSON.stringify(L)); } } catch (e) {} // 2 chỗ quà đi theo đơn này cũng hết (vòng quét gỡ vai trò)
+  dgVip.at = 0; GAR_ROLE.delete(o.sid);
   if (o.kind === 'mem') {
-    const L = await memListGet(env), m = L.find((x) => x.sid === o.sid && x.k === (o.sk || o.k) && !x.off); // 16/12: đơn cộng dồn gara nằm ở mức được cấp
+    const L = await memListGet(env), m = o.add ? L.find((x) => x.sid === o.sid && x.dh === code && !x.off) : memChon(L, o.sid, o.sk || o.k); // 16/12: đơn cộng dồn gara nằm ở mức được cấp · 1/1/2027: đơn cộng riêng nằm ở dòng của chính nó
     if (m && !(m.und || []).includes(code)) {
       m.und = (m.und || []).concat(code).slice(-5);
       m.e = Math.max(now - 1, (Number(m.e) || 0) - Number(o.days || 0) * 86400);
@@ -9784,7 +9782,7 @@ const khoBao = (c, q) => { const [k, n] = String(c == null ? '' : c).split('.'),
 // Số chỗ trong kho: mức mặc định đổi thì mọi gói cộng thêm đổi theo (gói Garage N = mặc định + N)
 TUY.kho.nap = (v) => {
   GAR_BASE = v.slot; GAR_ROLE_CAP.g2 = v.slot + 2; GAR_ROLE_CAP.g7 = v.slot + 7; GAR_ROLE_CAP.g17 = v.slot + 17; GAR_ROLE_CAP.vip = v.slot + v.slotvip; for (const x of GAR_STACK) { x.cap = v.slot + Number(x.k.slice(1)); if (x.rid) GAR_ROLE_EXTRA[x.rid] = x.cap; }
-  for (const p of MEM_DEF) { if (/^g\d+$/.test(p.k)) p.perks = ['+' + p.k.slice(1) + ' chỗ gara (tổng ' + GAR_ROLE_CAP[p.k] + ' chỗ)']; else if (p.k === 'vip') p.perks = p.perks.map((x) => x.replace(/^Gara chứa tổng \d+ khủng long$/, 'Gara chứa tổng ' + GAR_ROLE_CAP.vip + ' khủng long')); } for (const k in DS_GSLOT) DS_GSLOT[k] = 'Gara ' + GAR_ROLE_CAP[k] + ' slot';
+  for (const p of MEM_DEF) { if (/^g\d+$/.test(p.k)) p.perks = ['+' + p.k.slice(1) + ' chỗ gara (tổng ' + GAR_ROLE_CAP[p.k] + ' chỗ)']; else if (p.k === 'vip') p.perks = p.perks.map((x) => x.replace(/^Thêm \d+ chỗ gara, cộng vào số bạn đang có$/, 'Thêm ' + v.slotvip + ' chỗ gara, cộng vào số bạn đang có')); } for (const k in DS_GSLOT) DS_GSLOT[k] = 'Gara ' + GAR_ROLE_CAP[k] + ' slot';
   if (TUY.kho.cu !== v.slot + '/' + v.slotvip + '/' + v.slotmax) { TUY.kho.cu = v.slot + '/' + v.slotvip + '/' + v.slotmax; GAR_ROLE.clear(); KHO_CAPM.clear(); }
 };
 // Lượt cất / lấy của từng người, để tính "nghỉ giữa hai lần" và "mỗi ngày mấy lần"
@@ -10332,7 +10330,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 227, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 228, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
@@ -10642,26 +10640,41 @@ const GAR_ROLE_CAP = { g2: 5, g7: 10, g17: 20, vip: 12 }; let GAR_BASE = 3; // 3
 // 22/12 (chủ server): clan CRK được 15 slot miễn phí 30 ngày đầu (vai trò clan đã đặt 15 trong IslePilot → Garage → Limits)
 const GAR_CLAN = [{ tag: 'CRK', cap: 15, until: Date.parse('2027-01-22T00:00:00+07:00') }];
 const GAR_ROLE = new Map();
+// 1/1/2027 16:17, 16:22 (chủ server: "nó mua gói cao cấp mà sao lại không được cộng thêm slot" · "slot cũ thì hạn vẫn giữ như cũ, không để hạn giống slot trong gói mới"):
+// SỐ CHỖ TÍNH THẲNG TỪ SỔ GÓI: mức có sẵn + từng gói Garage còn hạn + phần của Gói Cao Cấp còn hạn (9 chỗ, trang Luật kho). Gói nào hết hạn thì chỉ mất đúng phần của gói đó. Không phụ thuộc vai trò Discord nữa.
+//  Dòng có add = gói cộng riêng, mua hay tặng từ lúc này. Dòng cũ ghi theo MỨC TỔNG (g4, g9, g19, g34… đã gồm gói trước nó) nên chỉ lấy mức cao nhất.
+//  Mức cũ g11 do quà Tự động nuôi cộng cho người có Gói Cao Cấp = 9 chỗ của gói + 2 chỗ quà → còn Gói Cao Cấp thì chỉ tính 2 chỗ quà.
+async function garSo(env) { if (!env.KV) return []; if (!dgVip.L || Date.now() - dgVip.at > 60e3) dgVip = { at: Date.now(), L: await memListGet(env) }; return dgVip.L; }
+function garTuGoi(L, sid, vt) {
+  const now = Math.floor(Date.now() / 1000), A = (L || []).filter((m) => m && m.sid === sid && !m.off && Number(m.e) > now), vip = vt || A.some((m) => m.k === 'vip'); let cu = 0, them = 0;
+  for (const m of A) { const n = Number((/^g(\d+)$/.exec(String(m.k)) || [])[1]) || 0; if (!n) continue; if (Number(m.add) > 0) them += Number(m.add); else cu = Math.max(cu, vip && n === 11 && m.src ? 2 : n); }
+  return GAR_BASE + cu + them + (vip ? GAR_ROLE_CAP.vip - GAR_BASE : 0);
+}
 async function garCap(env, sid) {
   try {
-    if (!env.ISLEPILOT_API_KEY || !env.DISCORD_BOT_TOKEN) return 0; const q = await tuyV(env, 'kho');
-    const uid = ((await khoMinh(env, sid)) && (await dcLinked(env, sid))) || (await ipDiscordOf(env, sid));
-    let c = GAR_ROLE.get(sid);
-    if (!c || c.uid !== uid || Date.now() - c.at > 300e3) { // nhớ 5 phút mỗi người (đổi Discord thì tính lại ngay)
-      let rc = 0;
-      if (/^\d{15,21}$/.test(uid)) {
-        const M = memCfg(env); await memRoles(env, M); await garStackLoad(env);
-        const r = await dc(env, 'GET', '/guilds/' + M.guild + '/members/' + uid);
-        if (!r.ok && r.st !== 404) return 0; // Discord lỗi tạm thời → không đoán
-        const have = r.ok && r.j && Array.isArray(r.j.roles) ? r.j.roles.map(String) : [];
-        if (r.ok) { try { await vtMot(env, sid, uid, have); } catch (e) { VT.loi = String((e && e.message) || e).slice(0, 80); } } // 27/12: thoát Discord vào lại bị mất vai trò của gói còn hạn → gắn lại
-        for (const pk of M.pkgs) if (pk.role && GAR_ROLE_CAP[pk.k] && have.includes(String(pk.role))) rc = Math.max(rc, GAR_ROLE_CAP[pk.k]);
-        for (const id in GAR_ROLE_EXTRA) if (have.includes(id)) rc = Math.max(rc, GAR_ROLE_EXTRA[id]);
-        for (const x of GAR_CLAN) if (Date.now() < x.until) { try { const db = await gdDb(env), g = await db.prepare("SELECT role FROM gd_g WHERE dead = 0 AND tag = ? AND role <> ''").bind(x.tag).first(); if (g && have.includes(String(g.role))) rc = Math.max(rc, x.cap); } catch (e) {} }
+    const q = await tuyV(env, 'kho'), L = await garSo(env); let c = GAR_ROLE.get(sid), hong = !env.DISCORD_BOT_TOKEN;
+    if (!hong) { // vai trò Discord: chỉ còn cho gói gắn tay không có trong sổ, và vai trò bang được tặng chỗ
+      const uid = ((await khoMinh(env, sid)) && (await dcLinked(env, sid))) || (env.ISLEPILOT_API_KEY ? await ipDiscordOf(env, sid) : '');
+      if (!c || c.uid !== uid || Date.now() - c.at > 300e3) { // nhớ 5 phút mỗi người (đổi Discord thì tính lại ngay)
+        let rc = 0, vip = false;
+        if (/^\d{15,21}$/.test(uid)) {
+          const M = memCfg(env); await memRoles(env, M); await garStackLoad(env);
+          const r = await dc(env, 'GET', '/guilds/' + M.guild + '/members/' + uid);
+          if (!r.ok && r.st !== 404) hong = true; // Discord lỗi tạm thời → không đoán
+          else {
+            const have = r.ok && r.j && Array.isArray(r.j.roles) ? r.j.roles.map(String) : [];
+            if (r.ok) { try { await vtMot(env, sid, uid, have); } catch (e) { VT.loi = String((e && e.message) || e).slice(0, 80); } } // 27/12: thoát Discord vào lại bị mất vai trò của gói còn hạn → gắn lại
+            for (const pk of M.pkgs) if (pk.role && GAR_ROLE_CAP[pk.k] && have.includes(String(pk.role))) { rc = Math.max(rc, GAR_ROLE_CAP[pk.k]); if (pk.k === 'vip') vip = true; }
+            for (const id in GAR_ROLE_EXTRA) if (have.includes(id)) rc = Math.max(rc, GAR_ROLE_EXTRA[id]);
+            for (const x of GAR_CLAN) if (Date.now() < x.until) { try { const db = await gdDb(env), g = await db.prepare("SELECT role FROM gd_g WHERE dead = 0 AND tag = ? AND role <> ''").bind(x.tag).first(); if (g && have.includes(String(g.role))) rc = Math.max(rc, x.cap); } catch (e) {} }
+          }
+        }
+        if (!hong) { c = { at: Date.now(), uid, rc, vip }; if (GAR_ROLE.size > 5000) GAR_ROLE.clear(); GAR_ROLE.set(sid, c); }
       }
-      c = { at: Date.now(), uid, cap: q.slotmax > 0 ? Math.min(q.slotmax, Math.max(GAR_BASE, rc)) : Math.max(GAR_BASE, rc) }; if (GAR_ROLE.size > 5000) GAR_ROLE.clear(); GAR_ROLE.set(sid, c);
     }
-    return c.cap;
+    let t = Math.max(garTuGoi(L, sid, !!(c && c.vip)), (c && c.rc) || 0);
+    if (hong && !c) { let v = KHO_CAPM.get(sid) || 0; if (!v && env.KV) { try { v = Number(await env.KV.get('khocap:' + sid)) || 0; } catch (e) {} } t = Math.max(t, v); } // chưa hỏi được Discord lần nào: dùng thêm số đọc được lần trước
+    return q.slotmax > 0 ? Math.min(q.slotmax, t) : t;
   } catch (e) { return 0; }
 }
 // 12/12: BATTLE PASS trong app (tab NHIỆM VỤ → BATTLE PASS) — đọc mùa đang chạy + tiến độ người chơi từ IslePilot, nhận thưởng từng cấp.
