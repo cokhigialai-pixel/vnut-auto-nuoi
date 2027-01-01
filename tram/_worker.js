@@ -7793,7 +7793,7 @@ function ssDs(env) { // Steam ID những người đang chơi Shadowspike (hỏi
 }
 async function ssApi(env, pl, b) { // POST /v1/ss: người này có thấy Shadowspike trong danh sách không, đang có mấy con trên giới hạn mấy con (06:41: đủ thì ô đó ghi Đã đầy)
   const v = await tuyV(env, 'chim'), own = (await getSec(env)).owners.includes(String(pl.s)), mo = v.on === 2 || (v.on === 1 && own) ? 1 : 0;
-  if (b && b.la) return [{ ok: true, mo, la: v.on && (await ssDs(env)).has(String(pl.s)) ? 1 : 0 }, 200]; // trang Khủng long: con đang chơi có phải Shadowspike không
+  if (b && b.la) return [{ ok: true, mo, la: v.on && (await ssDs(env)).has(String(pl.s)) ? 1 : 0, st: v.st }, 200]; // trang Khủng long: con đang chơi có phải Shadowspike không
   const n = mo ? await ssDem(env) : null;
   return [Object.assign({ ok: true, mo }, n ? { co: n.co, max: n.max } : mo ? { max: v.n } : {}), 200];
 }
@@ -10320,7 +10320,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 218, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 219, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
