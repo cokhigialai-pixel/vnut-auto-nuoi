@@ -10366,7 +10366,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 245, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 246, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
@@ -12372,7 +12372,7 @@ async function gaLamLenh(env, db, gid, L) { // ngoài khoá: nói chuyện với
   const d = await gaDoc(env), g = d && d.g, nhac = new Set(); if (!g) return;
   for (const [k, x] of L) {
     if (k === 'nhac') nhac.add(x); else if (k === 'nhan') await vuiGoi(env, KT_OWNER, 'gd', 'nhan', x); else if (k === 'huy') await vuiGoi(env, KT_OWNER, 'gd', 'huy', x); else if (k === 'khoa') await vuiGoi(env, KT_OWNER, 'gd', 'khoa', x);
-    else if (k === 'tran') { const r = await gaGuiTran(env, g, x); if (!r.ok && r.code !== 'timeout') await gaKhoa(async () => { const t = await db.prepare('SELECT * FROM ga_t WHERE id = ? AND st = 2 AND lan = ?').bind(x.id, x.lan).first(); if (!t) return; GAN.loi = 'tran ' + x.o + ' ' + r.code; (GAN.tre = GAN.tre || new Map()).set(x.id, Date.now() + 20e3); if (GAN.tre.size > 400) GAN.tre.clear(); // game từ chối cặp này: nhường lượt 20 giây cho cặp khác đã sẵn sàng, khỏi kẹt cả giải if (r.code === 'tat' || r.code === 'khong_dau_truong' || r.code === 'sai') GAN.giu = Date.now() + 30e3; await db.batch([db.prepare('UPDATE ga_t SET st = 1, san = 0, bd = 0, lan = lan + 1, ly = ? WHERE id = ?').bind(r.code === 'sai' ? 'loi' : '', x.id), gaTang(db, gid)]); }); }
+    else if (k === 'tran') { const r = await gaGuiTran(env, g, x); if (!r.ok && r.code !== 'timeout') await gaKhoa(async () => { const t = await db.prepare('SELECT * FROM ga_t WHERE id = ? AND st = 2 AND lan = ?').bind(x.id, x.lan).first(); if (!t) return; GAN.loi = 'tran ' + x.o + ' ' + r.code; (GAN.tre = GAN.tre || new Map()).set(x.id, Date.now() + 20e3); if (GAN.tre.size > 400) GAN.tre.clear(); /* game từ chối cặp này: nhường lượt 20 giây cho cặp khác đã sẵn sàng, khỏi kẹt cả giải */ if (r.code === 'tat' || r.code === 'khong_dau_truong' || r.code === 'sai') GAN.giu = Date.now() + 30e3; await db.batch([db.prepare('UPDATE ga_t SET st = 1, san = 0, bd = 0, lan = lan + 1, ly = ? WHERE id = ?').bind(r.code === 'sai' ? 'loi' : '', x.id), gaTang(db, gid)]); }); }
   }
   await Promise.all([...nhac].slice(0, 40).map((s) => vuiGoi(env, KT_OWNER, 'gd', 'gui', s, 'goi').catch(() => 0))); // app hỏi Trạm ngay, khỏi đợi lượt sau
 }
