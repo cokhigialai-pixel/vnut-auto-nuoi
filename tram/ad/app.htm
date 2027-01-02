@@ -1282,7 +1282,7 @@ html:not(.desk) .fbd{grid-template-columns:minmax(0,1fr) auto;padding:0.625rem 0
       ['srv', 'gabu', 'Bục trao giải', 'own', { i: 'star', d: 'Ba người đứng đầu đứng trên bục trong game', w: 'buc vinh danh podium hang nhat nhi ba ten nguoi thang giai solo' }],
       ['srv', 'gtt', 'Giải thưởng tháng', 'own', { h: 'Theo tháng', rieng: 1, i: 'cup', d: 'Tự trao Coin và danh hiệu cho người đứng đầu mỗi tháng', w: 'giai thuong thang monthly awards danh hieu tho san sat thu song dai cham chi dai gia tan binh' }],
       ['srv', 'skt', 'Tính năng vui', 'srv', { h: 'Khác', rieng: 1, i: 'vui', d: 'Cưỡi lưng, xem lại, mộ phần và các thứ khác', w: 'cuoi lung xem lai 30 giay mo phan ke thu truyen kiep gia pha thach dau tuong vo dich' }],
-      ['srv', 'phao', 'Pháo hoa', 'own', { i: 'star', d: 'Bắn pháo hoa trên trời cho cả server xem, tự bắn lúc giao thừa', w: 'phao hoa giao thua tet ban fireworks nam moi' }],
+      ['srv', 'phao', 'Pháo hoa', 'own', { i: 'star', d: 'Bắn pháo hoa trên trời cho cả server xem, tự bắn lúc giao thừa', w: 'phao hoa giao thua tet ban fireworks nam moi' }], ['srv', 'tet', 'Trang trí Tết', 'own', { i: 'star', d: 'Một nút: bật thì dựng đồ Tết khắp khu South Plains, tắt thì gỡ hết', w: 'trang tri tet nguyen dan south plains den long cong chao cau doi mai dao banh chung li xi bat tat cong tac lunar new year decoration' }],
       ['srv', 'hv', 'Hành động vui', 'own', { i: 'star', d: 'Kích thước, mắt sáng, cầu vồng, máu me, zombie cho từng người', w: 'hanh dong vui kich thuoc to nho mat sang glowing eyes cau vong mau me zombie thuong de bat tu god' }],
       ['srv', 'skm', 'Mời bạn', 'srv', { i: 'them', d: 'Quà cho người mời và người mới', s: TT.skm, w: 'ma moi gioi thieu nguoi moi' }],
       ['srv', 'skn', 'Nhiệm vụ tân thủ', 'srv', { i: 'them', d: 'Việc trên Discord cho người mới, mỗi việc mấy Coin', w: 'nhiem vu tan thu discord the ten boost loi chao coin nguoi moi' }],
@@ -1781,7 +1781,7 @@ html:not(.desk) .fbd{grid-template-columns:minmax(0,1fr) auto;padding:0.625rem 0
       case 'dcfb': return vFan();
       case 'dcb': return vBot(); case 'dcdang': return vDang(); case 'dcthem': return vThem();
       case 'find': return vFind();
-      case 'srv': return vSrv(); case 'gio': return vGio(); case 'phao': return vPhao(); case 'cs': return vCs(); case 'ini': return vIni(); case 'cgoi': return vGoi(); case 'web': return vWeb(); case 'soi': return vSoi(); case 'ma': return vMa(); case 'mal': return vMal(); case 'mah': return vMah(); case 'voi': return vVoi(); case 'gap': return vMot('gap', 'Gắp khủng long', function (g) { return sec('', rGap(g)); }); case 'set': return vSet();
+      case 'srv': return vSrv(); case 'gio': return vGio(); case 'phao': return vPhao(); case 'tet': return vTet(); case 'cs': return vCs(); case 'ini': return vIni(); case 'cgoi': return vGoi(); case 'web': return vWeb(); case 'soi': return vSoi(); case 'ma': return vMa(); case 'mal': return vMal(); case 'mah': return vMah(); case 'voi': return vVoi(); case 'gap': return vMot('gap', 'Gắp khủng long', function (g) { return sec('', rGap(g)); }); case 'set': return vSet();
       case 'kho': return vMot('kho', 'Kho', function (d) { return sec('', rKho(d)) + tuyVe('kho', [['Chép kho cũ', function () { return khoSec(d); }]]); }); case 'vi': return vMot('vi', 'Ví Coin', function (d) { return sec('', rVi(d)) + viSec(d); }); case 'dt': return vMot('dt', 'Đấu trường', function (d) { return sec('', rDt(d)) + tuyVe('dt', null, [['Đang ở trong', function () { return dtSec(d); }]]); });
       case 'hai': return navBar('T-Rex và Trice') + tuyVe('hai', [['Vừa rồi', haiNk]]);
       case 'anh': return navBar('Ăn hồi máu') + tuyVe('an'); case 'chim': return navBar('Shadowspike') + tuyVe('chim'); case 'rong': return navBar('Venadragon') + tuyVe('rong');
@@ -2425,6 +2425,18 @@ html:not(.desk) .fbd{grid-template-columns:minmax(0,1fr) auto;padding:0.625rem 0
   }
   function phBan(v) { return call('q.dv', { op: 'phao', giay: +v }).then(function (r) { if (r && r.ok) { S.ph = { con: +v, t: Date.now() }; S.phErr = null; hud(+v ? 'Đang bắn pháo hoa' : 'Đã dừng'); } else hud((r && r.message) || 'Chưa bắn được', true); refresh(); }); }
   setInterval(function () { try { if (top().p === 'phao' && phCon()) refresh(); } catch (e) {} }, 2000);
+  // ===== 2/1/2027 (chủ server 13:22): TRANG TRÍ TẾT, một nút bật tắt — q.dv { op: 'tet', v } → plugin tet.lua v19 =====
+  function tetTai() { S.tetAt = Date.now(); return call('q.dv', { op: 'tet' }).then(function (r) { if (r && r.ok) { S.tet = r; S.tetErr = null; } else S.tetErr = (r && r.message) || 'Server game chưa trả lời.'; if (top().p === 'tet') refresh(); }); }
+  function tetBan() { var t = S.tet; return !!t && (t.go > 0 || t.cho > 0); } // đang dựng hoặc đang gỡ
+  function tetSo(n) { return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+  function vTet() {
+    if (!S.tetAt || Date.now() - S.tetAt > 8e3) tetTai(); var t = S.tet, on = S.tetDang ? !!S.tetDang.v : !!(t && t.mo);
+    var s = S.tetDang ? (S.tetDang.v ? 'Đang bật' : 'Đang tắt') : !t ? (S.tetErr ? 'Chưa đọc được' : 'Đang hỏi server game') : t.mo ? (tetBan() ? 'Đang dựng, đã có ' + tetSo(t.co) + ' khối' : 'Đang bật, ' + tetSo(t.co) + ' khối trên bản đồ') : (t.go > 0 ? 'Đang gỡ, còn ' + tetSo(t.go) + ' khối' : 'Đang tắt');
+    return navBar('Trang trí Tết') + (S.tetErr ? '<div class="sec"><div class="ntc">' + esc(S.tetErr) + '</div></div>' : '') +
+      sec('', row({ t: 'Trang trí Tết', s: s, right: swH(on, 'tetBat', on ? '0' : '1') }), 'Bật: dựng 7 khu và đèn lồng dọc đường ở South Plains, khoảng 1 phút là xong. Tắt: gỡ hết, khoảng nửa phút. Đồ tự đặt ở mục Đặt đồ không bị đụng tới.');
+  }
+  function tetBat(v) { if (S.tetDang) return; S.tetDang = { v: +v ? 1 : 0 }; refresh(); return call('q.dv', { op: 'tet', v: +v ? 1 : 0 }).then(function (r) { S.tetDang = null; if (r && r.ok) { S.tet = r; S.tetErr = null; S.tetAt = Date.now(); hud(+v ? 'Đang dựng đồ Tết' : 'Đang gỡ đồ Tết'); } else hud((r && r.message) || 'Chưa đổi được', true); refresh(); }); }
+  setInterval(function () { try { if (top().p === 'tet' && tetBan() && !S.tetDang) tetTai(); } catch (e) {} }, 3000);
   function rsSave(set, ok) {
     return call('q.rs', { set: set }).then(function (r) { if (r && r.ok) { if (S.st) { S.st.rs = Object.assign({}, S.st.rs, { on: r.on, times: r.times, warn: r.warn, next: r.next }); } hud(ok || 'Đã lưu'); refresh(); loadSt(); } else { hud((r && r.message) || 'Không lưu được', true); } return r; });
   }
@@ -6018,7 +6030,7 @@ html:not(.desk) .fbd{grid-template-columns:minmax(0,1fr) auto;padding:0.625rem 0
           refresh(); loadSt();
         });
       }
-      case 'ngMo': return ngMo(); case 'phG': S.phG = +v; return refresh(); case 'phBan': return phBan(v);
+      case 'ngMo': return ngMo(); case 'phG': S.phG = +v; return refresh(); case 'phBan': return phBan(v); case 'tetBat': return tetBat(v);
       case 'rsOn': { var on = !b.classList.contains('on'); b.classList.toggle('on', on); return rsSave({ on: on ? 1 : 0 }, on ? 'Đã bật tự khởi động lại' : 'Đã tắt tự khởi động lại'); }
       case 'rtDel': { var L = ((S.st.rs.times || '').split(',')).filter(function (x) { return x && x !== v; }); return rsSave({ times: L.join(',') }, 'Đã xoá ' + v); }
       case 'rtAdd': { var tv = tget(A, 'rt'); if (tv === '24:00') tv = '00:00'; if (!/^\d{2}:\d{2}$/.test(tv || '')) return hud('Chọn giờ trước', true); var L2 = ((S.st.rs.times || '').split(',')).filter(Boolean); if (L2.indexOf(tv) >= 0) return hud('Đã có giờ này', true); L2.push(tv); return rsSave({ times: L2.join(',') }, 'Đã thêm ' + tv); }

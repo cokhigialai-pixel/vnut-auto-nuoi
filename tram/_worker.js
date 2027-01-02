@@ -5655,7 +5655,7 @@ function qlSay(cmd, a) { // lệnh cũ (q.* / k.*) → câu ghi nhật ký; lệ
   if (cmd === 'q.dt') return a.on == null ? '' : Number(a.on) === 1 ? 'mở đấu trường cho mọi người' : Number(a.on) === 2 ? 'mở đấu trường cho riêng chủ server' : 'tắt đấu trường';
   if (cmd === 'q.zx') return a.set ? 'sửa vùng tăng trưởng (' + on(a.set.on) + ', x' + (Number(a.set.k) || '?') + ')' : '';
   if (cmd === 'q.pa') return op ? { here: 'trồng cây trước mặt', at: 'trồng cây trên bản đồ', scale: 'đổi cỡ cây', del: 'xoá cây đã trồng', cut: 'chặt cây có sẵn' }[op] || '' : '';
-  if (cmd === 'q.dv') return op ? { here: 'đặt đồ trước mặt', dat: 'đặt đồ lên bản đồ', doi: 'sửa đồ đã đặt', toi: 'dời đồ tới trước mặt', del: 'xoá đồ trên bản đồ', lai: 'trả lại đồ Tết đã xoá', phao: Number(a.giay) ? 'bắn pháo hoa ' + Number(a.giay) + ' giây' : 'dừng pháo hoa' }[op] || '' : '';
+  if (cmd === 'q.dv') return op ? { here: 'đặt đồ trước mặt', dat: 'đặt đồ lên bản đồ', doi: 'sửa đồ đã đặt', toi: 'dời đồ tới trước mặt', del: 'xoá đồ trên bản đồ', lai: 'trả lại đồ Tết đã xoá', phao: Number(a.giay) ? 'bắn pháo hoa ' + Number(a.giay) + ' giây' : 'dừng pháo hoa', tet: a.v == null || a.v === '' ? '' : +a.v ? 'bật trang trí Tết' : 'tắt trang trí Tết' }[op] || '' : '';
   if (cmd === 'q.chu') return op ? { here: 'đặt chữ trước mặt', dat: 'đặt chữ trên bản đồ', tuong: 'gắn chữ lên tượng', doi: 'sửa chữ', del: 'xoá chữ' }[op] || '' : '';
   if (cmd === 'q.sa') return op && op !== 'mats' ? { here: 'đặt tượng trước mặt', at: 'đặt tượng trên bản đồ', scale: 'đổi cỡ tượng', rot: 'xoay tượng', move: 'dời tượng', light: 'đổi đèn tượng', mat: 'đổi màu tượng', del: 'xoá tượng' }[op] || '' : '';
   if (cmd === 'q.alcfg') return a.on != null ? on(a.on) + ' đèn đi theo' : 'đặt đèn F7 cao ' + String(Math.round((Number(a.z) || 0) / 10) / 10).replace('.', ',') + ' m';
@@ -7955,6 +7955,12 @@ async function dvQl(env, a, who, me) {
     const b = /^[\d.]{1,30}$/.test(String(a.ban || '')) ? String(a.ban) : '', r = await vuiGoi(env, KT_OWNER, 'te', 'xem', b); if (!r.ok) return [{ ok: false, code: r.code, message: dvLoi(r.code) }, 200];
     const q = r.d.split('^'), h = q[0].split(','), dau = { ok: true, ban: h[0], tat: +h[1] || 0, co: +h[2] || 0, tong: +h[3] || 0, toida: +h[4] || 0, hang: +h[6] || 0, phao: +h[7] || 0 };
     return [q[1] === '=' ? Object.assign(dau, { y: 1 }) : Object.assign(dau, { ds: q[1] || '', xoa: q[2] || '' }), 200];
+  }
+  if (op === 'tet') { // v242 (2/1/2027, chủ server 13:22: "cho ta một cái nút bật tắt"): công tắc tổng của trang trí Tết → plugin tet.lua v19, lệnh te'bat'<1|0>; không kèm v = chỉ hỏi
+    const v = a.v == null || a.v === '' ? null : +a.v ? '1' : '0', x = v == null ? await vuiGoi(env, KT_OWNER, 'te', 'bat') : await vuiGoi(env, KT_OWNER, 'te', 'bat', v);
+    if (!x.ok) return [{ ok: false, code: String(x.code).slice(0, 60), message: x.code === 'sai' ? 'Công tắc trang trí Tết chờ cài bản mới trên server game.' : dvLoi(x.code) }, 200];
+    const q = String(x.d || '').split(',').map(Number); if (q.length < 6 || q.some((n) => !isFinite(n))) return [{ ok: false, message: 'Server game trả lời lạ, thử lại.' }, 200];
+    return [{ ok: true, mo: q[0] ? 1 : 0, co: q[1], tong: q[2], mon: q[3], go: q[4], cho: q[5] }, 200];
   }
   if (op === 'phao') { const g = so(a.giay, 0, 600); if (g === null || Number.isNaN(g)) return F('Chọn bắn bao lâu.'); const x = await vuiGoi(env, KT_OWNER, 'te', 'phao', g); return [x.ok ? { ok: true, phao: g } : { ok: false, code: String(x.code).slice(0, 60), message: x.code === 'sai' ? 'Pháo hoa chờ cài bản mới trên server game.' : dvLoi(x.code) }, 200]; }
   const n = so(a.n, 1, 99999), m = String(a.m || ''), co = so(a.co, 20, 10000), x = so(a.x, -9000, 9000, 1), y = so(a.y, -9000, 9000, 1), yw = so(a.yw, 0, 360), nang = so(a.nang, -20, 100, 1), t = a.t == null ? '' : dvHex(a.t); let r;
@@ -10360,7 +10366,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 241, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 242, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
