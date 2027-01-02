@@ -10366,7 +10366,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 242, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 243, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
@@ -11209,6 +11209,15 @@ async function rbF0(env, sid, live, P0) { // cộng bộ đột biến đời F0
   const co = rm.d && Array.isArray(rm.d.m) ? rm.d.m.slice(0, 4).filter(Boolean).map((y) => y.toLowerCase()) : null, miss = co ? added.filter((y) => !co.includes(y.toLowerCase())) : []; // plugin trả lại đúng các ô sau khi ghi: cái nào game không nhận thì báo tên
   return { ok: true, added: added.filter((y) => !miss.includes(y)), miss, sai, het, S: Object.assign({}, S, { active: rm.d && Array.isArray(rm.d.m) ? rm.d.m.slice(0, 4) : act }) };
 }
+// v243 (2/1/2027, người chơi báo 13:36: "tự trùng sinh thì quay lại con 25% lỗi không chịu tăng trưởng, phải ấn dừng tăng trưởng rồi ấn tiếp tục mới tăng"):
+// game tự bật cờ dừng lớn lúc con lớn đủ 100%. Plugin lệnh đang chạy hoc = 1 (Trạm bật khi mở "Lệnh" cho mọi người) nên tưởng người chơi bấm dừng lớn và nhớ con đó.
+// Trùng sinh về 25% thì game tự tắt cờ, trong 5 giây plugin lệnh bật lại → con đứng im (server chính 14:36: lenh.ready báo 56 con đang bị nhớ; server thử: tn1004, tn1005).
+// Trùng sinh xong là muốn lớn lại → gửi đúng lệnh của nút "Tiếp tục tăng trưởng" (dung|0: tắt cờ và quên con đó). Lỗi tạm thì thử lại 1 lần, quá 7 giây thì thôi; không bao giờ làm hỏng lệnh trùng sinh.
+const RB_LT_LAI = /^(timeout|io|khong_thay|khong_an|loi)$/;
+async function rbLonTiep(env, sid) {
+  const lam = async () => { for (let i = 0; i < 2; i++) { let j = null; try { j = await lnGoi(env, sid, 'dung', '0'); } catch (e) {} if (j && j.ok) return true; if (j && !RB_LT_LAI.test(String(j.code || ''))) return false; if (!i) await new Promise((z) => setTimeout(z, 1200)); } return false; };
+  try { return await Promise.race([lam(), new Promise((z) => setTimeout(() => z(false), 7000))]); } catch (e) { return false; }
+}
 async function ipRb(env, pl, b) {
   const sid = String(pl.s), op = String((b && b.op) || 'state');
   if (op === 'state') return [await rbState(env, sid), 200]; RB_ST.delete(sid);
@@ -11242,6 +11251,7 @@ async function ipRb(env, pl, b) {
     const j = await dbGoi(env, sid, 'to', 'nuoi;' + gen + ';' + live.con + ';' + [0, 1, 2, 3].map((i) => act[i] || '-').join(','));
     if (!j.ok) { last.delete('rb:' + sid); return [{ ok: false, code: j.code || 'loi', retry_in: Number(j.retry_in) || undefined, message: 'Chưa trùng sinh được. ' + (DB_LOI[j.code] || 'Máy chủ game đang bận. Thử lại.') }, 200]; }
     const moi = dbDoc(j.d), co = moi ? moi.m.slice(0, 4).filter(Boolean).map((y) => y.toLowerCase()) : null;
+    await rbLonTiep(env, sid); // v243: con vừa về 25% phải lớn lại ngay
     try { await new Promise((z) => setTimeout(z, 600)); await relayFill(env, sid, ['diet', 'hunger', 'thirst']); } catch (e) {}
     await paidAdd(env, sid, { k: 'rebirth', w: 'tự động trùng sinh: ' + (live.ten || live.sp) + ' F' + gen + ' → F' + (gen + 1) + ' · về ' + RB_GROW + '%' + (act.length ? ' · đột biến mới: ' + act.join(', ') : ''), f: 0 });
     // 20/12 (chủ server): cái nào game không nhận thì báo rõ tên (plugin trả về đúng các ô sau khi ghi)
@@ -11905,6 +11915,7 @@ async function dbApi(env, pl, b) {
     const f = Math.floor(Number(b.f)); if (!(f >= 0 && f <= 3) || !con) return [{ ok: false, message: 'Mở lại bảng này rồi thử lại.' }, 400];
     { const C = await cbtLock(env, sid).catch(() => ({ s: 0 })); if (C.s > 0) return hong({ code: 'combat', retry_in: C.s }); }
     const j = await dbGoi(env, sid, 'tsinh', f + ';' + con); if (!j.ok) return hong(j); const x = dbDoc(j.d); RB_ST.delete(sid);
+    await rbLonTiep(env, sid); // v243: như tự động trùng sinh
     try { await new Promise((z) => setTimeout(z, 600)); await relayFill(env, sid, ['diet', 'hunger', 'thirst']); } catch (e) {} // vừa đổi độ lớn thì mức tối đa đổi theo → làm đầy luôn (như tự động trùng sinh)
     await paidAdd(env, sid, { k: 'rebirth', w: 'trùng sinh: ' + (x ? await ssTen(env, sid, x.loai) : '') + ' F' + f + ' → F' + (f + 1) + ' · về 25%', f: 0 });
     return [{ ok: true, d: x }, 200];
