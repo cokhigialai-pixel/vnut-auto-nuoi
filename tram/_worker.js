@@ -10366,7 +10366,7 @@ async function ipC429() {
 let HL = null;
 async function healthNow(env) {
   if (HL && Date.now() - HL.at < 20000) return HL.v;
-  const v = { ok: true, tram: 243, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
+  const v = { ok: true, tram: 244, at: new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19) };
   try {
     const m = await caches.default.match(new Request('https://tram-cache.vnut/ip/hot')), u = m ? Number(m.headers.get('x-until') || 0) : 0, b = Math.floor(Date.now() / 600e3), c = [];
     for (let i = 0; i < 6; i++) { let n = 0; try { const h = await caches.default.match(new Request('https://tram-cache.vnut/ip/c429/' + (b - i))); if (h) n = Number(await h.text()) || 0; } catch (e) {} c.push(n); }
@@ -12133,7 +12133,7 @@ async function vuiGate(env, sid, path, b) { const nen = DT_NEN.test(path), doi =
 // 30/12 22:39, 22:42 (chủ server): giá gói mới (Gói Cao Cấp 1.599.000đ, Battle Pass 999.000đ), hạng nhì 1.000 Coin, hạng ba 500 Coin. 22:40: tổng giải thưởng là con số đứng yên, thêm người vào không cộng nữa (100 Coin mỗi người vẫn trả)
 const GA_G = { g1: { vnd: 2998000, vi: ['1.000.000đ tiền mặt', 'Gói Cao Cấp', 'Tự động nuôi 30 ngày'], en: ['1,000,000 VND cash', 'Premium Package', '30 days of Auto-grow'] }, g2: { vnd: 2998000, vi: ['Gói Cao Cấp', 'Tự động nuôi 30 ngày', '1.000 Coin'], en: ['Premium Package', '30 days of Auto-grow', '1,000 Coin'] }, g3: { vnd: 1698500, vi: ['Battle Pass', 'Tự động nuôi 15 ngày', '500 Coin'], en: ['Battle Pass', '15 days of Auto-grow', '500 Coin'] } }, GA_TONG = 9095500, GA_NGUOI = 100, GA_COIN = 1000; // mỗi người tham gia 100 Coin, 1 Coin = 1.000đ
 const GA_DD = 1800e3, GA_GOI = 600e3, GA_GIAY = 300, GA_ROT = 180, GA_NGHI = 90e3; // điểm danh trước 30 phút · gọi rồi 10 phút phải vào · một trận 5 phút · rớt mạng 3 phút · đánh xong nghỉ 1,5 phút mới bị gọi tiếp
-const GA_THU_SAN = [8, 1, 7, 3, 9, 6, 4, 10, 5, 2], GA_KE = { 1: 2, 2: 1, 4: 5, 5: 4 }, GA_CHINH = 10; // 10 sàn chủ server chọn 04:03 (giaidau.lua). Sàn sát nhau không đánh cùng lúc. Sàn 10 = bán kết, tranh hạng ba, chung kết
+const GA_THU_SAN = [8, 1, 7, 3, 9, 6, 4, 10, 5, 2], GA_KE = { 1: 2, 2: 1, 4: 5, 5: 4 }, GA_CHINH = 10, GA_CUNG = 1, GA_DON = 45e3; // GA_CUNG: số cặp đánh cùng một lúc. 2/1/2027 18:37 chủ server: "mỗi lần là chỉ đánh 1 cặp thôi" (trước là nhiều sàn một lúc). GA_DON: trận trước vừa xong, hai con chưa ra khỏi sàn thì đợi tối đa chừng này để trận sau đánh đúng sàn đó, quá thì sang sàn trống khác; // 10 sàn chủ server chọn 04:03 (giaidau.lua). Sàn sát nhau không đánh cùng lúc. Sàn 10 = bán kết, tranh hạng ba, chung kết
 const GA_LOAI = ['Tyrannosaurus', 'Triceratops'], GA_LOAI_LOI = 'Giải này chỉ dùng T-Rex hoặc Trice.'; // 28/12 12:39 (chủ server): chỉ hai loài này được vào giải. Trang và app đọc danh sách từ đây (lc), đổi ở đây là đổi hết
 const GA_LUC = { dong: Date.parse('2027-01-01T22:00:00+07:00'), so: Date.parse('2027-01-02T20:00:00+07:00'), trong: Date.parse('2027-01-03T20:00:00+07:00') };
 // ga_g.st: 0 đang nhận đăng ký · 1 đã chốt cặp · 2 đang sơ loại · 3 xong sơ loại · 4 đang vòng trong · 5 xong giải · 9 đã huỷ
@@ -12353,9 +12353,10 @@ async function gaXuLy(env, db, gid, S, tat) { // trong khoá. Trả về việc 
     const L = [...d.T.values()], ban = new Set(), nguoi = new Set(), nghi = new Map(); for (const t of L) { if (t.st < 3) { nguoi.add(t.a); nguoi.add(t.b); } if (t.st === 2) { ban.add(t.san); if (GA_KE[t.san]) ban.add(GA_KE[t.san]); } if (t.st === 3) for (const s of [t.a, t.b]) nghi.set(s, Math.max(nghi.get(s) || 0, t.xg)); }
     const conO = new Set(); if (S.ok) for (const [k, x] of S.t) if (!x.sach) { ban.add(x.san); if (GA_KE[x.san]) ban.add(GA_KE[x.san]); const [q, i] = k.split('-'), t = q === String(g.id) && L.find((z) => String(z.id) === i); if (t) { conO.add(t.a); conO.add(t.b); } } // trận vừa xong, hai con chưa ra khỏi sàn: sàn đó và hai người đó chưa đánh tiếp được
     const sanCho = L.filter((t) => t.st === 1 && t.sa && t.sb).sort((x, z) => Math.max(x.sa, x.sb) - Math.max(z.sa, z.sb)), giu = tat.m < 8 || tat.sau < 3 || d.kq.nghi || !S.ok || !S.dt || now < (GAN.giu || 0), coChinh = L.some((t) => t.st < 3 && gaChinh(d, t.o)) || V.O.some((x) => gaChinh(d, x[0]));
-    if (!giu) for (const t of sanCho) { if (conO.has(t.a) || conO.has(t.b)) continue; const san = gaChinh(d, t.o) ? (ban.has(GA_CHINH) ? 0 : GA_CHINH) : GA_THU_SAN.find((k) => !ban.has(k) && !(coChinh && k === GA_CHINH)); if (!san) continue; t.st = 2; t.san = san; t.bd = now; t.ly = ''; ban.add(san); if (GA_KE[san]) ban.add(GA_KE[san]); luuT(t); lenh.push(['tran', t], ['nhac', t.a], ['nhac', t.b]); }
+    let dang = L.filter((t) => t.st === 2).length; const xgM = L.reduce((m, t) => (t.st === 3 && t.xg > m ? t.xg : m), 0), choDon = GA_CUNG === 1 && !dang && ban.size > 0 && now - xgM < GA_DON;
+    if (!giu && !choDon) for (const t of sanCho) { if (dang >= GA_CUNG) break; if (conO.has(t.a) || conO.has(t.b)) continue; const san = gaChinh(d, t.o) ? (ban.has(GA_CHINH) ? 0 : GA_CHINH) : GA_THU_SAN.find((k) => !ban.has(k) && !(coChinh && k === GA_CHINH)); if (!san) continue; t.st = 2; t.san = san; t.bd = now; t.ly = ''; ban.add(san); if (GA_KE[san]) ban.add(GA_KE[san]); luuT(t); lenh.push(['tran', t], ['nhac', t.a], ['nhac', t.b]); dang++; }
     if (!d.kq.nghi && tat.m >= 14 && tat.sau >= 3) { // gọi trước hai cặp ngoài số sàn đang trống
-      let slot = GA_THU_SAN.filter((k) => !ban.has(k) && !(GA_KE[k] && GA_KE[k] < k && !ban.has(GA_KE[k]))).length + 2 - L.filter((t) => t.st === 1).length;
+      let slot = Math.min(GA_THU_SAN.filter((k) => !ban.has(k) && !(GA_KE[k] && GA_KE[k] < k && !ban.has(GA_KE[k]))).length, Math.max(0, GA_CUNG - dang)) + 2 - L.filter((t) => t.st === 1).length;
       for (const [o, a, b] of V.O) { if (slot <= 0) break; if (d.T.has(o) || nguoi.has(a) || nguoi.has(b) || now - Math.max(nghi.get(a) || 0, nghi.get(b) || 0) < GA_NGHI) continue; nguoi.add(a); nguoi.add(b); slot--; doi = 1;
         Q.push(db.prepare('INSERT INTO ga_t (gid, o, a, b, st, goi, han) VALUES (?, ?, ?, ?, 1, ?, ?) ON CONFLICT (gid, o) DO NOTHING').bind(gid, o, a, b, now, now + GA_GOI)); lenh.push(['nhac', a], ['nhac', b]); }
     }
